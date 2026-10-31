@@ -79,7 +79,39 @@ export function requestError(error) {
 export const contentManagerApi = {
   exercises: () => contentApi.get("/content/exercises").then((r) => r.data),
 
+  levelBenchmarkConfiguration: () =>
+    contentApi.get("/content/level-benchmarks").then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateLevelBenchmarkConfiguration: (data) =>
+    contentApi.put("/content/level-benchmarks", data).then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  deleteLevelBenchmark: (id) =>
+    contentApi.delete(`/content/level-benchmarks/levels/${encodeURIComponent(id)}`).then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateLevelBenchmarkStatus: (level, status) =>
+    contentApi.patch(`/content/level-benchmarks/levels/${encodeURIComponent(level)}/status`, null, { params: { status } })
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
   memberLevels: () => contentApi.get("/content/dashboard/member-levels").then((r) => r.data),
+
+  progressionRules: () =>
+    contentApi.get("/content/progression-rules").then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  progressionRule: (id) =>
+    contentApi.get(`/content/progression-rules/${encodeURIComponent(id)}`).then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  createProgressionRule: (data) =>
+    contentApi.post("/content/progression-rules", data).then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateProgressionRule: (id, data) =>
+    contentApi.put(`/content/progression-rules/${encodeURIComponent(id)}`, data).then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateProgressionRuleStatus: (id, status) =>
+    contentApi.patch(`/content/progression-rules/${encodeURIComponent(id)}/status`, null, { params: { status } })
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  deleteProgressionRule: (id) =>
+    contentApi.delete(`/content/progression-rules/${encodeURIComponent(id)}`).catch((error) => { throw requestError(error); }),
 
   exercise: (code) =>
     contentApi.get(`/content/exercises/${encodeURIComponent(code)}`).then((r) => r.data),
