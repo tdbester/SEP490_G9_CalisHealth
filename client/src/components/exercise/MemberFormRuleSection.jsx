@@ -166,7 +166,10 @@ export default function MemberFormRuleSection({
               aria-label={t("member.customExercise.formRules.joint")}
               value={rule.joint}
               onChange={(event) => update(index, { joint: event.target.value })}
-              className="rounded-lg border border-[#3b2c70] bg-[#17102f] px-2 py-1 text-[11px] text-slate-200"
+              aria-invalid={errorFor(index, "joint") ? "true" : undefined}
+              className={`rounded-lg border bg-[#17102f] px-2 py-1 text-[11px] text-slate-200 ${
+                errorFor(index, "joint") ? "border-rose-500/70" : "border-[#3b2c70]"
+              }`}
             >
               {FORM_RULE_JOINTS.map((joint) => (
                 <option key={joint} value={joint}>{joint}</option>
@@ -180,6 +183,12 @@ export default function MemberFormRuleSection({
               {t("member.customExercise.formRules.removeRule")}
             </button>
           </div>
+
+          {errorFor(index, "joint") && (
+            <p className="text-[10px] font-medium text-rose-300">
+              {errorFor(index, "joint")}
+            </p>
+          )}
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {isHold ? (

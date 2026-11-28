@@ -16,8 +16,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Quản lý cấu hình chấm form (AI Pose Tracking) cho bài tập.
@@ -115,12 +117,23 @@ public class FormRuleAdminService {
         if (inputs.size() > 6) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many form rules");
         }
+        // Mỗi khớp chỉ được khai báo MỘT rule cho mỗi bài tập (V92: UNIQUE
+        // (exercise_id, joint)). Nếu không chặn ở đây thì DB sẽ ném lỗi
+        // constraint khi save — lỗi 500 khó hiểu cho Content Manager.
+        Set<String> seenJoints = new LinkedHashSet<>();
         for (FormRuleInput input : inputs) {
             String joint = input.joint() == null ? "" : input.joint().trim().toUpperCase(Locale.ROOT);
             if (!ALLOWED_JOINTS.contains(joint)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Unknown joint: " + input.joint());
             }
+            if (!seenJoints.add(joint)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Duplicate joint: " + joint);
+            }
+        }
+        for (FormRuleInput input : inputs) {
+            String joint = input.joint() == null ? "" : input.joint().trim().toUpperCase(Locale.ROOT);
             validateRange(input.angleThreshold(), "angleThreshold");
             validateRange(input.romDepth(), "romDepth");
             validateRange(input.minAngle(), "minAngle");

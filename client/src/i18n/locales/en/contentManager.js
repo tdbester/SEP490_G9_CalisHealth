@@ -827,6 +827,7 @@ export default {
         tooMany: "You can declare at most {{max}} rules per exercise.",
         jointRequired: "Choose the joint to track.",
         jointUnknown: "Invalid joint.",
+        duplicateJoint: "This joint is already declared. Each joint can only have one rule.",
         angleOutOfRange: "Value must be between 0 and 180.",
         weightOutOfRange: "Weight must be between 0 and 1.",
         minGreaterThanMax: "Min angle must not be greater than max angle.",

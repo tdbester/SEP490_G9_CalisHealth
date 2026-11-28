@@ -824,6 +824,7 @@ export default {
         tooMany: "Chỉ được khai tối đa {{max}} ngưỡng cho một bài.",
         jointRequired: "Chọn khớp cần theo dõi.",
         jointUnknown: "Khớp không hợp lệ.",
+        duplicateJoint: "Khớp này đã được khai báo. Mỗi khớp chỉ được khai báo một ngưỡng cho mỗi bài.",
         angleOutOfRange: "Giá trị phải từ 0 đến 180.",
         weightOutOfRange: "Trọng số phải từ 0 đến 1.",
         minGreaterThanMax: "Góc nhỏ nhất không được lớn hơn góc lớn nhất.",
