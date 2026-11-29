@@ -90,13 +90,39 @@ public final class ProgressionRuleDtos {
             @NotBlank String status
     ) {}
 
-    /** Kết quả một set do client (MediaPipe) đếm; backend tự tính lại % từ các số này. */
+    /**
+     * Kết quả một set do client (MediaPipe) đếm; backend tự tính lại % từ các số này.
+     *
+     * @param setNumber số thứ tự set trong bài (1-based). Client gửi kèm để
+     *                 backend biết set nào thuộc lần tập nào — khi member tập
+     *                 lại một set ("làm lại set") thì set cùng số thứ tự được
+     *                 ghi đè, điểm tổng kết lấy lần tập cuối cùng.
+     * @param formScore điểm tư thế của set (0-100). Optional: client cũ không
+     *                 gửi thì backend để null và tự suy ra nếu có thể.
+     */
     public record SetResultInput(
+            @Min(1) Integer setNumber,
             @Min(0) int totalReps,
             @Min(0) int cleanReps,
             @Min(0) int totalSeconds,
-            @Min(0) int cleanSeconds
-    ) {}
+            @Min(0) int cleanSeconds,
+            @DecimalMin("0") @DecimalMax("100") BigDecimal formScore
+    ) {
+        /**
+         * Constructor rút gọn cho client cũ / test: không gửi số thứ tự set và
+         * điểm tư thế.
+         */
+        public SetResultInput(int totalReps, int cleanReps, int totalSeconds, int cleanSeconds) {
+            this(null, totalReps, cleanReps, totalSeconds, cleanSeconds, null);
+        }
+
+        /**
+         * Constructor rút gọn có số thứ tự set (dùng khi kiểm thử "làm lại set").
+         */
+        public SetResultInput(Integer setNumber, int totalReps, int cleanReps, int totalSeconds, int cleanSeconds) {
+            this(setNumber, totalReps, cleanReps, totalSeconds, cleanSeconds, null);
+        }
+    }
 
     public record SubmitExerciseResultRequest(
             @NotBlank String exerciseCode,

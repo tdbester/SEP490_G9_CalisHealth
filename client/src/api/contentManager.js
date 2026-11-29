@@ -173,6 +173,38 @@ export const contentManagerApi = {
       .then((r) => r.data)
       .catch((error) => { throw requestError(error); }),
 
+  // ------------------------------------------------------------------
+  // Demo-based scoring: phân tích video demo + kích hoạt chấm theo demo
+  // ------------------------------------------------------------------
+
+  /** Lưu kết quả phân tích video demo (chưa kích hoạt). */
+  saveDemoAnalysis: (code, payload) =>
+    contentApi
+      .post(`/content/exercises/${encodeURIComponent(code)}/demo-analysis`, payload)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Kích hoạt chấm điểm theo demo (quyết định D2 — CM bấm "Áp dụng"). */
+  applyDemoScoring: (code, payload) =>
+    contentApi
+      .post(`/content/exercises/${encodeURIComponent(code)}/demo-reference`, payload)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Tắt chấm điểm theo demo, quay lại chấm theo rule. */
+  revokeDemoScoring: (code) =>
+    contentApi
+      .delete(`/content/exercises/${encodeURIComponent(code)}/demo-reference`)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Đọc quỹ đạo tham chiếu của video demo. */
+  getDemoReference: (code) =>
+    contentApi
+      .get(`/content/exercises/${encodeURIComponent(code)}/demo-reference`)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
   deleteExercise: (code) =>
     contentApi
       .delete(`/content/exercises/${encodeURIComponent(code)}`)

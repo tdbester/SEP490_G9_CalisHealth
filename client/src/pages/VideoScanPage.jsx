@@ -71,11 +71,11 @@ export default function VideoScanPage() {
 
   // Callback khung hình -> tracker đếm.
   const handleFrame = useCallback(
-    (landmarks, timestamp) => {
+    (landmarks, worldLandmarks, timestamp) => {
       if (isHold) {
-        onHoldFrame(landmarks, timestamp);
+        onHoldFrame(landmarks, timestamp, worldLandmarks);
       } else {
-        onSquatFrame(landmarks);
+        onSquatFrame(landmarks, worldLandmarks);
       }
     },
     [isHold, onHoldFrame, onSquatFrame],
@@ -436,8 +436,22 @@ function splitIntoSets(sets, target, isHold) {
     const setClean = Math.round(setTotal * cleanRatio);
     result.push(
       isHold
-        ? { totalReps: 0, cleanReps: 0, totalSeconds: setTotal, cleanSeconds: setClean }
-        : { totalReps: setTotal, cleanReps: setClean, totalSeconds: 0, cleanSeconds: 0 },
+        ? {
+            // Số thứ tự set — server dùng để biết set nào thuộc lần tập nào
+            // (khi member làm lại set, set cùng số thứ tự được ghi đè).
+            setNumber: index + 1,
+            totalReps: 0,
+            cleanReps: 0,
+            totalSeconds: setTotal,
+            cleanSeconds: setClean,
+          }
+        : {
+            setNumber: index + 1,
+            totalReps: setTotal,
+            cleanReps: setClean,
+            totalSeconds: 0,
+            cleanSeconds: 0,
+          },
     );
   }
 
@@ -445,8 +459,20 @@ function splitIntoSets(sets, target, isHold) {
     const setClean = Math.round(remainder * cleanRatio);
     result.push(
       isHold
-        ? { totalReps: 0, cleanReps: 0, totalSeconds: remainder, cleanSeconds: setClean }
-        : { totalReps: remainder, cleanReps: setClean, totalSeconds: 0, cleanSeconds: 0 },
+        ? {
+            setNumber: fullSets + 1,
+            totalReps: 0,
+            cleanReps: 0,
+            totalSeconds: remainder,
+            cleanSeconds: setClean,
+          }
+        : {
+            setNumber: fullSets + 1,
+            totalReps: remainder,
+            cleanReps: setClean,
+            totalSeconds: 0,
+            cleanSeconds: 0,
+          },
     );
   }
 

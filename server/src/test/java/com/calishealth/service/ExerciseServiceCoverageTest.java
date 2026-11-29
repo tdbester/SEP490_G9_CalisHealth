@@ -609,7 +609,7 @@ class ExerciseServiceCoverageTest {
     // ------------------------------------------------------------ deleteByCode
 
     @Test
-    @DisplayName("deleteByCode: xoa thanh cong -> giai phong media")
+    @DisplayName("deleteByCode: xoa mem -> danh dau DELETED, giai phong media")
     void deleteByCodeReleasesMedia() {
         Exercise e = exercise("Push-up", "HEALTH", "SYSTEM", "ACTIVE");
         e.setVideoUrl("/media/v.mp4");
@@ -618,24 +618,27 @@ class ExerciseServiceCoverageTest {
 
         service.deleteByCode("EX_10");
 
-        verify(exercises).delete(e);
-        verify(exercises).flush();
+        // Soft delete: GIU dong `exercises` de lich su tap cua member con join duoc.
+        verify(exercises, never()).delete(any(Exercise.class));
+        verify(exercises).saveAndFlush(e);
+        assertThat(e.getModerationStatus()).isEqualTo("DELETED");
+        assertThat(e.isActive()).isFalse();
+        assertThat(e.isHasReference()).isFalse();
         verify(mediaRegistry).release(eq("/media/v.mp4"), anyString());
         verify(mediaRegistry).release(eq("/media/a.png"), anyString());
     }
 
     @Test
-    @DisplayName("deleteByCode: con tham chieu -> 409")
-    void deleteByCodeConflictsWhenReferenced() {
+    @DisplayName("deleteByCode: bai da co lich su tap van xoa duoc (khong 409)")
+    void deleteByCodeSucceedsEvenWhenMemberHistoryExists() {
         Exercise e = exercise("Push-up", "HEALTH", "SYSTEM", "ACTIVE");
         when(exercises.findByCode("EX_10")).thenReturn(Optional.of(e));
-        org.mockito.Mockito.doThrow(new DataIntegrityViolationException("fk"))
-                .when(exercises).delete(e);
 
-        assertThatThrownBy(() -> service.deleteByCode("EX_10"))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
-                        .isEqualTo(HttpStatus.CONFLICT));
+        // Khong con phai throw 409 vi FK session_exercise_results.
+        service.deleteByCode("EX_10");
+
+        assertThat(e.getModerationStatus()).isEqualTo("DELETED");
+        verify(exercises, never()).delete(any(Exercise.class));
     }
 
     @Test

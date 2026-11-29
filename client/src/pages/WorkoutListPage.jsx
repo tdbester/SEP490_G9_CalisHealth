@@ -131,7 +131,11 @@ export default function WorkoutListPage() {
   }, [routedSuccess, navigate, location.pathname, location.search]);
 
   const workouts = useMemo(() => (Array.isArray(data) ? data : []), [data]);
-  const activeCount = workouts.filter((workout) => workout.active).length;
+  // Trạng thái publish của RIÊNG workout (bỏ qua level). Nếu dùng `active`
+  // (đã nhân với levelActive) thì khi level inactive, `active` luôn false và
+  // nút toggle sẽ không bao giờ đổi trạng thái.
+  const isSelfActive = (workout) => (workout?.selfActive ?? workout?.active ?? false);
+  const activeCount = workouts.filter(isSelfActive).length;
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -141,7 +145,7 @@ export default function WorkoutListPage() {
         workout.name?.toLowerCase().includes(term) ||
         workout.code?.toLowerCase().includes(term);
       const matchesStatus =
-        status === "all" || (status === "active" ? workout.active : !workout.active);
+        status === "all" || (status === "active" ? isSelfActive(workout) : !isSelfActive(workout));
       const workoutSource = String(workout.source || "").toLowerCase();
       const matchesSource =
         source === "all" || workoutSource === source;
@@ -377,7 +381,7 @@ export default function WorkoutListPage() {
                       </TableCell>
                       <TableCell align="center">
                         <Box sx={{ display: "flex", justifyContent: "center" }}>
-                          <StatusDot active={workout.active} />
+                          <StatusDot active={isSelfActive(workout)} />
                         </Box>
                       </TableCell>
                       <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
@@ -455,10 +459,10 @@ export default function WorkoutListPage() {
           onClick={() => {
             const workout = menu.workout;
             closeMenu();
-            if (workout) statusMutation.mutate({ code: workout.code, active: !workout.active });
+            if (workout) statusMutation.mutate({ code: workout.code, active: !isSelfActive(workout) });
           }}
         >
-          {menu.workout?.active
+          {isSelfActive(menu.workout)
             ? t("contentManager.exercises.setInactive")
             : t("contentManager.exercises.setActive")}
         </MenuItem>
@@ -468,7 +472,7 @@ export default function WorkoutListPage() {
           onClick={() => {
             const workout = menu.workout;
             closeMenu();
-            if (workout && window.confirm(t("contentManager.exercises.deleteConfirm", { name: workout.name }))) {
+            if (workout && window.confirm(t("contentManager.exercises.deleteConfirmWorkout", { name: workout.name }))) {
               deleteMutation.mutate(workout.code);
             }
           }}

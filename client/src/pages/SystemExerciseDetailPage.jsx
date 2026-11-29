@@ -28,6 +28,7 @@ import { CM } from "../theme-content";
 import MediaWithFallback from "../components/common/MediaWithFallback";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
+import DemoAnalysisPanel from "../components/exercise/DemoAnalysisPanel";
 import {
   ExerciseFields,
   buildPhysiologyPayload,
@@ -580,6 +581,13 @@ function SystemExerciseDetailContent() {
                 {t("contentManager.detail.noUploadedDemo")}
               </Typography>
             </Stack>
+          )}
+
+          {/* Chấm điểm theo demo: CM quét video demo rồi bấm "Áp dụng" để kích hoạt. */}
+          {entry.source === "SYSTEM" && (
+            <Box sx={{ mt: 2.5 }}>
+              <DemoAnalysisPanel exerciseCode={code} demoVideoUrl={demoVideoUrl} />
+            </Box>
           )}
 
           <Divider sx={{ my: 2.5 }} />

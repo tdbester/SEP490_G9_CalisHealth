@@ -209,28 +209,30 @@ class WorkoutServiceLifecycleTest {
     // ------------------------------------------------------------ deleteByCode
 
     @Test
-    @DisplayName("deleteByCode: xoa workout")
+    @DisplayName("deleteByCode: xoa mem workout -> danh dau DELETED + ARCHIVED")
     void deleteByCodeRemovesWorkout() {
-        WorkoutEntry workout = workout("WO-1", "W", "WORKOUT", "Beginner", "DRAFT");
+        WorkoutEntry workout = workout("WO-1", "W", "WORKOUT", "Beginner", "PUBLISHED");
         lenient().when(workouts.findByCode("WO-1")).thenReturn(Optional.of(workout));
 
         service.deleteByCode("WO-1");
 
-        verify(workouts).delete(workout);
-        verify(workouts).flush();
+        // Soft delete: giu dong `workout_entries` de lich su tap cua member con doc duoc.
+        verify(workouts, never()).delete(any(WorkoutEntry.class));
+        verify(workouts).saveAndFlush(workout);
+        assertEquals("DELETED", workout.getModerationStatus());
+        assertEquals("ARCHIVED", workout.getTemplateStatus());
     }
 
     @Test
-    @DisplayName("deleteByCode: bi rang buoc du lieu -> 409")
-    void deleteByCodeReportsConstraintViolation() {
-        WorkoutEntry workout = workout("WO-1", "W", "WORKOUT", "Beginner", "DRAFT");
+    @DisplayName("deleteByCode: workout da gan cho member van xoa duoc (khong 409)")
+    void deleteByCodeSucceedsWhenReferenced() {
+        WorkoutEntry workout = workout("WO-1", "W", "WORKOUT", "Beginner", "PUBLISHED");
         lenient().when(workouts.findByCode("WO-1")).thenReturn(Optional.of(workout));
-        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("fk"))
-                .when(workouts).delete(workout);
 
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.deleteByCode("WO-1"));
-        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        service.deleteByCode("WO-1");
+
+        assertEquals("DELETED", workout.getModerationStatus());
+        verify(workouts, never()).delete(any(WorkoutEntry.class));
     }
 
     @Test

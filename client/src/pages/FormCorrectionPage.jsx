@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import SessionTopbar from "../components/session/SessionTopbar";
 import formCorrectionApi from "../api/formCorrection";
 import { libraryApi } from "../api/client";
+import demoReferenceApi from "../api/demoReference";
 import "./FormCorrectionPage.css";
 
 /**
@@ -34,24 +35,25 @@ const DEFAULT_HOLD_SECONDS = 30;
 /**
  * Nhãn hiển thị cho chip số đo trên hình minh hoạ.
  *
+ * Lỗi form giờ luôn theo KHỚP (suy ra từ độ lệch so với demo) -> nhãn lấy
+ * theo tên khớp, không theo loại lỗi riêng của bài tập.
+ *
  * @param {object} stat
  * @returns {string}
  */
 function metricLabel(stat, t) {
-  switch (stat.key) {
-    case "depth":
-      // Bài squat dùng chung key "depth" với push-up -> nhãn theo khớp đo.
-      return stat.joint === "ELBOW"
-        ? t("member.correction.jointElbow")
-        : t("member.correction.jointHip");
-    case "torso":
-      return t("member.correction.jointTorso");
-    case "knee":
+  const joint = (stat.joint || "").toUpperCase();
+  switch (joint) {
+    case "KNEE":
       return t("member.correction.jointKnee");
-    default: {
-      const joint = (stat.joint || "").toUpperCase();
+    case "HIP":
+      return t("member.correction.jointHip");
+    case "ELBOW":
+      return t("member.correction.jointElbow");
+    case "SHOULDER":
+      return t("member.correction.jointTorso");
+    default:
       return joint.charAt(0) + joint.slice(1).toLowerCase();
-    }
   }
 }
 
@@ -63,13 +65,6 @@ function metricLabel(stat, t) {
  */
 function formatMetric(stat, t) {
   const label = metricLabel(stat, t);
-  if (stat.key === "knee") {
-    return t("member.correction.metricInward", { label, value: stat.measured });
-  }
-  // Điểm thành phần (0..100) — không phải góc đo.
-  if (stat.unit === "score") {
-    return t("member.correction.metricScore", { label, value: stat.measured });
-  }
   const sign = stat.direction === "min" ? "≥" : "≤";
   return t("member.correction.metricTarget", {
     label,
@@ -86,15 +81,7 @@ function formatMetric(stat, t) {
  * @returns {string}
  */
 function measuredAngleName(stat) {
-  switch (stat.key) {
-    case "depth":
-      // Squat đo góc gối, push-up đo góc khuỷu -> tên theo khớp thực đo.
-      return stat.joint === "ELBOW" ? "elbow" : "knee";
-    case "torso":
-      return "torso";
-    default:
-      return (stat.joint || "joint").toLowerCase();
-  }
+  return (stat.joint || "joint").toLowerCase();
 }
 
 /**
@@ -104,26 +91,6 @@ function measuredAngleName(stat) {
  * @returns {string}
  */
 function formatDetail(stat, t) {
-  if (stat.key === "knee") {
-    const deviation = Math.max(0, stat.measured - stat.target);
-    return stat.occurrences > 0
-      ? t("member.correction.detailDeviation", {
-          value: deviation,
-          count: stat.occurrences,
-          total: stat.totalReps,
-        })
-      : t("member.correction.detailSeenThisSet", { value: deviation });
-  }
-  // Điểm thành phần (0..100) — báo số lần bị lỗi.
-  if (stat.unit === "score") {
-    return stat.occurrences > 0
-      ? t("member.correction.detailScore", {
-          value: stat.measured,
-          count: stat.occurrences,
-          total: stat.totalReps,
-        })
-      : t("member.correction.detailSeenThisSet", { value: stat.measured });
-  }
   const sign = stat.direction === "min" ? "≥" : "≤";
   return t("member.correction.detailAvg", {
     angle: measuredAngleName(stat),
@@ -140,32 +107,13 @@ function formatDetail(stat, t) {
  * @returns {string} class modifier
  */
 function metricPositionClass(item) {
-  switch (item.key) {
-    case "depth":
-      // Squat đo gối, push-up đo khuỷu -> neo chip theo khớp thực đo.
-      return item.joint === "ELBOW" ? "fc-metric--elbow" : "fc-metric--hip";
-    case "torso":
-      return "fc-metric--torso";
-    case "knee":
-      return "fc-metric--knee";
-    // Loi cua bai HOLD deu nam o khớp hông.
-    case "alignment":
-    case "hipSag":
-    case "hipPike":
-      return "fc-metric--hip";
-    // Push-up: 3 loi khac nhau deu gan khu yu -> tach vi tri de khong chong chip.
-    case "control":
-      return "fc-metric--elbow-control";
-    case "extension":
-      return "fc-metric--shoulder";
-    default: {
-      const joint = (item.joint || "").toUpperCase();
-      if (joint === "SHOULDER") return "fc-metric--shoulder";
-      if (joint === "ELBOW") return "fc-metric--elbow";
-      if (joint === "KNEE") return "fc-metric--knee";
-      return "fc-metric--hip";
-    }
-  }
+  const joint = (item.joint || "").toUpperCase();
+  if (joint === "SHOULDER") return "fc-metric--shoulder";
+  if (joint === "ELBOW") return "fc-metric--elbow";
+  if (joint === "KNEE") return "fc-metric--knee";
+  if (joint === "WRIST") return "fc-metric--elbow-control";
+  if (joint === "ANKLE") return "fc-metric--knee";
+  return "fc-metric--hip";
 }
 
 /**
@@ -258,6 +206,57 @@ export default function FormCorrectionPage() {
 
   /** Kế hoạch sửa form từ server (ngưỡng chấm + bước sửa). */
   const [plan, setPlan] = useState(null);
+
+  /**
+   * Góc mục tiêu lấy từ video demo (giai đoạn 9).
+   *
+   * Khi bài tập được CM bật "chấm theo demo", mốc so sánh không còn là ngưỡng
+   * rule nữa mà là góc của chính video demo -> hiển thị cho member biết
+   * hệ thống đang so với cái gì.
+   */
+  const [demoReference, setDemoReference] = useState(null);
+
+  useEffect(() => {
+    if (!exerciseCode) return undefined;
+    let cancelled = false;
+    demoReferenceApi
+      .get(exerciseCode)
+      .then((data) => {
+        if (!cancelled) setDemoReference(data?.hasReference ? data : null);
+      })
+      .catch(() => {
+        // Không lấy được thì không hiển thị phần mục tiêu demo.
+        if (!cancelled) setDemoReference(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [exerciseCode]);
+
+  /**
+   * Góc mục tiêu của từng khớp theo video demo.
+   *
+   * Dùng góc trung bình của rep đầu tiên làm mốc (rep đầu thường sạch nhất,
+   * và là rep đầu tiên mà người tập thực hiện).
+   */
+  const demoTargets = useMemo(() => {
+    const reps = demoReference?.reps;
+    if (!Array.isArray(reps) || !reps.length) return [];
+    const firstRepIndex = Math.min(...reps.map((rep) => Number(rep.repIndex) || 0));
+    const targets = [];
+    for (const rep of reps) {
+      if ((Number(rep.repIndex) || 0) !== firstRepIndex) continue;
+      const joint = String(rep.joint || "").toUpperCase();
+      if (!joint || targets.some((item) => item.joint === joint)) continue;
+      targets.push({
+        joint,
+        avgAngle: rep.avgAngle ?? null,
+        bottomAngle: rep.bottomAngle ?? null,
+        topAngle: rep.topAngle ?? null,
+      });
+    }
+    return targets;
+  }, [demoReference]);
 
   /** Các khớp đang bị lỗi -> server dùng để ưu tiên bước sửa đúng lỗi. */
   const failedJoints = useMemo(
@@ -456,6 +455,28 @@ export default function FormCorrectionPage() {
 
           {/* ------------------------------------------ cột phải: chi tiết */}
           <div className="fc-side">
+            {/* Góc mục tiêu lấy từ video demo (nếu bài đang chấm theo demo). */}
+            {demoTargets.length > 0 && (
+              <section className="fc-card fc-card--demo">
+                <h2 className="fc-fix-title">{t("member.correction.demoTargets")}</h2>
+                <p className="fc-demo-hint">{t("member.correction.demoTargetsHint")}</p>
+                <ul className="fc-demo-list">
+                  {demoTargets.map((target) => (
+                    <li key={target.joint} className="fc-demo-item">
+                      <span className="fc-demo-joint">{target.joint}</span>
+                      <span className="fc-demo-angle">
+                        {t("member.correction.demoTargetAngle", {
+                          avg: target.avgAngle ?? "—",
+                          min: target.bottomAngle ?? "—",
+                          max: target.topAngle ?? "—",
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {/* Danh sách lỗi. */}
             <section className="fc-card fc-card--issues">
               {issues.length > 0 ? (

@@ -20,7 +20,7 @@ import com.calishealth.repository.ProgressionRuleRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.specification.ExerciseSpecification;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -42,6 +42,7 @@ import java.util.stream.Collectors;
  * workout, tiến trình, form rule đều FK tới nó, nên khu Content Manager đọc và
  * ghi trực tiếp trên bảng này thay vì một bảng projection riêng.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ExerciseService {
@@ -538,45 +539,97 @@ public class ExerciseService {
         return toResponse(saved, levelActivity(), true);
     }
 
+    /**
+     * Xoá bài tập theo kiểu SOFT DELETE.
+     *
+     * <p>Trước đây dùng xoá vật lý ({@code exercises.delete(exercise)}) nên bài đã
+     * được member tập sẽ bị chặn bởi ràng buộc FK của {@code session_exercise_results}
+     * (RESTRICT, không CASCADE) -> Content Manager không xoá được bài nào có lịch sử.
+     *
+     * <p>Giờ bài bị đánh dấu {@code moderationStatus = 'DELETED'} + {@code active = false}:
+     * <ul>
+     *   <li>CM vẫn xoá được bài bất kể đã có member tập hay chưa.</li>
+     *   <li>Lịch sử tập của member ({@code session_exercise_results}) giữ nguyên vì
+     *       bản ghi bài tập vẫn còn trong DB -&gt; member vẫn xem lại được
+     *       "đã tập chưa, kết quả ra sao".</li>
+     *   <li>Bài bị ẩn khỏi mọi danh sách vì các query đọc đều lọc
+     *       {@code moderationStatus IN ('ACTIVE','ACCEPTED')}.</li>
+     * </ul>
+     *
+     * <p>Dữ liệu tham chiếu demo (frame/rep) bị xoá vật lý vì là payload rất nặng và
+     * không còn ý nghĩa khi bài đã bị xoá; các bảng khác (form rule, progression rule)
+     * cũng được dọn để tránh rác.
+     */
     @Transactional
     public void deleteByCode(String code) {
         Exercise exercise = exercises.findByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found"));
         String videoUrl = exercise.getVideoUrl();
         String anatomyImageUrl = exercise.getAnatomyImageUrl();
+
+        // 1) Soft delete: GIỮ dòng `exercises` để lịch sử tập của member còn join được.
+        exercise.setModerationStatus(STATUS_DELETED);
+        exercise.setActive(false);
+        exercise.setHasReference(false);
+        exercises.saveAndFlush(exercise);
+
+        // 2) Dọn dữ liệu phụ thuộc (không đụng tới lịch sử tập của member).
         try {
-            exercises.delete(exercise);
-            exercises.flush();
-        } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This exercise is still referenced by workout or member history and cannot be permanently deleted."
-            );
+            jdbcTemplate.update("DELETE FROM exercise_reference_reps WHERE exercise_id = ?", exercise.getId());
+            jdbcTemplate.update("DELETE FROM exercise_reference_frames WHERE exercise_id = ?", exercise.getId());
+            formRuleAdminService.deleteRulesByExerciseId(exercise.getId());
+            progressionRules.deleteByExerciseIdOrPrerequisiteExerciseId(exercise.getId());
+            physiologyService.delete(exercise.getId());
+        } catch (Exception ex) {
+            // Dọn dữ liệu phụ thất bại không được chặn việc xoá bài cho CM.
+            log.warn("Could not fully clean up dependent data for exercise {}: {}", code, ex.getMessage());
         }
+
         mediaRegistry.release(videoUrl, "Exercise was deleted");
         mediaRegistry.release(anatomyImageUrl, "Exercise was deleted");
     }
 
+    /**
+     * Bật/tắt một bài tập trong khu Content Manager.
+     *
+     * <p>HAI TRUONG HOP KHAC NHAU:
+     * <ul>
+     *   <li><b>Bài HỆ THỐNG</b> (CM tự quản lý): CM chỉ muốn ẩn/bật bài khỏi
+     *       thư viện -> KHÔNG cần lý do. Server chỉ đổi cờ publish
+     *       ({@code active} + {@code moderation_status}).</li>
+     *   <li><b>Bài CỘNG ĐỒNG</b> (member tải lên, CM duyệt): CM từ chối thì BẮT
+     *       BUỘC có lý do — member cần biết vì sao để sửa và gửi lại.</li>
+     * </ul>
+     *
+     * <p>Trước đây lý do bắt buộc cho MỌI bài -> CM không ẩn được bài hệ thống
+     * (lỗi "A rejection reason is required" khi bấm "Deactivate").
+     */
     @Transactional
     public ExerciseResponse updateStatus(String code, boolean active, String rejectionReason) {
-        if (!active && (rejectionReason == null || rejectionReason.isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A rejection reason is required");
-        }
         Exercise exercise = exercises.findByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found"));
+        // Bài đã xoá mềm không được bật/tắt lại (đã ẩn khỏi thư viện).
+        if (STATUS_DELETED.equalsIgnoreCase(exercise.getModerationStatus())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found");
+        }
+        boolean custom = SOURCE_CUSTOM.equalsIgnoreCase(exercise.getSource());
+        // Chỉ bài cộng đồng mới cần lý do từ chối.
+        if (custom && !active && (rejectionReason == null || rejectionReason.isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A rejection reason is required");
+        }
         String previousStatus = exercise.getStatus();
         if (active && !isLevelActive(exercise.getDifficultyLevel(), levelActivity())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Level " + exercise.getDifficultyLevel() + " is inactive, so its exercises stay inactive. Activate the level first");
         }
         exercise.setActive(active);
-        if (SOURCE_CUSTOM.equalsIgnoreCase(exercise.getSource())) {
+        if (custom) {
             exercise.setStatus(active ? Exercise.EntryStatus.ACCEPTED : Exercise.EntryStatus.REJECTED);
         } else {
             exercise.setModerationStatus(active ? STATUS_ACTIVE : STATUS_INACTIVE);
         }
         ExerciseResponse response = toResponse(exercises.saveAndFlush(exercise));
-        if (SOURCE_CUSTOM.equalsIgnoreCase(exercise.getSource())) {
+        if (custom) {
             moderationHistory.insert(exercise.getCode(), exercise.getName(), exercise.getType(),
                     muscleGroupLabel(exercise), exercise.getDifficultyLevel(), exercise.getInstructions(),
                     exercise.getCategory(), exercise.getExecutionSteps(), exercise.getVideoUrl(),
@@ -752,7 +805,9 @@ public class ExerciseService {
                 exercise.getDefaultSets(),
                 exercise.isActive(),
                 levelActive,
-                (includePhysiology && exercise.getId() != null) ? loadPhysiology(exercise.getId()) : null
+                (includePhysiology && exercise.getId() != null) ? loadPhysiology(exercise.getId()) : null,
+                exercise.isHasReference(),
+                exercise.getDemoScore()
         );
     }
 }

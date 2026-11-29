@@ -94,8 +94,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/library/member-exercises").hasRole("MEMBER")
                         .requestMatchers("/api/library/exercises/**").hasRole("MEMBER")
                         .requestMatchers("/api/member/form-rules/**").hasAnyRole("MEMBER", "CONTENT_MANAGER", "ADMIN")
+                        // Quỹ đạo demo để so sánh khi chấm điểm — member cần đọc.
+                        .requestMatchers("/api/member/demo-reference/**").hasAnyRole("MEMBER", "CONTENT_MANAGER", "ADMIN")
                         // Cấu hình chấm form là việc của Content Manager — member chỉ được đọc.
                         .requestMatchers("/api/content/exercises/*/form-rules/**")
+                        .hasAnyRole("CONTENT_MANAGER", "ADMIN")
+                        // Phân tích video demo + kích hoạt chấm theo demo — chỉ CM/Admin.
+                        .requestMatchers("/api/content/exercises/*/demo-analysis/**")
+                        .hasAnyRole("CONTENT_MANAGER", "ADMIN")
+                        .requestMatchers("/api/content/exercises/*/demo-reference/**")
                         .hasAnyRole("CONTENT_MANAGER", "ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));

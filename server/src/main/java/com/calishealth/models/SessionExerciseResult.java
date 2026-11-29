@@ -35,6 +35,16 @@ public class SessionExerciseResult {
     @Column(name = "clean_seconds", nullable = false)
     private Integer cleanSeconds = 0;
 
+    /**
+     * Điểm tư thế trung bình của cả bài (0-100).
+     *
+     * <p>Null khi client không gửi điểm form cho các set. Giá trị này là
+     * trung bình của {@code session_set_results.form_score} — mỗi set đã lưu
+     * điểm của LẦN TẬP CUỐI CÙNG nên điểm bài luôn phản ánh lần tập mới nhất.
+     */
+    @Column(name = "form_score", precision = 5, scale = 2)
+    private BigDecimal formScore;
+
     @Column(name = "workout_session_id", nullable = false)
     private Long workoutSessionId;
 

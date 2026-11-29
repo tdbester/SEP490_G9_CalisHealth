@@ -246,16 +246,23 @@ public class ProgressionRuleService {
         result.setAccuracy(cleanRate);
         result.setActiveSeconds(totalSeconds);
         result.setCleanSeconds(cleanSeconds);
+        // Điểm tư thế của bài = trung bình các set có gửi điểm form.
+        // Mỗi set đã mang điểm của LẦN TẬP CUỐI CÙNG (client ghi đè set khi
+        // member chọn "làm lại set") -> điểm bài luôn phản ánh lần tập mới nhất.
+        result.setFormScore(averageFormScore(request.sets()));
         result = exerciseResults.save(result);
         for (int index = 0; index < request.sets().size(); index++) {
             SetResultInput input = request.sets().get(index);
             var set = new com.calishealth.models.SessionSetResult();
             set.setSessionExerciseResult(result);
-            set.setSetNumber(index + 1);
+            // Số thứ tự set do client gửi (để biết set nào bị tập lại) —
+            // thiếu thì đánh theo thứ tự trong mảng.
+            set.setSetNumber(input.setNumber() != null ? input.setNumber() : index + 1);
             set.setTotalReps(input.totalReps());
             set.setCleanReps(input.cleanReps());
             set.setTotalSeconds(input.totalSeconds());
             set.setCleanSeconds(input.cleanSeconds());
+            set.setFormScore(input.formScore());
             setResults.save(set);
         }
 
@@ -400,6 +407,24 @@ public class ProgressionRuleService {
         if (total <= 0) return null;
         long clean = sets.stream().mapToLong(set -> hold ? set.cleanSeconds() : set.cleanReps()).sum();
         return BigDecimal.valueOf(clean).multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(total), 3, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Điểm tư thế trung bình của bài (0-100), hoặc null khi không set nào gửi điểm.
+     *
+     * <p>Chỉ tính trên các set CÓ điểm — client cũ không gửi điểm form thì
+     * kết quả là null chứ không phải 0 (0 nghĩa là "tệ", null nghĩa là "chưa có").
+     */
+    static BigDecimal averageFormScore(List<SetResultInput> sets) {
+        BigDecimal sum = BigDecimal.ZERO;
+        int count = 0;
+        for (SetResultInput set : sets) {
+            if (set.formScore() == null) continue;
+            sum = sum.add(set.formScore());
+            count++;
+        }
+        if (count == 0) return null;
+        return sum.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP);
     }
 
     private static void validateSets(String measure, List<SetResultInput> sets) {

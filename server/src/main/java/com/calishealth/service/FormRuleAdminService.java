@@ -88,6 +88,19 @@ public class FormRuleAdminService {
                 saved.stream().map(this::toView).toList());
     }
 
+    /**
+     * Xoá toàn bộ rule của một bài tập (dùng khi bài bị xoá mềm).
+     *
+     * <p>KHÔNG xoá dữ liệu lịch sử tập của member — chỉ dọn cấu hình chấm form.
+     */
+    @Transactional
+    public void deleteRulesByExerciseId(Long exerciseId) {
+        if (exerciseId == null) {
+            return;
+        }
+        formRules.deleteByExerciseId(exerciseId);
+    }
+
     private FormRuleView toView(FormRule rule) {
         return new FormRuleView(
                 rule.getId(),
