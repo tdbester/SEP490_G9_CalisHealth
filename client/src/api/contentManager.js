@@ -166,13 +166,6 @@ export const contentManagerApi = {
       .then((r) => r.data)
       .catch((error) => { throw requestError(error); }),
 
-  /** Đọc ngưỡng chấm form của một bài tập. */
-  getExerciseFormRules: (code) =>
-    contentApi
-      .get(`/content/exercises/${encodeURIComponent(code)}/form-rules`)
-      .then((r) => r.data)
-      .catch((error) => { throw requestError(error); }),
-
   // ------------------------------------------------------------------
   // Demo-based scoring: phân tích video demo + kích hoạt chấm theo demo
   // ------------------------------------------------------------------

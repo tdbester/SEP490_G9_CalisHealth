@@ -871,6 +871,16 @@ export default {
     errCategory: "Choose an exercise category: rep-count or hold.",
     errGuide: "Add at least one execution step.",
     errMovementGroup: "Movement group must be PUSH, PULL, LEGS or CORE.",
+    fieldMovementGroup: "Movement group",
+    fieldMovementGroupHint:
+      "Used to group the exercise. Leave empty to let the system infer it from the name and muscle groups.",
+    movementGroupAuto: "Auto-detect",
+    movementGroup: {
+      PUSH: "Push",
+      PULL: "Pull",
+      LEGS: "Legs",
+      CORE: "Core",
+    },
     categoryReps: "Count reps",
     categoryHold: "Hold (plank / timed)",
     typeHealth: "Health",

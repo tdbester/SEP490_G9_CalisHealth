@@ -2,9 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import usePoseDetection, { POSE_CONNECTIONS, POSE_LANDMARKS } from "../hooks/usePoseDetection";
-import useSquatTracker, { findKneeRule } from "../hooks/useSquatTracker";
+import useRepsTracker from "../hooks/useRepsTracker";
 import useHoldTracker from "../hooks/useHoldTracker";
-import usePushUpTracker from "../hooks/usePushUpTracker";
 import trackingApi from "../api/tracking";
 import api from "../api/client";
 import SessionTopbar from "../components/session/SessionTopbar";
@@ -193,18 +192,8 @@ export default function PoseTrackingPage() {
   // bấm nút bật lại.
   const [voiceMuted] = useVoiceMuted();
   const speakEnabled = !voiceMuted;
-  const [kneeRule, setKneeRule] = useState(null);
-  /** Toàn bộ rule chấm form của bài (nhiều khớp) — dùng cho push-up và plank. */
-  const [formRules, setFormRules] = useState([]);
-  /** Rule đo góc thân cho bài HOLD (plank) — rule có khớp HIP/SHOULDER. */
-  const holdBodyRule = useMemo(
-    () => formRules.find(
-      (rule) => String(rule?.joint || "").toUpperCase() === "HIP",
-    ) || formRules[0] || null,
-    [formRules],
-  );
   const [landmarkCount, setLandmarkCount] = useState(0);
-  const kneeTipRef = useRef(null);
+  const jointTipRef = useRef(null);
   /** Ảnh anatomy do Content Manager tải lên — nếu lỗi thì fallback sang hình vẽ mặc định. */
   const [failedAnatomyImageUrl, setFailedAnatomyImageUrl] = useState("");
   /**
@@ -216,27 +205,6 @@ export default function PoseTrackingPage() {
   /** Bài HOLD (plank) đếm theo thời gian giữ + set, không tính rep. */
   const isHold = config.category === "HOLD";
   const targetHoldSeconds = config.durationSeconds || DEFAULT_HOLD_SECONDS;
-
-  /**
-   * Bài PUSH (push-up, diamond, archer…) đếm rep bằng góc khuỷu tay và chấm
-   * form theo khoảng cách dọc vai–cổ tay (góc má nghiêng).
-   *
-   * Nhận biết theo 2 tín hiệu: rule có khớp ELBOW, hoặc tên/nhóm chuyển động
-   * của bài là PUSH. Không có tín hiệu nào thì coi như squat (mặc định cũ).
-   */
-  const isPushUp = useMemo(() => {
-    if (isHold) return false;
-    if (formRules.some((rule) => String(rule?.joint || "").toUpperCase() === "ELBOW")) {
-      return true;
-    }
-    const movementGroup = String(
-      exerciseDetail?.movementGroup || config.exercise?.movementGroup || "",
-    ).toUpperCase();
-    if (movementGroup === "PUSH") return true;
-    return /\b(push[- ]?up|pushup|dip|press|planche|handstand)\b/i.test(
-      config.exerciseName || "",
-    );
-  }, [isHold, formRules, exerciseDetail, config.exercise, config.exerciseName]);
 
   /** Nhóm cơ của bài đang tập — dùng để vẽ ảnh giải phẫu. */
   const muscleGroups = useMemo(
@@ -255,7 +223,7 @@ export default function PoseTrackingPage() {
    * Quỹ đạo tham chiếu của video demo (giai đoạn demo-based scoring).
    *
    * Chỉ được dùng khi Content Manager đã bấm "Áp dụng" (`hasReference = true`).
-   * Nếu không, `demoReference` = null -> tracker giữ nguyên cách chấm theo rule.
+   * Nếu không, `demoReference` = null -> KHÔNG đếm rep được (bài chưa có demo).
    */
   const [demoReference, setDemoReference] = useState(null);
 
@@ -271,7 +239,7 @@ export default function PoseTrackingPage() {
         else setDemoReference(null);
       })
       .catch(() => {
-        // Không có demo hoặc lỗi mạng -> giữ nguyên chấm theo rule.
+        // Không có demo hoặc lỗi mạng -> không đếm rep được.
         setDemoReference(null);
       });
     return () => {
@@ -280,29 +248,34 @@ export default function PoseTrackingPage() {
   }, [config.exerciseCode]);
 
   /**
-   * Phien cham diem theo demo cho bai dang tap.
+   * Phiên chấm điểm theo demo cho bài đang tập.
    *
-   * Dung chung cho ca 3 loai bai (REPS / PUSH / HOLD) vi du lieu quy dao va
-   * cach gop diem nhu nhau.
+   * Dùng chung cho cả 2 loại bài (REPS / HOLD) vì dữ liệu quỹ đạo và cách gộp
+   * điểm như nhau.
+   *
+   * Không truyền `rules`: hệ thống đã bỏ `form_rules`, mọi khớp có mặt trong
+   * rep đều được so sánh với demo với trọng số bằng nhau.
    */
   const demoSession = useMemo(
-    () => createDemoScoringSession({ reference: demoReference, rules: formRules }),
-    [demoReference, formRules],
+    () => createDemoScoringSession({ reference: demoReference }),
+    [demoReference],
   );
 
   const {
-    state: squat,
-    onFrame: onSquatFrame,
+    state: reps,
+    onFrame: onRepsFrame,
     restore,
     getSetResults,
-    getFormIssues: getSquatFormIssues,
-    getIssueStats: getSquatIssueStats,
-  } = useSquatTracker({
+    getFormIssues: getRepsFormIssues,
+    getIssueStats: getRepsIssueStats,
+    canTrack: canTrackReps,
+  } = useRepsTracker({
     targetReps: config.reps,
-    kneeRule,
     maxSets: config.sets,
     // Member làm đủ số rep của set -> hệ thống tự chuyển sang màn nghỉ.
     capAtTarget: true,
+    // Quỹ đạo demo: nguồn duy nhất để suy ra khớp chính + biên độ ROM.
+    demoReference,
     // Chấm điểm theo quỹ đạo demo (giai đoạn 7) — null khi bài chưa duyệt demo.
     demoSession,
   });
@@ -316,30 +289,14 @@ export default function PoseTrackingPage() {
   } = useHoldTracker({
     targetSeconds: targetHoldSeconds,
     maxSets: config.sets,
-    bodyRule: holdBodyRule,
-    demoSession,
-  });
-  const {
-    state: pushUp,
-    onFrame: onPushUpFrame,
-    restore: restorePushUp,
-    getSetResults: getPushUpSetResults,
-    getFormIssues: getPushUpFormIssues,
-    getIssueStats: getPushUpIssueStats,
-  } = usePushUpTracker({
-    targetReps: config.reps,
-    maxSets: config.sets,
-    formRules,
-    // Member làm đủ số rep của set -> hệ thống tự chuyển sang màn nghỉ.
-    capAtTarget: true,
     demoSession,
   });
 
-  /** Tracker đang dùng — chọn theo loại bài (plank / push-up / squat). */
-  const tracker = isHold ? "hold" : isPushUp ? "pushup" : "squat";
+  /** Tracker đang dùng — chỉ còn 2 loại: HOLD (giữ) và REPS (đếm rep). */
+  const tracker = isHold ? "hold" : "reps";
 
   /** Số set đã xong (hiển thị "Set 2 / 3"). */
-  const currentSetNumber = isHold ? hold.setNumber : isPushUp ? pushUp.setNumber : squat.setNumber;
+  const currentSetNumber = isHold ? hold.setNumber : reps.setNumber;
 
   /**
    * Khi chuyển sang bài tiếp theo (cùng route `/session/tracking`) component
@@ -352,8 +309,6 @@ export default function PoseTrackingPage() {
     lastExerciseRef.current = config.exerciseCode;
     if (isHold) {
       restoreHold([], 1);
-    } else if (isPushUp) {
-      restorePushUp([], config.reps, 1);
     } else {
       restore([], config.reps, 1);
     }
@@ -364,7 +319,7 @@ export default function PoseTrackingPage() {
       // Không quan trọng.
     }
     setRunning(true);
-  }, [config.exerciseCode, config.reps, isHold, isPushUp, restoreHold, restorePushUp, restore]);
+  }, [config.exerciseCode, config.reps, isHold, restoreHold, restore]);
 
   /**
    * Bài đang tập có sẵn trong route state không (bài đầu tiên mở từ màn chi tiết
@@ -398,26 +353,6 @@ export default function PoseTrackingPage() {
       cancelled = true;
     };
   }, [config.exercise, config.exerciseCode]);
-
-  // Lấy cấu hình chấm form do Content Manager khai báo cho bài này.
-  useEffect(() => {
-    if (!config.exerciseCode) return undefined;
-    let cancelled = false;
-    api
-      .get("/member/form-rules", { params: { exerciseCode: config.exerciseCode } })
-      .then(({ data }) => {
-        if (cancelled) return;
-        const rules = Array.isArray(data?.rules) ? data.rules : [];
-        setFormRules(rules);
-        setKneeRule(findKneeRule(rules));
-      })
-      .catch(() => {
-        // Không có rule thì dùng ngưỡng mặc định trong tracker.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [config.exerciseCode]);
 
   // ------------------------------------------------------------------ camera
   useEffect(() => {
@@ -469,11 +404,7 @@ export default function PoseTrackingPage() {
   );
 
   const lastSpokenRef = useRef("");
-  const activeFeedback = isHold
-    ? hold.lastFeedback
-    : isPushUp
-      ? pushUp.lastFeedback
-      : squat.lastFeedback;
+  const activeFeedback = isHold ? hold.lastFeedback : reps.lastFeedback;
   useEffect(() => {
     if (!activeFeedback) return;
     if (activeFeedback === lastSpokenRef.current) return;
@@ -487,9 +418,9 @@ export default function PoseTrackingPage() {
       landmarksRef.current = landmarks;
       setLandmarkCount(landmarks?.length || 0);
 
-      // Tooltip góc khớp bám theo vị trí đầu gối trên khung hình.
+      // Tooltip góc khớp bám theo vị trí khớp chính trên khung hình.
       const video = videoRef.current;
-      const tipEl = kneeTipRef.current;
+      const tipEl = jointTipRef.current;
       if (tipEl && landmarks?.length >= 29) {
         const leftKnee = landmarks[POSE_LANDMARKS.LEFT_KNEE];
         const rightKnee = landmarks[POSE_LANDMARKS.RIGHT_KNEE];
@@ -504,13 +435,11 @@ export default function PoseTrackingPage() {
 
       if (isHold) {
         onHoldFrame(landmarks, timestamp, worldLandmarks);
-      } else if (isPushUp) {
-        onPushUpFrame(landmarks, worldLandmarks);
       } else {
-        onSquatFrame(landmarks, worldLandmarks);
+        onRepsFrame(landmarks, worldLandmarks);
       }
     },
-    [onSquatFrame, onHoldFrame, onPushUpFrame, isHold, isPushUp],
+    [onRepsFrame, onHoldFrame, isHold],
   );
 
   const { status: modelStatus, error: modelError, fps } = usePoseDetection(
@@ -633,9 +562,7 @@ export default function PoseTrackingPage() {
   const recordExerciseResult = useCallback(async (setsOverride) => {
     const allSets = setsOverride ?? (isHold
       ? getHoldSetResults()
-      : isPushUp
-        ? getPushUpSetResults()
-        : getSetResults());
+      : getSetResults());
     // Set chưa có dữ liệu (bỏ dở) không gửi lên — server cần ít nhất 1 mẫu.
     //
     // Sắp xếp lại theo số thứ tự set: khi member làm lại set 1 (trong khi set 2,
@@ -650,11 +577,7 @@ export default function PoseTrackingPage() {
     // Bài HOLD đo theo giây -> "rep hợp lệ" là số giây giữ đúng tư thế.
     const totalSeconds = sets.reduce((sum, set) => sum + (set.totalSeconds || 0), 0);
     const cleanSeconds = sets.reduce((sum, set) => sum + (set.cleanSeconds || 0), 0);
-    const formIssues = isHold
-      ? getHoldFormIssues()
-      : isPushUp
-        ? getPushUpFormIssues()
-        : getSquatFormIssues();
+    const formIssues = isHold ? getHoldFormIssues() : getRepsFormIssues();
     // Gộp với lỗi form đã phát hiện ở các set trước (đã đi qua màn nghỉ).
     const mergedIssues = Array.from(
       new Set([...readFormIssues(), ...formIssues]),
@@ -709,11 +632,7 @@ export default function PoseTrackingPage() {
       invalidCount: Math.max(0, totalCount - validCount),
       totalCount,
       formIssues: mergedIssues,
-      issueStats: isHold
-        ? getHoldIssueStats()
-        : isPushUp
-          ? getPushUpIssueStats()
-          : getSquatIssueStats(),
+      issueStats: isHold ? getHoldIssueStats() : getRepsIssueStats(),
       source: "camera",
     });
 
@@ -724,9 +643,9 @@ export default function PoseTrackingPage() {
       totalCount,
       formIssues: mergedIssues,
     };
-  }, [isHold, isPushUp, getHoldSetResults, getSetResults, getPushUpSetResults,
-    getHoldFormIssues, getSquatFormIssues, getPushUpFormIssues,
-    getHoldIssueStats, getSquatIssueStats, getPushUpIssueStats, config.exerciseCode]);
+  }, [isHold, getHoldSetResults, getSetResults,
+    getHoldFormIssues, getRepsFormIssues,
+    getHoldIssueStats, getRepsIssueStats, config.exerciseCode]);
 
   /**
    * Lưu kết quả bài hiện tại vào buổi tập, rồi điều hướng:
@@ -812,11 +731,7 @@ export default function PoseTrackingPage() {
   const startRest = () => {
     // Giữ cả set đang tập dở: bấm "Continue" nghĩa là kết thúc set hiện tại
     // và sang set kế tiếp, nên số set phải tăng đúng 1.
-    const finishedSets = isHold
-      ? getHoldSetResults()
-      : isPushUp
-        ? getPushUpSetResults()
-        : getSetResults();
+    const finishedSets = isHold ? getHoldSetResults() : getSetResults();
 
     // Số liệu set vừa xong để màn nghỉ hiển thị "Last set summary".
     const lastSet = isHold
@@ -828,21 +743,13 @@ export default function PoseTrackingPage() {
           angle: hold.bodyAngle,
           feedback: hold.lastFeedback,
         }
-      : isPushUp
-        ? {
-            totalReps: pushUp.setReps,
-            cleanReps: pushUp.setCleanReps,
-            formScore: pushUp.formScore,
-            angle: pushUp.elbowAngle,
-            feedback: pushUp.lastFeedback,
-          }
-        : {
-            totalReps: squat.setReps,
-            cleanReps: squat.setCleanReps,
-            formScore: squat.formScore,
-            angle: squat.kneeAngle,
-            feedback: squat.lastFeedback,
-          };
+      : {
+          totalReps: reps.setReps,
+          cleanReps: reps.setCleanReps,
+          formScore: reps.formScore,
+          angle: reps.angle,
+          feedback: reps.lastFeedback,
+        };
 
     try {
       sessionStorage.setItem(COMPLETED_SETS_KEY, JSON.stringify(finishedSets));
@@ -873,11 +780,7 @@ export default function PoseTrackingPage() {
   /**
    * Set hiện tại đã đạt mục tiêu chưa (đủ số rep / đủ thời gian giữ).
    */
-  const setReachedTarget = isHold
-    ? hold.setComplete
-    : isPushUp
-      ? pushUp.setComplete
-      : squat.setComplete;
+  const setReachedTarget = isHold ? hold.setComplete : reps.setComplete;
 
   /**
    * Ref giữ `startRest` mới nhất.
@@ -953,8 +856,6 @@ export default function PoseTrackingPage() {
 
     if (isHold) {
       restoreHold(saved, nextSetNumber, redoSetNumber);
-    } else if (isPushUp) {
-      restorePushUp(saved, config.reps, nextSetNumber, redoSetNumber);
     } else {
       restore(saved, config.reps, nextSetNumber, redoSetNumber);
     }
@@ -983,13 +884,9 @@ export default function PoseTrackingPage() {
     }
 
     setRunning(true);
-  }, [isHold, isPushUp, config.reps, config.sets, restoreHold, restore, restorePushUp, location.state?.completedSets, location.state?.nextSetNumber, location.state?.redoSetNumber, location.state?.finishWorkout, location.state?.endWorkout, submitResults, goToNextExercise, navigate]);
+  }, [isHold, config.reps, config.sets, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber, location.state?.redoSetNumber, location.state?.finishWorkout, location.state?.endWorkout, submitResults, goToNextExercise, navigate]);
 
-  const formScore = isHold
-    ? hold.formScore
-    : isPushUp
-      ? pushUp.formScore
-      : squat.formScore;
+  const formScore = isHold ? hold.formScore : reps.formScore;
   // Chưa có demo để so sánh -> chưa chấm được (null) -> không hiển thị điểm giả.
   const hasFormScore = typeof formScore === "number" && Number.isFinite(formScore);
   const formTone = !hasFormScore
@@ -1010,8 +907,8 @@ export default function PoseTrackingPage() {
         secondaryValue: `${remaining}s`,
       };
     }
-    const activeReps = isPushUp ? pushUp.setReps : squat.setReps;
-    const activeRepsLeft = isPushUp ? pushUp.repsLeft : squat.repsLeft;
+    const activeReps = reps.setReps;
+    const activeRepsLeft = reps.repsLeft;
     return {
       label: `${config.exerciseName} · Reps`,
       value: String(activeReps).padStart(2, "0"),
@@ -1019,7 +916,7 @@ export default function PoseTrackingPage() {
       secondaryLabel: t("member.tracking.repsLeft"),
       secondaryValue: String(activeRepsLeft),
     };
-  }, [isHold, isPushUp, config.exerciseName, config.reps, hold.cleanSeconds, targetHoldSeconds, currentSetNumber, elapsed, pushUp.setReps, pushUp.repsLeft, squat.setReps, squat.repsLeft]);
+  }, [isHold, config.exerciseName, config.reps, hold.cleanSeconds, targetHoldSeconds, currentSetNumber, elapsed, reps.setReps, reps.repsLeft]);
 
   return (
     <div className="pt-page">
@@ -1049,10 +946,10 @@ export default function PoseTrackingPage() {
               </span>
             </div>
 
-            {/* Tooltip góc khớp bám theo đầu gối (Figma: "Knee 94°"). */}
-            {!isHold && squat.kneeAngle != null && (
-              <span className="pt-joint-tip" ref={kneeTipRef}>
-                Knee {squat.kneeAngle}°
+            {/* Tooltip góc khớp bám theo khớp chính (suy ra từ video demo). */}
+            {!isHold && reps.angle != null && (
+              <span className="pt-joint-tip" ref={jointTipRef}>
+                {reps.primaryJoint || "Joint"} {reps.angle}°
               </span>
             )}
 
@@ -1077,6 +974,18 @@ export default function PoseTrackingPage() {
             {modelStatus === "error" && (
               <div className="pt-overlay">
                 <p>{modelError}</p>
+              </div>
+            )}
+
+            {/*
+              Bài REPS chưa có video demo -> KHÔNG đếm rep được.
+
+              Lý do: khớp chính và biên độ ROM đều suy ra từ video demo.
+              Không có demo thì không có gốc so sánh -> bộ đếm sẽ sai.
+            */}
+            {!isHold && !canTrackReps && demoReference === null && (
+              <div className="pt-overlay pt-overlay--soft">
+                <p>{t("member.tracking.demoRequiredTitle")}</p>
               </div>
             )}
           </div>
@@ -1158,14 +1067,10 @@ export default function PoseTrackingPage() {
           <div className="pt-metrics">
             <section className="pt-metric">
               <p className="pt-metric-label">
-                {isHold ? t("member.tracking.bodyAngle") : t("member.tracking.kneeAngle")}
+                {isHold ? t("member.tracking.bodyAngle") : t("member.tracking.jointAngle")}
               </p>
               <p className="pt-metric-value">
-                {isHold
-                  ? (hold.bodyAngle ?? "--")
-                  : isPushUp
-                    ? (pushUp.elbowAngle ?? "--")
-                    : (squat.kneeAngle ?? "--")}
+                {isHold ? (hold.bodyAngle ?? "--") : (reps.angle ?? "--")}
                 °
               </p>
             </section>

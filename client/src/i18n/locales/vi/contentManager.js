@@ -868,6 +868,16 @@ export default {
     errCategory: "Chọn loại bài: đếm số lần hoặc giữ tư thế.",
     errGuide: "Nhập ít nhất một bước hướng dẫn thực hiện.",
     errMovementGroup: "Nhóm chuyển động phải là PUSH, PULL, LEGS hoặc CORE.",
+    fieldMovementGroup: "Nhóm chuyển động",
+    fieldMovementGroupHint:
+      "Dùng để phân loại bài tập. Để trống thì hệ thống tự suy ra từ tên và nhóm cơ.",
+    movementGroupAuto: "Tự động",
+    movementGroup: {
+      PUSH: "Đẩy",
+      PULL: "Kéo",
+      LEGS: "Chân",
+      CORE: "Core",
+    },
     categoryReps: "Đếm số lần",
     categoryHold: "Giữ (plank / có thời gian)",
     typeHealth: "Sức khoẻ",

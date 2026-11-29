@@ -437,37 +437,8 @@ class ExerciseServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("create: CM khai bao nguong cham form -> luu nguong do")
-    void createStoresFormRules() {
-        stubLevels();
-        User cm = new User();
-        cm.setId(3L);
-        cm.setFullName("Content Manager");
-        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(cm));
-        when(exercises.save(any(Exercise.class))).thenAnswer(inv -> {
-            Exercise e = inv.getArgument(0);
-            e.setId(99L);
-            return e;
-        });
-
-        var rule = new FormRuleAdminDtos.FormRuleInput(
-                "ELBOW", new BigDecimal("165"), new BigDecimal("97"),
-                null, null, new BigDecimal("0.30"), new BigDecimal("20") );
-        var request = new CreateExerciseRequest(
-                "Push-up", "HEALTH", "desc", "REPS", "Chest", "Beginner",
-                "Step 1\nStep 2", 3, 10, null, null, List.of(rule));
-
-        service.create(request, null, null, EMAIL);
-
-        verify(formRuleAdminService).replaceFormRules(
-                eq("EX_99"),
-                any(FormRuleAdminDtos.FormRulesRequest.class),
-                eq(FormRuleAdminService.SOURCE_CONTENT_MANAGER));
-    }
-
-    @Test
-    @DisplayName("create: khong khai bao nguong -> khong goi service luu rule")
-    void createSkipsFormRulesWhenAbsent() {
+    @DisplayName("create: khong luu nguong cham form (he thong cham theo video demo)")
+    void createDoesNotPersistFormRules() {
         stubLevels();
         User cm = new User();
         cm.setId(3L);
@@ -555,31 +526,8 @@ class ExerciseServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("updateSystemExercise: CM khai bao nguong cham form -> luu nguong do")
-    void updateSystemExerciseStoresFormRules() {
-        stubLevels();
-        Exercise e = exercise("Push-up", "HEALTH", "SYSTEM", "ACTIVE");
-        when(exercises.findByCode("EX_10")).thenReturn(Optional.of(e));
-        when(exercises.save(any(Exercise.class))).thenReturn(e);
-
-        var rule = new FormRuleAdminDtos.FormRuleInput(
-                "ELBOW", new BigDecimal("165"), new BigDecimal("97"),
-                null, null, new BigDecimal("0.30"), new BigDecimal("20") );
-        var request = new CreateExerciseRequest(
-                "Push-up", "HEALTH", "desc", "REPS", "Chest", "Beginner",
-                "Step 1\nStep 2", 3, 10, null, null, List.of(rule));
-
-        service.updateSystemExercise("EX_10", request, null, null);
-
-        verify(formRuleAdminService).replaceFormRules(
-                eq("EX_10"),
-                any(FormRuleAdminDtos.FormRulesRequest.class),
-                eq(FormRuleAdminService.SOURCE_CONTENT_MANAGER));
-    }
-
-    @Test
-    @DisplayName("updateSystemExercise: khong khai bao nguong -> khong goi service luu rule")
-    void updateSystemExerciseSkipsFormRulesWhenAbsent() {
+    @DisplayName("updateSystemExercise: khong luu nguong cham form (he thong cham theo video demo)")
+    void updateSystemExerciseDoesNotPersistFormRules() {
         stubLevels();
         Exercise e = exercise("Push-up", "HEALTH", "SYSTEM", "ACTIVE");
         when(exercises.findByCode("EX_10")).thenReturn(Optional.of(e));

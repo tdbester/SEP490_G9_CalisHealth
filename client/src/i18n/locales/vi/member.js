@@ -285,6 +285,7 @@ export default {
     form: "Tư thế",
     bodyAngle: "Góc thân",
     kneeAngle: "Góc đầu gối",
+    jointAngle: "Góc khớp",
     secondsLeft: "Giây còn lại",
     repsLeft: "Số lần còn lại",
     holdOverTime: "Bạn đã giữ quá lâu mà tư thế vẫn chưa đúng. Hãy điều chỉnh tư thế rồi giữ tiếp.",
@@ -295,6 +296,7 @@ export default {
     finishWorkout: "Hoàn thành buổi tập",
     formTipDefault: "Giữ đầu gối thẳng hàng với ngón chân",
     formTipNoDemo: "Bài này chưa có video demo để so sánh — điểm tư thế sẽ có sau khi quản trị viên cập nhật.",
+    demoRequiredTitle: "Bài tập này cần video demo thì mới đếm được số lần.",
     voiceDefault: "Đầu gối trái của bạn đang lún vào trong — hãy đẩy ra ngoài.",
     modelLoading: "Đang tải mô hình tư thế AI...",
     startingCamera: "Đang khởi động camera...",
@@ -302,6 +304,7 @@ export default {
     cameraStartError: "Không thể khởi động camera.",
     feedback: {
       stepIntoFrame: "Hãy bước vào khung hình để tôi theo dõi bạn.",
+      demoRequired: "Bài tập này cần video demo thì mới đếm được số lần.",
       shallowRep: "Đã đếm được lần, nhưng hãy xuống sâu hơn và giữ ngực thẳng.",
       goodRep: "Lần tập tốt. Giữ đúng độ sâu này.",
       chestUp: "Ngẩng ngực lên — đừng cúi gập người.",

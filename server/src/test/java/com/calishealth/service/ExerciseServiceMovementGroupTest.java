@@ -75,7 +75,7 @@ class ExerciseServiceMovementGroupTest {
 
     private static CreateExerciseRequest request(String name, String muscleGroup, String movementGroup) {
         return new CreateExerciseRequest(name, "HEALTH", "desc", "REPS", muscleGroup, "Beginner",
-                "Step", 3, 10, null, null, null, movementGroup);
+                "Step", 3, 10, null, null, movementGroup);
     }
 
     private void stubCreator() {

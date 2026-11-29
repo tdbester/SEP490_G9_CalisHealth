@@ -2,7 +2,8 @@
  * Hook đọc pose từ camera bằng MediaPipe PoseLandmarker.
  *
  * Mỗi frame trả về 33 landmark (MediaPipe BlazePose) kèm visibility.
- * Hook chỉ lo "nhận diện", phần đếm reps / chấm form nằm ở useSquatTracker.
+ * Hook chỉ lo "nhận diện", phần đếm reps / chấm form nằm ở useRepsTracker
+ * (bài đếm rep) và useHoldTracker (bài giữ tư thế).
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";

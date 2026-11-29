@@ -3,7 +3,6 @@ package com.calishealth.service;
 import com.calishealth.dtos.CreatePersonalExerciseRequestDTO;
 import com.calishealth.dtos.ContentTextCheckRequestDTO;
 import com.calishealth.dtos.ContentTextCheckResponseDTO;
-import com.calishealth.dtos.FormRuleAdminDtos.FormRulesRequest;
 import com.calishealth.dtos.PageResponseDTO;
 import com.calishealth.dtos.PersonalExerciseResponseDTO;
 import com.calishealth.dtos.SubmissionCountsDTO;
@@ -48,7 +47,6 @@ public class PersonalExerciseService {
     private final ExerciseMuscleGroupCatalog muscleGroupCatalog;
     private final SystemNotificationService systemNotifications;
     private final ContentNameGuardService contentNameGuard;
-    private final FormRuleAdminService formRuleAdminService;
 
     /**
      * Level do Content Manager quản lý trong Level & Benchmark Criteria nên tên level lấy động
@@ -150,13 +148,6 @@ public class PersonalExerciseService {
             saved.setCode(customExerciseCode(saved.getId()));
             muscleGroupCatalog.assign(saved, request.targetMuscle());
             saved = exercises.save(saved);
-            // Ngưỡng chấm form do member khai báo cùng lúc tạo bài (nếu có).
-            if (request.formRules() != null && !request.formRules().isEmpty()) {
-                formRuleAdminService.replaceFormRules(
-                        saved.getCode(),
-                        new FormRulesRequest(request.formRules()),
-                        FormRuleAdminService.SOURCE_MEMBER);
-            }
             if (!result.isPassed()) {
                 recordRejection(saved, result.rejectionReason());
             } else {
@@ -303,13 +294,6 @@ public class PersonalExerciseService {
             exercise.setActive(false);
             applyMovementGroup(exercise, request);
             Exercise saved = exercises.save(exercise);
-            // Member khai báo lại ngưỡng chấm form khi sửa bài (nếu có).
-            if (request.formRules() != null && !request.formRules().isEmpty()) {
-                formRuleAdminService.replaceFormRules(
-                        saved.getCode(),
-                        new FormRulesRequest(request.formRules()),
-                        FormRuleAdminService.SOURCE_MEMBER);
-            }
             if (rejectionReason != null) {
                 recordRejection(saved, rejectionReason);
             } else {
@@ -403,13 +387,6 @@ public class PersonalExerciseService {
             exercise.setActive(rejectionReason == null);
             applyMovementGroup(exercise, request);
             Exercise saved = exercises.save(exercise);
-            // Member khai báo lại ngưỡng chấm form khi sửa bài (nếu có).
-            if (request.formRules() != null && !request.formRules().isEmpty()) {
-                formRuleAdminService.replaceFormRules(
-                        saved.getCode(),
-                        new FormRulesRequest(request.formRules()),
-                        FormRuleAdminService.SOURCE_MEMBER);
-            }
             if (rejectionReason != null) {
                 recordRejection(saved, rejectionReason);
             }

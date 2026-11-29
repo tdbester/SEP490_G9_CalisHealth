@@ -3,7 +3,6 @@ package com.calishealth.service;
 import com.calishealth.dtos.ExerciseDtos.CreateExerciseRequest;
 import com.calishealth.dtos.ExerciseDtos.ExerciseResponse;
 import com.calishealth.dtos.ExerciseDtos.ExerciseModerationHistoryResponse;
-import com.calishealth.dtos.FormRuleAdminDtos.FormRulesRequest;
 import com.calishealth.dtos.ExerciseFilterRequestDTO;
 import com.calishealth.dtos.ExerciseItemResponseDTO;
 import com.calishealth.dtos.ExercisePhysiologyDTO;
@@ -458,13 +457,6 @@ public class ExerciseService {
         muscleGroupCatalog.assign(saved, request.muscleGroup());
         Exercise result = exercises.save(saved);
         physiologyService.upsert(result.getId(), result.getSource(), request.physiology());
-        // Ngưỡng chấm form do CM khai báo cùng lúc tạo bài (nếu có).
-        if (request.formRules() != null && !request.formRules().isEmpty()) {
-            formRuleAdminService.replaceFormRules(
-                    result.getCode(),
-                    new FormRulesRequest(request.formRules()),
-                    FormRuleAdminService.SOURCE_CONTENT_MANAGER);
-        }
         return toResponse(result, levelActivity(), true);
     }
 
@@ -527,13 +519,6 @@ public class ExerciseService {
         applyMovementGroup(exercise, request, true);
         Exercise saved = exercises.save(exercise);
         physiologyService.upsert(saved.getId(), saved.getSource(), request.physiology());
-        // CM khai báo lại ngưỡng chấm form khi sửa bài (nếu có).
-        if (request.formRules() != null && !request.formRules().isEmpty()) {
-            formRuleAdminService.replaceFormRules(
-                    saved.getCode(),
-                    new FormRulesRequest(request.formRules()),
-                    FormRuleAdminService.SOURCE_CONTENT_MANAGER);
-        }
         if (demoVideoUrl != null && !demoVideoUrl.equals(previousVideoUrl)) mediaRegistry.release(previousVideoUrl, "Replaced by a newer video");
         if (anatomyImageUrl != null && !anatomyImageUrl.equals(previousAnatomyImageUrl)) mediaRegistry.release(previousAnatomyImageUrl, "Replaced by a newer image");
         return toResponse(saved, levelActivity(), true);

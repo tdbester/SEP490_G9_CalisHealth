@@ -285,6 +285,7 @@ export default {
     form: "Form",
     bodyAngle: "Body angle",
     kneeAngle: "Knee angle",
+    jointAngle: "Joint angle",
     secondsLeft: "Seconds left",
     repsLeft: "Reps left",
     holdOverTime: "You have held long enough but your form is still off. Fix your position and keep holding.",
@@ -295,6 +296,7 @@ export default {
     finishWorkout: "Finish workout",
     formTipDefault: "Keep your knees aligned with your toes",
     formTipNoDemo: "This exercise has no demo video to compare against yet — form score appears once it is added.",
+    demoRequiredTitle: "This exercise needs a demo video before reps can be counted.",
     voiceDefault: "Your left knee is caving in — push it outward.",
     modelLoading: "Loading AI pose model…",
     startingCamera: "Starting camera…",
@@ -302,6 +304,7 @@ export default {
     cameraStartError: "Couldn't start the camera.",
     feedback: {
       stepIntoFrame: "Step into the frame so I can track you.",
+      demoRequired: "This exercise needs a demo video before reps can be counted.",
       shallowRep: "Rep counted, but go deeper and keep your chest up.",
       goodRep: "Nice rep. Keep that depth.",
       chestUp: "Keep your chest up — don't fold over.",

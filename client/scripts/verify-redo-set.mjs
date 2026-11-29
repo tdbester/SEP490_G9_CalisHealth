@@ -248,16 +248,23 @@ function useState(init) {
 const useRef = (init) => ({ current: init });
 const useCallback = (fn) => fn;
 const useEffect = noop;
+/** useMemo gia: tinh lai moi lan goi (du cho test). */
+const useMemo = (fn) => fn();
 
 const sandbox = {
   useState,
   useRef,
   useCallback,
   useEffect,
+  useMemo,
   console,
   Math,
   Date,
   JSON,
+  Set,
+  Map,
+  Number,
+  Array,
   i18n: { t: (key) => key },
 };
 
@@ -313,6 +320,25 @@ async function loadTracker(fileName) {
     context,
   );
 
+  // Module phu thuoc: utils/pose3d.js (goc 3D) + utils/demoScoringSession.js
+  // (groupRepsByIndex) — can cho tracker REPS thong nhat.
+  for (const [file, exportsVar] of [
+    ["src/utils/pose3d.js", "var jointAngle3D = globalThis.jointAngle3D, normalizeFrame = globalThis.normalizeFrame;"],
+    ["src/utils/demoScoringSession.js", "var groupRepsByIndex = globalThis.groupRepsByIndex;"],
+  ]) {
+    const depSource = readFileSync(path.join(root, file), "utf8");
+    vm.runInContext(
+      depSource
+        .replace(/import\s+\{[^}]+\}\s+from\s+"[^"]+";/g, "")
+        .replace(/import\s+\w+\s+from\s+"[^"]+";/g, "")
+        .replace(/export const (\w+) =/g, "globalThis.$1 =")
+        .replace(/export function (\w+)\(/g, "globalThis.$1 = function (")
+        .replace(/export default function /g, "globalThis.__dep = function "),
+      context,
+    );
+    vm.runInContext(exportsVar, context);
+  }
+
   const source = readFileSync(path.join(root, "src/hooks", fileName), "utf8");
   vm.runInContext(
     source
@@ -326,32 +352,41 @@ async function loadTracker(fileName) {
   return vm.runInContext("globalThis.__tracker", context);
 }
 
-// ---- 2a) Squat tracker ----
-const useSquatTracker = await loadTracker("useSquatTracker.js");
+// ---- 2a) Reps tracker ----
+const useRepsTracker = await loadTracker("useRepsTracker.js");
 {
-  const tracker = useSquatTracker({ targetReps: 12, maxSets: 3 });
+  // Bài REPS cần video demo để suy ra khớp chính + biên độ ROM.
+  const demoReference = {
+    hasReference: true,
+    reps: [
+      { repIndex: 0, joint: "KNEE", topAngle: 170, bottomAngle: 100, avgAngle: 135 },
+      { repIndex: 1, joint: "KNEE", topAngle: 170, bottomAngle: 100, avgAngle: 135 },
+    ],
+    frames: [],
+  };
+  const tracker = useRepsTracker({ targetReps: 12, maxSets: 3, demoReference });
   tracker.onFrame(null);
   // Set 1 chua co rep -> ket qua set phai co setNumber = 1.
   const sets = tracker.getSetResults(30);
   const active = sets[sets.length - 1];
-  check("squat: set moi co setNumber", active.setNumber, 1);
-  check("squat: set moi co formScore (null khi chua co demo)", active.formScore, null);
+  check("reps: set moi co setNumber", active.setNumber, 1);
+  check("reps: set moi co formScore (null khi chua co demo)", active.formScore, null);
 
   // Sang set 2 -> set moi mang setNumber = 2.
   tracker.nextSet(12);
   const afterNext = tracker.getSetResults(30);
   check(
-    "squat: set moi co setNumber = 2",
+    "reps: set moi co setNumber = 2",
     afterNext[afterNext.length - 1].setNumber,
     2,
   );
-  check("squat: completedSets co 1 set", tracker.getSetResults(30).length, 2);
+  check("reps: completedSets co 1 set", tracker.getSetResults(30).length, 2);
 
   // restore() khi tap lai set 1 -> setNumber = 1 va loi form cu bi xoa.
   tracker.restore([], 12, 1, 1);
-  check("squat: restore setNumber = 1", tracker.state.setNumber, 1);
-  check("squat: restore xoa setReps", tracker.state.setReps, 0);
-  check("squat: restore xoa loi form cu", tracker.getFormIssues().length, 0);
+  check("reps: restore setNumber = 1", tracker.state.setNumber, 1);
+  check("reps: restore xoa setReps", tracker.state.setReps, 0);
+  check("reps: restore xoa loi form cu", tracker.getFormIssues().length, 0);
 }
 
 // ---- 2b) Hold tracker ----
@@ -376,26 +411,11 @@ const useHoldTracker = await loadTracker("useHoldTracker.js");
   check("hold: restore xoa loi form cu", tracker.getFormIssues().length, 0);
 }
 
-// ---- 2c) Push-up tracker ----
-const usePushUpTracker = await loadTracker("usePushUpTracker.js");
+// ---- 2c) Tracker REPS khong co demo -> phai chan dem rep ----
 {
-  const tracker = usePushUpTracker({ targetReps: 12, maxSets: 3 });
-  const sets = tracker.getSetResults(30);
-  const active = sets[sets.length - 1];
-  check("pushup: set moi co setNumber", active.setNumber, 1);
-  check("pushup: set moi co formScore (null khi chua co demo)", active.formScore, null);
-
-  tracker.nextSet(12);
-  const afterNext = tracker.getSetResults(30);
-  check(
-    "pushup: set moi co setNumber = 2",
-    afterNext[afterNext.length - 1].setNumber,
-    2,
-  );
-
-  tracker.restore([], 12, 1, 1);
-  check("pushup: restore setNumber = 1", tracker.state.setNumber, 1);
-  check("pushup: restore xoa loi form cu", tracker.getFormIssues().length, 0);
+  const tracker = useRepsTracker({ targetReps: 12, maxSets: 3, demoReference: null });
+  check("reps khong demo: canTrack = false", tracker.canTrack, false);
+  check("reps khong demo: khong dem rep", tracker.state.reps, 0);
 }
 
 // ============================================================

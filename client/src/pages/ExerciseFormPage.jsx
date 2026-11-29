@@ -46,9 +46,6 @@ import { CONTENT_PATHS, ContentPageHeader, DarkPill, TONE_STYLES } from "../comp
 import { CM } from "../theme-content";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import ExercisePhysiologyFields, { EMPTY_PHYSIOLOGY, normalizeContraindications } from "../components/exercise/ExercisePhysiologyFields";
-import FormRuleEditor, { MOVEMENT_GROUPS as MOVEMENT_GROUP_OPTIONS, normalizeRules } from "../components/exercise/FormRuleEditor";
-import { MAX_FORM_RULES, validateFormRules } from "../components/exercise/formRuleUtils";
-import i18n from "../i18n";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -71,6 +68,15 @@ const MUSCLE_OPTIONS = [
   { value: "Glutes", labelKey: "member.customExercise.muscleGlutes" },
 ];
 const CATEGORY_OPTIONS = ["REPS", "HOLD"];
+
+/**
+ * Nhóm chuyển động của bài tập (PUSH | PULL | LEGS | CORE).
+ *
+ * Trước đây nhóm chuyển động chỉ nằm trong card "AI Form Rules" -> bị gỡ
+ * khỏi form khi chuyển sang chấm điểm theo video demo. Vì backend vẫn lưu
+ * trường này (`exercises.movement_group`), nó được đưa vào card thông tin chính.
+ */
+const MOVEMENT_GROUP_OPTIONS = ["PUSH", "PULL", "LEGS", "CORE"];
 
 const WEEK_DAYS_FALLBACK = [
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
@@ -434,14 +440,9 @@ export function ExerciseFields({
   onPhysiologyChange,
   physiologyEnabled = false,
   onPhysiologyEnabledChange,
-  /** Khối khai báo ngưỡng chấm form (AI Pose Tracking) cho bài hệ thống. */
-  showFormRules = false,
-  formRules = [],
-  onFormRulesChange,
-  movementGroup = "PUSH",
+  /** Nhóm chuyển động của bài (PUSH | PULL | LEGS | CORE) — null = tự suy ra. */
+  movementGroup = "",
   onMovementGroupChange,
-  /** Ref tới khối ngưỡng chấm form — trang cha dùng để cuộn tới khi có lỗi. */
-  formRulesRef = null,
 }) {
   const { t } = useTranslation();
   const { levels: LEVELS, activeLevels } = useLevelNames();
@@ -536,6 +537,55 @@ export function ExerciseFields({
                 {CATEGORY_OPTIONS.map((category) => (
                   <MenuItem key={category} value={category}>
                     {t(`contentManager.form.${category === "HOLD" ? "categoryHold" : "categoryReps"}`)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                select
+                label={t("contentManager.form.fieldMovementGroup")}
+                size="small"
+                fullWidth
+                value={MOVEMENT_GROUP_OPTIONS.includes(movementGroup) ? movementGroup : ""}
+                onChange={(event) => onMovementGroupChange?.(event.target.value)}
+                error={invalid.movementGroup}
+                helperText={
+                  invalid.movementGroup
+                    ? t("contentManager.form.errMovementGroup")
+                    : t("contentManager.form.fieldMovementGroupHint")
+                }
+                slotProps={{
+                  inputLabel: {
+                    sx: {
+                      position: "static",
+                      transform: "none",
+                      maxWidth: "100%",
+                      marginBottom: 6,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: "0.06em",
+                      textTransform: "uppercase",
+                      color: CM.textMuted,
+                      "&.Mui-focused": { color: CM.violetBright },
+                    },
+                  },
+                }}
+                SelectProps={{
+                  displayEmpty: true,
+                  renderValue: (selected) => (
+                    <Box component="span" sx={{ color: selected ? CM.text : CM.textDim }}>
+                      {selected
+                        ? t(`contentManager.form.movementGroup.${selected}`)
+                        : t("contentManager.form.movementGroupAuto")}
+                    </Box>
+                  ),
+                }}
+              >
+                <MenuItem value="">{t("contentManager.form.movementGroupAuto")}</MenuItem>
+                {MOVEMENT_GROUP_OPTIONS.map((group) => (
+                  <MenuItem key={group} value={group}>
+                    {t(`contentManager.form.movementGroup.${group}`)}
                   </MenuItem>
                 ))}
               </TextField>
@@ -737,87 +787,6 @@ export function ExerciseFields({
         </Card>
       )}
 
-      {showFormRules && (
-        <Card sx={{ overflow: "hidden" }} ref={formRulesRef}>
-          <CardContent sx={{ p: { xs: 2.25, sm: 3 } }}>
-            <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1.5 }}>
-              <Box sx={{ width: 34, height: 34, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "rgba(139,92,246,0.15)", border: `1px solid ${CM.border}` }}>
-                <FitnessCenterRoundedIcon sx={{ color: CM.violetBright, fontSize: 18 }} />
-              </Box>
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="subtitle1" fontWeight={700} sx={{ color: "#fff" }}>
-                  {t("contentManager.form.formRules.title")}
-                </Typography>
-                <Typography variant="caption" sx={{ color: CM.textMuted }}>
-                  {t("contentManager.form.formRules.caption")}
-                </Typography>
-              </Box>
-            </Stack>
-            <TextField
-              select
-              label={t("contentManager.form.formRules.movementGroup")}
-              size="small"
-              fullWidth
-              sx={{
-                mb: 1.5,
-                // Nhãn đã tách khỏi viền -> không cần khe hở (notch) trên viền.
-                "& .MuiOutlinedInput-notchedOutline legend": { display: "none" },
-              }}
-              value={MOVEMENT_GROUP_OPTIONS.includes(movementGroup) ? movementGroup : ""}
-              onChange={(event) => onMovementGroupChange?.(event.target.value)}
-              error={invalid.movementGroup}
-              helperText={
-                invalid.movementGroup
-                  ? t("contentManager.form.errMovementGroup")
-                  : t("contentManager.form.formRules.movementGroupHint")
-              }
-              slotProps={{
-                // Nhãn nằm cố định phía TRÊN ô chọn, không nằm chồng lên
-                // danh sách dropdown (MUI mặc định đặt nhãn bên trong viền).
-                inputLabel: {
-                  sx: {
-                    position: "static",
-                    transform: "none",
-                    maxWidth: "100%",
-                    marginBottom: 6,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    color: CM.textMuted,
-                    "&.Mui-focused": { color: CM.violetBright },
-                  },
-                },
-              }}
-              SelectProps={{
-                // MUI coi giá trị "" là rỗng nên không hiển thị gì ->
-                // phải tự render nhãn "Tự động suy ra" khi chưa chọn nhóm.
-                displayEmpty: true,
-                renderValue: (selected) => (
-                  <Box component="span" sx={{ color: selected ? CM.text : CM.textDim }}>
-                    {selected
-                      ? t(`contentManager.form.formRules.group.${selected}`)
-                      : t("contentManager.form.formRules.autoDetect")}
-                  </Box>
-                ),
-              }}
-            >
-              <MenuItem value="">{t("contentManager.form.formRules.autoDetect")}</MenuItem>
-              {MOVEMENT_GROUP_OPTIONS.map((group) => (
-                <MenuItem key={group} value={group}>
-                  {t(`contentManager.form.formRules.group.${group}`)}
-                </MenuItem>
-              ))}
-            </TextField>
-            <FormRuleEditor
-              rules={formRules}
-              onChange={onFormRulesChange}
-              movementGroup={movementGroup}
-              category={value.category}
-            />
-          </CardContent>
-        </Card>
-      )}
     </Stack>
   );
 }
@@ -1611,30 +1580,6 @@ export function WorkoutFields({
 /* --------------------------------- Page ----------------------------------- */
 
 /**
- * Gộp lỗi ngưỡng chấm form thành 1 câu báo rõ ràng.
- *
- * Ví dụ: "Ngưỡng 1: Góc nhỏ nhất (độ) không được lớn hơn Góc lớn nhất (độ)."
- *
- * @param {Array} errors - kết quả của `validateFormRules`
- * @returns {string}
- */
-export function formatRuleErrorMessage(errors) {
-  const list = Array.isArray(errors) ? errors : [];
-  if (!list.length) return "";
-  const t = (key, params) => i18n.t(key, params);
-  const parts = list.map((error) => {
-    if (error.ruleIndex < 0) {
-      return t("contentManager.form.formRules.errTooMany", { max: MAX_FORM_RULES });
-    }
-    const label = t(`contentManager.form.formRules.errField.${error.field}`, {
-      rule: error.ruleIndex + 1,
-    });
-    return t(`contentManager.form.formRules.err.${error.key}`, { field: label });
-  });
-  return [...new Set(parts)].join(" ");
-}
-
-/**
  * Chuyển message lỗi từ server thành danh sách field bị lỗi để tô đỏ đúng ô.
  *
  * Server trả message tiếng Anh. Bảng dưới map message -> field của form.
@@ -1652,25 +1597,6 @@ function fieldErrorsFromMessage(message) {
     // Lỗi trùng tên: đánh dấu riêng để hiện đúng thông báo, không báo lỗi độ dài tiêu đề.
     fields.push("duplicateName");
     return fields;
-  }
-
-  // --- Lỗi của phần ngưỡng chấm form (form_rules) ---
-  if (normalized.includes("form rule")) {
-    fields.push("formRules");
-    return [...new Set(fields)];
-  }
-  if (
-    normalized.includes("joint")
-    || normalized.includes("minangle")
-    || normalized.includes("maxangle")
-    || normalized.includes("tolerance")
-    || normalized.includes("weight")
-    || normalized.includes("angle")
-    || normalized.includes("rom depth")
-    || normalized.includes("romdepth")
-  ) {
-    fields.push("formRules");
-    return [...new Set(fields)];
   }
 
   // --- Lỗi của phần hướng dẫn ---
@@ -1721,9 +1647,6 @@ export default function ExerciseFormPage() {
   const kind = searchParams.get("type") === "workout" ? "workout" : "exercise";
   const [confirmCancel, setConfirmCancel] = useState(false);
 
-  /** Khu vực chứa phần ngưỡng chấm form — dùng để cuộn tới khi có lỗi. */
-  const formRulesRef = useRef(null);
-
   const [exercise, setExercise] = useState(EMPTY_EXERCISE);
   const [selectedMuscles, setSelectedMuscles] = useState([]);
   const [demoVideo, setDemoVideo] = useState(null);
@@ -1732,8 +1655,6 @@ export default function ExerciseFormPage() {
   const [anatomyImageError, setAnatomyImageError] = useState(null);
   const [physiology, setPhysiology] = useState(EMPTY_PHYSIOLOGY);
   const [physiologyEnabled, setPhysiologyEnabled] = useState(false);
-  /** Ngưỡng chấm form do CM khai báo cho bài hệ thống. */
-  const [formRules, setFormRules] = useState([]);
   /** Nhóm chuyển động của bài hệ thống (rỗng = tự suy ra từ tên/nhóm cơ). */
   const [movementGroup, setMovementGroup] = useState("");
   const [workout, setWorkout] = useState(EMPTY_WORKOUT);
@@ -1744,14 +1665,6 @@ export default function ExerciseFormPage() {
   const [error, setError] = useState(null);
   const [invalidFields, setInvalidFields] = useState([]);
   const { levels: LEVELS, activeLevels } = useLevelNames();
-
-  // Khi bài HOLD có lỗi ngưỡng chấm form, cuộn tới khối đó — form dài,
-  // CM không thấy lỗi ở dưới màn hình sẽ tưởng form không báo gì.
-  useEffect(() => {
-    if (invalidFields.includes("formRules") && formRulesRef.current) {
-      formRulesRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [invalidFields]);
 
   // Default to the first configured level (lowest score range) until the user picks one. New exercises
   // can only use active levels.
@@ -1883,10 +1796,6 @@ export default function ExerciseFormPage() {
       const defaultSets = Number(exercise.defaultSets);
       if (!Number.isInteger(defaultSets) || defaultSets < 1 || defaultSets > 20) invalid.push("defaultSets");
       if (physiologyEnabled && !validatePhysiology(physiology)) invalid.push("physiology");
-      // Ngưỡng chấm form: validate ngay để biết chính xác rule nào sai,
-      // field nào sai (thay vì đợi server trả lỗi chung).
-      const ruleErrors = validateFormRules(formRules, exercise.category);
-      if (ruleErrors.length > 0) invalid.push("formRules");
 
       if (demoVideoError || anatomyImageError) {
         setInvalidFields([
@@ -1902,9 +1811,7 @@ export default function ExerciseFormPage() {
         setError(
           invalid.includes("duplicateName")
             ? t("contentManager.form.errDuplicateName")
-            : invalid.includes("formRules")
-              ? formatRuleErrorMessage(ruleErrors)
-              : t("contentManager.form.errCorrectFields"),
+            : t("contentManager.form.errCorrectFields"),
         );
         return;
       }
@@ -1922,7 +1829,6 @@ export default function ExerciseFormPage() {
           guide: exercise.guide,
           muscleGroup: selectedMuscles.join(" · "),
           physiology: physiologyEnabled ? buildPhysiologyPayload(physiology) : null,
-          formRules: normalizeRules(formRules),
           movementGroup: movementGroup || null,
         },
         video: demoVideo,
@@ -1978,7 +1884,6 @@ export default function ExerciseFormPage() {
     anatomyImage: invalidFields.includes("anatomyImage"),
     category: invalidFields.includes("category"),
     guide: invalidFields.includes("guide"),
-    formRules: invalidFields.includes("formRules"),
     movementGroup: invalidFields.includes("movementGroup"),
   };
 
@@ -2089,12 +1994,8 @@ export default function ExerciseFormPage() {
               setPhysiologyEnabled(next);
               clearField("physiology");
             }}
-            showFormRules
-            formRules={formRules}
-            onFormRulesChange={setFormRules}
             movementGroup={movementGroup}
             onMovementGroupChange={setMovementGroup}
-            formRulesRef={formRulesRef}
           />
         ) : (
           <WorkoutFields

@@ -18,8 +18,6 @@ import {
   validatePersonalExercise,
   validateVideoFile,
 } from "./libraryFormValidation";
-import { normalizeRules, validateFormRules } from "../components/exercise/formRuleUtils";
-import MemberFormRuleSection from "../components/exercise/MemberFormRuleSection";
 
 export default function CreatePersonalExercisePage() {
   const navigate = useNavigate();
@@ -53,10 +51,8 @@ export default function CreatePersonalExercisePage() {
     "",
   ]);
   const [videoFile, setVideoFile] = useState(null);
-  /** Nhóm chuyển động — dùng để gợi ý ngưỡng chấm form (rỗng = tự suy ra). */
+  /** Nhóm chuyển động — dùng để phân loại bài tập (rỗng = tự suy ra). */
   const [movementGroup, setMovementGroup] = useState('');
-  /** Ngưỡng chấm form do member khai báo (tuỳ chọn). */
-  const [formRules, setFormRules] = useState([]);
   const [videoUploadsUnderMaintenance, setVideoUploadsUnderMaintenance] = useState(false);
   const [maintenanceStatusLoading, setMaintenanceStatusLoading] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
@@ -290,18 +286,6 @@ export default function CreatePersonalExercisePage() {
       return;
     }
     if (submissionLock.current) return;
-    // Ngưỡng chấm form: chặn ngay khi có rule sai, báo đúng ô để sửa.
-    const ruleErrors = validateFormRules(
-      formRules,
-      countType === "duration" ? "HOLD" : "REPS",
-    );
-    if (ruleErrors.length > 0) {
-      setErrorMessage("");
-      toast.warning(t("member.personal.fillRequiredFields"));
-      const formRulesBlock = document.getElementById("exercise-form-rules");
-      formRulesBlock?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
     if (Object.keys(validationErrors).length > 0 || targetMuscles.length === 0) {
       setErrorMessage("");
       toast.warning(t("member.personal.fillRequiredFields"));
@@ -363,7 +347,6 @@ export default function CreatePersonalExercisePage() {
         shareWithCommunity: true,
         // Chọn "Tự động suy ra" -> gửi null để server suy ra từ tên bài / nhóm cơ.
         movementGroup: movementGroup || null,
-        formRules: normalizeRules(formRules),
       }, videoFile, anatomyImageFile);
       if (created.status === "REJECTED") {
         setTextCheckStatus("failed");
@@ -735,25 +718,7 @@ export default function CreatePersonalExercisePage() {
         </div>
       </section>
 
-      {/* C. KHỐI 2: AI FORM RULES */}
-      <section
-        id="exercise-form-rules"
-        className="rounded-2xl border border-[#231b46] bg-[#120d29]/90 p-6 space-y-4 shadow-xl"
-      >
-        <h2 className="text-sm font-semibold text-white">
-          {t("member.personal.aiFormRules")}
-        </h2>
-        <p className="text-[11px] text-slate-500">
-          {t("member.personal.aiFormRulesHint")}
-        </p>
-        <MemberFormRuleSection
-          rules={formRules}
-          onChange={setFormRules}
-          movementGroup={movementGroup}
-          onMovementGroupChange={setMovementGroup}
-          category={countType === "duration" ? "HOLD" : "REPS"}
-        />
-      </section>
+      {/* C. KHỐI 2: AI FORM RULES -> đã gỡ (hệ thống chấm điểm theo video demo) */}
 
       {/* D. KHỐI 3: GUIDE */}
       <section className="rounded-2xl border border-[#231b46] bg-[#120d29]/90 p-6 space-y-4 shadow-xl">
