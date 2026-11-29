@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import SessionTopbar from "../components/session/SessionTopbar";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
+import { removeSet } from "../utils/setResults";
 import "./RestCountdownPage.css";
 
 /** Key lưu cấu hình phiên để sống sót khi F5 (location.state mất khi reload). */
@@ -48,6 +49,10 @@ function formTone(score) {
  *
  * Member bấm "Continue" ở màn tracking -> sang màn này -> hết giờ hoặc bấm
  * "Skip rest" để quay lại màn tracking và bắt đầu set tiếp theo.
+ *
+ * Member cũng có thể bấm "Làm lại set" để tập lại set vừa xong — set đó bị
+ * gỡ khỏi danh sách và màn tracking bắt đầu lại đúng set đó. Khi tập xong,
+ * kết quả mới ghi đè kết quả cũ (điểm tổng kết lấy lần tập CUỐI CÙNG).
  */
 export default function RestCountdownPage() {
   const { t } = useTranslation();
@@ -109,6 +114,34 @@ export default function RestCountdownPage() {
       },
     });
   }, [navigate, completedSets, nextSetNumber, isLastSet]);
+
+  /**
+   * "Lam lai set" -> tap lai set vua xong.
+   *
+   * Set vua xong bi GO khoi danh sach (khong con trong `completedSets`) va
+   * man tracking bat dau lai dung set do. Khi member tap xong, ket qua moi
+   * cua set do se ghi de ket qua cu (diem tong ket lay lan tap CUOI CUNG).
+   */
+  const handleRedoSet = useCallback(() => {
+    if (doneSetNumber <= 0) return;
+    const remainingSets = removeSet(completedSets, doneSetNumber);
+    try {
+      sessionStorage.setItem(COMPLETED_SETS_KEY, JSON.stringify(remainingSets));
+    } catch {
+      // Bo nho day / private mode -> bo qua, van chay duoc.
+    }
+    navigate("/session/tracking", {
+      replace: true,
+      state: {
+        fromRest: true,
+        completedSets: remainingSets,
+        // Set dang tap lai = set vua xong.
+        nextSetNumber: doneSetNumber,
+        // Danh dau cho man tracking biet can xoa loi form cua lan tap cu.
+        redoSetNumber: doneSetNumber,
+      },
+    });
+  }, [navigate, completedSets, doneSetNumber]);
 
   // Đồng hồ đếm ngược.
   useEffect(() => {
@@ -351,6 +384,34 @@ export default function RestCountdownPage() {
               )}
             </div>
           </section>
+
+          {/*
+            "Lam lai set" -> tap lai set vua xong.
+            Chi hien khi da co set vua xong (doneSetNumber >= 1).
+          */}
+          {doneSetNumber > 0 && (
+            <button type="button" className="rc-redo-btn" onClick={handleRedoSet}>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path
+                  d="M4 10a6 6 0 1 1 1.8 4.2"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M4 5v5h5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="rc-redo-btn__text">
+                {t("member.rest.redoSetAction", { count: doneSetNumber })}
+                <span className="rc-redo-btn__hint">{t("member.rest.redoSetHint")}</span>
+              </span>
+            </button>
+          )}
 
           <button type="button" className="rc-skip-btn" onClick={goBackToTracking}>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">

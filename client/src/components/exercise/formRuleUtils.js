@@ -107,6 +107,7 @@ export const MAX_FORM_RULES = 6;
  *
  * Quy tắc giống hệt `FormRuleAdminService.validateRules` phía server:
  *   - joint phải nằm trong `FORM_RULE_JOINTS`
+ *   - mỗi khớp chỉ được khai báo MỘT rule (V92: UNIQUE (exercise_id, joint))
  *   - mọi góc nằm trong [0, 180]
  *   - `minAngle` không được lớn hơn `maxAngle`
  *   - `weight` nằm trong [0, 1]
@@ -125,12 +126,25 @@ export function validateFormRules(rules, category) {
     errors.push({ ruleIndex: -1, field: "count", key: "tooMany" });
   }
 
+  // Mỗi khớp chỉ được khai báo một rule: server sẽ trả 400 "Duplicate joint"
+  // và DB có UNIQUE (exercise_id, joint) — chặn sớm ở client để CM/member
+  // thấy lỗi ngay tại ô khớp. Đếm số lần mỗi khớp xuất hiện.
+  const jointCounts = new Map();
+  list.forEach((rule) => {
+    const joint = String(rule?.joint || "").trim().toUpperCase();
+    if (!joint || !FORM_RULE_JOINTS.includes(joint)) return;
+    jointCounts.set(joint, (jointCounts.get(joint) || 0) + 1);
+  });
+
   list.forEach((rule, ruleIndex) => {
     const joint = String(rule.joint || "").trim().toUpperCase();
     if (!joint) {
       errors.push({ ruleIndex, field: "joint", key: "jointRequired" });
     } else if (!FORM_RULE_JOINTS.includes(joint)) {
       errors.push({ ruleIndex, field: "joint", key: "jointUnknown" });
+    } else if ((jointCounts.get(joint) || 0) > 1) {
+      // Cùng một khớp bị khai báo nhiều lần -> server sẽ trả 400.
+      errors.push({ ruleIndex, field: "joint", key: "duplicateJoint" });
     }
 
     // Ô nào đang hiển thị phụ thuộc category.

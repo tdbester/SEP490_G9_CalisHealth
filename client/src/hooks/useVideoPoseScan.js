@@ -30,7 +30,7 @@ const SAMPLE_STEP = 1 / SAMPLE_FPS;
 /**
  * @param {object} options
  * @param {React.RefObject<HTMLVideoElement>} options.videoRef - video đang phát file đã chọn
- * @param {(landmarks: Array, timestamp: number) => void} options.onFrame
+ * @param {(landmarks: Array, worldLandmarks: Array, timestamp: number) => void} options.onFrame
  */
 export default function useVideoPoseScan({ videoRef, onFrame }) {
   const [status, setStatus] = useState("idle"); // idle | loading | ready | scanning | error | done
@@ -156,8 +156,10 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
         const result = landmarker.detectForVideo(video, timestamp);
         lastTimestampRef.current = timestamp;
         const landmarks = result?.landmarks?.[0] || [];
+        // Toa do 3D thuc (met) cho so sanh quy dao demo-based scoring.
+        const worldLandmarks = result?.worldLandmarks?.[0] || [];
         scanned += 1;
-        onFrameRef.current(landmarks, timestamp);
+        onFrameRef.current(landmarks, worldLandmarks, timestamp);
       } catch (err) {
         console.error("Pose detection failed while scanning video:", err);
       }

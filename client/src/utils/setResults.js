@@ -1,0 +1,161 @@
+/**
+ * Quy tắc lưu & ghi đè kết quả set trong buổi tập.
+ *
+ * Vì sao cần file riêng:
+ *  - Member có thể "làm lại set" (tập lại một set vừa xong) — khi đó set cũ bị
+ *    THAY THẾ, không cộng dồn.
+ *  - Điểm tổng kết của bài lấy từ các set CUỐI CÙNG (tức là sau khi đã thay
+ *    thế xong).
+ *  - Server cần biết điểm form của từng set, nên mỗi set mang theo `formScore`.
+ *
+ * Mọi hàm ở đây đều thuần tuý (không đụng React) để test được bằng script Node.
+ */
+
+/**
+ * @typedef {object} SetResult
+ * @property {number} setNumber      - số thứ tự set (1-based)
+ * @property {number} totalReps      - tổng số rep của set
+ * @property {number} cleanReps      - số rep đạt (bài REPS)
+ * @property {number} totalSeconds   - tổng thời gian của set (giây)
+ * @property {number} cleanSeconds   - số giây giữ đúng tư thế (bài HOLD)
+ * @property {number|null} formScore - điểm tư thế của set (0-100)
+ */
+
+/**
+ * Tạo object set chuẩn hoá — luôn có `setNumber` để ghi đè được theo vị trí.
+ *
+ * @param {object} raw - dữ liệu set thô
+ * @param {number} [fallbackNumber] - số thứ tự dùng khi raw không có
+ * @returns {SetResult}
+ */
+export function normalizeSet(raw, fallbackNumber = 1) {
+  const number = Number.isFinite(raw?.setNumber) && raw.setNumber > 0
+    ? Math.round(raw.setNumber)
+    : fallbackNumber;
+  return {
+    setNumber: number,
+    totalReps: toCount(raw?.totalReps),
+    cleanReps: toCount(raw?.cleanReps),
+    totalSeconds: toCount(raw?.totalSeconds),
+    cleanSeconds: toCount(raw?.cleanSeconds),
+    formScore: toScore(raw?.formScore),
+  };
+}
+
+/** Đưa về số nguyên không âm (giá trị thiếu = 0). */
+function toCount(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) return 0;
+  return Math.round(number);
+}
+
+/** Điểm 0-100, giá trị không hợp lệ -> null (không phải 0). */
+function toScore(value) {
+  // null/undefined = chưa có điểm -> giữ null (không phải 0, vì 0 nghĩa là "tệ").
+  if (value == null) return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  return Math.min(100, Math.max(0, Math.round(number)));
+}
+
+/**
+ * Chuẩn hoá cả danh sách set — sắp xếp theo số thứ tự và loại set rỗng.
+ *
+ * Set không có dữ liệu nào (0 rep, 0 giây) bị loại vì server từ chối.
+ *
+ * @param {Array} sets
+ * @returns {SetResult[]}
+ */
+export function normalizeSets(sets) {
+  if (!Array.isArray(sets)) return [];
+  return sets
+    .map((set, index) => normalizeSet(set, index + 1))
+    .filter((set) => set.totalReps > 0 || set.totalSeconds > 0)
+    .sort((a, b) => a.setNumber - b.setNumber);
+}
+
+/**
+ * Gỡ bỏ một set khỏi danh sách (dùng khi member chọn "làm lại set").
+ *
+ * @param {Array} sets
+ * @param {number} setNumber - số thứ tự set cần gỡ
+ * @returns {Array} danh sách set mới (không sửa danh sách cũ)
+ */
+export function removeSet(sets, setNumber) {
+  if (!Array.isArray(sets)) return [];
+  return sets.filter((set) => set.setNumber !== setNumber);
+}
+
+/**
+ * Thay thế một set bằng kết quả mới (dùng khi member tập lại set).
+ *
+ * - Set có sẵn  -> thay tại đúng vị trí (giữ thứ tự).
+ * - Set chưa có -> thêm vào cuối rồi sắp xếp lại theo số thứ tự.
+ *
+ * @param {Array} sets
+ * @param {object} newSet - kết quả của lần tập mới
+ * @returns {Array} danh sách set mới (không sửa danh sách cũ)
+ */
+export function replaceSet(sets, newSet) {
+  const incoming = normalizeSet(newSet, (sets?.length || 0) + 1);
+  const list = Array.isArray(sets) ? [...sets] : [];
+  const index = list.findIndex((set) => set.setNumber === incoming.setNumber);
+  if (index >= 0) {
+    list[index] = incoming;
+  } else {
+    list.push(incoming);
+  }
+  return list.sort((a, b) => a.setNumber - b.setNumber);
+}
+
+/**
+ * Điểm tư thế trung bình của bài — lấy từ các set cuối cùng.
+ *
+ * Mỗi set mang `formScore` (điểm của lần tập CUỐI CÙNG của set đó, vì lần
+ * tập lại đã thay thế set cũ). Điểm bài = trung bình các set có điểm.
+ *
+ * @param {Array} sets
+ * @returns {number|null} điểm 0-100, null khi không set nào có điểm
+ */
+export function aggregateFormScore(sets) {
+  const scores = (Array.isArray(sets) ? sets : [])
+    .map((set) => toScore(set?.formScore))
+    .filter((score) => score != null);
+  if (scores.length === 0) return null;
+  const sum = scores.reduce((total, score) => total + score, 0);
+  return Math.round(sum / scores.length);
+}
+
+/**
+ * Tổng hợp số đếm của bài (dùng cho % clean và progression rules).
+ *
+ * @param {Array} sets
+ * @returns {{ totalReps: number, cleanReps: number, totalSeconds: number, cleanSeconds: number }}
+ */
+export function aggregateCounts(sets) {
+  const list = Array.isArray(sets) ? sets : [];
+  return {
+    totalReps: list.reduce((sum, set) => sum + toCount(set?.totalReps), 0),
+    cleanReps: list.reduce((sum, set) => sum + toCount(set?.cleanReps), 0),
+    totalSeconds: list.reduce((sum, set) => sum + toCount(set?.totalSeconds), 0),
+    cleanSeconds: list.reduce((sum, set) => sum + toCount(set?.cleanSeconds), 0),
+  };
+}
+
+/**
+ * % clean của bài.
+ *
+ * - Bài REPS: cleanReps / totalReps
+ * - Bài HOLD: cleanSeconds / totalSeconds
+ *
+ * @param {Array} sets
+ * @param {boolean} isHold
+ * @returns {number|null} 0-100, null khi chưa có mẫu nào
+ */
+export function aggregateCleanRate(sets, isHold) {
+  const { totalReps, cleanReps, totalSeconds, cleanSeconds } = aggregateCounts(sets);
+  const total = isHold ? totalSeconds : totalReps;
+  if (total <= 0) return null;
+  const clean = isHold ? cleanSeconds : cleanReps;
+  return Math.round((clean / total) * 100);
+}

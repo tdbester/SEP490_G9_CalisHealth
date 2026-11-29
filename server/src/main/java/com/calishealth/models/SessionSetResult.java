@@ -5,6 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 /** Kết quả của một set trong một bài tập của buổi tập; dùng để tính % clean theo từng set. */
 @Entity
 @Table(name = "session_set_results")
@@ -30,6 +32,15 @@ public class SessionSetResult {
 
     @Column(name = "clean_seconds", nullable = false)
     private Integer cleanSeconds = 0;
+
+    /**
+     * Điểm tư thế của set (0-100).
+     *
+     * <p>Null khi client không gửi (client cũ). Dùng để hiển thị điểm form
+     * theo từng set ở màn kết quả và để tính điểm tư thế chung của bài.
+     */
+    @Column(name = "form_score", precision = 5, scale = 2)
+    private BigDecimal formScore;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "session_exercise_result_id", nullable = false)

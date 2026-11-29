@@ -73,7 +73,7 @@ export function midpoint(a, b) {
  *
  * @param {React.RefObject<HTMLVideoElement>} videoRef
  * @param {boolean} enabled - chỉ detect khi true (đang tập)
- * @param {(landmarks: Array, timestamp: number) => void} onFrame
+ * @param {(landmarks: Array, worldLandmarks: Array, timestamp: number) => void} onFrame
  */
 export default function usePoseDetection(videoRef, enabled, onFrame) {
   const [status, setStatus] = useState("idle"); // idle | loading | ready | error
@@ -161,6 +161,10 @@ export default function usePoseDetection(videoRef, enabled, onFrame) {
         try {
           const result = landmarker.detectForVideo(video, performance.now());
           const landmarks = result?.landmarks?.[0] || [];
+          // Toa do 3D thuc (met) - nguon su that cho demo-based scoring.
+          // `landmarks` (2D) phu thuoc goc camera nen KHONG so sanh duoc
+          // giua hai nguoi khac chieu cao.
+          const worldLandmarks = result?.worldLandmarks?.[0] || [];
 
           // Tính FPS đã làm tròn.
           const now = performance.now();
@@ -168,7 +172,7 @@ export default function usePoseDetection(videoRef, enabled, onFrame) {
           frameTimesRef.current.push(now);
           setFps(frameTimesRef.current.length);
 
-          onFrameRef.current(landmarks, now);
+          onFrameRef.current(landmarks, worldLandmarks, now);
         } catch (err) {
           console.error("Pose detection failed:", err);
         }

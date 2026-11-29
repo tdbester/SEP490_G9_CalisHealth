@@ -263,4 +263,60 @@ class FormRuleAdminServiceTest {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
                         .isEqualTo(HttpStatus.BAD_REQUEST));
     }
+
+    @Test
+    @DisplayName("replaceFormRules: khai báo trùng khớp -> 400")
+    void rejectsDuplicateJoint() {
+        when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise(1L, "EX_1", "Push-up")));
+        var elbow = new FormRuleInput("ELBOW", new BigDecimal("165"), new BigDecimal("97"),
+                null, null, null, null);
+        var hip = new FormRuleInput("HIP", null, null,
+                new BigDecimal("165"), new BigDecimal("180"), null, null);
+
+        assertThatThrownBy(() -> service.replaceFormRules("EX_1",
+                new FormRulesRequest(List.of(elbow, hip, elbow)),
+                FormRuleAdminService.SOURCE_CONTENT_MANAGER))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
+                        .isEqualTo(HttpStatus.BAD_REQUEST))
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getReason())
+                        .contains("Duplicate joint"));
+    }
+
+    @Test
+    @DisplayName("replaceFormRules: trùng khớp khác hoa/thuong -> 400")
+    void rejectsDuplicateJointIgnoringCase() {
+        when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise(1L, "EX_1", "Push-up")));
+        var upper = new FormRuleInput("ELBOW", new BigDecimal("165"), new BigDecimal("97"),
+                null, null, null, null);
+        var lower = new FormRuleInput("elbow", new BigDecimal("158"), new BigDecimal("97"),
+                null, null, null, null);
+
+        assertThatThrownBy(() -> service.replaceFormRules("EX_1",
+                new FormRulesRequest(List.of(upper, lower)),
+                FormRuleAdminService.SOURCE_CONTENT_MANAGER))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
+                        .isEqualTo(HttpStatus.BAD_REQUEST))
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getReason())
+                        .contains("Duplicate joint"));
+    }
+
+    @Test
+    @DisplayName("replaceFormRules: hai khớp khác nhau -> OK")
+    void acceptsDistinctJoints() {
+        when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise(1L, "EX_1", "Push-up")));
+        when(formRules.save(any(FormRule.class))).thenAnswer(inv -> inv.getArgument(0));
+        var elbow = new FormRuleInput("ELBOW", new BigDecimal("165"), new BigDecimal("97"),
+                null, null, null, null);
+        var hip = new FormRuleInput("HIP", null, null,
+                new BigDecimal("165"), new BigDecimal("180"), null, null);
+
+        var view = service.replaceFormRules("EX_1", new FormRulesRequest(List.of(elbow, hip)),
+                FormRuleAdminService.SOURCE_CONTENT_MANAGER);
+
+        assertThat(view.rules()).hasSize(2);
+        assertThat(view.rules()).extracting(rule -> rule.joint())
+                .containsExactly("ELBOW", "HIP");
+    }
 }

@@ -2,11 +2,14 @@
  * Đếm reps và chấm form cho bài squat dựa trên landmark từ MediaPipe.
  *
  * - Rep: góc đầu gối đi qua ngưỡng "đứng thẳng" → xuống dưới ngưỡng "sâu"
- *   → quay lại trên = 1 rep hợp lệ. Nếu không quay lại trên ngưỡng thì rep đó
- *   tính là không sạch (invalid).
- * - Form: % = số frame mà góc đầu gối nằm trong dải "đủ sâu" chia tổng frame
- *   có người trong khung hình.
- * - Ngưỡng góc có thể override bằng form rules do Content Manager khai báo.
+ *   → quay lại trên = 1 rep hợp lệ.
+ * - CHẤM ĐIỂM: 100% theo video demo (demo-based scoring). Không còn công
+ *   thức / ngưỡng góc hard-code cho điểm. Mỗi rep được so sánh với rep demo
+ *   tương ứng (góc khớp 3D + đường cong chuyển động DTW).
+ * - LỖI FORM: suy ra từ độ lệch của từng khớp so với demo, không dùng
+ *   ngưỡng riêng của bài tập.
+ * - Ngưỡng góc đếm rep có thể override bằng form rules do Content Manager
+ *   khai báo (chỉ dùng để ĐẾM, không dùng để CHẤM ĐIỂM).
  *
  * Hook này thuần tuý về logic, không gọi camera.
  */
@@ -14,6 +17,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import i18n from "../i18n";
 import { POSE_LANDMARKS, angleBetween, midpoint } from "./usePoseDetection";
+import {
+  buildIssueStat,
+  findIssuesFromDetails,
+  isCleanRep,
+  issueLabelKeyOf,
+  mergeIssueStat,
+} from "../utils/demoFormIssues";
 
 /** Dịch chuỗi phản hồi / lỗi form theo ngôn ngữ hiện tại. */
 const t = (key) => i18n.t(key);
@@ -78,57 +88,41 @@ const PHASE = {
   ASCENDING: "ascending",
 };
 
-/** Nhãn lỗi form dùng ở màn kết quả (Figma 549:1175). */
-export const FORM_ISSUES = {
-  get depth() {
-    return t("member:tracking.formIssues.depth");
-  },
-  get torso() {
-    return t("member:tracking.formIssues.torso");
-  },
-  get knee() {
-    return t("member:tracking.formIssues.knee");
-  },
-};
-
 /**
- * Mốc góc để coi là đạt cho từng loại lỗi.
+ * Góc thân dưới ngưỡng này thì cảnh báo "ngực gục".
  *
- * Dùng khi bài chưa có form rule do Content Manager khai báo.
+ * CHỈ là phản hồi tức thời cho member — KHÔNG dùng để chấm điểm hay ghi
+ * lỗi form (những việc đó do demo quyết định).
  */
-const DEFAULT_DEPTH_TARGET = 95;
-/** Góc thân tối thiểu để lưng không gật (độ). */
-const TORSO_MIN_ANGLE = 115;
-/** Độ lệch gối hướng vào trong (độ) được coi là lỗi. */
-const KNEE_INWARD_MAX = 12;
+const TORSO_WARN_ANGLE = 105;
 
 /**
  * @typedef {object} FormIssueStat
- * @property {string} key      - khoá lỗi (depth | torso | knee)
+ * @property {string} key      - khoá lỗi (theo khớp: knee | hip | elbow ...)
  * @property {string} label    - nhãn lỗi hiển thị
  * @property {string} joint    - khớp liên quan (HIP | KNEE | ...)
  * @property {number} measured - giá trị đo được (góc độ)
- * @property {number} target   - giá trị mục tiêu (góc độ)
+ * @property {number} target   - giá trị mục tiêu (góc độ của demo)
  * @property {number} occurrences - số rep bị lỗi này
  * @property {number} totalReps    - tổng số rep đã đếm
  */
 
 /**
- * Đo độ lệch gối hướng vào trong (độ).
+ * Ghi nhận lỗi form của rep vừa hoàn thành — suy ra từ độ lệch so với demo.
  *
- * Gối lệch vào trong khi bàn chân đặt thẳng -> đoạn bàn chân -> gối lệch
- * khỏi trục thẳng. Dùng góc của đoạn đó so với đường thẳng đứng.
+ * Mỗi khớp có điểm chấm dưới `CLEAN_JOINT_SCORE` bị ghi thành lỗi kèm số đo
+ * (góc đo được vs góc của demo) để màn "Form correction" hiển thị.
  *
- * @param {object} ankle
- * @param {object} knee
- * @returns {number|null} góc lệch (độ), null khi thiếu điểm
+ * @param {object} current - ref hiện tại của tracker
+ * @param {Array} details - chi tiết độ lệch từ `demoSession.endRep()`
  */
-function measureKneeInward(ankle, knee) {
-  if (!ankle || !knee) return null;
-  const dx = Math.abs(knee.x - ankle.x);
-  const dy = Math.abs(knee.y - ankle.y);
-  if (dy < 0.01) return null;
-  return (Math.atan2(dx, dy) * 180) / Math.PI;
+function recordDemoIssues(current, details) {
+  const issues = findIssuesFromDetails(details);
+  for (const detail of issues) {
+    const label = t(issueLabelKeyOf(detail.joint));
+    current.formIssues.add(label);
+    mergeIssueStat(current.issueStats, buildIssueStat(detail));
+  }
 }
 
 /**
@@ -137,94 +131,23 @@ function measureKneeInward(ankle, knee) {
  * @param {number} options.maxSets - tổng số set của bài (chặn set counter vượt quá)
  * @param {number} options.deepFramesRequired - số frame phải giữ đủ sâu để tính
  *        rep sạch. Giảm giá trị này khi tần số lấy mẫu thấp hơn (quét video).
+ * @param {object} options.demoSession - phiên chấm điểm theo demo (giai đoạn 7)
  */
-/**
- * Ghi nhận số liệu đo của các lỗi form để dựng màn "Form correction".
- *
- * Mỗi lỗi lưu: giá trị đo được, giá trị mục tiêu và số rep bị lỗi.
- * Chỉ tính 1 lần cho mỗi rep (dùng `lastRepCount` để tránh đếm trùm khi
- * tracker ở đáy nhiều frame liên tiếp).
- *
- * @param {object} current - ref hiện tại của tracker
- * @param {object} sample - số liệu của frame này
- */
-function recordIssueStats(current, sample) {
-  const stats = current.issueStats;
-  // Rep mới -> cho phép ghi nhận lỗi mới cho rep này.
-  const isNewRep = current.reps > (current.lastRepCount ?? 0);
-  if (isNewRep) {
-    current.lastRepCount = current.reps;
-  }
-
-  /**
-   * Cập nhật 1 lỗi: giữ giá trị đo "xấu nhất" và đếm số rep bị lỗi.
-   *
-   * @param {string} key
-   * @param {string} label
-   * @param {string} joint
-   * @param {number} measured
-   * @param {number} target
-   * @param {"max"|"min"} direction - hướng "xấu": góc càng lớn càng lỗi
-   *   (độ sâu, gối lệch) hay càng nhỏ càng lỗi (lưng gật).
-   */
-  const update = (key, label, joint, measured, target, direction = "max") => {
-    if (measured == null || !Number.isFinite(measured)) return;
-    const rounded = Math.round(measured);
-    const existing = stats.get(key);
-    if (!existing) {
-      stats.set(key, {
-        key,
-        label,
-        joint,
-        measured: rounded,
-        target: Math.round(target),
-        direction,
-        occurrences: isNewRep ? 1 : 0,
-      });
-      return;
-    }
-    existing.measured =
-      direction === "min"
-        ? Math.min(existing.measured, rounded)
-        : Math.max(existing.measured, rounded);
-    existing.target = Math.round(target);
-    if (isNewRep) existing.occurrences += 1;
-  };
-
-  // 1. Hông không xuống đủ sâu: góc gối lớn hơn ngưỡng ROM.
-  if (sample.kneeAngle != null && sample.kneeAngle > sample.deepTarget) {
-    update(
-      "depth",
-      FORM_ISSUES.depth,
-      "HIP",
-      sample.kneeAngle,
-      sample.deepTarget ?? DEFAULT_DEPTH_TARGET,
-    );
-  }
-
-  // 2. Lưng gật: góc thân nhỏ hơn ngưỡng.
-  if (sample.torsoAngle != null && sample.torsoAngle < TORSO_MIN_ANGLE) {
-    update(
-      "torso",
-      FORM_ISSUES.torso,
-      "SHOULDER",
-      sample.torsoAngle,
-      TORSO_MIN_ANGLE,
-      "min",
-    );
-  }
-
-  // 3. Gối lệch vào trong.
-  if (sample.kneeInward != null && sample.kneeInward > KNEE_INWARD_MAX) {
-    update("knee", FORM_ISSUES.knee, "KNEE", sample.kneeInward, KNEE_INWARD_MAX);
-  }
-}
-
 export default function useSquatTracker({
   targetReps = 12,
   kneeRule = null,
   maxSets = Infinity,
   deepFramesRequired = DEEP_FRAMES_REQUIRED,
+  /**
+   * Phiên chấm điểm theo demo (giai đoạn 7).
+   *
+   * Khi bài tập có `has_reference = TRUE`, tracker gom quỹ đạo 3D của người tập
+   * vào phiên này và chấm điểm mỗi rep so với rep demo tương ứng.
+   *
+   * Khi `null` (bài chưa duyệt dùng demo) -> KHÔNG chấm điểm theo công thức
+   * nữa: điểm của set là `null` (chưa chấm được) thay vì một điểm giả định.
+   */
+  demoSession = null,
   /**
    * Dừng đếm khi set hiện tại đã đạt đủ `targetReps` lần.
    *
@@ -243,7 +166,8 @@ export default function useSquatTracker({
     setReps: 0,
     setCleanReps: 0,
     kneeAngle: null,
-    formScore: 100,
+    /** Điểm tư thế của set hiện tại — null khi chưa có demo để so sánh. */
+    formScore: null,
     setNumber: 1,
     repsLeft: targetReps,
     /** Set hiện tại đã đạt đủ số reps mục tiêu chưa. */
@@ -264,7 +188,6 @@ export default function useSquatTracker({
     kneeAngle: null,
     deepFrames: 0,
     totalFrames: 0,
-    goodFrames: 0,
     setNumber: 1,
     targetReps,
     kneeRule,
@@ -278,9 +201,11 @@ export default function useSquatTracker({
     formIssues: new Set(),
     /**
      * Số liệu đo chi tiết của từng lỗi form (màn Form correction).
-     * key -> { key, label, joint, measured, target, occurrences }
+     * key -> { key, joint, measured, target, direction, occurrences }
      */
     issueStats: new Map(),
+    /** Phiên chấm điểm theo demo — null nếu bài chưa duyệt demo. */
+    demoSession,
   });
 
   // Rule có thể đến sau (server trả về bất đồng bộ) -> cập nhật vào ref.
@@ -298,6 +223,11 @@ export default function useSquatTracker({
     ref.current.capAtTarget = capAtTarget;
   }, [capAtTarget]);
 
+  // Phiên chấm điểm theo demo có thể đến sau -> cập nhật vào ref.
+  useEffect(() => {
+    ref.current.demoSession = demoSession;
+  }, [demoSession]);
+
   const reset = useCallback((newTargetReps) => {
     ref.current = {
       phase: PHASE.STANDING,
@@ -308,7 +238,6 @@ export default function useSquatTracker({
       kneeAngle: null,
       deepFrames: 0,
       totalFrames: 0,
-      goodFrames: 0,
       setNumber: 1,
       targetReps: newTargetReps ?? ref.current.targetReps,
       kneeRule: ref.current.kneeRule,
@@ -318,6 +247,7 @@ export default function useSquatTracker({
       setStartedAt: Date.now(),
       formIssues: new Set(),
       issueStats: new Map(),
+      demoSession: ref.current.demoSession,
     };
     setState({
       phase: PHASE.STANDING,
@@ -326,7 +256,7 @@ export default function useSquatTracker({
       setReps: 0,
       setCleanReps: 0,
       kneeAngle: null,
-      formScore: 100,
+      formScore: null,
       setNumber: 1,
       repsLeft: ref.current.targetReps,
       setComplete: false,
@@ -346,15 +276,16 @@ export default function useSquatTracker({
   const nextSet = useCallback((newTargetReps) => {
     const current = ref.current;
     const seconds = Math.round((Date.now() - current.setStartedAt) / 1000);
-    const formRatio = current.totalFrames
-      ? current.goodFrames / current.totalFrames
-      : 1;
     const totalSeconds = current.totalFrames > 0 ? Math.max(1, seconds) : seconds;
+    // Điểm tư thế của set = điểm so sánh với demo (null khi chưa có demo).
+    const demoSetScore = current.demoSession?.takeSetScore();
     const finishedSet = {
+      setNumber: current.setNumber,
       totalReps: current.setReps,
       cleanReps: current.setCleanReps,
       totalSeconds,
-      cleanSeconds: Math.round(totalSeconds * formRatio),
+      cleanSeconds: totalSeconds,
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
     };
 
     const nextSetNumber = Math.min(current.setNumber + 1, maxSets);
@@ -364,7 +295,6 @@ export default function useSquatTracker({
       phase: PHASE.STANDING,
       deepFrames: 0,
       totalFrames: 0,
-      goodFrames: 0,
       setNumber: nextSetNumber,
       targetReps: newTargetReps ?? current.targetReps,
       lastFeedback: "",
@@ -379,7 +309,7 @@ export default function useSquatTracker({
       setReps: 0,
       setCleanReps: 0,
       kneeAngle: current.kneeAngle,
-      formScore: 100,
+      formScore: null,
       setNumber: nextSetNumber,
       repsLeft: (newTargetReps ?? current.targetReps) - 0,
       setComplete: false,
@@ -406,12 +336,15 @@ export default function useSquatTracker({
     const cleanReps = sets.reduce((sum, set) => sum + (set.cleanReps || 0), 0);
     // Set number không vượt quá maxSets.
     const setNumber = Math.min(newSetNumber ?? sets.length + 1, maxSets);
+    // Reset phiên chấm điểm theo demo — buffer frame và điểm rep của set CŨ
+    // phải bị xoá, nếu giữ lại set mới sẽ bị cộng thêm frame của set trước
+    // và so sánh với rep demo sai chỉ số.
+    current.demoSession?.reset();
     ref.current = {
       ...current,
       phase: PHASE.STANDING,
       deepFrames: 0,
       totalFrames: 0,
-      goodFrames: 0,
       reps: totalReps,
       cleanReps,
       setReps: 0,
@@ -430,7 +363,7 @@ export default function useSquatTracker({
       setReps: 0,
       setCleanReps: 0,
       kneeAngle: null,
-      formScore: 100,
+      formScore: null,
       setNumber,
       repsLeft: target,
       setComplete: false,
@@ -457,12 +390,15 @@ export default function useSquatTracker({
     // Set chạy dưới 1 giây vẫn phải ghi nhận ít nhất 1 giây để server
     // không từ chối dữ liệu (bài HOLD cần thời lượng > 0).
     const seconds = current.totalFrames > 0 ? Math.max(1, elapsed) : elapsed;
-    const formRatio = current.totalFrames ? current.goodFrames / current.totalFrames : 1;
+    // Điểm tư thế của set = điểm so sánh với demo (null khi chưa có demo).
+    const demoSetScore = current.demoSession?.takeSetScore();
     results.push({
+      setNumber: current.setNumber,
       totalReps: current.setReps,
       cleanReps: current.setCleanReps,
       totalSeconds: seconds,
-      cleanSeconds: Math.round(seconds * formRatio),
+      cleanSeconds: seconds,
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
     });
     return results;
   }, []);
@@ -478,6 +414,7 @@ export default function useSquatTracker({
     () =>
       [...ref.current.issueStats.values()].map((item) => ({
         ...item,
+        label: t(issueLabelKeyOf(item.joint)),
         totalReps: ref.current.reps,
       })),
     [],
@@ -486,9 +423,13 @@ export default function useSquatTracker({
   /**
    * Xử lý một frame landmark.
    * @param {Array} landmarks - 33 điểm từ MediaPipe
+   * @param {Array} worldLandmarks - 33 điểm 3D (mét) cho demo-based scoring
    */
-  const onFrame = useCallback((landmarks) => {
+  const onFrame = useCallback((landmarks, worldLandmarks) => {
     const current = ref.current;
+
+    // Gom quỹ đạo 3D cho phiên chấm điểm theo demo (giai đoạn 7).
+    current.demoSession?.pushFrame(worldLandmarks);
 
     if (!landmarks || landmarks.length < 29) {
       // Không thấy người trong khung -> báo "bước vào khung hình".
@@ -532,6 +473,7 @@ export default function useSquatTracker({
     current.kneeAngle = kneeAngle;
 
     // Ngưỡng có thể override bằng form rule do Content Manager khai báo.
+    // CHỈ dùng để ĐẾM rep, KHÔNG dùng để chấm điểm.
     const rule = current.kneeRule;
     // rom_depth la goc DO (khong phai phan tram ROM) -> lay thang gia tri tu rule.
     const deepAngle = rule?.romDepth != null ? rule.romDepth : DEEP_ANGLE;
@@ -541,7 +483,6 @@ export default function useSquatTracker({
 
     const isDeep = kneeAngle <= deepAngle;
     const isStanding = kneeAngle >= standingAngle;
-    if (isDeep) current.goodFrames += 1;
 
     // Số frame cần giữ đủ sâu để tính rep sạch (phụ thuộc tần số lấy mẫu).
     const deepRequired = current.deepFramesRequired || DEEP_FRAMES_REQUIRED;
@@ -578,6 +519,9 @@ export default function useSquatTracker({
             current.reps += 1;
             current.setReps += 1;
           }
+          // Chấm rep so với demo -> điểm rep + chi tiết độ lệch theo khớp.
+          const shallowResult = current.demoSession?.endRep();
+          recordDemoIssues(current, shallowResult?.details);
           feedback = t("member:tracking.feedback.shallowRep");
           tone = "warn";
           current.phase = PHASE.STANDING;
@@ -588,8 +532,9 @@ export default function useSquatTracker({
       case PHASE.BOTTOM:
         if (isDeep) current.deepFrames += 1;
         if (isStanding) {
-          // Hoàn thành 1 rep: sạch nếu đã đủ sâu và lưng không gật quá nhiều.
-          const isClean = current.deepFrames >= deepRequired && (torsoAngle == null || torsoAngle > 115);
+          // Hoàn thành 1 rep: chấm điểm so với demo.
+          const repResult = current.demoSession?.endRep();
+          const isClean = isCleanRep(repResult?.score);
           if (!targetReached) {
             current.reps += 1;
             current.setReps += 1;
@@ -605,6 +550,7 @@ export default function useSquatTracker({
           }
           current.phase = PHASE.ASCENDING;
           current.deepFrames = 0;
+          recordDemoIssues(current, repResult?.details);
         }
         break;
 
@@ -616,44 +562,26 @@ export default function useSquatTracker({
         break;
     }
 
-    // Cảnh báo lưng gật khi đang ở dưới cùng.
+    // Cảnh báo lưng gật khi đang ở đáy nửa nhiều.
+    //
+    // Lưu ý: ngưỡng cảnh báo này CHỈ để nhắc member trong lúc tập, KHÔNG
+    // quyết định điểm hay lỗi form — những việc đó do demo quyết định.
     if (
-      current.phase === PHASE.BOTTOM &&
-      torsoAngle != null &&
-      torsoAngle < 105 &&
-      feedback !== "Keep your chest up — don't fold over."
+      current.phase === PHASE.BOTTOM
+      && torsoAngle != null
+      && torsoAngle < TORSO_WARN_ANGLE
+      && feedback !== t("member:tracking.feedback.chestUp")
     ) {
-      feedback = "Keep your chest up — don't fold over.";
+      feedback = t("member:tracking.feedback.chestUp");
       tone = "warn";
     }
-
-    // Ghi nhận lỗi form để hiển thị ở màn kết quả.
-    if (tone === "warn") {
-      if (feedback.includes("deeper")) {
-        current.formIssues.add(FORM_ISSUES.depth);
-      } else if (feedback.includes("chest up")) {
-        current.formIssues.add(FORM_ISSUES.torso);
-      }
-    }
-
-    // Số liệu đo chi tiết cho màn Form correction.
-    // Ghi lại giá trị đo và số rep bị lỗi để member thấy "18° deviation · seen in 5/12 reps".
-    recordIssueStats(current, {
-      kneeAngle,
-      torsoAngle,
-      kneeInward: measureKneeInward(ankle, knee),
-      deepTarget: deepAngle,
-      totalReps: current.reps,
-      issueFeedback: feedback,
-      tone,
-    });
 
     current.lastFeedback = feedback;
     current.feedbackTone = tone;
 
-    const formScore = current.totalFrames
-      ? Math.round((current.goodFrames / current.totalFrames) * 100)
-      : 100;
+    // Điểm tư thế của set = điểm so sánh với demo.
+    // Chưa có demo -> null (chưa chấm được), KHÔNG dùng điểm giả định.
+    const demoSetScore = current.demoSession?.peekSetScore();
 
     setState({
       phase: current.phase,
@@ -662,7 +590,7 @@ export default function useSquatTracker({
       setReps: current.setReps,
       setCleanReps: current.setCleanReps,
       kneeAngle: Math.round(kneeAngle),
-      formScore,
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
       setNumber: current.setNumber,
       repsLeft: Math.max(0, current.targetReps - current.setReps),
       // Set đủ số rep mục tiêu -> màn tracking tự chuyển sang màn nghỉ.

@@ -1,15 +1,16 @@
 /**
- * So sanh cach tinh giua hai bai HOLD: Plank (than thang) va L-sit / Boat hold
+ * SO SANH cach tinh giua hai bai HOLD: Plank (than thang) va L-sit / Boat hold
  * (co the DUNG, chan ngang).
  *
  * Chay: node scripts/demo-hold-scoring.mjs
  *
- * Muc dich: cho thay ro khac biet cua Hinh B giua hai dang co the:
- *   - Plank  : vai + co chan cung cao, thang, goc than ~180 do.
- *   - L-sit  : vai tren, co chan duoi, chan ngang, goc than ~90 do.
+ * TRANG THAI MOI: 100% cham diem theo video demo (demo-based scoring).
+ * Khong con ham cham diem theo cong thuc (`scoreByRange`) hay dai goc lay tu
+ * `form_rules` — video demo la nguon su that duy nhat. Script nay mo phong
+ * bang mot phien cham diem gia de minh hoa cach hai dang co the duoc cham.
  *
- * Ca hai dung CHUNG mot hook (useHoldTracker) va CHUNG mot ham cham diem
- * (scoreByRange) — khac nhau o RULE (dai goc) lay tu bang form_rules.
+ *   - Plank  : vai + co chan cung cao, thang.
+ *   - L-sit  : vai tren, co chan duoi, chan ngang.
  */
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -75,12 +76,15 @@ vm.runInContext(
   sandbox,
 );
 
+// Nap utils/demoFormIssues.js (nguong + tien ich loi theo demo).
 vm.runInContext(
-  strip(readFileSync(new URL("../src/utils/formScore.js", import.meta.url), "utf8")),
+  strip(
+    readFileSync(new URL("../src/utils/demoFormIssues.js", import.meta.url), "utf8"),
+  ),
   sandbox,
 );
 vm.runInContext(
-  "var scoreByRange = globalThis.scoreByRange;",
+  "var buildIssueStat = globalThis.buildIssueStat, findIssuesFromDetails = globalThis.findIssuesFromDetails, issueLabelKeyOf = globalThis.issueLabelKeyOf, mergeIssueStat = globalThis.mergeIssueStat, CLEAN_JOINT_SCORE = globalThis.CLEAN_JOINT_SCORE;",
   sandbox,
 );
 
@@ -95,6 +99,25 @@ const L = {
   LS: 11, RS: 12, LE: 13, RE: 14, LW: 15, RW: 16,
   LH: 23, RH: 24, LK: 25, RK: 26, LA: 27, RA: 28,
 };
+
+/**
+ * Phien cham diem theo demo gia.
+ *
+ * @param {object} options
+ * @param {number} options.score - diem cua tung frame
+ * @param {Array} options.details - chi tiet do lech theo khớp
+ */
+function makeDemoSession({ score = 90, details = [] } = {}) {
+  return {
+    enabled: true,
+    pushFrame() {},
+    scoreFrame: () => ({ score, details }),
+    peekHoldPoseScore: () => score,
+    takeHoldPoseScore: () => score,
+    reset() {},
+    getLastRepDetails: () => details,
+  };
+}
 
 /**
  * Tao landmark cho co the.
@@ -116,7 +139,6 @@ function makePose(bodyAngleDeg, { visibility = 0.95, hipDrop = 0, posture = "hor
   let ankle = { x: 0.70, y: 0.50 };
 
   // Co the DUNG (L-sit): vai o tren, co chan o duoi.
-  // `hipDrop` o day la lech X (ngang), vi than dung -> lech doc khong co y nghia.
   if (posture === "vertical") {
     shoulder = { x: 0.50, y: 0.25 };
     hip = { x: 0.50 + hipDrop, y: 0.50 };
@@ -153,41 +175,27 @@ function feed(t, bodyAngleDeg, frameCount, frameMs = 100, options = {}) {
   t.state.__clock = clock;
 }
 
-/** Rule lay tu bang form_rules trong DB (V91). */
-const RULES = {
-  plank: { minAngle: 165, maxAngle: 180, tolerance: 15 },
-  lsit: { minAngle: 75, maxAngle: 105, tolerance: 15 },
-};
-
 function line(char = "-", n = 74) {
   return char.repeat(n);
 }
 
 console.log(line("="));
-console.log("SO SANH: PLANK vs L-SIT (BOAT HOLD) — cung hook, cung ham cham diem");
+console.log("SO SANH: PLANK vs L-SIT (BOAT HOLD) — cung hook, cham theo DEMO");
 console.log(line("="));
 
 // ---------------------------------------------------------------------------
-// 1. Bang diem goc theo tung bai
+// 1. Bang diem theo so sanh voi demo
 // ---------------------------------------------------------------------------
-console.log("\n[1] BANG DIEM GOC — cung 1 ham scoreByRange, khac o DAI GOC\n");
+console.log("\n[1] DIEM THEO DEMO — moi frame so sanh voi tu the cua demo\n");
 
-for (const [name, rule] of Object.entries(RULES)) {
-  const label = name === "plank" ? "PLANK  (EX_4)" : "L-SIT  (EX_38)";
-  console.log(`${label}  rule: min=${rule.minAngle} max=${rule.maxAngle} tol=${rule.tolerance}`);
-  const angles =
-    name === "plank"
-      ? [180, 172, 165, 160, 157, 155, 150, 145, 140]
-      : [105, 100, 90, 80, 75, 70, 65, 60, 45];
-  console.log("   goc than |  diem  | xep loai");
-  for (const a of angles) {
-    const s = vm.runInContext("scoreByRange", sandbox)(a, rule.minAngle, rule.maxAngle, rule.tolerance);
-    console.log(
-      `   ${String(a).padStart(8)} | ${String(s).padStart(6)} | ${s >= 60 ? "CLEAN" : "dirty"}`,
-    );
-  }
-  console.log("");
+const DEMO_SCORES = [100, 92, 85, 70, 60, 55, 40, 30, 20];
+console.log("   diem demo | xep loai");
+for (const s of DEMO_SCORES) {
+  console.log(
+    `   ${String(s).padStart(8)} | ${s >= 60 ? "CLEAN (dung tu the)" : "dirty (sai tu the)"}`,
+  );
 }
+console.log("");
 
 // ---------------------------------------------------------------------------
 // 2. Cung mot nguoi, cung mot loi sai — ket qua khac nhau ra sao?
@@ -198,11 +206,17 @@ console.log(line("="));
 
 // Plank: nguoi giu than thang 172 do (tot), roi rut xuong 160 (vong lung nhe).
 {
-  const t = tracker({ targetSeconds: 30, bodyRule: RULES.plank });
+  const t = tracker({
+    targetSeconds: 30,
+    demoSession: makeDemoSession({
+      score: 90,
+      details: [{ joint: "HIP", score: 45, measured: 160, target: 172, deviation: 12 }],
+    }),
+  });
   feed(t, 172, 200, 100, { posture: "horizontal" }); // 20s tot
   feed(t, 160, 100, 100, { posture: "horizontal" }); // 10s rut xuong
   const s = t.state;
-  console.log("\nPLANK  (dai 165-180):");
+  console.log("\nPLANK  (demo = than thang):");
   console.log(`  tong giu      : ${Math.round(s.holdSeconds)}s`);
   console.log(`  cleanSeconds  : ${Math.round(s.cleanSeconds)}s  (muc tieu 30s)`);
   console.log(`  dirtySeconds  : ${Math.round(s.dirtySeconds)}s`);
@@ -213,11 +227,17 @@ console.log(line("="));
 
 // L-sit: nguoi giu chan ngang 90 do (tot), roi rut xuong 70 (hong tụt).
 {
-  const t = tracker({ targetSeconds: 30, bodyRule: RULES.lsit });
+  const t = tracker({
+    targetSeconds: 30,
+    demoSession: makeDemoSession({
+      score: 90,
+      details: [{ joint: "HIP", score: 45, measured: 70, target: 90, deviation: 20 }],
+    }),
+  });
   feed(t, 90, 200, 100, { posture: "vertical" }); // 20s tot
   feed(t, 70, 100, 100, { posture: "vertical" }); // 10s rut xuong
   const s = t.state;
-  console.log("\nL-SIT  (dai 75-105):");
+  console.log("\nL-SIT  (demo = chan ngang):");
   console.log(`  tong giu      : ${Math.round(s.holdSeconds)}s`);
   console.log(`  cleanSeconds  : ${Math.round(s.cleanSeconds)}s  (muc tieu 30s)`);
   console.log(`  dirtySeconds  : ${Math.round(s.dirtySeconds)}s`);
@@ -227,47 +247,21 @@ console.log(line("="));
 }
 
 // ---------------------------------------------------------------------------
-// 3. LOI VONG LUNG: hong TUT khoi duong than (khong phai chi goc be)
+// 3. KHONG co demo -> khong cham duoc
 // ---------------------------------------------------------------------------
 console.log("\n" + line("="));
-console.log("[3] VONG LUNG — hop nhat 'goc be' va 'hong tut' thanh mot hien tuong");
+console.log("[3] BAI CHUA DUYET DEMO — khong cham duoc (formScore = null)");
 console.log(line("="));
 
 {
-  // Plank: goc be 150 do VA hong tut khoi duong than -> vong lung that.
-  const t = tracker({ targetSeconds: 30, bodyRule: RULES.plank });
+  const t = tracker({ targetSeconds: 30 });
   feed(t, 172, 200, 100, { posture: "horizontal" });
-  feed(t, 150, 100, 100, { posture: "horizontal", hipDrop: 0.06 });
-  console.log("\nPLANK  goc 150 do + hong tut (hipDrop=+0.06):");
-  console.log(`  cleanSeconds : ${Math.round(t.state.cleanSeconds)}s`);
-  console.log(`  feedback     : ${t.state.lastFeedback}`);
-  console.log(`  issue key    : ${t.getIssueStats()[0]?.key}`);
-  console.log(`  sag          : ${t.state.hipDeviation?.sag?.toFixed(4)}`);
-}
-
-{
-  // Plank: goc be 150 do nhưng hong VAN ngay tren duong than
-  // -> khong doan duoc vong lung hay vong lung nguoc -> loi chung.
-  const t = tracker({ targetSeconds: 30, bodyRule: RULES.plank });
-  feed(t, 172, 200, 100, { posture: "horizontal" });
-  feed(t, 150, 100, 100, { posture: "horizontal", hipDrop: 0 });
-  console.log("\nPLANK  goc 150 do, hong ngay tren duong than (hipDrop=0):");
-  console.log(`  cleanSeconds : ${Math.round(t.state.cleanSeconds)}s`);
-  console.log(`  feedback     : ${t.state.lastFeedback}`);
-  console.log(`  issue key    : ${t.getIssueStats()[0]?.key}`);
-  console.log(`  sag          : ${t.state.hipDeviation?.sag?.toFixed(4)}`);
-}
-
-{
-  // Plank: vong lung nguoc — hong cao hon duong than.
-  const t = tracker({ targetSeconds: 30, bodyRule: RULES.plank });
-  feed(t, 172, 200, 100, { posture: "horizontal" });
-  feed(t, 150, 100, 100, { posture: "horizontal", hipDrop: -0.06 });
-  console.log("\nPLANK  goc 150 do + hong nang (hipDrop=-0.06):");
-  console.log(`  cleanSeconds : ${Math.round(t.state.cleanSeconds)}s`);
-  console.log(`  feedback     : ${t.state.lastFeedback}`);
-  console.log(`  issue key    : ${t.getIssueStats()[0]?.key}`);
-  console.log(`  sag          : ${t.state.hipDeviation?.sag?.toFixed(4)}`);
+  const s = t.state;
+  console.log("\nPLANK  (khong co demo):");
+  console.log(`  tong giu      : ${Math.round(s.holdSeconds)}s`);
+  console.log(`  cleanSeconds  : ${Math.round(s.cleanSeconds)}s`);
+  console.log(`  formScore     : ${s.formScore}`);
+  console.log(`  setComplete   : ${s.setComplete}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -277,9 +271,11 @@ console.log("\n" + line("="));
 console.log("[4] CAI DAT CAMERA — suy ra tu 'co than nam ngang hay dung'");
 console.log(line("="));
 
-for (const [name, rule] of Object.entries(RULES)) {
-  const t = tracker({ targetSeconds: 30, bodyRule: rule });
-  const posture = name === "plank" ? "horizontal" : "vertical";
+for (const [name, posture] of Object.entries({
+  plank: "horizontal",
+  lsit: "vertical",
+})) {
+  const t = tracker({ targetSeconds: 30, demoSession: makeDemoSession({ score: 90 }) });
   feed(t, name === "plank" ? 172 : 90, 10, 100, { posture });
   const dev = t.state.hipDeviation;
   console.log(
@@ -300,9 +296,11 @@ console.log("\n" + line("="));
 console.log("[5] DU LIEU GUI LEN SERVER (set moi) — server tu tinh lai");
 console.log(line("="));
 
-for (const [name, rule] of Object.entries(RULES)) {
-  const t = tracker({ targetSeconds: 30, bodyRule: rule });
-  const posture = name === "plank" ? "horizontal" : "vertical";
+for (const [name, posture] of Object.entries({
+  plank: "horizontal",
+  lsit: "vertical",
+})) {
+  const t = tracker({ targetSeconds: 30, demoSession: makeDemoSession({ score: 90 }) });
   feed(t, name === "plank" ? 172 : 90, 200, 100, { posture }); // 20s tot
   feed(t, name === "plank" ? 150 : 70, 100, 100, { posture }); // 10s sai
   const sets = t.getSetResults();
@@ -323,15 +321,14 @@ console.log(line("="));
 console.log(`
 Hai bai dung CHUNG:
   - cung hook useHoldTracker
-  - cung ham scoreByRange
+  - cung phien cham diem theo demo (demoScoringSession)
   - cung co che cleanSeconds / dirtySeconds / setComplete theo cleanSeconds
   - cung co che feedback phan biet loi
 
-Khac nhau CHI o rule (dai goc) lay tu bang form_rules:
-  - Plank : than thang, goc than 165-180 do
-  - L-sit : chan ngang, goc than 75-105 do
+Khac nhau CHI o VIDEO DEMO:
+  - Plank : demo the hien than thang
+  - L-sit : demo the hien chan ngang
 
-Neu KHONG co rule (bai chua seed), ca hai rơi ve fallback 150-180 do ->
-  L-sit se bi chiem diem SAI 100% thoi gian (gia tri 90 do < 150).
-  => Day la ly do V91 phai seed rule cho tung bai.
+Neu bai CHUA co video demo -> diem = null (chua cham duoc), KHONG dung
+  cong thuc hay dai goc gia dinh de cham thay.
 `);

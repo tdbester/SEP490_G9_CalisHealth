@@ -151,7 +151,11 @@ export default function ExerciseListPage() {
         String(entry.source || "").toUpperCase() !== "CUSTOM" || entry.active,
     );
   }, [data]);
-  const activeCount = entries.filter((entry) => entry.active).length;
+  // Trạng thái publish của RIÊNG bài (bỏ qua level). Nếu dùng `active`
+  // (đã nhân với levelActive) thì khi level inactive, `active` luôn false và
+  // nút toggle sẽ không bao giờ đổi trạng thái.
+  const isSelfActive = (entry) => (entry?.selfActive ?? entry?.active ?? false);
+  const activeCount = entries.filter(isSelfActive).length;
   const inactiveCount = entries.length - activeCount;
 
   const filtered = useMemo(() => {
@@ -162,7 +166,7 @@ export default function ExerciseListPage() {
         entry.name?.toLowerCase().includes(term) ||
         entry.code?.toLowerCase().includes(term);
       const matchesStatus =
-        status === "all" || (status === "active" ? entry.active : !entry.active);
+        status === "all" || (status === "active" ? isSelfActive(entry) : !isSelfActive(entry));
       const isCustom =
         String(entry.source || "").toLowerCase() === "custom" ||
         String(entry.type || "").toLowerCase() === "custom";
@@ -430,7 +434,7 @@ export default function ExerciseListPage() {
                           <LevelChip level={entry.level} toneOf={levelTone} />
                         </TableCell>
                         <TableCell>
-                          <StatusDot active={entry.active} />
+                          <StatusDot active={isSelfActive(entry)} />
                         </TableCell>
                         <TableCell sx={{ whiteSpace: "nowrap" }}>
                           <Typography variant="caption" sx={{ color: CM.textDim }}>
@@ -505,10 +509,10 @@ export default function ExerciseListPage() {
           onClick={() => {
             const entry = menu.entry;
             closeMenu();
-            if (entry) statusMutation.mutate({ code: entry.code, active: !entry.active });
+            if (entry) statusMutation.mutate({ code: entry.code, active: !isSelfActive(entry) });
           }}
         >
-          {menu.entry?.active
+          {isSelfActive(menu.entry)
             ? t("contentManager.exercises.setInactive")
             : t("contentManager.exercises.setActive")}
         </MenuItem>

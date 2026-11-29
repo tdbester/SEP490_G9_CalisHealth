@@ -9,6 +9,7 @@ import org.hibernate.annotations.Formula;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "exercises")
@@ -118,6 +119,29 @@ public class Exercise {
 
     @Column(length = 255)
     private String icon;
+
+    /**
+     * Điểm chất lượng của video demo (0-100). NULL = chưa phân tích.
+     *
+     * <p>Sinh ra khi Content Manager bấm "Phân tích demo". Điểm này phản ánh
+     * chất lượng quỹ đạo thu được (demo ổn định, rõ ràng, đủ số rep).
+     */
+    @Column(name = "demo_score", precision = 6, scale = 3)
+    private BigDecimal demoScore;
+
+    /** Thời điểm phân tích demo xong (NULL = chưa phân tích). */
+    @Column(name = "demo_analyzed_at")
+    private LocalDateTime demoAnalyzedAt;
+
+    /**
+     * Cờ "đã duyệt dùng demo để chấm điểm".
+     *
+     * <p>Mặc định FALSE. Chỉ khi Content Manager bấm "Áp dụng" (quyết định D2)
+     * thì cờ này mới bật — từ đó client chuyển sang chấm điểm theo quỹ đạo demo.
+     * Nhờ vậy mỗi lần triển khai đều có thể rollback an toàn bằng cách tắt cờ.
+     */
+    @Column(name = "has_reference", nullable = false)
+    private boolean hasReference = false;
 
     @OneToMany(mappedBy = "exercise", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ExerciseMuscleGroup> muscleGroups = new ArrayList<>();

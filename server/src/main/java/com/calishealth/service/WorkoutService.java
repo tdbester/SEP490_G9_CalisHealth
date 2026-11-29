@@ -41,12 +41,15 @@ public class WorkoutService {
     private final ContentNameGuardService contentNameGuard;
     private static final String REGULAR_WORKOUT = "WORKOUT";
     private static final String DAILY_TRAINING_PLAN = "DAILY_TRAINING_PLAN";
+    /** Bản ghi đã bị xoá mềm — vẫn còn trong DB để giữ lịch sử tập của member. */
+    private static final String STATUS_DELETED = "DELETED";
     private static final Set<String> ALLOWED_TYPES = Set.of(REGULAR_WORKOUT, "HEALTH", "SKILL", "FLEX", DAILY_TRAINING_PLAN);
     private static final int DEFAULT_REST_SECONDS = 60;
 
     @Transactional(readOnly = true)
     public List<WorkoutResponse> findAll() {
         return workouts.findAll().stream()
+                .filter(workout -> !STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus()))
                 .sorted(Comparator.comparing(WorkoutEntry::getUpdatedAt).reversed())
                 .map(this::toResponse)
                 .toList();
@@ -63,6 +66,10 @@ public class WorkoutService {
     public WorkoutResponse updateStatus(String code, boolean active) {
         WorkoutEntry workout = workouts.findByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        // Workout đã xoá mềm không được bật/tắt lại.
+        if (STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found");
+        }
         if (active && !isLevelActive(workout.getLevel())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Level " + workout.getLevel() + " is inactive, so its workouts stay inactive. Activate the level first");
@@ -72,20 +79,22 @@ public class WorkoutService {
         return toResponse(workouts.saveAndFlush(workout));
     }
 
+    /**
+     * Xoá workout theo kiểu SOFT DELETE.
+     *
+     * <p>Workout đã được member gán vào lịch hoặc đã có session thì bị chặn bởi FK
+     * ({@code member_schedule_entries}, {@code daily_plan_template_days},
+     * {@code workout_sessions}) nên trước đây CM không xoá được. Giờ đánh dấu
+     * {@code moderationStatus = 'DELETED'} + {@code templateStatus = 'ARCHIVED'}:
+     * lịch sử tập của member vẫn còn (bản ghi workout không bị xoá vật lý).
+     */
     @Transactional
     public void deleteByCode(String code) {
         WorkoutEntry workout = workouts.findByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
-        try {
-            workouts.delete(workout);
-            workouts.flush();
-        } catch (org.springframework.dao.DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This workout is referenced by other records and cannot be deleted",
-                    exception
-            );
-        }
+        workout.setModerationStatus(STATUS_DELETED);
+        workout.setTemplateStatus("ARCHIVED");
+        workouts.saveAndFlush(workout);
     }
 
     @Transactional
@@ -465,7 +474,11 @@ public class WorkoutService {
                 workout.getTemplateStatus(), workout.isActive() && isLevelActive(workout.getLevel()),
                 workout.getUpdatedAt(), workout.getSource(),
                 workout.getCreatedBy() == null ? null : workout.getCreatedBy().getFullName(),
-                workoutExercises, planItems);
+                workoutExercises, planItems,
+                // Tách trạng thái publish của riêng workout khỏi trạng thái level
+                // -> client toggle đúng kể cả khi level đang inactive.
+                workout.isActive(),
+                isLevelActive(workout.getLevel()));
     }
 
     private WorkoutExerciseResponse toExerciseResponse(WorkoutExerciseItem item) {

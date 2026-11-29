@@ -33,8 +33,47 @@ public final class ExerciseDtos {
             /** False when the exercise's level is inactive in Level &amp; Benchmark Criteria. */
             boolean levelActive,
             /** Hồ sơ sinh lý V76 (null khi chưa có) — CM xem hồ sơ vận động học. */
-            ExercisePhysiologyDTO physiology
-    ) {}
+            ExercisePhysiologyDTO physiology,
+            /**
+             * True khi bài tập đã duyệt dùng demo để chấm điểm (demo-based scoring).
+             * Client chỉ chuyển sang so sánh quỹ đạo khi cờ này bật.
+             */
+            boolean hasReference,
+            /** Điểm chất lượng demo (0-100), null khi chưa phân tích. */
+            java.math.BigDecimal demoScore
+    ) {
+        /** Constructor tương thích ngược — trước khi có cờ demo-based scoring. */
+        public ExerciseResponse(
+                String code,
+                String movementGroup,
+                String name,
+                String type,
+                String description,
+                String category,
+                String muscleGroup,
+                String level,
+                String guide,
+                String demoVideoUrl,
+                String anatomyImageUrl,
+                String source,
+                String createdByName,
+                Integer defaultReps,
+                Integer duration,
+                boolean active,
+                LocalDateTime updatedAt,
+                LocalDateTime submittedAt,
+                String autoCheckStatus,
+                Integer defaultSets,
+                boolean selfActive,
+                boolean levelActive,
+                ExercisePhysiologyDTO physiology
+        ) {
+            this(code, movementGroup, name, type, description, category, muscleGroup, level,
+                    guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
+                    duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
+                    selfActive, levelActive, physiology, false, null);
+        }
+    }
 
     public record CreateExerciseRequest(
             String name,
@@ -126,8 +165,39 @@ public final class ExerciseDtos {
             String source,
             String createdByName,
             List<WorkoutExerciseResponse> exercises,
-            List<WorkoutPlanItemResponse> planItems
-    ) {}
+            List<WorkoutPlanItemResponse> planItems,
+            /**
+             * Trạng thái publish CỦA RIÊNG workout (bỏ qua level).
+             *
+             * <p>{@code active} = {@code selfActive && levelActive} — nếu level đang
+             * inactive thì {@code active} luôn false và client không phân biệt được
+             * "workout đang DRAFT" với "level đã tắt". Cờ này cho client toggle đúng.
+             */
+            boolean selfActive,
+            /** False khi level của workout đang inactive trong Level & Benchmark Criteria. */
+            boolean levelActive
+    ) {
+        /** Constructor tương thích ngược — trước khi tách selfActive khỏi active. */
+        public WorkoutResponse(
+                String code,
+                String name,
+                String description,
+                String type,
+                String level,
+                int daysPerWeek,
+                int daySequence,
+                String templateStatus,
+                boolean active,
+                LocalDateTime updatedAt,
+                String source,
+                String createdByName,
+                List<WorkoutExerciseResponse> exercises,
+                List<WorkoutPlanItemResponse> planItems
+        ) {
+            this(code, name, description, type, level, daysPerWeek, daySequence, templateStatus,
+                    active, updatedAt, source, createdByName, exercises, planItems, active, true);
+        }
+    }
 
     public record CreateWorkoutRequest(
             String name,

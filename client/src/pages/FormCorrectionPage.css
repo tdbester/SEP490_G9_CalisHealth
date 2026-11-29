@@ -279,6 +279,58 @@
   left: 330px;
 }
 
+/* Chip "tay run" của push-up — đặt lệch xuống dưới chip khuỷu để không chồng. */
+.fc-metric--elbow-control {
+  top: 232px;
+  left: 330px;
+}
+
+/* ------------------------------------------- góc mục tiêu theo video demo */
+.fc-card--demo {
+  background: rgba(17, 14, 36, 0.92);
+  border-color: #2f2952;
+  padding: 20px 26px;
+}
+
+.fc-demo-hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.fc-demo-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.fc-demo-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: rgba(124, 58, 237, 0.12);
+  border: 1px solid rgba(124, 58, 237, 0.35);
+}
+
+.fc-demo-joint {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #c4b5fd;
+}
+
+.fc-demo-angle {
+  font-size: 13px;
+  color: #e9e4ff;
+}
+
 /* --------------------------------------------- danh sách lỗi (cột phải) */
 .fc-side {
   display: flex;

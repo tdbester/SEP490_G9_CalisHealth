@@ -321,6 +321,48 @@
   color: #b4aedb;
 }
 
+/* Lam lai set */
+.rc-redo-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 56px;
+  border: 1px solid #4c1d95;
+  border-radius: 12px;
+  background: #1e1035;
+  color: #c4b5fd;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.rc-redo-btn:hover {
+  border-color: #8b5cf6;
+  color: #ddd6fe;
+}
+
+.rc-redo-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.rc-redo-btn__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.rc-redo-btn__hint {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: #8b7fb8;
+}
+
 /* Skip rest */
 .rc-skip-btn {
   display: flex;
@@ -476,6 +518,11 @@
   .rc-skip-btn {
     height: 56px;
     font-size: 0.875rem;
+  }
+
+  .rc-redo-btn {
+    height: 48px;
+    font-size: 0.8125rem;
   }
 
   .rc-end-btn {

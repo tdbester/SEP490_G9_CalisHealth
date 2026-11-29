@@ -172,7 +172,7 @@ export default function FormRuleEditor({
               )}
               value={rule.joint}
               onChange={(event) => update(index, { joint: event.target.value })}
-              sx={{ minWidth: { xs: 0, sm: 140 }, width: { xs: "100%", sm: "auto" } }}
+              sx={{ minWidth: 140 }}
               error={Boolean(errorFor(index, "joint"))}
               helperText={errorFor(index, "joint") || " "}
             >

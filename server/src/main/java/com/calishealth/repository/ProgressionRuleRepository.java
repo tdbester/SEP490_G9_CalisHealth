@@ -3,6 +3,9 @@ package com.calishealth.repository;
 import com.calishealth.models.ProgressionRule;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -27,4 +30,17 @@ public interface ProgressionRuleRepository extends JpaRepository<ProgressionRule
      */
     @EntityGraph(attributePaths = {"exercise", "prerequisiteExercise"})
     List<ProgressionRule> findAllByExercise_IdOrPrerequisiteExercise_Id(Long exerciseId, Long prerequisiteExerciseId);
+
+    /**
+     * Xoá mọi rule liên quan tới một bài tập (dùng khi bài bị xoá mềm).
+     *
+     * <p>Bài có thể đóng vai trò ĐÍCH (mở khoá bài khác) hoặc TIỀN KIỆN, nên
+     * phải xoá cả hai chiều để không để lại rule trỏ tới bài đã xoá.</p>
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            DELETE FROM ProgressionRule r
+            WHERE r.exercise.id = :exerciseId OR r.prerequisiteExercise.id = :exerciseId
+            """)
+    void deleteByExerciseIdOrPrerequisiteExerciseId(@Param("exerciseId") Long exerciseId);
 }

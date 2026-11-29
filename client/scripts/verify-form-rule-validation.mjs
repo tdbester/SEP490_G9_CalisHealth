@@ -106,17 +106,24 @@ check(
 );
 
 // --- 7. Qua 6 rule -> bao loi chung ---------------------------------------
-const many = Array.from({ length: 7 }, () => validHold);
+const many = Array.from({ length: 7 }, (_, index) => ({
+  ...validHold,
+  joint: ["HIP", "KNEE", "ELBOW", "SHOULDER", "WRIST", "ANKLE", "HIP"][index],
+}));
 check(
   "7 rule -> bao loi qua so luong",
   validateFormRules(many, "HOLD"),
-  [{ ruleIndex: -1, field: "count", key: "tooMany" }],
+  [
+    { ruleIndex: -1, field: "count", key: "tooMany" },
+    { ruleIndex: 0, field: "joint", key: "duplicateJoint" },
+    { ruleIndex: 6, field: "joint", key: "duplicateJoint" },
+  ],
 );
 
 // --- 8. Nhieu rule sai -> bao loi tung rule, dung index --------------------
 const two = [
   { ...validHold, minAngle: "120", maxAngle: "90" },
-  { ...validHold, weight: "5" },
+  { ...validHold, joint: "KNEE", weight: "5" },
 ];
 check(
   "2 rule sai -> bao loi tung rule",
@@ -149,6 +156,50 @@ check(
 check(
   "danh sach rong -> khong loi",
   validateFormRules([], "HOLD"),
+  [],
+);
+
+// --- 11. Trung khop -> bao loi duplicateJoint o CA HAI dong ----------------
+check(
+  "hai rule cung khop -> bao loi o ca hai dong",
+  validateFormRules(
+    [
+      { joint: "ELBOW", angleThreshold: "165", romDepth: "97" },
+      { joint: "HIP", minAngle: "165", maxAngle: "180" },
+      { joint: "ELBOW", angleThreshold: "158", romDepth: "97" },
+    ],
+    "REPS",
+  ),
+  [
+    { ruleIndex: 0, field: "joint", key: "duplicateJoint" },
+    { ruleIndex: 2, field: "joint", key: "duplicateJoint" },
+  ],
+);
+
+check(
+  "trung khop khac hoa/thuong -> van bao loi",
+  validateFormRules(
+    [
+      { joint: "ELBOW", angleThreshold: "165", romDepth: "97" },
+      { joint: "elbow", angleThreshold: "158", romDepth: "97" },
+    ],
+    "REPS",
+  ),
+  [
+    { ruleIndex: 0, field: "joint", key: "duplicateJoint" },
+    { ruleIndex: 1, field: "joint", key: "duplicateJoint" },
+  ],
+);
+
+check(
+  "khac khop -> khong loi",
+  validateFormRules(
+    [
+      { joint: "ELBOW", angleThreshold: "165", romDepth: "97" },
+      { joint: "HIP", minAngle: "165", maxAngle: "180" },
+    ],
+    "REPS",
+  ),
   [],
 );
 

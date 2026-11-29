@@ -1,18 +1,15 @@
 /**
-}
-  };
  * Đếm thời gian giữ cho bài HOLD (plank, wall handstand hold…).
  *
  * Bài HOLD được tính theo GIÂY và SET, không tính rep:
  *  - Mỗi set có một mục tiêu thời gian (targetSeconds).
  *  - Thời gian chỉ chạy khi người vẫn nằm trong khung hình; mất dấu người
  *    thì đồng hồ dừng (không tính phần không ai giữ).
- *  - Chấm form theo ĐIỂM MỀM (0..100) dựa trên `tolerance` do Content
- *    Manager khai báo, không dùng so sánh nhị phân `>= minAngle`.
+ *  - CHẤM ĐIỂM: 100% theo video demo (demo-based scoring). Mỗi frame được so
+ *    sánh trực tiếp với tư thế của demo (góc khớp 3D) -> frame đó đúng tư thế
+ *    hay không. Không còn công thức / dải góc hard-code.
  *  - `cleanSeconds` = số giây giữ ĐÚNG tư thế; `dirtySeconds` = số giây giữ
- *    sai tư thế. Set chỉ được coi là đạt khi `cleanSeconds >= targetSeconds`
- *    (không phải khi tổng thời gian giữ đủ).
- *  - Form score = `cleanSeconds / holdSeconds` (tỉ lệ THỜI GIAN giữ đúng).
+ *    sai tư thế. Set chỉ được coi là đạt khi `cleanSeconds >= targetSeconds`.
  *
  * Hook này thuần tuý về logic, không gọi camera.
  */
@@ -20,42 +17,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import i18n from "../i18n";
 import { POSE_LANDMARKS, angleBetween, midpoint } from "./usePoseDetection";
-import { scoreByDeviation, scoreByRange } from "../utils/formScore";
+import {
+  buildIssueStat,
+  CLEAN_JOINT_SCORE,
+  findIssuesFromDetails,
+  issueLabelKeyOf,
+  mergeIssueStat,
+} from "../utils/demoFormIssues";
 
 /** Dịch chuỗi phản hồi / lỗi form theo ngôn ngữ hiện tại. */
 const t = (key) => i18n.t(key);
 
 /** Ngưỡng visibility tối thiểu để tin landmark. */
 const MIN_VISIBILITY = 0.5;
-
-/**
- * Góc thân (vai–hông–gối) tối thiểu để coi là giữ đúng tư thế.
- * Thân thẳng (plank, tay đứng) ~180°, gật hông ~120°.
- *
- * Chỉ là giá trị fallback khi bài KHÔNG có form rule do Content Manager khai
- * báo. Thực tế đa số bài HOLD nên có rule riêng trong bảng `form_rules`.
- */
-const STRAIGHT_BODY_ANGLE = 150;
-
-/**
- * Góc thân tối đa của dải fallback (độ).
- *
- * Góc thân không thể vượt quá 180° (cơ thể không gập ngược đầu gối), nên dải
- * fallback là 150°–180°.
- */
-const STRAIGHT_MAX_ANGLE = 180;
-
-/** Dung sai fallback (độ) khi rule không khai báo `tolerance`. */
-const DEFAULT_TOLERANCE = 15;
-
-/**
- * Điểm tối thiểu để một frame được tính là "giữ đúng tư thế".
- *
- * Điểm mềm lấy từ `scoreByDeviation` (vùng dung rộng `tolerance/2` quanh mục
- * tiêu -> 100 điểm, lệch >= `tolerance` -> 0 điểm). Ngưỡng 60 tương đương
- * "còn trong vùng dung chấp nhận được".
- */
-const PASS_SCORE = 60;
 
 /** Bước thời gian tối đa tính cho một frame (s) — chống nhảy số khi tab bị treo. */
 const MAX_FRAME_DELTA = 0.5;
@@ -70,6 +44,14 @@ const MAX_FRAME_DELTA = 0.5;
 const MAX_TIME_RATIO = 1.5;
 
 /**
+ * Điểm tối thiểu để một frame được coi là "giữ đúng tư thế".
+ *
+ * Cùng ngưỡng với khớp bị ghi lỗi (`CLEAN_JOINT_SCORE`): frame đúng tư thế
+ * là frame mà các khớp đều còn trong vùng dung chấp nhận được so với demo.
+ */
+const CLEAN_FRAME_SCORE = CLEAN_JOINT_SCORE;
+
+/**
  * Nguong lech hong so voi duong than (chu hoa theo chieu dai than) de coi la vong lung.
  *
  * Gia tri 0.03 = hong lech 3% chieu dai than. Duoi nguong nay chua du de goi la vong lung
@@ -77,23 +59,41 @@ const MAX_TIME_RATIO = 1.5;
  */
 const HIP_SAG_THRESHOLD = 0.03;
 
-/** Nhãn lỗi form dùng ở màn kết quả (Figma 549:1175). */
-export const HOLD_FORM_ISSUES = {
-  get alignment() {
-    return t("member:tracking.formIssues.alignment");
-  },
-  get hipSag() {
-    return t("member:tracking.formIssues.hipSag");
-  },
-  get hipPike() {
-    return t("member:tracking.formIssues.hipPike");
-  },
-};
-
 function isVisible(point) {
   return !!point && (point.visibility ?? 0) >= MIN_VISIBILITY;
 }
 
+/**
+ * Lay (hoac tao moi) bo chua loi form cua set dang chay.
+ *
+ * Loi form duoc luu THEO TUNG SET thay vi gop chung, de khi member chon
+ * "lam lai set" thi loi cua lan tap cu o set do bi loai bo va thay bang
+ * lan tap moi.
+ *
+ * @param {object} current - ref hien tai cua tracker
+ * @returns {Map<string, object>} map key -> so lieu do
+ */
+function getSetIssueStats(current) {
+  const setNumber = current.setNumber;
+  if (!current.setIssueStats.has(setNumber)) {
+    current.setIssueStats.set(setNumber, new Map());
+  }
+  return current.setIssueStats.get(setNumber);
+}
+
+/**
+ * Lay (hoac tao moi) tap loi form (ten loi) cua set dang chay.
+ *
+ * @param {object} current - ref hien tai cua tracker
+ * @returns {Set<string>}
+ */
+function getSetFormIssues(current) {
+  const setNumber = current.setNumber;
+  if (!current.setFormIssues.has(setNumber)) {
+    current.setFormIssues.set(setNumber, new Set());
+  }
+  return current.setFormIssues.get(setNumber);
+}
 
 /**
  * Do lech cua hong so voi duong than vai -> co chan.
@@ -171,14 +171,44 @@ function isHipPiked(deviation) {
 }
 
 /**
+ * Ghi nhan loi form cua set dang chay — suy ra tu do lech so voi demo.
+ *
+ * @param {object} current - ref hien tai cua tracker
+ * @param {Array} details - chi tiet do lech tu `demoSession.scoreFrame()`
+ */
+function recordDemoIssues(current, details) {
+  const issues = findIssuesFromDetails(details);
+  const formIssues = getSetFormIssues(current);
+  const issueStats = getSetIssueStats(current);
+  for (const detail of issues) {
+    const label = t(issueLabelKeyOf(detail.joint));
+    formIssues.add(label);
+    mergeIssueStat(issueStats, buildIssueStat(detail));
+  }
+}
+
+/**
  * @param {object} options
  * @param {number} options.targetSeconds - số giây cần giữ trong 1 set
  * @param {number} options.maxSets - tổng số set của bài (chặn set counter vượt quá)
+ * @param {object} options.bodyRule - rule đo góc thân cho bài HOLD
+ * @param {object} options.demoSession - phien cham diem theo demo (giai doan 7)
  */
 export default function useHoldTracker({
   targetSeconds = 30,
   maxSets = Infinity,
   bodyRule = null,
+  /**
+   * Phien cham diem theo demo (giai doan 7).
+   *
+   * Bai HOLD khong co rep -> tung frame duoc so sanh truc tiep voi tu the cua
+   * demo bang `scoreFrame()`; khi ket thuc lan giu, toan bo duong cong duoc
+   * so sanh bang DTW.
+   *
+   * Khi `null` (bai chua duyet dung demo) -> KHONG cham diem theo cong thuc nua:
+   * diem cua set la `null` (chua cham duoc).
+   */
+  demoSession = null,
 } = {}) {
   const [state, setState] = useState({
     /** Số giây đã giữ trong set hiện tại (kể cả phần giữ sai tư thế). */
@@ -194,7 +224,8 @@ export default function useHoldTracker({
     setNumber: 1,
     /** Số set đã hoàn thành. */
     completedSetCount: 0,
-    formScore: 100,
+    /** Điểm tư thế của set — null khi chưa có demo để so sánh. */
+    formScore: null,
     lastFeedback: "",
     feedbackTone: "good",
     /** Góc thân hiện tại (độ) để hiển thị. */
@@ -214,7 +245,6 @@ export default function useHoldTracker({
     setNumber: 1,
     completedSets: [],
     totalFrames: 0,
-    goodFrames: 0,
     lastFeedback: "",
     feedbackTone: "good",
     bodyAngle: null,
@@ -222,19 +252,27 @@ export default function useHoldTracker({
     hipDeviation: null,
     /** Timestamp của frame cuối — dùng để tính delta thời gian. */
     lastTimestamp: null,
-    /** Set các lỗi form đã phát hiện — dùng cho màn kết quả. */
-    formIssues: new Set(),
     /**
-     * Số liệu đo chi tiết của từng lỗi form (màn Form correction).
-     * key -> { key, label, joint, measured, target, occurrences }
+     * Lỗi form và số liệu đo TÁCH THEO TỪNG SET (key = số thứ tự set).
+     *
+     * Dùng cho "làm lại set": khi member tập lại set N thì lỗi của lần tập
+     * cũ ở set N bị thay bằng lỗi của lần tập mới.
      */
-    issueStats: new Map(),
+    setFormIssues: new Map(),
+    setIssueStats: new Map(),
+    /** Phien cham diem theo demo (giai doan 7) — null neu bai chua duyet demo. */
+    demoSession,
   });
 
   // targetSeconds có thể đến sau (props đổi) -> cập nhật vào ref.
   useEffect(() => {
     ref.current.targetSeconds = targetSeconds;
   }, [targetSeconds]);
+
+  // Phien cham diem theo demo co the den sau -> cap nhat vao ref.
+  useEffect(() => {
+    ref.current.demoSession = demoSession;
+  }, [demoSession]);
 
   // Rule thân thẳng có thể đến sau (server trả rule bất đồng bộ) -> cập nhật ref.
   useEffect(() => {
@@ -252,7 +290,6 @@ export default function useHoldTracker({
       setNumber: 1,
       completedSets: [],
       totalFrames: 0,
-      goodFrames: 0,
       lastFeedback: "",
       feedbackTone: "good",
       bodyAngle: null,
@@ -260,9 +297,10 @@ export default function useHoldTracker({
     hipDeviation: null,
       lastTimestamp: null,
       setStartedAt: Date.now(),
-      // Giữ lại số liệu đo lỗi form đã có (reset chỉ xoá bộ đếm).
-      formIssues: previous.formIssues,
-      issueStats: previous.issueStats,
+      // Loi form duoc luu theo tung set -> reset xoa het phan dem cua bai moi.
+      setFormIssues: new Map(),
+      setIssueStats: new Map(),
+      demoSession: previous.demoSession,
     };
     setState({
       holdSeconds: 0,
@@ -271,7 +309,7 @@ export default function useHoldTracker({
       targetSeconds: ref.current.targetSeconds,
       setNumber: 1,
       completedSetCount: 0,
-      formScore: 100,
+      formScore: null,
       lastFeedback: "",
       feedbackTone: "good",
       bodyAngle: null,
@@ -291,13 +329,18 @@ export default function useHoldTracker({
   const nextSet = useCallback((newTargetSeconds) => {
     const current = ref.current;
     const totalSeconds = Math.round(current.holdSeconds);
+    // Điểm tư thế của set = điểm so sánh với demo (null khi chưa có demo).
+    const demoSetScore = current.demoSession?.takeHoldPoseScore();
 
     const finishedSet = {
+      // Số thứ tự set — dùng để ghi đè khi member chọn "làm lại set".
+      setNumber: current.setNumber,
       totalReps: 0,
       cleanReps: 0,
       totalSeconds,
       // Số giây giữ đúng tư thế đã tích luỹ thật (không suy ra từ tỉ lệ frame).
       cleanSeconds: Math.round(current.cleanSeconds),
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
     };
 
     // Set number không vượt quá maxSets.
@@ -309,7 +352,6 @@ export default function useHoldTracker({
       cleanSeconds: 0,
       dirtySeconds: 0,
       totalFrames: 0,
-      goodFrames: 0,
       setNumber: nextSetNumber,
       targetSeconds: newTargetSeconds ?? current.targetSeconds,
       completedSets: [...current.completedSets, finishedSet],
@@ -325,7 +367,7 @@ export default function useHoldTracker({
       targetSeconds: ref.current.targetSeconds,
       setNumber: nextSetNumber,
       completedSetCount: ref.current.completedSets.length,
-      formScore: 100,
+      formScore: null,
       lastFeedback: "",
       feedbackTone: "good",
       bodyAngle: current.bodyAngle,
@@ -338,22 +380,36 @@ export default function useHoldTracker({
   /**
    * Khôi phục các set đã hoàn thành sau khi member quay lại từ màn nghỉ ngơi.
    * @param {Array} completedSets - các set đã xong (mỗi set 1 phần tử)
-   * @param {number} [newSetNumber] - số thứ tự của set tiếp theo (do màn
+   * @param {number} [newSetNumber] - số thứ tự set tiếp theo (do màn
    *        tracking truyền xuống — không suy ra từ độ dài mảng vì member có
    *        thể bấm Continue nhiều lần mà hệ thống không nhận được lần tập nào)
+   * @param {number} [redoSetNumber] - số thứ tự set đang được TẬP LẠI (nếu
+   *        có). Lỗi form của lần tập cũ ở set này bị xoá để lần tập mới
+   *        ghi đè hoàn toàn.
    */
-  const restore = useCallback((completedSets, newSetNumber) => {
+  const restore = useCallback((completedSets, newSetNumber, redoSetNumber) => {
     const sets = Array.isArray(completedSets) ? completedSets : [];
     const current = ref.current;
     // Set number không vượt quá maxSets.
     const setNumber = Math.min(newSetNumber ?? sets.length + 1, maxSets);
+
+    // Member chọn "làm lại set" -> xoá lỗi form của lần tập cũ ở set đó.
+    if (redoSetNumber != null) {
+      current.setFormIssues.delete(redoSetNumber);
+      current.setIssueStats.delete(redoSetNumber);
+    }
+
+    // Reset phien cham diem theo demo (giai doan 7) — buffer frame cua lan giu
+    // truoc phai duoc xoa, neu giu lai set moi se bi cong them frame cua set
+    // truoc vao diem tu the.
+    current.demoSession?.reset();
+
     ref.current = {
       ...current,
       holdSeconds: 0,
       cleanSeconds: 0,
       dirtySeconds: 0,
       totalFrames: 0,
-      goodFrames: 0,
       setNumber,
       completedSets: sets,
       lastFeedback: "",
@@ -367,7 +423,7 @@ export default function useHoldTracker({
       targetSeconds: current.targetSeconds,
       setNumber,
       completedSetCount: sets.length,
-      formScore: 100,
+      formScore: null,
       lastFeedback: "",
       feedbackTone: "good",
       bodyAngle: null,
@@ -385,39 +441,79 @@ export default function useHoldTracker({
   const getSetResults = useCallback(() => {
     const current = ref.current;
     const results = [...current.completedSets];
+    // Điểm tư thế của set = điểm so sánh với demo (null khi chưa có demo).
+    const demoSetScore = current.demoSession?.takeHoldPoseScore();
     results.push({
+      // Số thứ tự set — dùng để ghi đè khi member chọn "làm lại set".
+      setNumber: current.setNumber,
       totalReps: 0,
       cleanReps: 0,
       totalSeconds: Math.round(current.holdSeconds),
       // Số giây giữ đúng tư thế đã tích luỹ thật.
       cleanSeconds: Math.round(current.cleanSeconds),
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
     });
     return results;
   }, []);
 
-  /** Danh sách lỗi form đã phát hiện — dùng cho màn kết quả. */
-  const getFormIssues = useCallback(() => [...ref.current.formIssues], []);
+  /**
+   * Danh sách lỗi form đã phát hiện — dùng cho màn kết quả.
+   *
+   * Gộp từ TẤT CẢ các set — mỗi set giữ riêng, nên khi member tập lại set N
+   * thì lỗi của lần cũ ở set N bị thay bằng lỗi của lần tập mới.
+   */
+  const getFormIssues = useCallback(() => {
+    const issues = new Set();
+    ref.current.setFormIssues.forEach((setIssues) => {
+      setIssues.forEach((issue) => issues.add(issue));
+    });
+    return [...issues];
+  }, []);
 
   /**
    * Số liệu đo chi tiết của lỗi form — dùng cho màn "Form correction".
+   *
+   * Gộp theo từng lỗi: giữ giá trị đo "xấu nhất" và cộng dồn số lần xảy ra.
+   *
    * @returns {Array<{ key: string, label: string, joint: string, measured: number, target: number, occurrences: number, totalReps: number }>}
    */
   const getIssueStats = useCallback(
-    () =>
-      [...ref.current.issueStats.values()].map((item) => ({
+    () => {
+      const merged = new Map();
+      ref.current.setIssueStats.forEach((setStats) => {
+        setStats.forEach((item, key) => {
+          const existing = merged.get(key);
+          if (!existing) {
+            merged.set(key, { ...item });
+            return;
+          }
+          existing.measured = item.direction === "min"
+            ? Math.min(existing.measured, item.measured)
+            : Math.max(existing.measured, item.measured);
+          existing.target = item.target;
+          existing.occurrences += item.occurrences;
+        });
+      });
+      return [...merged.values()].map((item) => ({
         ...item,
+        label: t(issueLabelKeyOf(item.joint)),
         totalReps: item.occurrences,
-      })),
+      }));
+    },
     [],
   );
 
   /**
    * Xử lý một frame landmark.
-   * @param {Array} landmarks - 33 điểm từ MediaPipe
+   * @param {Array} landmarks - 33 điểm từ MediaPipe (2D)
    * @param {number} timestamp - thời điểm frame (performance.now())
+   * @param {Array} worldLandmarks - 33 điểm 3D (mét) cho demo-based scoring
    */
-  const onFrame = useCallback((landmarks, timestamp) => {
+  const onFrame = useCallback((landmarks, timestamp, worldLandmarks) => {
     const current = ref.current;
+
+    // Gom quy dao 3D cho phien cham diem theo demo (giai doan 7).
+    current.demoSession?.pushFrame(worldLandmarks);
 
     if (!landmarks || landmarks.length < 29) {
       // Không thấy người -> đồng hồ dừng, yêu cầu bước vào khung hình.
@@ -481,39 +577,25 @@ export default function useHoldTracker({
     current.holdSeconds += delta;
     current.totalFrames += 1;
 
-    // --- Nguong goc theo tung bai (Content Manager khai bao) -----------------
-    // Rule cua bai HOLD la mot DAI goc (min_angle..max_angle) — dung cho thang
-    // "thân thẳng". Khong co rule thi dung moc fallback cua client.
-    const rule = current.bodyRule;
-    const hasRule = rule?.minAngle != null || rule?.maxAngle != null;
-    const minAngle = hasRule ? (rule?.minAngle ?? null) : STRAIGHT_BODY_ANGLE;
-    const maxAngle = hasRule ? (rule?.maxAngle ?? null) : STRAIGHT_MAX_ANGLE;
-    // Chi dung sai cho (diem mem) khi rule co khai bao tolerance. Khong co rule
-    // thi dung nguong nhip han (diem 100 neu trong dai, 0 neu ngoai dai) —
-    // giu nguyen hanh vi cua client truoc khi co bang cham diem mem.
-    const tolerance = hasRule ? (rule?.tolerance ?? DEFAULT_TOLERANCE) : 0;
-    // Bien duoi cua dai dung lam muc tieu hien thi tren man ket qua.
-    const straightTarget = minAngle ?? STRAIGHT_BODY_ANGLE;
-
-    // --- Diem form cua frame (diem mem 0..100) ------------------------------
-    // Khong do duoc goc than -> khong coi la dung tu the (khong tinh goodFrames).
-    let frameScore = 0;
-    if (bodyAngle != null) {
-      frameScore = scoreByRange(bodyAngle, minAngle, maxAngle, tolerance);
-    }
-    // Frame duoc tinh la "gia du tu the" khi diem >= PASS_SCORE.
-    // Tuong duong vung dung chap nhan duoc, khong phai bang 100 diem.
-    const isCorrectForm = frameScore >= PASS_SCORE;
-    if (isCorrectForm) current.goodFrames += 1;
+    // --- Cham diem frame so voi tu the cua demo ----------------------------
+    // Bai HOLD khong co rep -> tung frame duoc so sanh truc tiep voi goc
+    // cua demo. Khong co demo -> KHONG cham duoc (khong dung cong thuc thay
+    // the) -> frame duoc coi la chua bi cham diem.
+    const frameResult = current.demoSession?.scoreFrame(worldLandmarks);
+    const isCorrectForm = frameResult
+      ? frameResult.score >= CLEAN_FRAME_SCORE
+      : false;
 
     // --- Tich luy thoi gian theo form --------------------------------------
     // Chi thoi gian giu DUNG tu the moi dem vao `cleanSeconds`.
     // Set duoc coi la dat muc tieu khi `cleanSeconds` du chu khong phai khi
     // tong thoi gian giu du chung.
-    if (isCorrectForm) {
-      current.cleanSeconds += delta;
-    } else {
-      current.dirtySeconds += delta;
+    if (frameResult) {
+      if (isCorrectForm) {
+        current.cleanSeconds += delta;
+      } else {
+        current.dirtySeconds += delta;
+      }
     }
 
     current.bodyAngle = bodyAngle == null ? current.bodyAngle : Math.round(bodyAngle);
@@ -526,7 +608,7 @@ export default function useHoldTracker({
     let feedback = current.lastFeedback;
     let tone = current.feedbackTone;
 
-    if (!isCorrectForm) {
+    if (frameResult && !isCorrectForm) {
       const deviation = current.hipDeviation;
       feedback = bodyAngle == null
         ? t("member:tracking.feedback.braceCore")
@@ -550,63 +632,15 @@ export default function useHoldTracker({
     current.feedbackTone = tone;
 
     // --- Ghi nhan loi form de hien thi o man ket qua ------------------------
-    // Phan biet 3 loi cua bai HOLD bang VI TRI HONG so voi duong thai
-    // vai -> co chan (khong doi don vong goc):
-    //   - Hong thap hon duong thai -> hong TUT (vong lung).
-    //   - Hong cao hon duong thai -> hong NANG (vong lung nguoc).
-    //   - Hong ngay tren duong thai, chi goc be do -> GOI GAP (khong ro loi).
-    // Goc than be khong cho biet loi nao -> phai dung vi tri hong moi phan biet
-    // duoc 2 huong tren.
-    //
-    // Chi ap dung khi co than NAM NGANG trong anh (plank, front lever, planche).
-    // Voi co than DUNG (L-sit, dung tay) thi khong phan biet duoc 2 huong ->
-    // dung loi chung "alignment" nhu truoc.
-    if (!isCorrectForm && bodyAngle != null) {
-      const deviation = current.hipDeviation;
-      const canTellDirection = deviation?.horizontal === true;
-      const isSag = isHipSagging(deviation);
-      const isPike = isHipPiked(deviation);
-      // Khong ro vong lung hay vong lung nguoc -> loi chung "alignment".
-      const issueKey = !canTellDirection || (!isSag && !isPike)
-        ? "alignment"
-        : isSag
-          ? "hipSag"
-          : "hipPike";
-      const issueLabel = !canTellDirection || (!isSag && !isPike)
-        ? HOLD_FORM_ISSUES.alignment
-        : isSag
-          ? HOLD_FORM_ISSUES.hipSag
-          : HOLD_FORM_ISSUES.hipPike;
-      // Bien canh chinh: vong lung -> can nang hong len; vong lung nguoc -> can ha hong xuong.
-      // Loi chung -> can nang hong len (gia tri bien duoi cua rule).
-      const issueTarget = isSag || !isPike ? Math.round(minAngle) : Math.round(maxAngle);
-      const direction = !isPike ? "min" : "max";
-
-      current.formIssues.add(issueLabel);
-      // So lieu do cho man Form correction: giu goc than xau nhat (lech nang nhat).
-      const existing = current.issueStats.get(issueKey);
-      const measured = Math.round(bodyAngle);
-      if (!existing) {
-        current.issueStats.set(issueKey, {
-          key: issueKey,
-          label: issueLabel,
-          joint: "HIP",
-          measured,
-          target: issueTarget,
-          direction,
-          occurrences: 1,
-        });
-      } else if (direction === "min" && measured < existing.measured) {
-        existing.measured = measured;
-      } else if (direction === "max" && measured > existing.measured) {
-        existing.measured = measured;
-      }
+    // Loi duoc suy ra tu do lech cua tung khớp so voi demo (khong dung nguong
+    // goc hard-code cua tung bai tap).
+    if (frameResult && !isCorrectForm) {
+      recordDemoIssues(current, frameResult.details);
     }
 
-    // Diem form cua set = ti le thoi gian giu dung tu the.
-    const formScore = current.holdSeconds > 0
-      ? Math.round((current.cleanSeconds / current.holdSeconds) * 100)
-      : 100;
+    // Điểm tư thế của set = điểm so sánh với demo.
+    // Chưa có demo -> null (chưa chấm được), KHÔNG dùng điểm giả định.
+    const demoSetScore = current.demoSession?.peekHoldPoseScore();
 
     // Set dat muc tieu khi da giu DU thoi gian DUNG tu the.
     const setComplete = current.cleanSeconds >= current.targetSeconds;
@@ -622,7 +656,7 @@ export default function useHoldTracker({
       targetSeconds: current.targetSeconds,
       setNumber: current.setNumber,
       completedSetCount: current.completedSets.length,
-      formScore,
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
       lastFeedback: feedback,
       feedbackTone: tone,
       bodyAngle: current.bodyAngle,
