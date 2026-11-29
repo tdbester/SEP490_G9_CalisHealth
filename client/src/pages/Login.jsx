@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import api from "../api/client";
 import { markOnboardingPrompted, needsOnboarding } from "../api/survey";
 import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import "./Login.css";
 import AuthLogo from "../components/AuthLogo";
 import ImeNotice from "../components/ImeNotice";
@@ -185,7 +186,8 @@ export default function Login() {
     <div className="login">
       <div className="login-card">
         <button type="button" className="login-back" onClick={() => navigate("/")}>
-          &larr; {t("nav.home")}
+          <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+          {t("nav.home")}
         </button>
         <div className="login-header">
           <AuthLogo />

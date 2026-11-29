@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { libraryApi } from "../api/client";
 import { mediaUrl } from "../api/contentManager";
 import VideoDemoModal from "../components/exercise/VideoDemoModal";
@@ -134,7 +135,8 @@ export default function ExerciseDetailPreview() {
       <div className="exd-container">
         <div className="exd-header">
           <button type="button" className="exd-back" onClick={goBack}>
-            ← Back
+            <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+            {t("member.preview.back")}
           </button>
           <h1 className="exd-title">{exercise.name}</h1>
           {state?.index && state?.total && (

@@ -1,5 +1,6 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 
 export default function LibraryDetailPlaceholder({ title, type: itemType }) {
   const { t } = useTranslation();
@@ -38,7 +39,8 @@ export default function LibraryDetailPlaceholder({ title, type: itemType }) {
           padding: 0,
         }}
       >
-        &larr; {t("member.library.placeholder.backToLibrary")}
+        <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+        {t("member.library.placeholder.backToLibrary")}
       </button>
 
       <div

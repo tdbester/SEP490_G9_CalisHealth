@@ -521,8 +521,8 @@ export default {
     noFormIssues: "Không có vấn đề tư thế — cố gắng phát huy.",
     viewFormCorrection: "Xem hướng dẫn sửa tư thế",
     correctionNote: "Bạn vẫn có thể xem hướng dẫn sửa tư thế kể cả khi trên {threshold}%",
-    backToLibrary: "← Quay lại thư viện",
-    backToPlan: "← Quay lại kế hoạch hôm nay",
+    backToLibrary: "Quay lại thư viện",
+    backToPlan: "Quay lại kế hoạch hôm nay",
   },
 
   correction: {
@@ -896,7 +896,7 @@ export default {
     muscleGroup: "NHÓM CƠ",
     all: "Tất cả",
     allLevels: "Tất cả cấp độ",
-    backToLibrary: "← Quay lại Thư viện",
+    backToLibrary: "Quay lại Thư viện",
     beginner: "Người mới",
     intermediate: "Trung cấp",
     advanced: "Nâng cao",
@@ -1053,7 +1053,7 @@ export default {
 
   /** Xem trước bài tập trong buổi tập. */
   preview: {
-    back: "← Quay lại",
+    back: "Quay lại",
     loading: "Đang tải...",
     notAvailable: "Bài tập này không khả dụng.",
     loadFailed: "Không tải được bài tập này. Vui lòng thử lại.",
@@ -1145,7 +1145,7 @@ export default {
     // Sửa workout cá nhân
     updateWorkoutTitle: "Sửa buổi tập cá nhân",
     updateWorkoutSubtitle: "Thay đổi thông tin hoặc bài tập. Bản đã lưu sẽ cập nhật khi bạn lưu.",
-    backToMyWorkouts: "← Danh sách buổi tập cá nhân",
+    backToMyWorkouts: "Danh sách buổi tập cá nhân",
     description: "Mô tả",
     shareWithCommunity: "Chia sẻ với cộng đồng",
     shareHint: "Thành viên khác có thể xem và lưu buổi tập này",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
 import formCorrectionApi from "../api/formCorrection";
 import { libraryApi } from "../api/client";
@@ -375,7 +376,8 @@ export default function FormCorrectionPage() {
         {/* ---------------------------------------------------------- tiêu đề */}
         <header className="fc-head">
           <button type="button" className="fc-back" onClick={() => navigate(-1)}>
-            ← {t("member.correction.back")}
+            <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+            {t("member.correction.back")}
           </button>
           <h1 className="fc-title">{t("member.correction.title")}</h1>
           <button

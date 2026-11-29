@@ -519,8 +519,8 @@ export default {
     noFormIssues: "No form issues — keep it up.",
     viewFormCorrection: "View form correction",
     correctionNote: "You can review form correction even above {threshold}%",
-    backToLibrary: "← Back to library",
-    backToPlan: "← Back to today's plan",
+    backToLibrary: "Back to library",
+    backToPlan: "Back to today's plan",
   },
 
   correction: {
@@ -893,7 +893,7 @@ export default {
     muscleGroup: "MUSCLE GROUP",
     all: "All",
     allLevels: "All levels",
-    backToLibrary: "← Back to Library",
+    backToLibrary: "Back to Library",
     beginner: "Beginner",
     intermediate: "Intermediate",
     advanced: "Advanced",
@@ -1051,7 +1051,7 @@ export default {
 
   /** Xem trước bài tập trong buổi tập. */
   preview: {
-    back: "← Back",
+    back: "Back",
     loading: "Loading...",
     notAvailable: "This exercise is not available.",
     loadFailed: "Couldn't load this exercise. Please try again.",
@@ -1142,7 +1142,7 @@ export default {
     // Update custom workout
     updateWorkoutTitle: "Update my custom workout",
     updateWorkoutSubtitle: "Change the details or the exercises. Your saved version updates when you save.",
-    backToMyWorkouts: "← My custom workout list",
+    backToMyWorkouts: "My custom workout list",
     description: "Description",
     shareWithCommunity: "Share with community",
     shareHint: "Other members can view and save it",

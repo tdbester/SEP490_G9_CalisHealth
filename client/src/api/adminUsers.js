@@ -1,5 +1,6 @@
 import api from "./client";
 import i18n from "../i18n";
+import { messageFromPayload } from "../utils/apiError";
 
 export const adminUsersApi = {
   list: ({ q, role, status, joinedOn, sort, page, size } = {}) =>
@@ -90,5 +91,7 @@ export const adminUsersApi = {
 };
 
 export function apiErrorMessage(err, fallback) {
-  return err?.response?.data?.message || fallback || i18n.t("common.error.generic");
+  // `messageFromPayload` ưu tiên `errors.request` (lý do cụ thể) trước `message`
+  // (thông báo chung "Dữ liệu không hợp lệ") của GlobalExceptionHandler.
+  return messageFromPayload(err?.response?.data) || fallback || i18n.t("common.error.generic");
 }

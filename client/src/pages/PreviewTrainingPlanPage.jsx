@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { memberScheduleApi } from "../api/memberSchedule";
 import "./PreviewTrainingPlanPage.css";
 
@@ -242,7 +243,8 @@ export default function PreviewTrainingPlanPage() {
 
       <div className="preview-actions">
         <button type="button" className="preview-back" onClick={() => navigate("/schedule")}>
-          ← {t("common.back")}
+          <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+          {t("common.back")}
         </button>
         <button
           type="button"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import {
   buildMonthGrid,
   currentWeekRange,
@@ -711,7 +712,8 @@ export default function MemberSchedulePage() {
       <header className="schedule-head">
         <div className="schedule-head__left">
           <button type="button" className="schedule-back" onClick={() => navigate("/")}>
-            ← {t("common.back")}
+            <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+            {t("common.back")}
           </button>
           <h1 className="schedule-title">{t("member.schedule.title")}</h1>
         </div>

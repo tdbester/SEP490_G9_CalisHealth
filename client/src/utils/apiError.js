@@ -7,9 +7,17 @@ import i18n from "../i18n";
  *  - JSON: {"message": "..."} hoặc {"error": "..."}
  *  - JSON lỗi: {"status": 400, "message": "...", "errors": {...}}
  *  - HTML (Whitelabel Error Page) khi lỗi chưa được handler -> không dùng làm message.
+ *
+ * `GlobalExceptionHandler.validationError` đặt message chung ("Dữ liệu không hợp lệ")
+ * ở `message` và để câu giải thích cụ thể ở `errors.request`. Vì vậy phải ưu tiên
+ * `errors.request` trước, nếu không người dùng chỉ thấy thông báo chung chung.
  */
 export function messageFromPayload(payload) {
   if (payload && typeof payload === "object") {
+    const detailed = payload.errors?.request;
+    if (typeof detailed === "string" && detailed.trim()) {
+      return detailed.trim();
+    }
     if (typeof payload.message === "string" && payload.message.trim()) {
       return payload.message.trim();
     }

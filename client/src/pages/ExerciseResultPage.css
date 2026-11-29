@@ -379,6 +379,9 @@
 }
 
 .rs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   height: 38px;
   padding: 0 22px;
   background: #1e1646;

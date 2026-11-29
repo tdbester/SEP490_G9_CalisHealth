@@ -114,6 +114,9 @@
 /* Title */
 .login-back {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   max-width: 440px;
   text-decoration: underline;

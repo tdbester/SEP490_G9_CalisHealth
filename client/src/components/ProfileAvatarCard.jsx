@@ -4,6 +4,7 @@ import { Avatar, Box, Button, CircularProgress, IconButton, Stack, Tooltip, Typo
 import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
 import { CM } from "../theme-content";
 import { avatarUrl, profileApi } from "../api/profile";
+import { apiErrorMessage } from "../utils/apiError";
 import { enter } from "./ProfileSections";
 
 /** First letters of the first two words, used when the account has no photo. */
@@ -36,10 +37,9 @@ export default function ProfileAvatarCard({ profile, onChanged, delay = 0 }) {
       const updated = await profileApi.uploadAvatar(file);
       onChanged?.(updated, t("member.profile.avatarUpdated"));
     } catch (requestError) {
-      setError(
-        requestError?.response?.data?.message ||
-          t("member.profile.avatarUploadFailed"),
-      );
+      // `apiErrorMessage` đọc `errors.request` trước `message`, nên người dùng
+      // thấy lý do cụ thể (vd. sai định dạng) thay vì "Dữ liệu không hợp lệ".
+      setError(apiErrorMessage(requestError, "member.profile.avatarUploadFailed"));
     } finally {
       setUploading(false);
     }

@@ -31,7 +31,7 @@ export function ContentManagementPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
       <Link to="/content/dashboard" className="text-sm text-violet-300 hover:text-white">
-        ← {t('contentManager.sections.dashboard')}
+        {t('contentManager.sections.dashboard')}
       </Link>
       <section className="mt-5 rounded-2xl border border-[#38265e] bg-[#21183e] p-6 sm:p-8">
         <h1 className="text-2xl font-bold">{t(`contentManager.sections.${sectionKey}.title`)}</h1>
