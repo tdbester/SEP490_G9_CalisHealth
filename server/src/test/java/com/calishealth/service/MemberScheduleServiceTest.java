@@ -38,7 +38,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -75,6 +77,42 @@ class MemberScheduleServiceTest {
 
     private static LocalDate mondayOfThisWeek() {
         return LocalDate.now().with(DayOfWeek.MONDAY);
+    }
+
+    /**
+     * Các tháng mà tuần hiện tại chạm tới — 1 hoặc 2 tháng.
+     *
+     * <p>Tuần luôn bắt đầu từ thứ 2 nên nếu hôm nay là cuối tháng thì tuần
+     * tràn sang tháng sau. Test cần stub cả hai tháng, nếu không service sẽ tạo
+     * lịch mới cho tháng không được stub và các assert sẽ nhìn vào lịch rỗng.</p>
+     */
+    private static List<LocalDate> monthsOfCurrentWeek() {
+        LocalDate monday = mondayOfThisWeek();
+        return List.of(monday.withDayOfMonth(1), monday.plusDays(6).withDayOfMonth(1))
+                .stream().distinct().toList();
+    }
+
+    /**
+     * Stub lịch cho mọi tháng của tuần hiện tại và trả về map tháng -> lịch.
+     */
+    private Map<LocalDate, MemberSchedule> stubWeekSchedules() {
+        Map<LocalDate, MemberSchedule> byMonth = new LinkedHashMap<>();
+        long id = 1L;
+        for (LocalDate month : monthsOfCurrentWeek()) {
+            MemberSchedule s = schedule(id++, month);
+            lenient().when(schedules.findByUserIdAndPlanMonth(7L, month)).thenReturn(Optional.of(s));
+            byMonth.put(month, s);
+        }
+        lenient().when(schedules.save(any(MemberSchedule.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(schedules.saveAndFlush(any(MemberSchedule.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        return byMonth;
+    }
+
+    /** Lịch đã stub tương ứng với tháng chứa {@code date}. */
+    private MemberSchedule stubbedScheduleFor(Map<LocalDate, MemberSchedule> byMonth, LocalDate date) {
+        return byMonth.get(date.withDayOfMonth(1));
     }
 
     /**
@@ -511,11 +549,8 @@ class MemberScheduleServiceTest {
         LocalDate target = upcomingDayOfThisWeek();
         WorkoutEntry w = workout("W1", "Full Body", "Beginner", true);
 
-        MemberSchedule current = schedule(1L, monday);
-        when(schedules.findByUserIdAndPlanMonth(7L, monday.withDayOfMonth(1)))
-                .thenReturn(Optional.of(current));
-        when(schedules.saveAndFlush(any(MemberSchedule.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        Map<LocalDate, MemberSchedule> byMonth = stubWeekSchedules();
+        MemberSchedule current = stubbedScheduleFor(byMonth, target);
         when(workouts.findByCode("W1")).thenReturn(Optional.of(w));
 
         service.saveWeek(EMAIL, new SaveWeekRequest(null,
@@ -606,10 +641,7 @@ class MemberScheduleServiceTest {
         stubUser();
         stubProfile("Beginner", 3);
         LocalDate target = LocalDate.now();
-        LocalDate month = mondayOfThisWeek().withDayOfMonth(1);
-        MemberSchedule current = schedule(1L, mondayOfThisWeek());
-        when(schedules.findByUserIdAndPlanMonth(7L, month))
-                .thenReturn(Optional.of(current));
+        stubWeekSchedules();
         when(workouts.findByCode("GONE")).thenReturn(Optional.empty());
 
         assertThrows(ResponseStatusException.class,
@@ -623,10 +655,7 @@ class MemberScheduleServiceTest {
         stubUser();
         stubProfile("Beginner", 3);
         LocalDate target = LocalDate.now();
-        LocalDate month = mondayOfThisWeek().withDayOfMonth(1);
-        MemberSchedule current = schedule(1L, mondayOfThisWeek());
-        when(schedules.findByUserIdAndPlanMonth(7L, month))
-                .thenReturn(Optional.of(current));
+        stubWeekSchedules();
         when(workouts.findByCode("W1")).thenReturn(Optional.of(
                 workout("W1", "Old", "Beginner", false)));
 
@@ -640,14 +669,10 @@ class MemberScheduleServiceTest {
     void saveWeekAttachesTemplate() {
         stubUser();
         stubProfile("Beginner", 3);
-        LocalDate monday = mondayOfThisWeek();
-        MemberSchedule current = schedule(1L, monday);
         DailyPlanTemplate plan = template(1L, "PLAN_BEG_3", "Beginner", 3, true);
 
-        when(schedules.findByUserIdAndPlanMonth(7L, monday.withDayOfMonth(1)))
-                .thenReturn(Optional.of(current));
-        when(schedules.saveAndFlush(any(MemberSchedule.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        Map<LocalDate, MemberSchedule> byMonth = stubWeekSchedules();
+        MemberSchedule current = stubbedScheduleFor(byMonth, upcomingDayOfThisWeek());
         when(templates.findByCode("PLAN_BEG_3")).thenReturn(Optional.of(plan));
         when(workouts.findByCode("W1"))
                 .thenReturn(Optional.of(workout("W1", "Full Body", "Beginner", true)));
@@ -663,12 +688,7 @@ class MemberScheduleServiceTest {
     void saveWeekRejectsUnknownTemplate() {
         stubUser();
         stubProfile("Beginner", 3);
-        LocalDate monday = mondayOfThisWeek();
-        MemberSchedule current = schedule(1L, monday);
-        when(schedules.findByUserIdAndPlanMonth(7L, monday.withDayOfMonth(1)))
-                .thenReturn(Optional.of(current));
-        when(schedules.saveAndFlush(any(MemberSchedule.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        stubWeekSchedules();
         when(templates.findByCode("NOPE")).thenReturn(Optional.empty());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
@@ -688,14 +708,10 @@ class MemberScheduleServiceTest {
                 "Cần ít nhất một ngày đã trôi qua trong tuần hiện tại");
 
         WorkoutEntry w = workout("W1", "Full Body", "Beginner", true);
-        MemberSchedule current = schedule(1L, monday);
+        Map<LocalDate, MemberSchedule> byMonth = stubWeekSchedules();
+        MemberSchedule current = stubbedScheduleFor(byMonth, past);
         MemberScheduleEntry pastEntry = entry(1L, past, w, 0, "COMPLETED");
         current.setEntries(List.of(pastEntry));
-
-        when(schedules.findByUserIdAndPlanMonth(7L, monday.withDayOfMonth(1)))
-                .thenReturn(Optional.of(current));
-        when(schedules.saveAndFlush(any(MemberSchedule.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
         service.saveWeek(EMAIL, new SaveWeekRequest(null,
                 List.of(new ScheduleEntryRequest(past, "W1", null))));
@@ -721,7 +737,7 @@ class MemberScheduleServiceTest {
 
         MemberScheduleResponse response = service.save(EMAIL, new SaveScheduleRequest(
                 LocalDate.now(), null,
-                List.of(new ScheduleEntryRequest(LocalDate.now().plusDays(1), "W1", null))));
+                List.of(new ScheduleEntryRequest(LocalDate.now(), "W1", null))));
 
         assertEquals(month, response.month());
         assertEquals(1, response.totalWorkouts());

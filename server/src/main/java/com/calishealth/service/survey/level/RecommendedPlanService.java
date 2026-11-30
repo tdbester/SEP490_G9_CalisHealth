@@ -47,20 +47,21 @@ public class RecommendedPlanService {
     /**
      * @param level             level member vừa được chấm, null = không có kế hoạch gợi ý
      * @param desiredDaysPerWeek số buổi/tuần member muốn (từ khảo sát hoặc cấu hình bước Result)
+     * @param goal              mục tiêu member chọn ở khảo sát ({@code GOAL_TYPE}): {@code HEALTH} hoặc {@code SKILLS}
      * @param config            cấu hình bước Result (số tuần, phút/buổi)
      * @return kế hoạch gợi ý, null khi không có template nào cho level này
      */
     @Transactional(readOnly = true)
-    public PlanResponse build(FitnessLevel level, Integer desiredDaysPerWeek, ResultConfig config) {
+    public PlanResponse build(FitnessLevel level, Integer desiredDaysPerWeek, String goal, ResultConfig config) {
         if (level == null || level.getName() == null) {
             return null;
         }
         List<DailyPlanTemplate> active = templates.findAll().stream()
                 .filter(DailyPlanTemplate::isActive)
                 .toList();
-        DailyPlanTemplate template = pick(active, level.getName(), desiredDaysPerWeek);
+        DailyPlanTemplate template = pick(active, level.getName(), goal, desiredDaysPerWeek);
         if (template == null) {
-            log.info("No active daily plan template for level {}", level.getName());
+            log.info("No active daily plan template for level {} and goal {}", level.getName(), goal);
             return null;
         }
 
@@ -90,10 +91,18 @@ public class RecommendedPlanService {
                 rhythm);
     }
 
-    /** Template của level, ưu tiên đúng số buổi/tuần member muốn. */
-    private DailyPlanTemplate pick(List<DailyPlanTemplate> active, String levelName, Integer desiredDaysPerWeek) {
+    /**
+     * Template của level, ưu tiên đúng số buổi/tuần member muốn.
+     *
+     * <p>Mục tiêu ({@code goal}) là tiêu chí bắt buộc: kế hoạch được xây dựng theo
+     * mục tiêu member chọn ở khảo sát nên phải lấy đúng template của mục tiêu đó.
+     * Khi member chưa chọn mục tiêu thì ưu tiên {@code HEALTH}.</p>
+     */
+    private DailyPlanTemplate pick(List<DailyPlanTemplate> active, String levelName, String goal, Integer desiredDaysPerWeek) {
+        String wantedGoal = normaliseGoal(goal);
         List<DailyPlanTemplate> forLevel = active.stream()
                 .filter(item -> levelName.equalsIgnoreCase(item.getLevel()))
+                .filter(item -> normaliseGoal(item.getGoal()).equals(wantedGoal))
                 .toList();
         if (forLevel.isEmpty()) {
             return null;
@@ -112,6 +121,15 @@ public class RecommendedPlanService {
                                 desiredDaysPerWeek == null ? 0 : Math.abs(item.getDaysPerWeek() - desiredDaysPerWeek))
                         .thenComparing(MOST_RECENT))
                 .orElse(null);
+    }
+
+    /** Template không khai báo mục tiêu được coi như mặc định {@code HEALTH}. */
+    static String normaliseGoal(String goal) {
+        if (goal == null || goal.isBlank()) {
+            return "HEALTH";
+        }
+        String value = goal.trim().toUpperCase(Locale.ROOT);
+        return "SKILLS".equals(value) ? "SKILLS" : "HEALTH";
     }
 
     /** Bài tập của buổi tập: tên bài + số hiệp/số giây để member thấy ngay trong nhịp tuần. */

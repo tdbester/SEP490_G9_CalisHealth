@@ -69,6 +69,40 @@ public class DemoReferenceService {
     @Transactional
     public DemoAnalysisView saveAnalysis(String exerciseCode, DemoAnalysisRequest request) {
         Exercise exercise = requireExercise(exerciseCode);
+        return saveAnalysis(exercise, request);
+    }
+
+    /**
+     * Luu ket qua phan tich demo cho bai do MEMBER tu tao (source = CUSTOM).
+     *
+     * <p>Khac voi {@link #saveAnalysis(String, DemoAnalysisRequest)} (chi Content
+     * Manager duoc goi): ban nay tu kich hoat cham diem theo demo ngay
+     * ({@code hasReference = true}) vi day la video demo CUA CHINH member, khong
+     * can Content Manager duyet lai.
+     *
+     * <p>Neu khong kich hoat ngay, bai cua member se khong the dem rep duoc
+     * (khong co nguon so sanh -> tracker bao "can video demo"), tuc la member
+     * tao bai xong khong tap duoc bai do.
+     */
+    @Transactional
+    public ApplyDemoResponse saveMemberAnalysis(String exerciseCode, String memberEmail,
+                                                 DemoAnalysisRequest request) {
+        Exercise exercise = requireOwnedMemberExercise(exerciseCode, memberEmail);
+        DemoAnalysisView view = saveAnalysis(exercise, request);
+        exercise.setHasReference(true);
+        exercises.save(exercise);
+        long jointCount = referenceReps
+                .findByExerciseIdOrderByRepIndexAscJointAsc(exercise.getId()).stream()
+                .map(ExerciseReferenceRep::getJoint)
+                .distinct()
+                .count();
+        return new ApplyDemoResponse(
+                exercise.getCode(), true, exercise.getDemoScore(),
+                view.repCount(), (int) jointCount);
+    }
+
+    @Transactional
+    protected DemoAnalysisView saveAnalysis(Exercise exercise, DemoAnalysisRequest request) {
         if (request == null || request.reps() == null || request.reps().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Demo analysis must contain at least one rep");
@@ -207,6 +241,35 @@ public class DemoReferenceService {
         return exercises.findByCode(exerciseCode)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Exercise not found"));
+    }
+
+    /**
+     * Bai tap CUA CHINH member hien tai (source = CUSTOM).
+     *
+     * <p>Chuyen so sanh cheo so voi {@link #requireExercise(String)}: member chi
+     * duoc tao/cham diem cho bai cua minh, khong duoc cham cho bai he thong hay
+     * bai cua member khai.
+     */
+    private Exercise requireOwnedMemberExercise(String exerciseCode, String memberEmail) {
+        if (exerciseCode == null || exerciseCode.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Exercise code is required");
+        }
+        if (memberEmail == null || memberEmail.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to analyze your exercise");
+        }
+        Exercise exercise = exercises.findByCode(exerciseCode)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Exercise not found"));
+        if (!"CUSTOM".equalsIgnoreCase(exercise.getSource())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only member-provided exercises can be analyzed by the owner");
+        }
+        String ownerEmail = exercise.getCreatedBy() == null ? null : exercise.getCreatedBy().getEmail();
+        if (ownerEmail == null || !ownerEmail.equalsIgnoreCase(memberEmail)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You can only analyze your own exercises");
+        }
+        return exercise;
     }
 
     private void validateReps(List<ReferenceRepInput> reps) {

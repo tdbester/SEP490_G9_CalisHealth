@@ -236,10 +236,10 @@ function GuideEditor({ value, onChange, error = false }) {
   return (
     <Stack spacing={1} sx={{ mt: 1 }}>
       {steps.map((step, index) => (
-        <Stack key={index} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack key={index} direction="row" spacing={1} alignItems="flex-start" flexWrap="nowrap">
           <Typography
             variant="caption"
-            sx={{ width: 18, textAlign: "right", color: "primary.main", flexShrink: 0 }}
+            sx={{ width: 18, textAlign: "right", color: "primary.main", flexShrink: 0, mt: 1 }}
           >
             {index + 1}
           </Typography>
@@ -256,6 +256,7 @@ function GuideEditor({ value, onChange, error = false }) {
             error={error && !step.trim()}
             helperText={error && !step.trim() ? t("contentManager.form.errGuide") : ""}
             inputProps={{ "aria-label": t("contentManager.form.guideStepAria", { number: index + 1 }) }}
+            sx={{ flex: 1, minWidth: 0 }}
           />
           <Button
             type="button"
@@ -263,7 +264,7 @@ function GuideEditor({ value, onChange, error = false }) {
             aria-label={t("contentManager.form.removeGuideStepAria", { number: index + 1 })}
             disabled={steps.length === 1}
             onClick={() => removeStep(index)}
-            sx={{ minWidth: 0, px: 1 }}
+            sx={{ minWidth: 0, px: 1, flexShrink: 0, mt: 0.25 }}
           >
             <CloseRoundedIcon fontSize="small" />
           </Button>

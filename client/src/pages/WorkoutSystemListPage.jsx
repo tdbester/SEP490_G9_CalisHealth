@@ -13,7 +13,17 @@ import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import "./ExerciseListPage.css";
 
-const MUSCLE_GROUPS = ["All", "Full body", "Chest", "Back", "Arms", "Core", "Legs"];
+const MUSCLE_GROUPS = [
+  "All",
+  "Full body",
+  "Chest",
+  "Back",
+  "Arms",
+  "Shoulders",
+  "Core",
+  "Legs",
+  "Glutes",
+];
 const PAGE_SIZE = 5;
 
 function toNumberOrNull(value) {
@@ -586,6 +596,13 @@ export default function WorkoutSystemListPage() {
   useEffect(() => {
     setCurrentPage((page) => Math.min(page, Math.max(totalPages, 1)));
   }, [totalPages]);
+
+  // `?muscle=Chest` (bấm từ "Muscle Focus Workout" của Dashboard) chọn sẵn nhóm cơ đó.
+  const muscleParam = searchParams.get("muscle");
+  useEffect(() => {
+    setSelectedMuscles(muscleParam ? [muscleParam] : ["All"]);
+    setCurrentPage(1);
+  }, [muscleParam]);
 
   const handleTabSwitch = (tab) => {
     setSelectedMuscles(["All"]);

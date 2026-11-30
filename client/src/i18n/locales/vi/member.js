@@ -24,13 +24,11 @@ export default {
     planHeading: "Lịch tập của bạn được sắp xếp cho hôm nay",
     planDescription: "Xây dựng sức mạnh với một chuỗi calisthenics tập trung.",
     exploreTitle: "Khám phá",
-    exploreSubtitle: "Chọn nhóm cơ hoặc kỹ năng để bắt đầu tập.",
-    muscleFocus: "Nhóm cơ",
-    skills: "Kỹ năng",
+    exploreSubtitle: "Chọn nhóm cơ để bắt đầu tập.",
+    muscleFocusExercise: "Nhóm cơ · Bài tập",
+    muscleFocusWorkout: "Nhóm cơ · Buổi tập",
     exerciseCount: "{count} bài tập",
-    steps: "{count} bước",
-    viewTechnique: "Xem kỹ thuật",
-    allLevels: "Tất cả trình độ",
+    workoutCount: "{count} buổi tập",
     healthProgress: "Sức khỏe & Tiến độ",
     weight: "Cân nặng",
     bmi: "BMI",
@@ -721,6 +719,8 @@ export default {
     defaultDescription:
       "Bài tập calisthenics tuỳ chỉnh của thành viên, lưu trong danh mục bài tập cá nhân của bạn.",
     requiredFields: "Vui lòng điền đầy đủ các trường bắt buộc.",
+    demoVideoRequired:
+      "Video demo là bắt buộc — hệ thống chấm điểm và đếm lần tập bằng cách so sánh chuyển động của bạn với video này.",
     createdSuccess: "Tạo bài tập thành công!",
     createFailed: "Tạo thất bại. Vui lòng thử lại.",
     duplicateName:
@@ -1267,6 +1267,25 @@ export default {
     maintenanceWarning: "Dịch vụ tải lên video bài tập đang trong thời gian bảo trì. Vui lòng thử lại sau!",
     checkingAvailability: "Đang kiểm tra khả năng tải video. Vui lòng đợi một chút.",
     dismissError: "Đóng thông báo lỗi",
+
+    /** Member tự phân tích video demo của bài mình tạo (demo-based scoring). */
+    demoAnalysis: {
+      title: "Phân tích video demo của bạn",
+      description:
+        "Hệ thống chấm điểm mỗi lần tập bằng cách so sánh chuyển động của bạn với video demo này. Hãy phân tích video một lần để bài tập này có thể được đếm và chấm điểm.",
+      active: "Đã bật chấm điểm",
+      analyze: "Phân tích video",
+      reanalyze: "Phân tích lại",
+      analyzing: "Đang phân tích…",
+      loadingModel: "Đang tải mô hình tư thế…",
+      scanning: "Đang quét… {{count}}% ({{frames}} frame)",
+      noVideo: "Bài tập này chưa có video demo. Hãy tải video lên trước.",
+      noRepsFound: "Không tìm thấy lần tập hoàn chỉnh nào trong video. Hãy quay lại ít nhất một lần tập trọn vẹn.",
+      scanFailed: "Không quét được video. Vui lòng thử lại.",
+      saveFailed: "Không lưu được kết quả phân tích. Vui lòng thử lại.",
+      success: "Đã lưu kết quả phân tích. Bài tập này giờ có thể được đếm và chấm điểm.",
+      storedReps: "Đã lưu {{count}} rep tham chiếu",
+    },
   },
 
   /** Thông báo lỗi form thư viện. */

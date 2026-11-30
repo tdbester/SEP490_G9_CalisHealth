@@ -6,6 +6,7 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import EventNoteRoundedIcon from "@mui/icons-material/EventNoteRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
+import FlagRoundedIcon from "@mui/icons-material/FlagRounded";
 import SignalCellularAltRoundedIcon from "@mui/icons-material/SignalCellularAltRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
@@ -86,8 +87,15 @@ export default function DailyPlanTemplateDetailPage() {
         )}
       />
 
-      <Box sx={{ mt: 2.5, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(2, minmax(0, 1fr))" } }}>
+      <Box sx={{ mt: 2.5, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" } }}>
         <InfoCard icon={SignalCellularAltRoundedIcon} label={t("contentManager.templates.infoLevel")}><DarkPill tone={levelTone(plan.level)}>{plan.level}</DarkPill></InfoCard>
+        <InfoCard icon={FlagRoundedIcon} label={t("contentManager.templates.infoGoal")}>
+          <DarkPill tone={String(plan.goal || "HEALTH").toUpperCase() === "SKILLS" ? "teal" : "sky"}>
+            {String(plan.goal || "HEALTH").toUpperCase() === "SKILLS"
+              ? t("contentManager.detail.goal_skills")
+              : t("contentManager.detail.goal_health")}
+          </DarkPill>
+        </InfoCard>
         <InfoCard icon={EventNoteRoundedIcon} label={t("contentManager.templates.infoDaysPerWeek")}><Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 22 }}>{plan.daysPerWeek}</Typography></InfoCard>
       </Box>
 

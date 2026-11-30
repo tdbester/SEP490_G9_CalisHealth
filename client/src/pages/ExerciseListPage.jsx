@@ -441,19 +441,34 @@ export default function ExerciseListPage() {
                             {formatDate(entry.updatedAt)}
                           </Typography>
                         </TableCell>
-                        <TableCell align="center">
-                          <Stack direction="row" spacing={0.5} justifyContent="center" flexWrap="wrap">
+                        <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
+                          <Stack
+                            direction="row"
+                            spacing={0.5}
+                            justifyContent="center"
+                            alignItems="center"
+                            flexWrap="nowrap"
+                          >
                             <Button
                               component={RouterLink}
                               to={`${CONTENT_PATHS.exercises}/${encodeURIComponent(entry.code)}`}
                               size="small"
                               variant="outlined"
-                              sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, borderRadius: "8px" }}
+                              sx={{
+                                py: 0.25,
+                                px: 1.25,
+                                fontSize: 11.5,
+                                minWidth: 0,
+                                borderRadius: "8px",
+                                whiteSpace: "nowrap",
+                                flexShrink: 0,
+                              }}
                             >
                               {t("contentManager.exercises.view")}
                             </Button>
                             <IconButton
                               size="small"
+                              sx={{ flexShrink: 0 }}
                               aria-label={t("contentManager.exercises.moreActions", { name: entry.name })}
                               aria-expanded={Boolean(menu.anchor) && menu.entry?.code === entry.code}
                               onClick={(event) => setMenu({ anchor: event.currentTarget, entry })}

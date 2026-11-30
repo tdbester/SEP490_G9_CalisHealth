@@ -7,6 +7,7 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
 import PhysiologyAlerts from "../components/exercise/PhysiologyAlerts";
+import MemberDemoAnalysisPanel from "../components/exercise/MemberDemoAnalysisPanel";
 import { mockSystemWorkouts } from "./WorkoutSystemListPage";
 import { getAnatomyImage } from "../utils/anatomyImages";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
@@ -473,6 +474,17 @@ export default function ExerciseDetailPage() {
     ? uploadedAnatomyImageUrl
     : getAnatomyImage(displayedMuscleGroups);
   const demoVideoUrl = getUploadedDemoVideoUrl(exercise);
+  /**
+   * Video demo dùng cho QUÉT PHÂN TÍCH (member tự kích hoạt chấm điểm theo demo).
+   *
+   * <p>Khác với video hiển thị trên player, quét không bắt buộc video phải nằm
+   * trong media server: bài tạo ở modal Community có thể dán URL bất kỳ (YouTube
+   * CDN, Cloudinary...). Chỉ cần trình duyệt đọc được là quét được.</p>
+   */
+  const scannableDemoVideoUrl =
+    demoVideoUrl
+    || (typeof exercise?.videoUrl === "string" && exercise.videoUrl.trim() ? exercise.videoUrl.trim() : null)
+    || (typeof exercise?.demoVideoUrl === "string" && exercise.demoVideoUrl.trim() ? exercise.demoVideoUrl.trim() : null);
   const isCustomExercise =
     exercise.isSystem === false ||
     String(exercise.isSystem).toLowerCase() === "false" ||
@@ -1144,6 +1156,19 @@ export default function ExerciseDetailPage() {
               <h2 className="text-sm font-semibold text-amber-200">{t("member.exerciseDetail.tipsSafety")}</h2>
               <p className="mt-2 text-xs leading-relaxed text-slate-300">{localizedExercise.tips}</p>
             </section>
+          )}
+
+          {/* Bài do member tự tạo: video demo là của chính member -> member tự
+              phân tích để bài này được chấm điểm (đếm rep + % clean) y hệt
+              bài của hệ thống. Không có bước này thì bài của member không có
+              `hasReference` -> không đếm rep được. */}
+          {isMemberExercise && exercise?.code && (
+            <div className="mt-4">
+              <MemberDemoAnalysisPanel
+                exerciseCode={exercise.code}
+                videoUrl={scannableDemoVideoUrl}
+              />
+            </div>
           )}
         </div>
       </div>

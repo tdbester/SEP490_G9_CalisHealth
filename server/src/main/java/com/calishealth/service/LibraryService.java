@@ -382,6 +382,14 @@ public class LibraryService {
         memberEntry.setDefaultDuration(duration);
         memberEntry.setEquipment(equip);
         memberEntry.setGuide(desc);
+        // Video demo do member cung cap o form Community. Bai khong co video
+        // -> khong dem rep duoc (he thong chang diem theo video demo).
+        String demoVideoUrl = req.demoVideoUrl() == null ? null : req.demoVideoUrl().trim();
+        if (demoVideoUrl != null && demoVideoUrl.isBlank()) {
+            demoVideoUrl = null;
+        }
+        memberEntry.setVideoUrl(demoVideoUrl);
+        memberEntry.setDemoVideoUrl(demoVideoUrl);
         Exercise saved = exerciseRepository.save(memberEntry);
         saved.setCode("CU_" + saved.getId());
         muscleGroupCatalog.assign(saved, mg);
@@ -403,7 +411,7 @@ public class LibraryService {
                 lvl,
                 details,
                 desc,
-                null
+                demoVideoUrl
         );
     }
 

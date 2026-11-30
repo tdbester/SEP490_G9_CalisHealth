@@ -22,6 +22,8 @@ import { CM } from "../theme-content";
 
 const WORKOUTS_PER_PAGE = 6;
 const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+/** Mục tiêu kế hoạch, khớp với câu trả lời khảo sát GOAL_TYPE. */
+const GOAL_OPTIONS = ["HEALTH", "SKILLS"];
 const panelSx = { p: 2, border: `1px solid ${CM.border}`, borderRadius: "14px", bgcolor: CM.surfaceSoft };
 
 function SectionTitle({ icon: Icon, title, caption }) {
@@ -141,6 +143,7 @@ export default function DailyPlanTemplateBuilderPage() {
     name: existing?.name || "",
     description: existing?.description || "",
     level: existing?.level || activeLevels[0] || "",
+    goal: existing?.goal || "HEALTH",
     daysPerWeek: existing?.daysPerWeek ?? 3,
     active: existing ? existing.active : true,
     days: Object.fromEntries((existing?.days || []).map((day) => [day.dayNumber, day.workoutCode])),
@@ -188,6 +191,7 @@ export default function DailyPlanTemplateBuilderPage() {
   };
   const clearDay = (day) => { const next = { ...form.days }; delete next[day]; set({ days: next }); setActiveDay(day); };
   const changeLevel = (level) => { set({ level, days: {} }); setPage(1); setActiveDay(1); };
+  const changeGoal = (goal) => { set({ goal, days: {} }); setPage(1); setActiveDay(1); };
   const changeDays = (daysPerWeek) => {
     const days = Object.fromEntries(Object.entries(form.days).filter(([day]) => Number(day) <= daysPerWeek));
     set({ daysPerWeek, days });
@@ -202,6 +206,7 @@ export default function DailyPlanTemplateBuilderPage() {
       name: form.name.trim(),
       description: form.description.trim(),
       level: form.level,
+      goal: form.goal,
       daysPerWeek: Number(form.daysPerWeek),
       active: form.active,
       days: dayList.map((day) => ({ dayNumber: day, workoutCode: form.days[day] })),
@@ -236,7 +241,12 @@ export default function DailyPlanTemplateBuilderPage() {
             <TextField select size="small" label={t("contentManager.detail.level")} value={form.level} onChange={(e) => changeLevel(e.target.value)}>
               {(editing && form.level && !activeLevels.includes(form.level) ? [form.level, ...activeLevels] : activeLevels).map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
             </TextField>
-            <TextField select size="small" label={t("contentManager.detail.daysPerWeek")} value={form.daysPerWeek} onChange={(e) => changeDays(Number(e.target.value))}>
+            <TextField select size="small" label={t("contentManager.detail.goal")} value={form.goal} onChange={(e) => changeGoal(e.target.value)}>
+              {GOAL_OPTIONS.map((value) => <MenuItem key={value} value={value}>{t(`contentManager.detail.goal_${value.toLowerCase()}`)}</MenuItem>)}
+            </TextField>
+          </Box>
+          <Box sx={{ mt: 1.5, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "2fr minmax(0, 1fr) minmax(0, 1fr)" } }}>
+            <TextField size="small" select label={t("contentManager.detail.daysPerWeek")} value={form.daysPerWeek} onChange={(e) => changeDays(Number(e.target.value))}>
               {DAY_OPTIONS.map((value) => <MenuItem key={value} value={value}>{t("contentManager.detail.dayCount", { count: value })}</MenuItem>)}
             </TextField>
           </Box>

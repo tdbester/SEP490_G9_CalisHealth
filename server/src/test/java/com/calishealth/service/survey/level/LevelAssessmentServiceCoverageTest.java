@@ -417,7 +417,7 @@ class LevelAssessmentServiceCoverageTest {
                 List.of(new BenchmarkScoreItem("S", "Push-up", "reps", 25, 3, "20-40 reps")), false, false);
         when(benchmarks.assessFromOnboarding(any())).thenReturn(Optional.of(assessment));
         PlanResponse plan = new PlanResponse("P", "d", "n", 4, 3, 30, List.of());
-        when(plans.build(any(), any(), any())).thenReturn(plan);
+        when(plans.build(any(), any(), any(), any())).thenReturn(plan);
 
         LevelAssessment result = service.assess(session(), null, Map.of());
 

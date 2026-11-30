@@ -24,13 +24,11 @@ export default {
     planHeading: "Your training, planned for today",
     planDescription: "Build strength with a focused calisthenics routine.",
     exploreTitle: "Explore",
-    exploreSubtitle: "Pick a muscle group or skill to start training.",
-    muscleFocus: "Muscle Focus",
-    skills: "Skills",
+    exploreSubtitle: "Pick a muscle group to start training.",
+    muscleFocusExercise: "Muscle Focus Exercise",
+    muscleFocusWorkout: "Muscle Focus Workout",
     exerciseCount: "{count} exercises",
-    steps: "{count} steps",
-    viewTechnique: "View technique",
-    allLevels: "All levels",
+    workoutCount: "{count} workouts",
     healthProgress: "Health & Progress",
     weight: "Weight",
     bmi: "BMI",
@@ -718,6 +716,8 @@ export default {
     defaultDescription:
       "Member customized calisthenics exercise stored in your personal exercise catalog.",
     requiredFields: "Please fill in all required fields correctly.",
+    demoVideoRequired:
+      "A demo video is required — the system counts reps and scores your form by comparing your movement against this video.",
     createdSuccess: "Exercise created successfully!",
     createFailed: "Failed to create. Please try again.",
     duplicateName:
@@ -1264,6 +1264,25 @@ export default {
     maintenanceWarning: "Exercise video upload service is currently under maintenance. Please try again later!",
     checkingAvailability: "Checking video upload availability. Please wait a moment.",
     dismissError: "Dismiss error message",
+
+    /** Member tự phân tích video demo của bài mình tạo (demo-based scoring). */
+    demoAnalysis: {
+      title: "Analyze your demo video",
+      description:
+        "The system scores every rep by comparing your movement with this demo video. Analyze the video once so this exercise can be tracked and scored.",
+      active: "Scoring enabled",
+      analyze: "Analyze video",
+      reanalyze: "Analyze again",
+      analyzing: "Analyzing…",
+      loadingModel: "Loading the pose model…",
+      scanning: "Scanning… {{count}}% ({{frames}} frames)",
+      noVideo: "This exercise has no demo video yet. Upload one first.",
+      noRepsFound: "No full reps were found in the video. Record at least one complete repetition.",
+      scanFailed: "Could not scan the video. Please try again.",
+      saveFailed: "Could not save the analysis. Please try again.",
+      success: "Analysis saved. This exercise can now be tracked and scored.",
+      storedReps: "{{count}} reference reps stored",
+    },
   },
 
   /** Thông báo lỗi form thư viện. */
