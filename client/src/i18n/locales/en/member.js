@@ -649,6 +649,11 @@ export default {
     poseModelLoadFailed:
       "Couldn't load the AI pose model. Check your connection and retry.",
     unreadableFile: "This file could not be read as a video.",
+    /** Video served from another origin that does not allow CORS. */
+    crossOriginBlocked:
+      "This video cannot be read: the video host does not allow cross-origin access. Use a video uploaded to the system or embedded on the same origin.",
+    noPersonDetected:
+      "No person was detected in this video. Try another video or record the exercise clearly.",
   },
 
   videoScanPage: {
@@ -1278,6 +1283,8 @@ export default {
       scanning: "Scanning… {{count}}% ({{frames}} frames)",
       noVideo: "This exercise has no demo video yet. Upload one first.",
       noRepsFound: "No full reps were found in the video. Record at least one complete repetition.",
+      corsBlocked:
+        "The video host does not allow cross-origin access, so the browser cannot read the frames. Upload the video to the system or use a same-origin embed.",
       scanFailed: "Could not scan the video. Please try again.",
       saveFailed: "Could not save the analysis. Please try again.",
       success: "Analysis saved. This exercise can now be tracked and scored.",

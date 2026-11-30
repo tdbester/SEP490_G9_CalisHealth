@@ -979,6 +979,8 @@ export default {
       active: "Đang áp dụng",
       inactive: "Chưa áp dụng",
       noVideo: "Bài tập này chưa có video demo được tải lên nên chưa thể phân tích.",
+      corsBlocked:
+        "Máy chủ lưu video không cho phép truy cập chéo origin nên trình duyệt không đọc được khung hình. Hãy tải video lại vào hệ thống.",
       loadingModel: "Đang tải mô hình AI…",
       scanning: "Đang quét video… {{count}}% ({{frames}} frame)",
       scanningShort: "Đang quét video… {{count}}%",

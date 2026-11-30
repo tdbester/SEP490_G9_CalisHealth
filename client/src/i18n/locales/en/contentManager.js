@@ -982,6 +982,8 @@ export default {
       active: "Active",
       inactive: "Not active",
       noVideo: "This exercise has no uploaded demo video yet, so it cannot be analysed.",
+      corsBlocked:
+        "The video host does not allow cross-origin access, so the browser cannot read the frames. Upload the video to the system again.",
       loadingModel: "Loading the AI model…",
       scanning: "Scanning video… {{count}}% ({{frames}} frames)",
       scanningShort: "Scanning video… {{count}}%",

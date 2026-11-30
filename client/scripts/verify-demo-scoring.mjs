@@ -357,6 +357,28 @@ check("analyzeDemoFrames: video qua ngan -> khong co rep",
   analysis.analyzeDemoFrames([]).reps.length, 0);
 check("analyzeDemoFrames: demoScore mac dinh 100", analyzed.demoScore, 100);
 
+// Frame khong co nguoi (MediaPipe tra rong) phai bi bo truocc khi tinh goc,
+// neu khong chuoi goc se chua NaN va moc rep sai.
+const mixedVideo = [];
+for (let f = 0; f < 12; f += 1) {
+  mixedVideo.push({ t: f * 1000 / 12, worldLandmarks: null });
+}
+for (const frame of demoVideo) {
+  mixedVideo.push(frame);
+}
+for (let f = 0; f < 12; f += 1) {
+  mixedVideo.push({ t: (12 + demoVideo.length + f) * 1000 / 12, worldLandmarks: [] });
+}
+const mixed = analysis.analyzeDemoFrames(mixedVideo);
+checkTrue("analyzeDemoFrames: bo frame khong co nguoi -> van tach duoc rep",
+  mixed.reps.length > 0
+  && mixed.reps.every((rep) => Number.isFinite(rep.avgAngle)),
+  `reps=${mixed.reps.length}`);
+checkTrue("analyzeDemoFrames: toan bo frame khong co nguoi -> khong co rep",
+  analysis.analyzeDemoFrames(
+    Array.from({ length: 20 }, (_, i) => ({ t: i * 1000 / 12, worldLandmarks: null })),
+  ).reps.length === 0);
+
 const heldVideo = [];
 for (let f = 0; f < 20; f += 1) {
   heldVideo.push({ t: f * 1000 / 12, worldLandmarks: makeBody({ kneeBend: 0.05 }) });

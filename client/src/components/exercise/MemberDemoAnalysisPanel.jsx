@@ -27,6 +27,7 @@ import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import { demoReferenceApi } from "../../api/demoReference";
 import useVideoPoseScan from "../../hooks/useVideoPoseScan";
 import { analyzeDemoFrames } from "../../utils/demoAnalysis";
+import { attachScannableVideo } from "../../utils/scannableVideo";
 import { mediaUrl } from "../../api/contentManager";
 
 /**
@@ -89,11 +90,24 @@ export default function MemberDemoAnalysisPanel({ exerciseCode, videoUrl }) {
     }, [exerciseCode]);
 
     // Video demo: tải từ media server. Không có video -> không cho phân tích.
+    // Phải bật `crossorigin` để MediaPipe (GPU) đọc được frame của video
+    // nằm ở origin khác (Cloudinary / backend :8080).
     const resolvedVideoUrl = videoUrl ? mediaUrl(videoUrl) : null;
+    const [corsBlocked, setCorsBlocked] = useState(false);
     useEffect(() => {
         const video = videoRef.current;
-        if (!video || !resolvedVideoUrl) return;
-        if (video.src !== resolvedVideoUrl) video.src = resolvedVideoUrl;
+        if (!video || !resolvedVideoUrl) return undefined;
+        let cancelled = false;
+        attachScannableVideo(video, resolvedVideoUrl)
+            .then((result) => {
+                if (!cancelled) setCorsBlocked(Boolean(result.corsBlocked));
+            })
+            .catch(() => {
+                if (!cancelled) setCorsBlocked(true);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [resolvedVideoUrl]);
 
     /** Chạy MediaPipe quét video demo rồi lưu kết quả lên server. */
@@ -165,14 +179,24 @@ export default function MemberDemoAnalysisPanel({ exerciseCode, videoUrl }) {
                 </p>
             )}
 
-            {/* Video demo — nguồn dữ liệu để quét. */}
+            {/* Video tu origin khac ma server khong cho phep CORS -> WebGL khong
+                doc duoc frame, MediaPipe khong nhan dien duoc gi. */}
+            {corsBlocked && (
+                <p className="mb-3 rounded-lg border border-amber-800/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
+                    {t("member.personal.demoAnalysis.corsBlocked")}
+                </p>
+            )}
+
+            {/* Video demo — nguồn dữ liệu để quét.
+                Không set `src` ở đây: `attachScannableVideo` gán `crossorigin`
+                TRƯỚC `src` (WebGL/WebKit chỉ nhận CORS khi attribute có trước
+                khi trình duyệt bắt đầu tải). */}
             <div
                 className="overflow-hidden rounded-lg border border-[#22184c] bg-black"
                 style={{ display: resolvedVideoUrl ? "block" : "none" }}
             >
                 <video
                     ref={videoRef}
-                    src={resolvedVideoUrl || undefined}
                     muted
                     playsInline
                     preload="auto"

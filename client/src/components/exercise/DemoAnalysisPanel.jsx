@@ -20,6 +20,7 @@ import { contentManagerApi } from "../../api/contentManager";
 import { useApiQuery } from "../../hooks";
 import useVideoPoseScan from "../../hooks/useVideoPoseScan";
 import { analyzeDemoFrames } from "../../utils/demoAnalysis";
+import { attachScannableVideo } from "../../utils/scannableVideo";
 import { CM } from "../../theme-content";
 
 /**
@@ -61,10 +62,23 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
     useVideoPoseScan({ videoRef, onFrame: handleFrame });
 
   // Video demo: tải từ media server. Không có video -> không cho phân tích.
+  // Phải bật `crossorigin` để MediaPipe (GPU) đọc được frame của video
+  // nằm ở origin khác (Cloudinary / backend :8080).
+  const [corsBlocked, setCorsBlocked] = useState(false);
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !demoVideoUrl) return;
-    if (video.src !== demoVideoUrl) video.src = demoVideoUrl;
+    if (!video || !demoVideoUrl) return undefined;
+    let cancelled = false;
+    attachScannableVideo(video, demoVideoUrl)
+      .then((result) => {
+        if (!cancelled) setCorsBlocked(Boolean(result.corsBlocked));
+      })
+      .catch(() => {
+        if (!cancelled) setCorsBlocked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [demoVideoUrl]);
 
   /** Chạy MediaPipe quét video demo rồi lưu kết quả lên server. */
@@ -190,7 +204,18 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
           </Alert>
         )}
 
-        {/* Video demo — nguồn dữ liệu để quét. */}
+        {/* Video tu origin khac ma server khong cho phep CORS -> WebGL khong
+            doc duoc frame, MediaPipe khong nhan dien duoc gi. */}
+        {corsBlocked && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {t("contentManager.detail.demoScoring.corsBlocked")}
+          </Alert>
+        )}
+
+        {/* Video demo — nguồn dữ liệu để quét.
+            Không set `src` ở đây: `attachScannableVideo` gán `crossorigin`
+            TRƯỚC `src` (WebGL/WebKit chỉ nhận CORS khi attribute có trước
+            khi trình duyệt bắt đầu tải). */}
         <Box
           sx={{
             border: `1px solid ${CM.border}`,
@@ -200,7 +225,7 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             display: demoVideoUrl ? "block" : "none",
           }}
         >
-          <video ref={videoRef} src={demoVideoUrl || undefined} muted playsInline preload="auto" style={{ width: "100%", maxHeight: 320, display: "block" }} />
+          <video ref={videoRef} muted playsInline preload="auto" style={{ width: "100%", maxHeight: 320, display: "block" }} />
         </Box>
 
         {isScanning && (

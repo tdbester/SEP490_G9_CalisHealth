@@ -165,7 +165,13 @@ export function analyzeDemoFrames(frames, { depthRatio = 0.35, maxFramesPerRep =
   const empty = { reps: [], frames: [], demoScore: 100, primaryJoint: null };
   if (list.length < 5) return empty;
 
-  const rawSeries = computeAngleSeries(list);
+  // Bo frame khong co nguoi (MediaPipe tra `landmarks` rong): goc cua cac frame
+  // do la NaN -> lam nhieu chuoi goc va lam sai moc rep. Frame hop le duoc
+  // giu nguyen thu tu va gia tri `t` nen moc thoi gian van dung.
+  const valid = list.filter((frame) => normalizeFrame(frame?.worldLandmarks).points);
+  if (valid.length < 5) return empty;
+
+  const rawSeries = computeAngleSeries(valid);
   // Lam muot chuoi goc bang bo loc Savitzky-Golay (dung lai pipeline giai doan 3).
   const smoothed = {};
   for (const joint of Object.keys(rawSeries)) {
@@ -185,16 +191,16 @@ export function analyzeDemoFrames(frames, { depthRatio = 0.35, maxFramesPerRep =
   // Khong tim duoc moc nao -> co the la bai HOLD (giu tu the) hoac video ngan.
   // Khi do coi toan bo video la mot "rep" de van luu du lieu tham chieu.
   const boundaries = minima.length
-    ? buildBoundaries(minima, list.length)
-    : [[0, list.length - 1]];
+    ? buildBoundaries(minima, valid.length)
+    : [[0, valid.length - 1]];
 
   const reps = [];
   const framePayloads = [];
 
   boundaries.forEach(([start, end], repIndex) => {
     if (end - start < 2) return;
-    const startMs = Math.max(0, Math.round(list[start]?.t ?? 0));
-    const endMs = Math.max(startMs, Math.round(list[end]?.t ?? 0));
+    const startMs = Math.max(0, Math.round(valid[start]?.t ?? 0));
+    const endMs = Math.max(startMs, Math.round(valid[end]?.t ?? 0));
 
     for (const joint of TRACKED_JOINTS) {
       const values = smoothed[joint].slice(start, end + 1)
@@ -218,7 +224,7 @@ export function analyzeDemoFrames(frames, { depthRatio = 0.35, maxFramesPerRep =
     let frameIndex = 0;
     for (let i = start; i <= end; i += 1) {
       if (frameIndex >= maxFramesPerRep) break;
-      const { points } = normalizeFrame(list[i]?.worldLandmarks);
+      const { points } = normalizeFrame(valid[i]?.worldLandmarks);
       if (!points) continue;
       framePayloads.push({
         repIndex,

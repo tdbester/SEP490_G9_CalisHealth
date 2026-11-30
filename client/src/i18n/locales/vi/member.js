@@ -652,6 +652,11 @@ export default {
     poseModelLoadFailed:
       "Không thể tải mô hình tư thế AI. Kiểm tra kết nối rồi thử lại.",
     unreadableFile: "Không thể đọc tệp này như một video.",
+    /** Video đến từ origin khác mà server không cho phép CORS. */
+    crossOriginBlocked:
+      "Không đọc được video này: máy chủ video không cho phép truy cập chéo origin. Hãy dùng video tải lên từ hệ thống hoặc nhúng video trực tiếp trên cùng origin.",
+    noPersonDetected:
+      "Không nhận diện được người nào trong video. Hãy thử video khác hoặc quay rõ người thực hiện bài tập.",
   },
 
   videoScanPage: {
@@ -1281,6 +1286,8 @@ export default {
       scanning: "Đang quét… {{count}}% ({{frames}} frame)",
       noVideo: "Bài tập này chưa có video demo. Hãy tải video lên trước.",
       noRepsFound: "Không tìm thấy lần tập hoàn chỉnh nào trong video. Hãy quay lại ít nhất một lần tập trọn vẹn.",
+      corsBlocked:
+        "Máy chủ lưu video không cho phép truy cập chéo origin nên trình duyệt không đọc được khung hình. Hãy tải video lại vào hệ thống hoặc dùng video nhúng trực tiếp.",
       scanFailed: "Không quét được video. Vui lòng thử lại.",
       saveFailed: "Không lưu được kết quả phân tích. Vui lòng thử lại.",
       success: "Đã lưu kết quả phân tích. Bài tập này giờ có thể được đếm và chấm điểm.",
