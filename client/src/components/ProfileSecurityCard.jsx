@@ -17,6 +17,7 @@ import { CM } from "../theme-content";
 import { profileApi } from "../api/profile";
 import { formatProfileDate } from "../api/profile";
 import { hasNonAscii, isStrongPassword } from "../utils/authInput";
+import { messageFromPayload } from "../utils/apiError";
 import { SectionCard, StatePill } from "./ProfileSections";
 
 const EMPTY = { currentPassword: "", newPassword: "", confirmNewPassword: "" };
@@ -127,7 +128,7 @@ export default function SecurityCard({ security, onChanged, delay = 0 }) {
       setOpen(false);
     } catch (requestError) {
       setError(
-        requestError?.response?.data?.message ||
+        messageFromPayload(requestError?.response?.data) ||
           t("common.security.changeFailed"),
       );
     } finally {

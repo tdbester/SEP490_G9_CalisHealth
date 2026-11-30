@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { getSystemWorkout } from "../api/library";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
@@ -114,7 +115,8 @@ export default function SystemWorkoutDetailPage() {
         onClick={() => navigate(`/library/workouts/system?type=${category}`)}
         className="mb-6 inline-flex items-center gap-2 rounded-xl border border-[#3c3063] bg-[#1a1438] px-4 py-2 text-xs font-semibold text-slate-300 transition-all hover:bg-[#251d4d] hover:text-white"
       >
-        &larr; {t("member.catalog.backToSystemWorkouts")}
+        <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+        {t("member.catalog.backToSystemWorkouts")}
       </button>
       {errorMessage ? (
         <div role="alert" className="rounded-xl border border-rose-900 bg-rose-950/40 p-5 text-sm text-rose-200">

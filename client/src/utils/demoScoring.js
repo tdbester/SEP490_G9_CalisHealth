@@ -94,25 +94,46 @@ export function normalizeWeights(weights) {
 }
 
 /**
+ * Dung sai mac dinh khi khong co `form_rules` (do lenh moi bo form rules).
+ *
+ * 15 do = nguong dung chung cua he thong: lech 15 do voi demo van duoc coi la
+ * "dat" mot nua diem.
+ */
+const DEFAULT_TOLERANCE = 15;
+
+/**
+ * Trong so mac dinh khi khong co `form_rules`.
+ *
+ * He thong dang chuyen sang cham 100% theo video demo -> khong con bang trong so
+ * do CM khai bao. Khi khong co rule, TAT CA khop co mat trong rep deu duoc
+ * so sanh voi demo va co trong so BANG NHAU (1.0). Cach nay tranh tinh huong
+ * chi 1 khop co gia tri thi rep duoc cham 100% du cac khop khac lech nang.
+ */
+const DEFAULT_WEIGHT = 1;
+
+/**
  * Diem cua mot rep: gop diem cac khop theo trong so cua `form_rules`.
  *
  * @param {object} options
  * @param {object} options.measured - { KNEE: soDo, HIP: soDo, ... } goc do cua nguoi tap
  * @param {object} options.target - { KNEE: soDo, ... } goc do cua demo
  * @param {Array} options.rules - danh sach rule tu server ({ joint, weight, tolerance })
+ *        Neu rong/bo qua -> tu dong dung rule mac dinh cho moi khop co mat.
  * @returns {{score: number, details: object[]}}
  */
 export function scoreRep({ measured, target, rules }) {
   const details = [];
   const list = Array.isArray(rules) ? rules : [];
-  for (const rule of list) {
+  // Khong co rule -> dung danh sach khop co mat o ca hai phia, trong so bang nhau.
+  const effectiveRules = list.length ? list : buildDefaultRules(measured, target);
+  for (const rule of effectiveRules) {
     const joint = String(rule?.joint || "").toUpperCase();
     if (!joint) continue;
     const measuredValue = measured?.[joint];
     const targetValue = target?.[joint];
     if (measuredValue == null || targetValue == null) continue;
-    const tolerance = Number(rule?.tolerance) > 0 ? Number(rule.tolerance) : 15;
-    const weight = Number(rule?.weight) > 0 ? Number(rule.weight) : 0.3;
+    const tolerance = Number(rule?.tolerance) > 0 ? Number(rule.tolerance) : DEFAULT_TOLERANCE;
+    const weight = Number(rule?.weight) > 0 ? Number(rule.weight) : DEFAULT_WEIGHT;
     const score = scoreJoint(measuredValue, targetValue, tolerance);
     details.push({
       joint,
@@ -124,6 +145,30 @@ export function scoreRep({ measured, target, rules }) {
     });
   }
   return { score: weightedScore(details), details };
+}
+
+/**
+ * Tao danh sach rule mac dinh cho cac khop co mat trong ca rep.
+ *
+ * @param {object} measured - goc do cua nguoi tap
+ * @param {object} target - goc do cua demo
+ * @returns {Array<{joint: string, weight: number, tolerance: number}>}
+ */
+export function buildDefaultRules(measured, target) {
+  const joints = new Set();
+  for (const [joint, value] of Object.entries(measured || {})) {
+    if (value == null) continue;
+    joints.add(joint.toUpperCase());
+  }
+  for (const [joint, value] of Object.entries(target || {})) {
+    if (value == null) continue;
+    joints.add(joint.toUpperCase());
+  }
+  return [...joints].map((joint) => ({
+    joint,
+    weight: DEFAULT_WEIGHT,
+    tolerance: DEFAULT_TOLERANCE,
+  }));
 }
 
 /**

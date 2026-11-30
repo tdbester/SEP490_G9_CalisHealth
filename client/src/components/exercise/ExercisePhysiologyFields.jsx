@@ -254,10 +254,10 @@ export default function ExercisePhysiologyFields({ value, onChange }) {
         </Typography>
         <Stack spacing={1} sx={{ mt: 1 }}>
           {(contraindications.length === 0 ? [""] : contraindications).map((item, index) => (
-            <Stack key={index} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <Stack key={index} direction="row" spacing={1} alignItems="flex-start" flexWrap="nowrap">
               <Typography
                 variant="caption"
-                sx={{ width: 18, textAlign: "right", color: "primary.main", flexShrink: 0 }}
+                sx={{ width: 18, textAlign: "right", color: "primary.main", flexShrink: 0, mt: 1 }}
               >
                 {index + 1}
               </Typography>
@@ -276,6 +276,7 @@ export default function ExercisePhysiologyFields({ value, onChange }) {
                   maxLength: 120,
                   "aria-label": t("contentManager.form.physiology.contraindicationsAria", { number: index + 1 }),
                 }}
+                sx={{ flex: 1, minWidth: 0 }}
               />
               <IconButton
                 type="button"

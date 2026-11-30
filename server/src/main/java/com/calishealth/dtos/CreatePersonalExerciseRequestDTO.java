@@ -32,16 +32,14 @@ public record CreatePersonalExerciseRequestDTO(
         @Min(1) @Max(20) Integer sets,
         @Min(1) @Max(1000) Integer reps,
         @Min(1) @Max(3600) Integer duration,
-        /** Nhóm chuyển động: PUSH | PULL | LEGS | CORE — dùng để gợi ý ngưỡng chấm form. */
+        /** Nhóm chuyển động: PUSH | PULL | LEGS | CORE — dùng để phân loại bài tập. */
         @Pattern(regexp = "PUSH|PULL|LEGS|CORE", message = "Movement group is invalid")
-        String movementGroup,
-        /** Ngưỡng chấm form do member khai báo (rỗng = không chấm bằng AI). */
-        List<FormRuleAdminDtos.FormRuleInput> formRules
+        String movementGroup
 ) {
 
     /**
      * Constructor tương thích ngược — bài tạo trước khi có nhóm chuyển động
-     * và ngưỡng chấm form thì không cần khai báo 2 trường mới.
+     * thì không cần khai báo trường mới.
      */
     public CreatePersonalExerciseRequestDTO(
             String title,
@@ -61,6 +59,6 @@ public record CreatePersonalExerciseRequestDTO(
     ) {
         this(title, description, level, guideSteps, targetMuscle, defaultSets, defaultReps,
                 defaultDuration, shareWithCommunity, keepCurrentVideo, countType, sets, reps,
-                duration, null, null);
+                duration, null);
     }
 }

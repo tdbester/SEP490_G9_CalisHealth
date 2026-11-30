@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,7 +32,6 @@ class DashboardServiceTest {
 
     @Test
     void communityStatsQueryWorkoutEntriesCreatedByMembers() {
-        doReturn(List.of()).when(jdbcTemplate).query(anyString(), any(RowMapper.class));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class))).thenReturn(0L);
 
         dashboardService().getDashboard(null);
@@ -60,42 +58,23 @@ class DashboardServiceTest {
 
     @Test
     void exerciseDashboardQueriesMatchLibraryVisibilityRules() {
-        doReturn(List.of()).when(jdbcTemplate).query(anyString(), any(RowMapper.class));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class))).thenReturn(0L);
 
         dashboardService().getDashboard(null);
 
-        // Muscle Focus now comes from MuscleGroupStatsService (shared with the Library
-        // MUSCLE GROUP sidebar), so only the curated SKILL query still runs here.
-        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jdbcTemplate, org.mockito.Mockito.times(1))
-                .query(sqlCaptor.capture(), any(RowMapper.class));
-
-        String skillSql = sqlCaptor.getValue();
-        assertTrue(skillSql.contains("source = 'SYSTEM'")
-                && skillSql.contains("active = TRUE")
-                && skillSql.contains("UPPER(e.moderation_status) IN ('ACTIVE', 'ACCEPTED')"));
-        // Two representative skills per target_skill entry point (easiest + next step).
-        assertTrue(skillSql.contains("target_skill IS NOT NULL")
-                && skillSql.contains("rank_in_skill <= 2"));
-        // Seeded duplicates (same skill name twice) must be collapsed before ranking.
-        assertTrue(skillSql.contains("rank_in_name = 1"));
-        // Cards without guide text would render a meaningless "0 steps".
-        assertTrue(skillSql.contains("dedup.guide_text IS NOT NULL"));
-        // No legacy columns removed by V29 may reappear in any dashboard query.
-        assertTrue(sqlCaptor.getAllValues().stream()
-                .noneMatch(sql -> sql.contains("muscle_group ")
-                        || sql.contains("author_id")
-                        || sql.contains("is_system")));
+        // Muscle Focus comes from MuscleGroupStatsService (shared with the Library
+        // MUSCLE GROUP sidebar) and the curated SKILL carousel was removed, so no
+        // row-mapping query runs here anymore.
+        verify(jdbcTemplate, org.mockito.Mockito.never())
+                .query(anyString(), any(RowMapper.class));
     }
 
     @Test
     void muscleFocusUsesSharedMuscleGroupCatalog() {
-        doReturn(List.of()).when(jdbcTemplate).query(anyString(), any(RowMapper.class));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class))).thenReturn(0L);
         when(muscleGroupStatsService.findAll()).thenReturn(List.of(
-                new MuscleGroupStatsService.MuscleGroupStat(3L, "chest", "Chest", "fitness", "purple", 13, 2),
-                new MuscleGroupStatsService.MuscleGroupStat(4L, "skill-only", "Neck", "fitness", "blue", 0, 4)
+                new MuscleGroupStatsService.MuscleGroupStat(3L, "chest", "Chest", "fitness", "purple", 13, 2, 5),
+                new MuscleGroupStatsService.MuscleGroupStat(4L, "skill-only", "Neck", "fitness", "blue", 0, 4, 3)
         ));
 
         var dashboard = new DashboardService(jdbcTemplate, muscleGroupStatsService).getDashboard(null);
@@ -106,5 +85,11 @@ class DashboardServiceTest {
         assertTrue(groups.size() == 1);
         assertTrue("Chest".equals(groups.get(0).get("name").asString()));
         assertTrue(groups.get(0).get("count").asInt() == 13);
+
+        // "Muscle Focus Workout" dùng cùng catalog nhưng đếm workout (không lọc HEALTH).
+        var workoutGroups = dashboard.get("muscleWorkoutGroups");
+        assertTrue(workoutGroups.size() == 2);
+        assertTrue("Chest".equals(workoutGroups.get(0).get("name").asString()));
+        assertTrue(workoutGroups.get(0).get("count").asInt() == 5);
     }
 }

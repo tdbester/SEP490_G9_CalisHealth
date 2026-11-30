@@ -20,6 +20,7 @@ import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
 import contentTheme, { CM } from "../theme-content";
 import { formatProfileDate, profileApi, toDateInputValue } from "../api/profile";
 import { fieldErrors } from "../utils/authInput";
+import { messageFromPayload } from "../utils/apiError";
 import { FIELD_GRID, ReadOnlyField, SectionCard, StatePill, enter } from "../components/ProfileSections";
 import ProfileAvatarCard from "../components/ProfileAvatarCard";
 import ProfileSecurityCard from "../components/ProfileSecurityCard";
@@ -184,7 +185,7 @@ export default function ProfilePage() {
     } catch (error) {
       const byField = fieldErrors(error);
       if (Object.keys(byField).length > 0) setFieldError(byField);
-      else setSaveError(error?.response?.data?.message || t("member.profile.saveFailed"));
+      else setSaveError(messageFromPayload(error?.response?.data) || t("member.profile.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -221,7 +222,7 @@ export default function ProfilePage() {
               </Button>
             }
           >
-            {loadError?.response?.data?.message || t("member.profile.loadFailed")}
+            {messageFromPayload(loadError?.response?.data) || t("member.profile.loadFailed")}
           </Alert>
         </Box>
       </ThemeProvider>

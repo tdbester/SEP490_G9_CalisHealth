@@ -134,6 +134,8 @@ class SmallServicesCoverageTest {
         when(resultSet.getString("tone")).thenReturn((String) values[4]);
         when(resultSet.getLong("health_count")).thenReturn((Long) values[5]);
         when(resultSet.getLong("skill_count")).thenReturn((Long) values[6]);
+        when(resultSet.getLong("workout_count")).thenReturn(
+                values.length > 7 && values[7] != null ? (Long) values[7] : 0L);
 
         when(jdbcTemplate.query(anyString(),
                 org.mockito.ArgumentMatchers

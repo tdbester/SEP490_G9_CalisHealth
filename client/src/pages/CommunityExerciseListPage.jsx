@@ -345,6 +345,12 @@ export default function CommunityExerciseListPage() {
       toast.warning(t("member.customExercise.requiredFields"));
       return;
     }
+    // Video demo la bat buoc: khong co video -> bai khong the dem rep / cham diem
+    // theo cong thuc demo-based scoring.
+    if (!createForm.videoUrl.trim()) {
+      toast.warning(t("member.customExercise.demoVideoRequired"));
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -782,10 +788,11 @@ export default function CommunityExerciseListPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {t("member.library.demoVideo")} (URL)
+                  {t("member.library.demoVideo")} (URL) *
                 </label>
                 <input
                   type="url"
+                  required
                   placeholder={t("member.library.placeholder.videoUrlPlaceholder")}
                   value={createForm.videoUrl}
                   onChange={(e) =>
@@ -793,6 +800,9 @@ export default function CommunityExerciseListPage() {
                   }
                   className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#643bf6]"
                 />
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  {t("member.customExercise.demoVideoRequired")}
+                </p>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#231b46]">

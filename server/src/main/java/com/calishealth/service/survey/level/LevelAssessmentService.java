@@ -66,6 +66,9 @@ public class LevelAssessmentService {
     private static final String DAYS_PER_WEEK_QUESTION = "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE";
     private static final String CURRENT_DAYS_PER_WEEK_QUESTION = "TRAINING_DAYS_PER_WEEK";
 
+    /** Câu hỏi "mục tiêu chính của bạn" -> mục tiêu của Daily Training Plan. */
+    private static final String GOAL_TYPE_QUESTION = "GOAL_TYPE";
+
     /** Kết quả đã chấm của phiên, nếu có. */
     public Optional<LevelAssessment> find(SurveySession session) {
         return results.findBySessionId(session.getId())
@@ -101,6 +104,7 @@ public class LevelAssessmentService {
     public LevelAssessment assess(SurveySession session, SurveyDefinition survey, Map<String, JsonNode> answers) {
         ResultConfig config = resultConfig(session);
         Integer daysPerWeek = persistAndReadDaysPerWeek(session, answers);
+        String goal = desiredGoal(answers);
 
         // Cap do nghiem thu la `benchmark_criteria` (bang "Exercise point rules").
         // V83 da bo 4 bang `level_rule_*` (deu rong, khong bao gio chay) nen khong con
@@ -130,7 +134,7 @@ public class LevelAssessmentService {
             totalScore = BigDecimal.valueOf(assessed.totalScore());
             criteria = benchmarkCriteria(assessed);
             summary = benchmarkSummary(assessed);
-            plan = plans.build(level, daysPerWeek, config);
+            plan = plans.build(level, daysPerWeek, goal, config);
         } else {
             reason = NO_BENCHMARK_RESULT;
             level = config.fallbackFitnessLevelId() == null ? null
@@ -138,7 +142,7 @@ public class LevelAssessmentService {
             method = level == null ? SurveyLevelResult.Method.NONE : SurveyLevelResult.Method.FALLBACK;
             levelItem = level == null ? null : new LevelItem(level.getId(), level.getName(), null);
             ladder = List.of();
-            plan = level == null ? null : plans.build(level, daysPerWeek, config);
+            plan = level == null ? null : plans.build(level, daysPerWeek, goal, config);
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -223,6 +227,22 @@ public class LevelAssessmentService {
             }
         }
         return null;
+    }
+
+    /** Mục tiêu member chọn ở khảo sát ({@code GOAL_TYPE}): {@code HEALTH} hoặc {@code SKILLS}. */
+    private static String desiredGoal(Map<String, JsonNode> answers) {
+        if (answers == null) {
+            return null;
+        }
+        JsonNode node = answers.get(GOAL_TYPE_QUESTION);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        String value = node.isTextual() ? node.asText() : node.toString();
+        if (value.isBlank()) {
+            return null;
+        }
+        return value.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     /** Cấu hình bước Result; cấu hình hỏng không được chặn member hoàn thành khảo sát -> dùng mặc định. */

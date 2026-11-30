@@ -1,9 +1,9 @@
 /**
  * Giải thích các field của phần "ngưỡng chấm form" (AI Pose Tracking).
  *
- * Dùng chung cho cả Content Manager (`FormRuleEditor`) và Member
- * (`MemberFormRuleSection`), nên tách thành namespace riêng thay vì nhân bản
- * nội dung ở `contentManager` và `member`.
+ * Dùng cho màn "Form correction" của member (hiển thị ý nghĩa từng field
+ * khi hệ thống báo lỗi tư thế), nên tách thành namespace riêng thay vì
+ * nhân bản nội dung ở `contentManager` và `member`.
  *
  * Mỗi field có 3 phần:
  *   - `label`   : nhãn hiển thị cạnh ô nhập.

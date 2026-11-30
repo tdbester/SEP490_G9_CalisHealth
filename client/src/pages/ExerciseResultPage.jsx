@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
 import AiSupportModal from "../components/session/AiSupportModal";
 import { readWorkoutResults, readWorkoutOrigin, clearWorkoutOrigin } from "../utils/workoutResults";
@@ -439,6 +440,7 @@ export default function ExerciseResultPage() {
 
       <footer className="rs-footer">
         <button type="button" className="rs-back-btn" onClick={backToPlan}>
+          <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
           {origin === "/library"
             ? t("member.result.backToLibrary")
             : t("member.result.backToPlan")}

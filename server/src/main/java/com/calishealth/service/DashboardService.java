@@ -10,7 +10,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -22,7 +21,7 @@ public class DashboardService {
     public ObjectNode getDashboard(String email) {
         ObjectNode response = jsonMapper.createObjectNode();
         response.set("muscleGroups", muscleGroups());
-        response.set("skills", skills());
+        response.set("muscleWorkoutGroups", muscleWorkoutGroups());
         response.set("community", community());
         response.set("healthMetrics", healthMetrics(email));
         return response;
@@ -33,7 +32,7 @@ public class DashboardService {
         // exercise_muscle_groups) qua MuscleGroupStatsService, dùng chung nguồn với
         // sidebar MUSCLE GROUP của trang Library.
         // Chỉ đếm bài HEALTH vì bấm vào card sẽ mở tab Health đã lọc sẵn nhóm cơ đó;
-        // bài SKILL đã có khu "Skills" riêng ngay bên dưới.
+        // bài SKILL không hiển thị ở dashboard (mục Skills đã bỏ).
         List<MuscleGroupStat> rows = muscleGroupStatsService.findAll();
         ArrayNode result = jsonMapper.createArrayNode();
         rows.stream()
@@ -47,76 +46,21 @@ public class DashboardService {
         return result;
     }
 
-    private ArrayNode skills() {
-        // Carousel "Skills" lấy 2 bài tượng trưng cho mỗi đích đến
-        // (handstand / muscle-up / front lever / planche): bậc dễ nhất làm điểm bắt đầu
-        // và bậc kế tiếp để thấy lộ trình. Bước 1 khử trùng theo tên vì seed có nhiều
-        // bài trùng (vd. "Tuck front lever" xuất hiện 2 lần), bước 2 mới xếp hạng trong
-        // từng nhóm. Không có target_skill thì bỏ qua, nếu không carousel sẽ tràn toàn
-        // bài tập skill rời rạc.
-        List<SkillRow> rows = jdbcTemplate.query(
-                """
-                SELECT picked.id, picked.name, picked.difficulty_level,
-                       CASE
-                           WHEN picked.guide_text IS NULL OR picked.guide_text = '' THEN 0
-                           ELSE 1 + LENGTH(picked.guide_text)
-                               - LENGTH(REPLACE(picked.guide_text, CHAR(10), ''))
-                       END AS step_count
-                FROM (
-                    SELECT dedup.id, dedup.name, dedup.difficulty_level, dedup.target_skill,
-                           dedup.guide_text,
-                           ROW_NUMBER() OVER (
-                               PARTITION BY dedup.target_skill
-                               ORDER BY (dedup.guide_text IS NULL),
-                                        -- Level do Content Manager cấu hình động trong fitness_levels,
-                                        -- nên thứ tự bậc lấy theo score_min thay vì danh sách level cố định.
-                                        COALESCE((SELECT MIN(fl.score_min)
-                                                  FROM fitness_levels fl
-                                                  WHERE UPPER(fl.name) = UPPER(dedup.difficulty_level)),
-                                                 2147483647),
-                                        dedup.id
-                           ) AS rank_in_skill
-                    FROM (
-                        SELECT e.id, e.name, e.difficulty_level, e.target_skill,
-                               COALESCE(
-                                   NULLIF(TRIM(e.execution_steps), ''),
-                                   NULLIF(TRIM(e.instructions), '')
-                               ) AS guide_text,
-                               ROW_NUMBER() OVER (
-                                   PARTITION BY e.target_skill, LOWER(e.name)
-                                   ORDER BY (COALESCE(NULLIF(TRIM(e.execution_steps), ''),
-                                                      NULLIF(TRIM(e.instructions), '')) IS NULL),
-                                            e.id
-                               ) AS rank_in_name
-                        FROM exercises e
-                        WHERE e.type = 'SKILL'
-                          AND e.source = 'SYSTEM'
-                          AND e.active = TRUE
-                          AND UPPER(e.moderation_status) IN ('ACTIVE', 'ACCEPTED')
-                          AND e.target_skill IS NOT NULL
-                    ) dedup
-                    WHERE dedup.rank_in_name = 1
-                      -- Bài chưa có nội dung hướng dẫn sẽ hiện "0 steps" vô nghĩa trên card,
-                      -- nên chỉ lấy bài đã có guide text (execution_steps hoặc instructions).
-                      AND dedup.guide_text IS NOT NULL
-                ) picked
-                WHERE picked.rank_in_skill <= 2
-                ORDER BY FIELD(picked.target_skill, 'HANDSTAND', 'MUSCLE_UP', 'FRONT_LEVER', 'PLANCHE'),
-                         picked.rank_in_skill
-                """,
-                (rs, rowNum) -> new SkillRow(
-                        rs.getLong("id"), slug(rs.getString("name")), rs.getString("name"),
-                        rs.getInt("step_count"), rs.getString("difficulty_level")
-                )
-        );
-        String[] tones = {"purple", "blue", "green", "orange", "pink", "cyan", "violet", "teal"};
+    private ArrayNode muscleWorkoutGroups() {
+        // "Muscle Focus Workout": số workout hệ thống đang publish có bài tập thuộc nhóm cơ.
+        // Workout không lưu `muscle_group_id` riêng nên phải suy ra qua
+        // workout_exercises -> exercises -> exercise_muscle_groups (giống hệt cách
+        // Library dựng nhãn "Chest · Arms" cho workout).
+        List<MuscleGroupStat> rows = muscleGroupStatsService.findAll();
         ArrayNode result = jsonMapper.createArrayNode();
-        for (int index = 0; index < rows.size(); index++) {
-            SkillRow row = rows.get(index);
-            result.addObject().put("exerciseId", row.exerciseId()).put("id", row.id()).put("name", row.name())
-                    .put("steps", row.steps()).put("level", row.level())
-                    .put("tone", tones[index % tones.length]);
-        }
+        rows.stream()
+                .filter(row -> row.workoutCount() > 0)
+                .forEach(row -> result.addObject()
+                        .put("id", row.code())
+                        .put("name", row.name())
+                        .put("count", row.workoutCount())
+                        .put("icon", row.icon())
+                        .put("tone", row.tone()));
         return result;
     }
 
@@ -226,10 +170,5 @@ public class DashboardService {
         return result;
     }
 
-    private static String slug(String value) {
-        return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
-    }
-
-    private record SkillRow(Long exerciseId, String id, String name, int steps, String level) {}
     private record MeasurementRow(BigDecimal weight, BigDecimal height, BigDecimal bmi) {}
 }

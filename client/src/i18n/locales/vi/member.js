@@ -24,13 +24,11 @@ export default {
     planHeading: "Lịch tập của bạn được sắp xếp cho hôm nay",
     planDescription: "Xây dựng sức mạnh với một chuỗi calisthenics tập trung.",
     exploreTitle: "Khám phá",
-    exploreSubtitle: "Chọn nhóm cơ hoặc kỹ năng để bắt đầu tập.",
-    muscleFocus: "Nhóm cơ",
-    skills: "Kỹ năng",
+    exploreSubtitle: "Chọn nhóm cơ để bắt đầu tập.",
+    muscleFocusExercise: "Nhóm cơ · Bài tập",
+    muscleFocusWorkout: "Nhóm cơ · Buổi tập",
     exerciseCount: "{count} bài tập",
-    steps: "{count} bước",
-    viewTechnique: "Xem kỹ thuật",
-    allLevels: "Tất cả trình độ",
+    workoutCount: "{count} buổi tập",
     healthProgress: "Sức khỏe & Tiến độ",
     weight: "Cân nặng",
     bmi: "BMI",
@@ -285,6 +283,7 @@ export default {
     form: "Tư thế",
     bodyAngle: "Góc thân",
     kneeAngle: "Góc đầu gối",
+    jointAngle: "Góc khớp",
     secondsLeft: "Giây còn lại",
     repsLeft: "Số lần còn lại",
     holdOverTime: "Bạn đã giữ quá lâu mà tư thế vẫn chưa đúng. Hãy điều chỉnh tư thế rồi giữ tiếp.",
@@ -295,6 +294,7 @@ export default {
     finishWorkout: "Hoàn thành buổi tập",
     formTipDefault: "Giữ đầu gối thẳng hàng với ngón chân",
     formTipNoDemo: "Bài này chưa có video demo để so sánh — điểm tư thế sẽ có sau khi quản trị viên cập nhật.",
+    demoRequiredTitle: "Bài tập này cần video demo thì mới đếm được số lần.",
     voiceDefault: "Đầu gối trái của bạn đang lún vào trong — hãy đẩy ra ngoài.",
     modelLoading: "Đang tải mô hình tư thế AI...",
     startingCamera: "Đang khởi động camera...",
@@ -302,6 +302,7 @@ export default {
     cameraStartError: "Không thể khởi động camera.",
     feedback: {
       stepIntoFrame: "Hãy bước vào khung hình để tôi theo dõi bạn.",
+      demoRequired: "Bài tập này cần video demo thì mới đếm được số lần.",
       shallowRep: "Đã đếm được lần, nhưng hãy xuống sâu hơn và giữ ngực thẳng.",
       goodRep: "Lần tập tốt. Giữ đúng độ sâu này.",
       chestUp: "Ngẩng ngực lên — đừng cúi gập người.",
@@ -518,8 +519,8 @@ export default {
     noFormIssues: "Không có vấn đề tư thế — cố gắng phát huy.",
     viewFormCorrection: "Xem hướng dẫn sửa tư thế",
     correctionNote: "Bạn vẫn có thể xem hướng dẫn sửa tư thế kể cả khi trên {threshold}%",
-    backToLibrary: "← Quay lại thư viện",
-    backToPlan: "← Quay lại kế hoạch hôm nay",
+    backToLibrary: "Quay lại thư viện",
+    backToPlan: "Quay lại kế hoạch hôm nay",
   },
 
   correction: {
@@ -718,6 +719,8 @@ export default {
     defaultDescription:
       "Bài tập calisthenics tuỳ chỉnh của thành viên, lưu trong danh mục bài tập cá nhân của bạn.",
     requiredFields: "Vui lòng điền đầy đủ các trường bắt buộc.",
+    demoVideoRequired:
+      "Video demo là bắt buộc — hệ thống chấm điểm và đếm lần tập bằng cách so sánh chuyển động của bạn với video này.",
     createdSuccess: "Tạo bài tập thành công!",
     createFailed: "Tạo thất bại. Vui lòng thử lại.",
     duplicateName:
@@ -893,7 +896,7 @@ export default {
     muscleGroup: "NHÓM CƠ",
     all: "Tất cả",
     allLevels: "Tất cả cấp độ",
-    backToLibrary: "← Quay lại Thư viện",
+    backToLibrary: "Quay lại Thư viện",
     beginner: "Người mới",
     intermediate: "Trung cấp",
     advanced: "Nâng cao",
@@ -1050,7 +1053,7 @@ export default {
 
   /** Xem trước bài tập trong buổi tập. */
   preview: {
-    back: "← Quay lại",
+    back: "Quay lại",
     loading: "Đang tải...",
     notAvailable: "Bài tập này không khả dụng.",
     loadFailed: "Không tải được bài tập này. Vui lòng thử lại.",
@@ -1142,7 +1145,7 @@ export default {
     // Sửa workout cá nhân
     updateWorkoutTitle: "Sửa buổi tập cá nhân",
     updateWorkoutSubtitle: "Thay đổi thông tin hoặc bài tập. Bản đã lưu sẽ cập nhật khi bạn lưu.",
-    backToMyWorkouts: "← Danh sách buổi tập cá nhân",
+    backToMyWorkouts: "Danh sách buổi tập cá nhân",
     description: "Mô tả",
     shareWithCommunity: "Chia sẻ với cộng đồng",
     shareHint: "Thành viên khác có thể xem và lưu buổi tập này",
@@ -1264,6 +1267,25 @@ export default {
     maintenanceWarning: "Dịch vụ tải lên video bài tập đang trong thời gian bảo trì. Vui lòng thử lại sau!",
     checkingAvailability: "Đang kiểm tra khả năng tải video. Vui lòng đợi một chút.",
     dismissError: "Đóng thông báo lỗi",
+
+    /** Member tự phân tích video demo của bài mình tạo (demo-based scoring). */
+    demoAnalysis: {
+      title: "Phân tích video demo của bạn",
+      description:
+        "Hệ thống chấm điểm mỗi lần tập bằng cách so sánh chuyển động của bạn với video demo này. Hãy phân tích video một lần để bài tập này có thể được đếm và chấm điểm.",
+      active: "Đã bật chấm điểm",
+      analyze: "Phân tích video",
+      reanalyze: "Phân tích lại",
+      analyzing: "Đang phân tích…",
+      loadingModel: "Đang tải mô hình tư thế…",
+      scanning: "Đang quét… {{count}}% ({{frames}} frame)",
+      noVideo: "Bài tập này chưa có video demo. Hãy tải video lên trước.",
+      noRepsFound: "Không tìm thấy lần tập hoàn chỉnh nào trong video. Hãy quay lại ít nhất một lần tập trọn vẹn.",
+      scanFailed: "Không quét được video. Vui lòng thử lại.",
+      saveFailed: "Không lưu được kết quả phân tích. Vui lòng thử lại.",
+      success: "Đã lưu kết quả phân tích. Bài tập này giờ có thể được đếm và chấm điểm.",
+      storedReps: "Đã lưu {{count}} rep tham chiếu",
+    },
   },
 
   /** Thông báo lỗi form thư viện. */

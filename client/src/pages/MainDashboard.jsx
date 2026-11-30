@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { toast } from "react-toastify";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import ArrowBackIosNewRoundedIcon from "@mui/icons-material/ArrowBackIosNewRounded";
 import ArrowForwardIosRoundedIcon from "@mui/icons-material/ArrowForwardIosRounded";
@@ -11,7 +10,6 @@ import DirectionsWalkRoundedIcon from "@mui/icons-material/DirectionsWalkRounded
 import AdjustRoundedIcon from "@mui/icons-material/AdjustRounded";
 import SportsMartialArtsRoundedIcon from "@mui/icons-material/SportsMartialArtsRounded";
 import SelfImprovementRoundedIcon from "@mui/icons-material/SelfImprovementRounded";
-import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import MonitorWeightRoundedIcon from "@mui/icons-material/MonitorWeightRounded";
 import InsightsRoundedIcon from "@mui/icons-material/InsightsRounded";
 import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
@@ -22,7 +20,6 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import { useFavorites } from "../context/FavoritesContext";
 import OnboardingRedirect from "../components/survey/OnboardingRedirect";
 import { surveyApi, isMemberSession } from "../api/survey";
-import { isGuestSession, loginPath } from "../utils/authState";
 import "./MainDashboard.css";
 
 const MUSCLE_ICONS = {
@@ -34,14 +31,7 @@ const MUSCLE_ICONS = {
   self: SelfImprovementRoundedIcon,
 };
 
-/** `BEGINNER` -> `Beginner`, để chip level không hiển thị chữ IN HOA toàn bộ. */
-function levelLabel(value, allLevelsLabel = "All levels") {
-  if (!value) return allLevelsLabel;
-  const lowered = String(value).toLowerCase();
-  return lowered.charAt(0).toUpperCase() + lowered.slice(1);
-}
-
-/** Carousel ngang: cuộn mảnh theo từng bước, dùng chung cho Muscle & Skills. */
+/** Carousel ngang: cuộn mảnh theo từng bước, dùng chung cho Muscle & Workout. */
 function Carousel({ children, ariaLabel }) {
   const { t } = useTranslation();
   const trackRef = useRef(null);
@@ -154,21 +144,6 @@ export default function MainDashboard() {
     navigate({ pathname: "/library/exercises", search: params });
   };
 
-  /**
-   * Mở màn chi tiết bài tập.
-   *
-   * GUEST (chưa đăng nhập) được xem danh sách ở Library nhưng bấm vào XEM CHI TIẾT
-   * thì bị chặn và phải đăng nhập trước khi tiếp tục.
-   */
-  const openSkillDetail = (path) => {
-    if (isGuestSession()) {
-      toast.info(t("member.library.loginRequiredDetail"));
-      navigate(loginPath(path));
-      return;
-    }
-    navigate(path);
-  };
-
   /** Nút Start workout: member chưa từng hoàn thành survey (kể cả đã skip lúc
    * đầu) thì đưa sang Health & Progress để thực hiện survey, thay vì vào
    * thẳng lịch tập khi chưa có level/kế hoạch gợi ý.
@@ -261,9 +236,9 @@ export default function MainDashboard() {
           </p>
         </header>
 
-        {/* Muscle focus */}
-        <h3 className="dash-subsection-title">{t("member.dashboard.muscleFocus")}</h3>
-        <Carousel ariaLabel={t("member.dashboard.muscleFocus")}>
+        {/* Muscle focus — bài tập (hàng trên) */}
+        <h3 className="dash-subsection-title">{t("member.dashboard.muscleFocusExercise")}</h3>
+        <Carousel ariaLabel={t("member.dashboard.muscleFocusExercise")}>
           {(dashboardData?.muscleGroups ?? []).map((group) => {
             const Icon = MUSCLE_ICONS[group.icon] ?? FitnessCenterRoundedIcon;
             return (
@@ -289,36 +264,33 @@ export default function MainDashboard() {
           })}
         </Carousel>
 
-        {/* Skills */}
-        <h3 className="dash-subsection-title">{t("member.dashboard.skills")}</h3>
-        <Carousel ariaLabel={t("member.dashboard.skills")}>
-          {(dashboardData?.skills ?? []).map((skill) => (
-            <button
-              type="button"
-              key={skill.id}
-              className={`dash-skill-card tone-${skill.tone}`}
-              onClick={() =>
-                openSkillDetail(`/library/exercises/system/${skill.exerciseId}`)
-              }
-            >
-              <span className="dash-skill-head">
-                <span className="dash-skill-icon">
-                  <EmojiEventsRoundedIcon />
+        {/* Muscle focus — buổi tập (hàng dưới) */}
+        <h3 className="dash-subsection-title">{t("member.dashboard.muscleFocusWorkout")}</h3>
+        <Carousel ariaLabel={t("member.dashboard.muscleFocusWorkout")}>
+          {(dashboardData?.muscleWorkoutGroups ?? []).map((group) => {
+            const Icon = MUSCLE_ICONS[group.icon] ?? FitnessCenterRoundedIcon;
+            return (
+              <button
+                type="button"
+                key={group.id}
+                className={`dash-muscle-card tone-${group.tone}`}
+                onClick={() =>
+                  navigate({
+                    pathname: "/library/workouts/system",
+                    search: `?type=health&muscle=${encodeURIComponent(group.name)}`,
+                  })
+                }
+              >
+                <span className="dash-muscle-icon">
+                  <Icon />
                 </span>
-              </span>
-              <span className="dash-skill-name">{skill.name}</span>
-              <span className="dash-skill-meta">
-                <span className="dash-skill-steps">
-                  {skill.steps > 0
-                    ? t("member.dashboard.steps", { count: skill.steps })
-                    : t("member.dashboard.viewTechnique")}
+                <span className="dash-muscle-name">{group.name}</span>
+                <span className="dash-muscle-count">
+                  {t("member.dashboard.workoutCount", { count: group.count })}
                 </span>
-                <span className="dash-skill-level">
-                  {levelLabel(skill.level, t("member.dashboard.allLevels"))}
-                </span>
-              </span>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </Carousel>
       </section>
 

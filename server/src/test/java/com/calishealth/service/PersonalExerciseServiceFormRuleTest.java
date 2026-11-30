@@ -1,8 +1,6 @@
 package com.calishealth.service;
 
 import com.calishealth.dtos.CreatePersonalExerciseRequestDTO;
-import com.calishealth.dtos.FormRuleAdminDtos.FormRuleInput;
-import com.calishealth.dtos.FormRuleAdminDtos.FormRulesRequest;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.User;
 import com.calishealth.repository.ExerciseModerationHistoryRepository;
@@ -15,22 +13,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Test phần mới của {@link PersonalExerciseService}: nhóm chuyển động và
- * ngưỡng chấm form do member khai báo.
+ * Test phần nhóm chuyển động của {@link PersonalExerciseService}.
+ *
+ * <p>Ngưỡng chấm form đã bị gỡ khỏi hệ thống (chấm điểm theo video demo)
+ * nên test này chỉ còn kiểm tra việc suy ra / lưu nhóm chuyển động.
  */
 class PersonalExerciseServiceFormRuleTest {
 
@@ -39,7 +35,6 @@ class PersonalExerciseServiceFormRuleTest {
     private ExerciseRepository exercises;
     private ContentModerationService moderation;
     private ExerciseVideoStorageService videoStorage;
-    private FormRuleAdminService formRuleAdminService;
     private PersonalExerciseService service;
 
     @BeforeEach
@@ -49,7 +44,6 @@ class PersonalExerciseServiceFormRuleTest {
         FitnessLevelRepository fitnessLevels = mock(FitnessLevelRepository.class);
         moderation = mock(ContentModerationService.class);
         videoStorage = mock(ExerciseVideoStorageService.class);
-        formRuleAdminService = mock(FormRuleAdminService.class);
 
         service = new PersonalExerciseService(
                 exercises,
@@ -61,8 +55,7 @@ class PersonalExerciseServiceFormRuleTest {
                 mock(MediaRegistryService.class),
                 mock(ExerciseMuscleGroupCatalog.class),
                 mock(SystemNotificationService.class),
-                mock(ContentNameGuardService.class),
-                formRuleAdminService);
+                mock(ContentNameGuardService.class));
 
         User member = new User();
         member.setId(7L);
@@ -111,26 +104,20 @@ class PersonalExerciseServiceFormRuleTest {
         return user;
     }
 
-    /** Request có thêm nhóm chuyển động và ngưỡng chấm form. */
+    /** Request có thêm nhóm chuyển động. */
     private CreatePersonalExerciseRequestDTO request(String title,
-                                                    String movementGroup,
-                                                    List<FormRuleInput> formRules) {
+                                                    String movementGroup) {
         return new CreatePersonalExerciseRequestDTO(
                 title, "desc", "Beginner", List.of("step one"), "Chest",
                 3, 10, null, true, false, "reps_sets", null, null, null,
-                movementGroup, formRules);
-    }
-
-    private static FormRuleInput elbowRule() {
-        return new FormRuleInput("ELBOW", new BigDecimal("165"), new BigDecimal("97"),
-                null, null, new BigDecimal("0.30"), new BigDecimal("20"));
+                movementGroup);
     }
 
     @Test
     @DisplayName("create: member khai bao nhom chuyen dong -> luu nhom do")
     void createStoresMovementGroup() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Bench Press", "PULL", List.of()), null);
+                EMAIL, request("Bench Press", "PULL"), null);
 
         assertThat(response.movementGroup()).isEqualTo("PULL");
     }
@@ -139,7 +126,7 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: khong khai bao nhom -> suy ra tu ten bai (pull-up -> PULL)")
     void createInfersMovementGroupFromName() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Barbell Row", null, List.of()), null);
+                EMAIL, request("Barbell Row", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("PULL");
     }
@@ -148,7 +135,7 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: ten khong khop -> fallback PUSH")
     void createFallsBackToPush() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Mystery Move", null, List.of()), null);
+                EMAIL, request("Mystery Move", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("PUSH");
     }
@@ -157,7 +144,7 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: ten co 'squat' -> LEGS")
     void createInfersLegs() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Bulgarian Squat", null, List.of()), null);
+                EMAIL, request("Bulgarian Squat", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("LEGS");
     }
@@ -166,7 +153,7 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: ten so nhiều 'squats' -> LEGS")
     void createInfersLegsFromPluralName() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Bodyweight Squats", null, List.of()), null);
+                EMAIL, request("Bodyweight Squats", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("LEGS");
     }
@@ -175,7 +162,7 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: ten co 'push-ups' -> PUSH")
     void createInfersPushFromPluralName() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Push-ups", null, List.of()), null);
+                EMAIL, request("Push-ups", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("PUSH");
     }
@@ -184,7 +171,7 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: ten co 'leg raise' -> CORE")
     void createInfersCoreFromLegRaise() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Leg Raise", null, List.of()), null);
+                EMAIL, request("Leg Raise", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("CORE");
     }
@@ -193,7 +180,7 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: ten co 'knee tuck' -> CORE")
     void createInfersCoreFromKneeTuck() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Knee Tuck", null, List.of()), null);
+                EMAIL, request("Knee Tuck", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("CORE");
     }
@@ -202,74 +189,9 @@ class PersonalExerciseServiceFormRuleTest {
     @DisplayName("create: ten co 'plank' -> CORE")
     void createInfersCore() {
         var response = service.createPersonalExercise(
-                EMAIL, request("Side Plank", null, List.of()), null);
+                EMAIL, request("Side Plank", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("CORE");
-    }
-
-    @Test
-    @DisplayName("create: co khai bao nguong cham form -> luu ngung do")
-    void createStoresFormRules() {
-        service.createPersonalExercise(
-                EMAIL, request("Push Up", "PUSH", List.of(elbowRule())), null);
-
-        verify(formRuleAdminService).replaceFormRules(
-                eq("CU_55"),
-                any(FormRulesRequest.class),
-                eq(FormRuleAdminService.SOURCE_MEMBER));
-    }
-
-    @Test
-    @DisplayName("create: khong khai bao nguong -> khong goi service luu rule")
-    void createSkipsFormRulesWhenEmpty() {
-        service.createPersonalExercise(
-                EMAIL, request("Push Up", "PUSH", List.of()), null);
-
-        verify(formRuleAdminService, never())
-                .replaceFormRules(any(), any(), anyString());
-    }
-
-    @Test
-    @DisplayName("create: formRules null -> khong goi service luu rule")
-    void createSkipsFormRulesWhenNull() {
-        service.createPersonalExercise(
-                EMAIL, request("Push Up", "PUSH", null), null);
-
-        verify(formRuleAdminService, never())
-                .replaceFormRules(any(), any(), anyString());
-    }
-
-    @Test
-    @DisplayName("resubmit: co khai bao nguong -> luu ngung do")
-    void resubmitStoresFormRules() {
-        Exercise existing = rejectedExercise();
-        when(exercises.findByIdAndCreatedBy_IdAndSource(9L, 7L, "CUSTOM"))
-                .thenReturn(Optional.of(existing));
-
-        MultipartFile video = new MockMultipartFile("v", "a.mp4", "video/mp4", new byte[]{1});
-        service.resubmitPersonalExercise(EMAIL, 9L,
-                request("Push Up", "PUSH", List.of(elbowRule())), video);
-
-        verify(formRuleAdminService).replaceFormRules(
-                eq("CU_9"),
-                any(FormRulesRequest.class),
-                eq(FormRuleAdminService.SOURCE_MEMBER));
-    }
-
-    @Test
-    @DisplayName("edit bai da duyet: co khai bao nguong -> luu ngung do")
-    void editStoresFormRules() {
-        Exercise existing = acceptedExercise();
-        when(exercises.findByIdAndCreatedBy_IdAndSource(9L, 7L, "CUSTOM"))
-                .thenReturn(Optional.of(existing));
-
-        service.updateAcceptedPersonalExercise(EMAIL, 9L,
-                request("Push Up", "PUSH", List.of(elbowRule())), null);
-
-        verify(formRuleAdminService).replaceFormRules(
-                eq("CU_9"),
-                any(FormRulesRequest.class),
-                eq(FormRuleAdminService.SOURCE_MEMBER));
     }
 
     @Test
@@ -281,7 +203,7 @@ class PersonalExerciseServiceFormRuleTest {
 
         MultipartFile video = new MockMultipartFile("v", "a.mp4", "video/mp4", new byte[]{1});
         var response = service.resubmitPersonalExercise(EMAIL, 9L,
-                request("Push Up", "CORE", List.of()), video);
+                request("Push Up", "CORE"), video);
 
         assertThat(response.movementGroup()).isEqualTo("CORE");
     }
@@ -295,7 +217,7 @@ class PersonalExerciseServiceFormRuleTest {
 
         MultipartFile video = new MockMultipartFile("v", "a.mp4", "video/mp4", new byte[]{1});
         var response = service.resubmitPersonalExercise(EMAIL, 9L,
-                request("Pull-up", null, List.of()), video);
+                request("Pull-up", null), video);
 
         assertThat(response.movementGroup()).isEqualTo("PULL");
     }
@@ -308,7 +230,7 @@ class PersonalExerciseServiceFormRuleTest {
                 .thenReturn(Optional.of(existing));
 
         var response = service.updateAcceptedPersonalExercise(EMAIL, 9L,
-                request("Push Up", "LEGS", List.of()), null);
+                request("Push Up", "LEGS"), null);
 
         assertThat(response.movementGroup()).isEqualTo("LEGS");
     }
@@ -321,7 +243,7 @@ class PersonalExerciseServiceFormRuleTest {
                 .thenReturn(Optional.of(existing));
 
         var response = service.updateAcceptedPersonalExercise(EMAIL, 9L,
-                request("Side Plank", null, List.of()), null);
+                request("Side Plank", null), null);
 
         assertThat(response.movementGroup()).isEqualTo("CORE");
     }

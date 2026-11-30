@@ -10,6 +10,7 @@ import com.calishealth.dtos.DemoReferenceDtos.ReferenceTrajectoryView;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.ExerciseReferenceFrame;
 import com.calishealth.models.ExerciseReferenceRep;
+import com.calishealth.models.User;
 import com.calishealth.repository.ExerciseReferenceFrameRepository;
 import com.calishealth.repository.ExerciseReferenceRepRepository;
 import com.calishealth.repository.ExerciseRepository;
@@ -243,5 +244,69 @@ class DemoReferenceServiceTest {
                 input.repIndex(), input.joint(), input.topAngle(), input.bottomAngle(),
                 input.avgAngle(), input.startMs(), input.endMs());
         assertThat(view.repIndex()).isEqualTo(2);
+    }
+
+    // ------------------------------------------------------------------
+    // Bài do MEMBER tự tạo — member tự phân tích video demo của mình
+    // ------------------------------------------------------------------
+
+    /** Bài CUSTOM của member, sẵn sàng cho member tự phân tích. */
+    private static Exercise memberExercise(long id, String code, String memberEmail) {
+        Exercise exercise = exercise(id, code, "Member squat");
+        exercise.setSource("CUSTOM");
+        User owner = new User();
+        owner.setEmail(memberEmail);
+        exercise.setCreatedBy(owner);
+        return exercise;
+    }
+
+    @Test
+    @DisplayName("saveMemberAnalysis: bai cua member duoc kich hoat cham theo demo ngay")
+    void memberAnalysisActivatesDemoScoringImmediately() {
+        Exercise exercise = memberExercise(7L, "CU_7", "member@calishealth.com");
+        when(exercises.findByCode("CU_7")).thenReturn(Optional.of(exercise));
+        when(referenceReps.save(any(ExerciseReferenceRep.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(referenceReps.findByExerciseIdOrderByRepIndexAscJointAsc(7L)).thenReturn(List.of());
+
+        var response = service.saveMemberAnalysis("CU_7", "member@calishealth.com",
+                new DemoAnalysisRequest(
+                        new BigDecimal("95"), List.of(rep(0, "KNEE")), List.of()));
+
+        assertThat(response.hasReference()).isTrue();
+        assertThat(response.repCount()).isEqualTo(1);
+        // Quan trọng: bài của member phải có `hasReference` ngay, nếu không thì
+        // màn đếm rep sẽ báo "cần video demo" và member không tập được bài mình tạo.
+        assertThat(exercise.isHasReference()).isTrue();
+        assertThat(exercise.getDemoScore()).isEqualByComparingTo("95");
+    }
+
+    @Test
+    @DisplayName("saveMemberAnalysis: member khong phan tich duoc bai cua nguoi khac")
+    void memberCannotAnalyzeSomeoneElsesExercise() {
+        Exercise exercise = memberExercise(7L, "CU_7", "other@calishealth.com");
+        when(exercises.findByCode("CU_7")).thenReturn(Optional.of(exercise));
+
+        assertThatThrownBy(() -> service.saveMemberAnalysis(
+                "CU_7", "member@calishealth.com",
+                new DemoAnalysisRequest(new BigDecimal("95"), List.of(rep(0, "KNEE")), List.of())))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
+                        .isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    @Test
+    @DisplayName("saveMemberAnalysis: khong phan tich duoc bai cua he thong")
+    void memberCannotAnalyzeSystemExercise() {
+        Exercise exercise = exercise(1L, "EX_1", "Push-up");
+        exercise.setSource("SYSTEM");
+        when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise));
+
+        assertThatThrownBy(() -> service.saveMemberAnalysis(
+                "EX_1", "member@calishealth.com",
+                new DemoAnalysisRequest(new BigDecimal("95"), List.of(rep(0, "KNEE")), List.of())))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
+                        .isEqualTo(HttpStatus.FORBIDDEN));
     }
 }

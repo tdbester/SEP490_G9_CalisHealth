@@ -54,8 +54,29 @@ public class LibraryDtos {
         String equipment,
         Integer sets,
         String repsOrDuration,
-        String description
-    ) {}
+        String description,
+        /**
+         * Link video demo do member cung cap (dung cho bai tao o man Community).
+         *
+         * <p>Khong co video demo -> bai khong the dem rep/cham diem theo cong thuc
+         * demo-based scoring, nen form tai len day co bat buoc nhap video.
+         */
+        String demoVideoUrl
+    ) {
+        /** Constructor tuong thich nguoc — bai tao truoc khi co truong video. */
+        public CreateMemberExerciseRequest(
+                String name,
+                String muscleGroup,
+                String level,
+                String category,
+                String equipment,
+                Integer sets,
+                String repsOrDuration,
+                String description
+        ) {
+            this(name, muscleGroup, level, category, equipment, sets, repsOrDuration, description, null);
+        }
+    }
 
     /**
      * Một level trong hệ thống. Level do Content Manager cấu hình động (Level & Benchmark

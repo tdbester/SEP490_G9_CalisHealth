@@ -34,8 +34,8 @@ const BREADCRUMB = [
   { labelKey: "nav.dailyTrainingPlans" },
 ];
 
-// Fixed widths: Name, Level, Type, Days/week, Status, Action.
-const COLUMN_WIDTHS = ["31%", "14%", "16%", "13%", "13%", "13%"];
+// Fixed widths: Name, Level, Goal, Type, Days/week, Status, Action.
+const COLUMN_WIDTHS = ["26%", "12%", "12%", "14%", "11%", "12%", "13%"];
 
 export function StatusDot({ active }) {
   const { t } = useTranslation();
@@ -57,6 +57,14 @@ function planType(days, t) {
   return t("contentManager.templates.typeFlex");
 }
 
+/** Nhãn mục tiêu của kế hoạch (HEALTH / SKILLS); template cũ coi như HEALTH. */
+function goalLabel(goal, t) {
+  const value = String(goal || "HEALTH").toUpperCase();
+  return value === "SKILLS"
+    ? t("contentManager.detail.goal_skills")
+    : t("contentManager.detail.goal_health");
+}
+
 export default function DailyPlanTemplateListPage() {
   const { t } = useTranslation();
   const location = useLocation();
@@ -66,6 +74,7 @@ export default function DailyPlanTemplateListPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [level, setLevel] = useState("all");
+  const [goal, setGoal] = useState("all");
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [menu, setMenu] = useState({ anchor: null, template: null });
@@ -95,8 +104,9 @@ export default function DailyPlanTemplateListPage() {
     return templates.filter((item) =>
       (!term || item.name?.toLowerCase().includes(term) || item.code?.toLowerCase().includes(term))
       && (status === "all" || (status === "active" ? item.active : !item.active))
-      && (level === "all" || String(item.level || "").toLowerCase() === level));
-  }, [templates, search, status, level]);
+      && (level === "all" || String(item.level || "").toLowerCase() === level)
+      && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal));
+  }, [templates, search, status, level, goal]);
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1));
   const rows = filtered.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage);
   const closeMenu = () => setMenu({ anchor: null, template: null });
@@ -143,6 +153,11 @@ export default function DailyPlanTemplateListPage() {
             <MenuItem value="all">{t("contentManager.templates.allLevels")}</MenuItem>
             {levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>)}
           </TextField>
+          <TextField select size="small" value={goal} onChange={resetPage(setGoal)} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.templates.filterByGoal") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.templates.allGoals")}</MenuItem>
+            <MenuItem value="HEALTH">{t("contentManager.detail.goal_health")}</MenuItem>
+            <MenuItem value="SKILLS">{t("contentManager.detail.goal_skills")}</MenuItem>
+          </TextField>
           <Tooltip title={t("contentManager.templates.refresh")}>
             <span>
               <IconButton onClick={() => refetch()} disabled={isFetching} aria-label={t("contentManager.templates.refreshAria")} sx={{ border: 1, borderColor: "divider", borderRadius: 2 }}>
@@ -185,6 +200,7 @@ export default function DailyPlanTemplateListPage() {
                   <TableRow sx={{ "& th": headSx }}>
                     <TableCell>{t("contentManager.templates.colName")}</TableCell>
                     <TableCell>{t("contentManager.templates.colLevel")}</TableCell>
+                    <TableCell>{t("contentManager.templates.colGoal")}</TableCell>
                     <TableCell>{t("contentManager.templates.colType")}</TableCell>
                     <TableCell>{t("contentManager.templates.colDaysPerWeek")}</TableCell>
                     <TableCell>{t("contentManager.templates.colStatus")}</TableCell>
@@ -204,6 +220,7 @@ export default function DailyPlanTemplateListPage() {
                         </Stack>
                       </TableCell>
                       <TableCell><DarkPill tone={levelTone(item.level)}>{item.level || "—"}</DarkPill></TableCell>
+                      <TableCell><DarkPill tone={item.goal === "SKILLS" ? "teal" : "sky"}>{goalLabel(item.goal, t)}</DarkPill></TableCell>
                       <TableCell><DarkPill tone="primary">{planType(item.days, t)}</DarkPill></TableCell>
                       <TableCell><Typography sx={{ color: "#fff", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{item.daysPerWeek}</Typography></TableCell>
                       <TableCell><Box sx={{ display: "flex", justifyContent: "center" }}><StatusDot active={item.active} /></Box></TableCell>

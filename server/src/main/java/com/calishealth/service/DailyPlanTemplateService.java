@@ -34,6 +34,12 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class DailyPlanTemplateService {
+    /** Mục tiêu mặc định khi template không khai báo (template tạo trước khi có chiều mục tiêu). */
+    public static final String DEFAULT_GOAL = "HEALTH";
+
+    /** Hai mục tiêu hợp lệ, khớp với câu trả lời khảo sát {@code GOAL_TYPE}. */
+    private static final Set<String> GOALS = Set.of("HEALTH", "SKILLS");
+
     private final DailyPlanTemplateRepository templates;
     private final WorkoutRepository workouts;
     private final FitnessLevelRepository fitnessLevels;
@@ -65,7 +71,10 @@ public class DailyPlanTemplateService {
     @Transactional
     public DailyPlanTemplateResponse update(String code, DailyPlanTemplateRequest request) {
         DailyPlanTemplate template = load(code);
-        apply(template, request, !template.getLevel().equalsIgnoreCase(request == null ? "" : String.valueOf(request.level()).trim()));
+        boolean levelChanged = request == null
+                || !template.getLevel().equalsIgnoreCase(String.valueOf(request.level()).trim());
+        boolean goalChanged = request == null || !sameGoal(template.getGoal(), request.goal());
+        apply(template, request, levelChanged || goalChanged);
         return toResponse(templates.saveAndFlush(template));
     }
 
@@ -74,7 +83,7 @@ public class DailyPlanTemplateService {
         DailyPlanTemplate template = load(code);
         if (active) {
             assertLevelActive(template.getLevel());
-            assertNoOtherActive(template, template.getLevel(), template.getDaysPerWeek());
+            assertNoOtherActive(template, template.getLevel(), template.getGoal(), template.getDaysPerWeek());
             if (template.getDays().stream().anyMatch(day -> !day.getWorkout().isActive())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Replace the inactive workouts in this plan before activating it");
@@ -108,6 +117,7 @@ public class DailyPlanTemplateService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Description must be at most 300 characters");
         }
         String level = resolveLevelName(request.level());
+        String goal = resolveGoal(request.goal());
         if (requireActiveLevel) assertLevelActive(level);
         int daysPerWeek = request.daysPerWeek() == null ? 3 : request.daysPerWeek();
         if (daysPerWeek < 1 || daysPerWeek > 7) {
@@ -118,12 +128,13 @@ public class DailyPlanTemplateService {
         List<DailyPlanDay> days = buildDays(request.days(), daysPerWeek, level, active);
         if (active) {
             assertLevelActive(level);
-            assertNoOtherActive(template, level, daysPerWeek);
+            assertNoOtherActive(template, level, goal, daysPerWeek);
         }
 
         template.setName(name);
         template.setDescription(description);
         template.setLevel(level);
+        template.setGoal(goal);
         template.setDaysPerWeek(daysPerWeek);
         template.setActive(active);
         template.getDays().clear();
@@ -174,16 +185,40 @@ public class DailyPlanTemplateService {
         return days;
     }
 
-    /** One active plan per (level, days per week), so a member always maps to a single plan. */
-    private void assertNoOtherActive(DailyPlanTemplate self, String level, int daysPerWeek) {
+    /**
+     * Mục tiêu kế hoạch: {@code HEALTH} hoặc {@code SKILLS}. Mặc định {@code HEALTH}
+     * cho các template tạo trước khi có chiều mục tiêu.
+     */
+    private String resolveGoal(String goal) {
+        if (goal == null || goal.isBlank()) {
+            return DEFAULT_GOAL;
+        }
+        String value = goal.trim().toUpperCase(Locale.ROOT);
+        if (!GOALS.contains(value)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Goal must be either HEALTH or SKILLS");
+        }
+        return value;
+    }
+
+    /** So sánh mục tiêu không phân biệt hoa thường; {@code null} được coi như mặc định. */
+    private static boolean sameGoal(String left, String right) {
+        String a = left == null || left.isBlank() ? DEFAULT_GOAL : left.trim().toUpperCase(Locale.ROOT);
+        String b = right == null || right.isBlank() ? DEFAULT_GOAL : right.trim().toUpperCase(Locale.ROOT);
+        return a.equals(b);
+    }
+
+    /** One active plan per (level, goal, days per week), so a member always maps to a single plan. */
+    private void assertNoOtherActive(DailyPlanTemplate self, String level, String goal, int daysPerWeek) {
         boolean conflict = templates.findAll().stream().anyMatch(other ->
                 other.isActive()
                         && !other.getCode().equals(self.getCode())
                         && other.getLevel().equalsIgnoreCase(level)
+                        && sameGoal(other.getGoal(), goal)
                         && other.getDaysPerWeek() == daysPerWeek);
         if (conflict) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "An active plan already exists for " + level + " · " + daysPerWeek
+                    "An active plan already exists for " + level + " · " + goal + " · " + daysPerWeek
                             + " days/week. Set it inactive first or save this plan as Inactive");
         }
     }
@@ -222,6 +257,7 @@ public class DailyPlanTemplateService {
                 .toList();
         return new DailyPlanTemplateResponse(
                 template.getId(), template.getCode(), template.getName(), template.getDescription(), template.getLevel(),
+                template.getGoal(),
                 template.getDaysPerWeek(), template.isActive(), template.getUpdatedAt(),
                 template.getCreatedBy() == null ? null : template.getCreatedBy().getFullName(),
                 days);

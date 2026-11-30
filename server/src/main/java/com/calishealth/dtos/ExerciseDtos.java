@@ -88,12 +88,12 @@ public final class ExerciseDtos {
             Integer duration,
             /** Hồ sơ sinh lý (chỉ dùng cho bài SYSTEM). Null = không tạo/cập nhật hồ sơ. */
             ExercisePhysiologyInputDTO physiology,
-            /** Ngưỡng chấm form do Content Manager khai báo (null = không khai báo). */
-            List<FormRuleAdminDtos.FormRuleInput> formRules,
             /** Nhóm chuyển động: PUSH | PULL | LEGS | CORE (null = suy ra từ tên/nhóm cơ). */
             String movementGroup
     ) {
-        /** Constructor tương thích ngược — bài tạo trước khi có ngưỡng chấm form. */
+        /**
+         * Constructor tương thích ngược — bài tạo trước khi có nhóm chuyển động.
+         */
         public CreateExerciseRequest(
                 String name,
                 String type,
@@ -108,26 +108,7 @@ public final class ExerciseDtos {
                 ExercisePhysiologyInputDTO physiology
         ) {
             this(name, type, description, category, muscleGroup, level, guide, defaultSets,
-                    defaultReps, duration, physiology, null, null);
-        }
-
-        /** Constructor tương thích ngược — bài tạo trước khi có nhóm chuyển động. */
-        public CreateExerciseRequest(
-                String name,
-                String type,
-                String description,
-                String category,
-                String muscleGroup,
-                String level,
-                String guide,
-                Integer defaultSets,
-                Integer defaultReps,
-                Integer duration,
-                ExercisePhysiologyInputDTO physiology,
-                List<FormRuleAdminDtos.FormRuleInput> formRules
-        ) {
-            this(name, type, description, category, muscleGroup, level, guide, defaultSets,
-                    defaultReps, duration, physiology, formRules, null);
+                    defaultReps, duration, physiology, null);
         }
     }
 

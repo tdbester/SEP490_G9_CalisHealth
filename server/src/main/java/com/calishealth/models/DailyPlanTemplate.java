@@ -35,6 +35,14 @@ public class DailyPlanTemplate {
     @Column(nullable = false, length = 30)
     private String level;
 
+    /**
+     * Mục tiêu của kế hoạch: {@code HEALTH} hoặc {@code SKILLS}. Lấy từ câu trả lời
+     * khảo sát {@code GOAL_TYPE} và quyết định cách cân bằng bài HEALTH / SKILL
+     * trong mỗi buổi tập.
+     */
+    @Column(name = "goal", length = 20)
+    private String goal;
+
     @Column(name = "days_per_week", nullable = false)
     private int daysPerWeek = 3;
 

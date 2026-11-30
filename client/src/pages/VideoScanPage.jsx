@@ -3,11 +3,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import SessionTopbar from "../components/session/SessionTopbar";
-import useSquatTracker from "../hooks/useSquatTracker";
+import useRepsTracker from "../hooks/useRepsTracker";
 import useHoldTracker from "../hooks/useHoldTracker";
 import useVideoPoseScan from "../hooks/useVideoPoseScan";
 import trackingApi from "../api/tracking";
+import api from "../api/client";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
+import { createDemoScoringSession } from "../utils/demoScoringSession";
 import "./VideoScanPage.css";
 
 const MAX_BYTES = 500 * 1024 * 1024;
@@ -50,24 +52,58 @@ export default function VideoScanPage() {
   const [dragOver, setDragOver] = useState(false);
   const [phase, setPhase] = useState("pick"); // pick | scanning | done
 
+  /**
+   * Quỹ đạo tham chiếu của video demo.
+   *
+   * Bài REPS cần demo để suy ra khớp chính + biên độ ROM -> không có demo
+   * thì không đếm rep được.
+   */
+  const [demoReference, setDemoReference] = useState(null);
+
+  useEffect(() => {
+    if (!exerciseCode) return undefined;
+    let cancelled = false;
+    api
+      .get("/member/demo-reference", { params: { exerciseCode } })
+      .then(({ data }) => {
+        if (cancelled) return;
+        setDemoReference(data?.hasReference ? data : null);
+      })
+      .catch(() => {
+        setDemoReference(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [exerciseCode]);
+
+  /** Phiên chấm điểm theo demo (không dùng form rules nữa). */
+  const demoSession = useMemo(
+    () => createDemoScoringSession({ reference: demoReference }),
+    [demoReference],
+  );
+
   const {
-    onFrame: onSquatFrame,
+    onFrame: onRepsFrame,
     getSetResults,
     getFormIssues,
     getIssueStats,
-  } = useSquatTracker({
+    canTrack: canTrackReps,
+  } = useRepsTracker({
     targetReps,
     maxSets: sets,
     // Video lấy mẫu ở tần số thấp hơn camera nên cần giữ đáy ít frame hơn
     // để vẫn tính đúng rep sạch (tương đương ~130ms ở đáy).
     deepFramesRequired: 2,
+    demoReference,
+    demoSession,
   });
   const {
     onFrame: onHoldFrame,
     getSetResults: getHoldSetResults,
     getFormIssues: getHoldFormIssues,
     getIssueStats: getHoldIssueStats,
-  } = useHoldTracker({ targetSeconds, maxSets: sets });
+  } = useHoldTracker({ targetSeconds, maxSets: sets, demoSession });
 
   // Callback khung hình -> tracker đếm.
   const handleFrame = useCallback(
@@ -75,10 +111,10 @@ export default function VideoScanPage() {
       if (isHold) {
         onHoldFrame(landmarks, timestamp, worldLandmarks);
       } else {
-        onSquatFrame(landmarks, worldLandmarks);
+        onRepsFrame(landmarks, worldLandmarks);
       }
     },
-    [isHold, onHoldFrame, onSquatFrame],
+    [isHold, onHoldFrame, onRepsFrame],
   );
 
   const { status: modelStatus, error: modelError, progress, framesScanned, scan } =
@@ -333,7 +369,12 @@ export default function VideoScanPage() {
                 <button
                   type="button"
                   className="vs-btn vs-btn--primary"
-                  disabled={!file || isScanning || modelStatus === "loading"}
+                  disabled={
+                    !file
+                    || isScanning
+                    || modelStatus === "loading"
+                    || (!isHold && !canTrackReps)
+                  }
                   onClick={startScan}
                 >
                   {isScanning
@@ -344,6 +385,16 @@ export default function VideoScanPage() {
                 </button>
               )}
             </div>
+
+            {/*
+              Bài REPS chưa có video demo -> KHÔNG quét được (không có gốc để
+              suy ra khớp chính + biên độ ROM).
+            */}
+            {!isHold && !canTrackReps && (
+              <p className="vs-progress-text">
+                {t("member.tracking.demoRequiredTitle")}
+              </p>
+            )}
 
             {isScanning && (
               <div className="vs-progress">

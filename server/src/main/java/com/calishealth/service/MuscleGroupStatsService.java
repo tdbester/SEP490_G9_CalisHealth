@@ -26,13 +26,20 @@ public class MuscleGroupStatsService {
                 """
                 SELECT mg.id, mg.dashboard_code, mg.name, mg.icon_key, mg.tone,
                        COUNT(DISTINCT CASE WHEN e.type = 'HEALTH' THEN e.id END) AS health_count,
-                       COUNT(DISTINCT CASE WHEN e.type = 'SKILL' THEN e.id END) AS skill_count
+                       COUNT(DISTINCT CASE WHEN e.type = 'SKILL' THEN e.id END) AS skill_count,
+                       COUNT(DISTINCT CASE
+                            WHEN w.source = 'SYSTEM'
+                             AND w.template_status = 'PUBLISHED'
+                             AND UPPER(w.moderation_status) IN ('ACTIVE', 'ACCEPTED')
+                            THEN w.id END) AS workout_count
                 FROM muscle_groups mg
                 LEFT JOIN exercise_muscle_groups emg ON emg.muscle_group_id = mg.id
                 LEFT JOIN exercises e ON e.id = emg.exercise_id
                     AND e.source = 'SYSTEM'
                     AND e.active = TRUE
                     AND UPPER(e.moderation_status) IN ('ACTIVE', 'ACCEPTED')
+                LEFT JOIN workout_exercises we ON we.exercise_id = e.id
+                LEFT JOIN workout_entries w ON w.id = we.workout_id
                 GROUP BY mg.id, mg.dashboard_code, mg.name, mg.icon_key, mg.tone
                 ORDER BY mg.id
                 """,
@@ -47,7 +54,8 @@ public class MuscleGroupStatsService {
                         rs.getString("icon_key") != null ? rs.getString("icon_key") : "fitness",
                         rs.getString("tone") != null ? rs.getString("tone") : "purple",
                         rs.getLong("health_count"),
-                        rs.getLong("skill_count")
+                        rs.getLong("skill_count"),
+                        rs.getLong("workout_count")
                 )
         );
     }
@@ -59,6 +67,8 @@ public class MuscleGroupStatsService {
             String icon,
             String tone,
             long healthCount,
-            long skillCount
+            long skillCount,
+            /** Số workout hệ thống đang publish có bài tập thuộc nhóm cơ này. */
+            long workoutCount
     ) {}
 }

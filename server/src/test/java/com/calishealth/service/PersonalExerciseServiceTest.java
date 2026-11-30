@@ -74,8 +74,7 @@ class PersonalExerciseServiceTest {
         contentNameGuard = mock(ContentNameGuardService.class);
         service = new PersonalExerciseService(
                 exercises, moderationHistory, users, fitnessLevels, moderation, videoStorage,
-                mediaRegistry, muscleGroupCatalog, systemNotifications, contentNameGuard,
-                mock(FormRuleAdminService.class));
+                mediaRegistry, muscleGroupCatalog, systemNotifications, contentNameGuard);
 
         User member = new User();
         member.setId(7L);

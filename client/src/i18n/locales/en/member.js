@@ -24,13 +24,11 @@ export default {
     planHeading: "Your training, planned for today",
     planDescription: "Build strength with a focused calisthenics routine.",
     exploreTitle: "Explore",
-    exploreSubtitle: "Pick a muscle group or skill to start training.",
-    muscleFocus: "Muscle Focus",
-    skills: "Skills",
+    exploreSubtitle: "Pick a muscle group to start training.",
+    muscleFocusExercise: "Muscle Focus Exercise",
+    muscleFocusWorkout: "Muscle Focus Workout",
     exerciseCount: "{count} exercises",
-    steps: "{count} steps",
-    viewTechnique: "View technique",
-    allLevels: "All levels",
+    workoutCount: "{count} workouts",
     healthProgress: "Health & Progress",
     weight: "Weight",
     bmi: "BMI",
@@ -285,6 +283,7 @@ export default {
     form: "Form",
     bodyAngle: "Body angle",
     kneeAngle: "Knee angle",
+    jointAngle: "Joint angle",
     secondsLeft: "Seconds left",
     repsLeft: "Reps left",
     holdOverTime: "You have held long enough but your form is still off. Fix your position and keep holding.",
@@ -295,6 +294,7 @@ export default {
     finishWorkout: "Finish workout",
     formTipDefault: "Keep your knees aligned with your toes",
     formTipNoDemo: "This exercise has no demo video to compare against yet — form score appears once it is added.",
+    demoRequiredTitle: "This exercise needs a demo video before reps can be counted.",
     voiceDefault: "Your left knee is caving in — push it outward.",
     modelLoading: "Loading AI pose model…",
     startingCamera: "Starting camera…",
@@ -302,6 +302,7 @@ export default {
     cameraStartError: "Couldn't start the camera.",
     feedback: {
       stepIntoFrame: "Step into the frame so I can track you.",
+      demoRequired: "This exercise needs a demo video before reps can be counted.",
       shallowRep: "Rep counted, but go deeper and keep your chest up.",
       goodRep: "Nice rep. Keep that depth.",
       chestUp: "Keep your chest up — don't fold over.",
@@ -516,8 +517,8 @@ export default {
     noFormIssues: "No form issues — keep it up.",
     viewFormCorrection: "View form correction",
     correctionNote: "You can review form correction even above {threshold}%",
-    backToLibrary: "← Back to library",
-    backToPlan: "← Back to today's plan",
+    backToLibrary: "Back to library",
+    backToPlan: "Back to today's plan",
   },
 
   correction: {
@@ -715,6 +716,8 @@ export default {
     defaultDescription:
       "Member customized calisthenics exercise stored in your personal exercise catalog.",
     requiredFields: "Please fill in all required fields correctly.",
+    demoVideoRequired:
+      "A demo video is required — the system counts reps and scores your form by comparing your movement against this video.",
     createdSuccess: "Exercise created successfully!",
     createFailed: "Failed to create. Please try again.",
     duplicateName:
@@ -890,7 +893,7 @@ export default {
     muscleGroup: "MUSCLE GROUP",
     all: "All",
     allLevels: "All levels",
-    backToLibrary: "← Back to Library",
+    backToLibrary: "Back to Library",
     beginner: "Beginner",
     intermediate: "Intermediate",
     advanced: "Advanced",
@@ -1048,7 +1051,7 @@ export default {
 
   /** Xem trước bài tập trong buổi tập. */
   preview: {
-    back: "← Back",
+    back: "Back",
     loading: "Loading...",
     notAvailable: "This exercise is not available.",
     loadFailed: "Couldn't load this exercise. Please try again.",
@@ -1139,7 +1142,7 @@ export default {
     // Update custom workout
     updateWorkoutTitle: "Update my custom workout",
     updateWorkoutSubtitle: "Change the details or the exercises. Your saved version updates when you save.",
-    backToMyWorkouts: "← My custom workout list",
+    backToMyWorkouts: "My custom workout list",
     description: "Description",
     shareWithCommunity: "Share with community",
     shareHint: "Other members can view and save it",
@@ -1261,6 +1264,25 @@ export default {
     maintenanceWarning: "Exercise video upload service is currently under maintenance. Please try again later!",
     checkingAvailability: "Checking video upload availability. Please wait a moment.",
     dismissError: "Dismiss error message",
+
+    /** Member tự phân tích video demo của bài mình tạo (demo-based scoring). */
+    demoAnalysis: {
+      title: "Analyze your demo video",
+      description:
+        "The system scores every rep by comparing your movement with this demo video. Analyze the video once so this exercise can be tracked and scored.",
+      active: "Scoring enabled",
+      analyze: "Analyze video",
+      reanalyze: "Analyze again",
+      analyzing: "Analyzing…",
+      loadingModel: "Loading the pose model…",
+      scanning: "Scanning… {{count}}% ({{frames}} frames)",
+      noVideo: "This exercise has no demo video yet. Upload one first.",
+      noRepsFound: "No full reps were found in the video. Record at least one complete repetition.",
+      scanFailed: "Could not scan the video. Please try again.",
+      saveFailed: "Could not save the analysis. Please try again.",
+      success: "Analysis saved. This exercise can now be tracked and scored.",
+      storedReps: "{{count}} reference reps stored",
+    },
   },
 
   /** Thông báo lỗi form thư viện. */

@@ -46,7 +46,7 @@ class DashboardServiceCoverageTest {
         var node = service.getDashboard("  ");
 
         assertThat(node.has("muscleGroups")).isTrue();
-        assertThat(node.has("skills")).isTrue();
+        assertThat(node.has("muscleWorkoutGroups")).isTrue();
         assertThat(node.has("community")).isTrue();
         assertThat(node.get("healthMetrics").isEmpty()).isTrue();
     }
@@ -70,24 +70,11 @@ class DashboardServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("getDashboard: skills -> ton mau theo vong lap")
-    void skillsCycleTones() {
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenAnswer(invocation -> {
-            RowMapper<?> mapper = invocation.getArgument(1);
-            var rs = mock(java.sql.ResultSet.class);
-            when(rs.getLong("id")).thenReturn(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
-            when(rs.getString("name")).thenReturn("Tuck Front Lever", "Advanced Front Lever");
-            when(rs.getInt("step_count")).thenReturn(3);
-            when(rs.getString("difficulty_level")).thenReturn("Beginner");
-            return List.of(mapper.mapRow(rs, 0), mapper.mapRow(rs, 1));
-        });
+    @DisplayName("getDashboard: skills -> bo khoi payload")
+    void skillsRemovedFromDashboard() {
+        var node = service.getDashboard(null);
 
-        var skills = service.getDashboard(null).get("skills");
-
-        assertThat(skills.size()).isEqualTo(2);
-        assertThat(skills.get(0).get("id").asString()).isEqualTo("tuck-front-lever");
-        assertThat(skills.get(0).get("tone").asString()).isEqualTo("purple");
-        assertThat(skills.get(1).get("tone").asString()).isEqualTo("blue");
+        assertThat(node.has("skills")).isFalse();
     }
 
     @Test

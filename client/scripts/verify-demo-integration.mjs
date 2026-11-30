@@ -173,12 +173,8 @@ check(
 // ============================================================
 console.log("\n[2] Tracker: getSetResults() lay diem tu demo hay rule?");
 
-const squatSource = readFileSync(
-  path.join(root, "src/hooks/useSquatTracker.js"),
-  "utf8",
-);
-const pushUpSource = readFileSync(
-  path.join(root, "src/hooks/usePushUpTracker.js"),
+const repsSource = readFileSync(
+  path.join(root, "src/hooks/useRepsTracker.js"),
   "utf8",
 );
 const holdSource = readFileSync(
@@ -187,13 +183,9 @@ const holdSource = readFileSync(
 );
 
 // getSetResults() la noi gui diem len server -> phai dung diem demo neu co.
-const squatGetSetResults = squatSource.slice(
-  squatSource.indexOf("const getSetResults = useCallback"),
-  squatSource.indexOf("const getSetResults = useCallback") + 1400,
-);
-const pushUpGetSetResults = pushUpSource.slice(
-  pushUpSource.indexOf("const getSetResults = useCallback"),
-  pushUpSource.indexOf("const getSetResults = useCallback") + 1400,
+const repsGetSetResults = repsSource.slice(
+  repsSource.indexOf("const getSetResults = useCallback"),
+  repsSource.indexOf("const getSetResults = useCallback") + 1400,
 );
 const holdGetSetResults = holdSource.slice(
   holdSource.indexOf("const getSetResults = useCallback"),
@@ -201,13 +193,8 @@ const holdGetSetResults = holdSource.slice(
 );
 
 check(
-  "squat: getSetResults() DUNG diem demo",
-  squatGetSetResults.includes("takeSetScore"),
-  true,
-);
-check(
-  "pushup: getSetResults() DUNG diem demo",
-  pushUpGetSetResults.includes("takeSetScore"),
+  "reps: getSetResults() DUNG diem demo",
+  repsGetSetResults.includes("takeSetScore"),
   true,
 );
 check(
@@ -249,22 +236,13 @@ check(
 );
 
 // `restore()` la ham khoi phuc set moi -> phai reset phien cham diem.
-const squatRestore = squatSource.slice(
-  squatSource.indexOf("const restore = useCallback"),
-  squatSource.indexOf("const restore = useCallback") + 1600,
-);
-const pushUpRestore = pushUpSource.slice(
-  pushUpSource.indexOf("const restore = useCallback"),
-  pushUpSource.indexOf("const restore = useCallback") + 1600,
+const repsRestore = repsSource.slice(
+  repsSource.indexOf("const restore = useCallback"),
+  repsSource.indexOf("const restore = useCallback") + 1600,
 );
 check(
-  "squat: restore() reset phien cham diem demo",
-  /demoSession\??\.reset\(\)/.test(squatRestore),
-  true,
-);
-check(
-  "pushup: restore() reset phien cham diem demo",
-  /demoSession\??\.reset\(\)/.test(pushUpRestore),
+  "reps: restore() reset phien cham diem demo",
+  /demoSession\??\.reset\(\)/.test(repsRestore),
   true,
 );
 const holdRestore = holdSource.slice(

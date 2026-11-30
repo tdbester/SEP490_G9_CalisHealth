@@ -147,11 +147,14 @@ public class MemberScheduleService {
     public Optional<PlanInfoResponse> planInfo(String email) {
         User user = loadUser(email);
         Optional<String> memberLevel = memberLevel(user);
+        Optional<String> memberGoal = memberGoal(user);
         int desiredDays = memberDaysPerWeek(user);
         return templates.findAll().stream()
                 .filter(DailyPlanTemplate::isActive)
                 .filter(template -> memberLevel.isEmpty()
                         || memberLevel.get().equalsIgnoreCase(template.getLevel()))
+                .filter(template -> memberGoal.isEmpty()
+                        || memberGoal.get().equalsIgnoreCase(normaliseGoal(template.getGoal())))
                 .min(templateComparator(desiredDays))
                 .map(template -> new PlanInfoResponse(
                         template.getCode(),
@@ -160,6 +163,11 @@ public class MemberScheduleService {
                         template.getDaysPerWeek(),
                         LocalDate.now().getYear(),
                         templateDays(template)));
+    }
+
+    /** Template không khai báo mục tiêu được coi như mặc định {@code HEALTH}. */
+    private static String normaliseGoal(String goal) {
+        return goal == null || goal.isBlank() ? "HEALTH" : goal.trim().toUpperCase(Locale.ROOT);
     }
 
     /**
@@ -362,7 +370,10 @@ public class MemberScheduleService {
                     MemberSchedule created = new MemberSchedule();
                     created.setUser(user);
                     created.setPlanMonth(month);
-                    return schedules.save(created);
+                    MemberSchedule saved = schedules.save(created);
+                    // save() luôn trả về entity đã lưu, nhưng để null-safe ở đây để
+                    // một repository trả null không làm hỏng cả luồng lưu lịch.
+                    return saved != null ? saved : created;
                 });
     }
 
@@ -547,6 +558,34 @@ public class MemberScheduleService {
         return profiles.findByUserId(user.getId())
                 .map(MemberProfile::getFitnessLevel)
                 .map(level -> level.getName());
+    }
+
+    /**
+     * Mục tiêu của member lấy từ hồ sơ sau khảo sát ({@code GOAL_TYPE} -> {@code member_profiles.goals}).
+     * Rỗng khi member chưa chọn mục tiêu.
+     */
+    private Optional<String> memberGoal(User user) {
+        return profiles.findByUserId(user.getId())
+                .map(MemberProfile::getGoals)
+                .map(MemberScheduleService::normaliseMemberGoal)
+                .filter(value -> !value.isEmpty());
+    }
+
+    /**
+     * Chuẩn hoá mục tiêu của member về mã dùng chung {@code HEALTH} / {@code SKILLS}.
+     *
+     * <p>Hồ sơ có thể chứa mã survey ({@code HEALTH} / {@code SKILLS}) hoặc nhãn
+     * hiển thị cũ ({@code "Build strength and learn the muscle-up"}).
+     * Chuẩn hoá theo từ khoá để legacy member vẫn khớp được template
+     * (giống {@code MemberSummary.goalCode}).</p>
+     */
+    static String normaliseMemberGoal(String value) {
+        if (value == null) return null;
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if (normalized.isEmpty()) return null;
+        if (normalized.contains("SKILL")) return "SKILLS";
+        if (normalized.contains("HEALTH")) return "HEALTH";
+        return normalized;
     }
 
     /**
