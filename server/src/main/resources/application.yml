@@ -67,6 +67,14 @@ maintenance:
 
 app:
   frontend-url: http://localhost:5173
+  demo-reference:
+    seed:
+      # Nap quy dao tham chieu (reference trajectory) cua 58 bai tap he thong tu
+      # file `db/seed/reference-trajectories.json.gz` ngay khi khoi dong server.
+      # File nay do worker MediaPipe sinh ra sau khi quet video demo — nho vay moi
+      # clone code deu co san du lieu cham diem, khong phai quet lai.
+      # Bai da co du lieu (do worker quet) thi khong bi ghi de.
+      enabled: ${DEMO_REFERENCE_SEED_ENABLED:true}
   storage:
     exercise-video-dir: ${EXERCISE_VIDEO_DIR:${user.home}/calishealth/uploads/exercise-videos}
     exercise-anatomy-dir: ${EXERCISE_ANATOMY_DIR:${user.home}/calishealth/uploads/exercise-anatomy}

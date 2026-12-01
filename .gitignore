@@ -55,6 +55,10 @@ dist-ssr/
 .vite/
 *.local
 
+# ===== Analysis worker (MediaPipe headless) =====
+# Trang thai bai da quet that bai -> can thu lai thu cong, khong commit.
+server/analysis-worker/worker-state.json
+
 # Frontend env (giữ .env.example)
 .env.local
 .env.development.local
