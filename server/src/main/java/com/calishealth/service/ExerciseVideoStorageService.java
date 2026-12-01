@@ -350,8 +350,47 @@ public class ExerciseVideoStorageService {
     }
 
     /**
+     * Moves a file of this app to another folder of the Cloudinary account, keeping the name of the
+     * file. The file keeps its public id inside the new folder, so the row in the registry can still
+     * be found afterwards: a random name would break the link between the row and the file.
+     *
+     * @param mediaUrl the current URL of the file
+     * @param targetFolder the folder to move it to, e.g. the trash folder
+     * @return the new URL, or empty when the file is not on Cloudinary or the move failed
+     */
+    public Optional<String> moveToFolderKeepingName(String mediaUrl, String targetFolder) {
+        Optional<CloudinaryAsset> asset = cloudinaryAsset(mediaUrl);
+        if (asset.isEmpty() || targetFolder == null || targetFolder.isBlank()) return Optional.empty();
+        String name = fileNameOf(asset.get().publicId());
+        if (name.isEmpty()) return Optional.empty();
+        try {
+            Map<?, ?> result = cloudinary.uploader().rename(
+                    asset.get().publicId(),
+                    targetFolder + "/" + name,
+                    ObjectUtils.asMap("resource_type", asset.get().resourceType(), "overwrite", false));
+            Object url = result.get("secure_url");
+            if (url == null) return Optional.empty();
+            return Optional.of(url.toString());
+        } catch (Exception exception) {
+            logger.warn("Could not move Cloudinary file {} to {}", mediaUrl, targetFolder, exception);
+            return Optional.empty();
+        }
+    }
+
+    /** The name of a file inside its folder: the last part of its public id. */
+    private static String fileNameOf(String publicId) {
+        if (publicId == null) return "";
+        int slash = publicId.lastIndexOf('/');
+        return slash < 0 ? publicId : publicId.substring(slash + 1);
+    }
+
+    /**
      * Moves a file that sits in the trash folder back to the folder it came from. The trash folder
      * keeps the name of the original folder, so the way back is known.
+     *
+     * <p>A file that was already trashed once can sit deeper in the trash (the folder of the folder
+     * of the original folder). All the trash levels are stripped, so the file always goes back to
+     * the folder it came from and never to a folder called "trash".
      *
      * @return the new URL, or empty when the file is not on Cloudinary or the move failed
      */
@@ -361,14 +400,32 @@ public class ExerciseVideoStorageService {
         String folder = currentFolder.get();
         String trashPrefix = folders.trash() + "/";
         if (!folder.startsWith(trashPrefix)) return Optional.of(mediaUrl);
-        String original = folders.of(folder.substring(trashPrefix.length()));
-        return moveToFolder(mediaUrl, original);
+        String original = folders.of(stripTrashLevels(folder.substring(trashPrefix.length())));
+        return moveToFolderKeepingName(mediaUrl, original);
+    }
+
+    /**
+     * Removes every "trash/" level from a folder name, so a file that was trashed several times
+     * still knows the folder it came from.
+     *
+     * @param sub the folder below the trash folder, e.g. "trash/exercise-demos"
+     */
+    private String stripTrashLevels(String sub) {
+        String result = sub;
+        // A file that was trashed again ends up in "trash/trash/..."; every level is removed.
+        while (result.startsWith("trash/")) {
+            result = result.substring("trash/".length());
+        }
+        return result;
     }
 
     /**
      * The trash folder for a file that sits in the given folder. The name of the original folder is
      * kept inside the trash folder, so the admin still sees what the file was and the file can go
      * back to where it came from.
+     *
+     * <p>A file that already sits in the trash keeps its place there: the trash folder is not built
+     * again on top of itself, otherwise the folder names would grow with every trash.
      *
      * @param currentFolder the folder the file is in now, e.g. "calishealth/exercise-demos"
      */
@@ -378,6 +435,8 @@ public class ExerciseVideoStorageService {
                 ? currentFolder.substring(prefix.length())
                 : currentFolder;
         if (sub == null || sub.isBlank()) return folders.trash();
+        // A file that is already in the trash stays in the trash folder it is in.
+        if (sub.startsWith("trash/")) return folders.of(sub);
         return folders.of("trash/" + sub);
     }
 
@@ -411,6 +470,46 @@ public class ExerciseVideoStorageService {
     /** A file found in the app's Cloudinary folders by {@link #listCloudinaryFiles()}. */
     public record CloudFile(String key, String url, long sizeBytes, String format, String category,
                             LocalDateTime uploadedAt, Integer durationSeconds) {}
+
+    /**
+     * The files of the account that could be the file behind a URL whose public id is gone.
+     *
+     * <p>A file that was moved to the trash folder keeps its name, so the file behind a dead URL can
+     * be found again by its name and its size. This is what keeps a rename on Cloudinary from looking
+     * like a deleted file: without it, a file that only changed folder would be purged and every
+     * exercise that uses it would lose its video.
+     *
+     * @param mediaUrl the URL of the file, whose public id no longer exists
+     * @param sizeBytes the size the registry knows for the file
+     * @param files the files of the account, read once by the caller
+     * @return the file that matches, empty when nothing matches
+     */
+    public Optional<CloudFile> findRenamedFile(String mediaUrl, long sizeBytes,
+                                               Map<String, CloudFile> files) {
+        Optional<CloudinaryAsset> asset = cloudinaryAsset(mediaUrl);
+        if (asset.isEmpty()) return Optional.empty();
+        String name = fileNameOf(asset.get().publicId());
+        if (name.isEmpty()) return Optional.empty();
+        List<CloudFile> matches = files.values().stream()
+                .filter(file -> name.equals(fileNameOf(file.key())))
+                .filter(file -> file.sizeBytes() == sizeBytes)
+                .toList();
+        // Only a single match is a safe answer: two files of the same size and name are not a match.
+        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+    }
+
+    /**
+     * The files of the account that could be the file behind a URL whose public id is gone.
+     *
+     * @param mediaUrl the URL of the file, whose public id no longer exists
+     * @param sizeBytes the size the registry knows for the file
+     * @return the file that matches, empty when nothing matches or Cloudinary is unreachable
+     */
+    public Optional<CloudFile> findRenamedFile(String mediaUrl, long sizeBytes) {
+        Optional<Map<String, CloudFile>> files = listCloudinaryFiles();
+        if (files.isEmpty()) return Optional.empty();
+        return findRenamedFile(mediaUrl, sizeBytes, files.get());
+    }
 
     /**
      * Every file in the app's Cloudinary folders, by key (see {@link #cloudinaryKey}). Empty when
