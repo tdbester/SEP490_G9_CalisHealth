@@ -127,6 +127,8 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
     setError("");
     try {
       await contentManagerApi.applyDemoScoring(exerciseCode, {
+        // `?? 100` cuoi cung: server bat buoc `demoScore` khong null, nen
+        // phai dam bao luon gui con so (khong bao gio gui `undefined`).
         demoScore: analysis?.demoScore ?? reference?.demoScore ?? 100,
       });
       setPhase("applied");
@@ -155,6 +157,27 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
   const isScanning = phase === "scanning" || modelStatus === "scanning";
   const modelLoading = modelStatus === "loading";
   const canAnalyze = Boolean(demoVideoUrl) && !isScanning && !modelLoading;
+
+  /**
+   * "Áp dụng" chi bat duoc khi DA CO du lieu tham chieu de kich hoat.
+   *
+   * <p>KHONG dung `hasReference` lam dieu kien: co la thu "Ap dung" DUNG tao ra
+   * co do. Neu dung `hasReference` se tao vong lap khong loi thoat — bai chua
+   * bao gio bat -> "Ap dung" disable -> khong bao gio bat duoc. (Da gap o bai
+   * "Arm Circles & Shoulder Mobility Flow": quet xong -> ap dung -> tat ->
+   * khong ap dung lai duoc, quet lai cung khong vi no chi luu chu khong bat co.)
+   *
+   * <p>Server cung chan: {@code applyDemo} tra 400 neu chua co rep nao.
+   */
+  const canApply = repCount > 0 && !isScanning && !modelLoading;
+
+  /**
+   * "Tắt" chi bat duoc khi dang bat (co the tat).
+   *
+   * <p>Day la ngoaii lep cua quy tac tren: `hasReference` o day la DIEN TRA
+   * (dang bat hay khong), khong phai dieu kien kich hoat.
+   */
+  const canRevoke = hasReference && !isScanning;
 
   const analyzedReps = useMemo(() => {
     const reps = analysis?.reps;
@@ -308,7 +331,7 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             variant="outlined"
             color="success"
             startIcon={<CheckCircleRoundedIcon />}
-            disabled={!hasReference}
+            disabled={!canApply}
             onClick={handleApply}
           >
             {t("contentManager.detail.demoScoring.apply")}
@@ -317,7 +340,7 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             variant="text"
             color="warning"
             startIcon={<PowerSettingsNewRoundedIcon />}
-            disabled={!hasReference}
+            disabled={!canRevoke}
             onClick={handleRevoke}
           >
             {t("contentManager.detail.demoScoring.revoke")}
