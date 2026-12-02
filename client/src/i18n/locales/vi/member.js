@@ -289,6 +289,9 @@ export default {
     holdOverTime: "Bạn đã giữ quá lâu mà tư thế vẫn chưa đúng. Hãy điều chỉnh tư thế rồi giữ tiếp.",
     pause: "Tạm dừng",
     resume: "Tiếp tục",
+    /** Voice coach đọc khi member tạm dừng / tiếp tục. */
+    paused: "Đã tạm dừng.",
+    resumed: "Tiếp tục bài tập.",
     continue: "Tiếp tục bài",
     finishExercise: "Xong bài này",
     finishWorkout: "Hoàn thành buổi tập",
@@ -467,6 +470,9 @@ export default {
     nextTargetReps: "{{count}} lần",
     nextTargetSeconds: "{{count}} giây",
     nextVolume: "{{sets}} hiệp × {{target}}",
+    /** Voice coach đếm ngược nghỉ (3, 2, 1) rồi báo "Bắt đầu". */
+    countdownFinal: "Bắt đầu!",
+    countdownTick: "{seconds} giây",
   },
 
   history: {

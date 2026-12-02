@@ -227,6 +227,7 @@ export default function useHoldTracker({
     /** Điểm tư thế của set — null khi chưa có demo để so sánh. */
     formScore: null,
     lastFeedback: "",
+    lastFeedbackKey: "",
     feedbackTone: "good",
     /** Góc thân hiện tại (độ) để hiển thị. */
     bodyAngle: null,
@@ -246,6 +247,7 @@ export default function useHoldTracker({
     completedSets: [],
     totalFrames: 0,
     lastFeedback: "",
+    lastFeedbackKey: "",
     feedbackTone: "good",
     bodyAngle: null,
     /** Lech cua hong so voi duong than vai -> goi (%) — phan biet vong lung / vong lung nguoc. */
@@ -291,6 +293,7 @@ export default function useHoldTracker({
       completedSets: [],
       totalFrames: 0,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       bodyAngle: null,
     /** Lệch của hông so với đường thân vai -> cổ chân — phân biệt võng lưng / vồng hông. */
@@ -311,6 +314,7 @@ export default function useHoldTracker({
       completedSetCount: 0,
       formScore: null,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       bodyAngle: null,
     /** Lệch của hông so với đường thân vai -> cổ chân — phân biệt võng lưng / vồng hông. */
@@ -356,6 +360,7 @@ export default function useHoldTracker({
       targetSeconds: newTargetSeconds ?? current.targetSeconds,
       completedSets: [...current.completedSets, finishedSet],
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       lastTimestamp: null,
       setStartedAt: Date.now(),
@@ -369,6 +374,7 @@ export default function useHoldTracker({
       completedSetCount: ref.current.completedSets.length,
       formScore: null,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       bodyAngle: current.bodyAngle,
       hipDeviation: current.hipDeviation,
@@ -413,6 +419,7 @@ export default function useHoldTracker({
       setNumber,
       completedSets: sets,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       lastTimestamp: null,
     };
@@ -425,6 +432,7 @@ export default function useHoldTracker({
       completedSetCount: sets.length,
       formScore: null,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       bodyAngle: null,
     /** Lệch của hông so với đường thân vai -> cổ chân — phân biệt võng lưng / vồng hông. */
@@ -518,11 +526,13 @@ export default function useHoldTracker({
     if (!landmarks || landmarks.length < 29) {
       // Không thấy người -> đồng hồ dừng, yêu cầu bước vào khung hình.
       current.lastTimestamp = null;
-      current.lastFeedback = t("member:tracking.feedback.stepIntoFrame");
+      current.lastFeedbackKey = "member:tracking.feedback.stepIntoFrame";
+      current.lastFeedback = t(current.lastFeedbackKey);
       current.feedbackTone = "warn";
       setState((prev) => ({
         ...prev,
         lastFeedback: current.lastFeedback,
+        lastFeedbackKey: current.lastFeedbackKey,
         feedbackTone: "warn",
       }));
       return;
@@ -548,11 +558,13 @@ export default function useHoldTracker({
 
     if (!hasBody) {
       current.lastTimestamp = null;
-      current.lastFeedback = t("member:tracking.feedback.stepIntoFrame");
+      current.lastFeedbackKey = "member:tracking.feedback.stepIntoFrame";
+      current.lastFeedback = t(current.lastFeedbackKey);
       current.feedbackTone = "warn";
       setState((prev) => ({
         ...prev,
         lastFeedback: current.lastFeedback,
+        lastFeedbackKey: current.lastFeedbackKey,
         feedbackTone: "warn",
       }));
       return;
@@ -605,30 +617,31 @@ export default function useHoldTracker({
     if (hipDeviation) current.hipDeviation = hipDeviation;
 
     // --- Feedback -----------------------------------------------------------
-    let feedback = current.lastFeedback;
+    let feedbackKey = current.lastFeedbackKey;
     let tone = current.feedbackTone;
 
     if (frameResult && !isCorrectForm) {
       const deviation = current.hipDeviation;
-      feedback = bodyAngle == null
-        ? t("member:tracking.feedback.braceCore")
+      feedbackKey = bodyAngle == null
+        ? "member:tracking.feedback.braceCore"
         : deviation?.horizontal === true
-          ? t(isHipSagging(deviation)
+          ? (isHipSagging(deviation)
               ? "member:tracking.feedback.hipSag"
               : isHipPiked(deviation)
                 ? "member:tracking.feedback.hipPike"
                 : "member:tracking.feedback.braceCore")
-          : t("member:tracking.feedback.braceCore");
+          : "member:tracking.feedback.braceCore";
       tone = "warn";
     } else if (current.cleanSeconds < current.targetSeconds) {
-      feedback = t("member:tracking.feedback.holdSteady");
+      feedbackKey = "member:tracking.feedback.holdSteady";
       tone = "good";
     } else {
-      feedback = t("member:tracking.feedback.holdComplete");
+      feedbackKey = "member:tracking.feedback.holdComplete";
       tone = "good";
     }
 
-    current.lastFeedback = feedback;
+    current.lastFeedbackKey = feedbackKey;
+    current.lastFeedback = feedbackKey ? t(feedbackKey) : current.lastFeedback;
     current.feedbackTone = tone;
 
     // --- Ghi nhan loi form de hien thi o man ket qua ------------------------
@@ -657,7 +670,8 @@ export default function useHoldTracker({
       setNumber: current.setNumber,
       completedSetCount: current.completedSets.length,
       formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
-      lastFeedback: feedback,
+      lastFeedback: current.lastFeedback,
+      lastFeedbackKey: current.lastFeedbackKey,
       feedbackTone: tone,
       bodyAngle: current.bodyAngle,
       hipDeviation: current.hipDeviation,

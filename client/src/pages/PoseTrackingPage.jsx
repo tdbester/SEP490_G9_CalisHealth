@@ -13,6 +13,7 @@ import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeSets } from "../utils/setResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
 import { useVoiceMuted } from "../utils/voiceCoach";
+import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { getAnatomyImage } from "../utils/anatomyImages";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
@@ -177,7 +178,7 @@ function drawPose(canvas, landmarks, width, height) {
 export default function PoseTrackingPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const config = useSessionConfig();
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -447,20 +448,36 @@ export default function PoseTrackingPage() {
   }, []);
 
   // ------------------------------------------------------------------ voice
+  /**
+   * Đọc câu bằng giọng nói của trình duyệt.
+   *
+   * Ngôn ngữ đọc BÁM THEO nút chuyển ngôn ngữ của hệ thống: đang ở "vi" thì
+   * đọc `vi-VN` (và ưu tiên giọng tiếng Việt nếu trình duyệt có), đang ở "en"
+   * thì đọc `en-US`. Nội dung đọc cũng đã được dịch theo đúng ngôn ngữ đó.
+   */
   const speak = useCallback(
     (text) => {
-      if (!speakEnabled || !text || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.05;
-      utterance.pitch = 1;
-      window.speechSynthesis.speak(utterance);
+      if (!speakEnabled || !text) return;
+      speakText(text, { lang: currentSpeechLang(i18n.language) });
     },
-    [speakEnabled],
+    [speakEnabled, i18n.language],
   );
 
   const lastSpokenRef = useRef("");
-  const activeFeedback = isHold ? hold.lastFeedback : reps.lastFeedback;
+  /**
+   * Phản hồi đang hiển thị + đọc ra.
+   *
+   * <p>Tracker trả về cả khoá i18n (`lastFeedbackKey`) lẫn chuỗi đã dịch
+   * (`lastFeedback`). Ta hiển thị/đọc theo khoá để khi member đổi ngôn ngữ
+   * giữa buổi tập, voice coach đọc lại đúng ngôn ngữ mới (chứ không phải
+   * chuỗi đã dịch sẵn từ lúc bắt đầu tập).
+   */
+  const activeFeedbackKey = isHold ? hold.lastFeedbackKey : reps.lastFeedbackKey;
+  const activeFeedback = activeFeedbackKey
+    ? t(activeFeedbackKey)
+    : isHold
+      ? hold.lastFeedback
+      : reps.lastFeedback;
   useEffect(() => {
     if (!activeFeedback) return;
     if (activeFeedback === lastSpokenRef.current) return;
@@ -538,10 +555,10 @@ export default function PoseTrackingPage() {
   const togglePause = () => {
     setRunning((prev) => {
       if (prev) {
-        speak("Paused.");
+        speak(t("member.tracking.paused"));
         return false;
       }
-      speak("Resumed.");
+      speak(t("member.tracking.resumed"));
       return true;
     });
   };
@@ -603,7 +620,7 @@ export default function PoseTrackingPage() {
    * (bài chưa có dữ liệu) — buổi tập vẫn tiếp tục được.
    */
   const finishExercise = async () => {
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     setRunning(false);
     await goToResult();
   };
@@ -749,7 +766,7 @@ export default function PoseTrackingPage() {
    * @param {string|number} [target] đích đến sau khi lưu (mặc định: màn trước)
    */
   const stopSession = async (target = -1) => {
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     setRunning(false);
 
     await submitResults();

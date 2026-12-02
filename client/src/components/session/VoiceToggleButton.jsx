@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useVoiceMuted } from "../../utils/voiceCoach";
+import { stopSpeaking } from "../../utils/voiceSpeech";
 import "./VoiceToggleButton.css";
 
 /**
@@ -24,7 +25,7 @@ export default function VoiceToggleButton({ className = "vt-icon-btn" }) {
         const next = toggle();
         if (next) {
           // Tắt giọng -> dừng luôn câu đang phát.
-          window.speechSynthesis?.cancel();
+          stopSpeaking();
         }
       }}
     >

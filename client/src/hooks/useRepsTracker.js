@@ -268,6 +268,7 @@ export default function useRepsTracker({
     /** Set hien tai da du so reps muc tieu chua. */
     setComplete: false,
     lastFeedback: "",
+    lastFeedbackKey: "",
     feedbackTone: "good",
     completedSets: [],
     setStartedAt: Date.now(),
@@ -288,6 +289,7 @@ export default function useRepsTracker({
     deepFramesRequired,
     capAtTarget,
     lastFeedback: "",
+    lastFeedbackKey: "",
     feedbackTone: "good",
     completedSets: [],
     setStartedAt: Date.now(),
@@ -334,6 +336,7 @@ export default function useRepsTracker({
       setNumber: 1,
       targetReps: newTargetReps ?? previous.targetReps,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       completedSets: [],
       setStartedAt: Date.now(),
@@ -353,6 +356,7 @@ export default function useRepsTracker({
       repsLeft: ref.current.targetReps,
       setComplete: false,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
     });
   }, []);
@@ -385,6 +389,7 @@ export default function useRepsTracker({
       setNumber: nextSetNumber,
       targetReps: newTargetReps ?? current.targetReps,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
       completedSets: [...current.completedSets, finishedSet],
       setStartedAt: Date.now(),
@@ -402,6 +407,7 @@ export default function useRepsTracker({
       repsLeft: newTargetReps ?? current.targetReps,
       setComplete: false,
       lastFeedback: "",
+      lastFeedbackKey: "",
       feedbackTone: "good",
     });
   }, [maxSets]);
@@ -448,6 +454,7 @@ export default function useRepsTracker({
         targetReps: target,
         completedSets: sets,
         lastFeedback: "",
+        lastFeedbackKey: "",
         feedbackTone: "good",
         setStartedAt: Date.now(),
       };
@@ -464,6 +471,7 @@ export default function useRepsTracker({
         repsLeft: target,
         setComplete: false,
         lastFeedback: "",
+        lastFeedbackKey: "",
         feedbackTone: "good",
       });
     },
@@ -528,11 +536,13 @@ export default function useRepsTracker({
     // Bai tap chua co video demo -> khong xac dinh duoc khop chinh / bien do ROM
     // -> KHONG dem rep. Chi bao member can bo video demo.
     if (!current.profile) {
-      current.lastFeedback = t("member:tracking.feedback.demoRequired");
+      current.lastFeedbackKey = "member:tracking.feedback.demoRequired";
+      current.lastFeedback = t(current.lastFeedbackKey);
       current.feedbackTone = "warn";
       setState((prev) => ({
         ...prev,
         lastFeedback: current.lastFeedback,
+        lastFeedbackKey: current.lastFeedbackKey,
         feedbackTone: "warn",
       }));
       return;
@@ -545,11 +555,13 @@ export default function useRepsTracker({
     const angle = points ? jointAngle3D(points, primaryJoint) : null;
     if (angle == null || !Number.isFinite(angle)) {
       // Khong doc duoc khop chinh -> nguoi tap chua vao khung / khong du landmark.
-      current.lastFeedback = t("member:tracking.feedback.stepIntoFrame");
+      current.lastFeedbackKey = "member:tracking.feedback.stepIntoFrame";
+      current.lastFeedback = t(current.lastFeedbackKey);
       current.feedbackTone = "warn";
       setState((prev) => ({
         ...prev,
         lastFeedback: current.lastFeedback,
+        lastFeedbackKey: current.lastFeedbackKey,
         feedbackTone: "warn",
       }));
       return;
@@ -566,7 +578,7 @@ export default function useRepsTracker({
     /** So frame phai giu o day ROM de tinh 1 rep "dat". */
     const deepRequired = current.deepFramesRequired || DEEP_FRAMES_REQUIRED;
 
-    let feedback = current.lastFeedback;
+    let feedbackKey = current.lastFeedbackKey;
     let tone = current.feedbackTone;
 
     /**
@@ -601,7 +613,7 @@ export default function useRepsTracker({
           }
           const shallowResult = current.demoSession?.endRep();
           recordDemoIssues(current, shallowResult?.details);
-          feedback = t("member:tracking.feedback.shallowRep");
+          feedbackKey = "member:tracking.feedback.shallowRep";
           tone = "warn";
           current.phase = PHASE.TOP;
           current.deepFrames = 0;
@@ -620,10 +632,10 @@ export default function useRepsTracker({
             if (isClean) {
               current.cleanReps += 1;
               current.setCleanReps += 1;
-              feedback = t("member:tracking.feedback.goodRep");
+              feedbackKey = "member:tracking.feedback.goodRep";
               tone = "good";
             } else {
-              feedback = t("member:tracking.feedback.shallowRep");
+              feedbackKey = "member:tracking.feedback.shallowRep";
               tone = "warn";
             }
           }
@@ -643,7 +655,8 @@ export default function useRepsTracker({
         break;
     }
 
-    current.lastFeedback = feedback;
+    current.lastFeedbackKey = feedbackKey;
+    current.lastFeedback = feedbackKey ? t(feedbackKey) : current.lastFeedback;
     current.feedbackTone = tone;
 
     // Diem tu the cua set = diem so sanh voi demo.
@@ -661,7 +674,8 @@ export default function useRepsTracker({
       setNumber: current.setNumber,
       repsLeft: Math.max(0, current.targetReps - current.setReps),
       setComplete: current.setReps >= current.targetReps,
-      lastFeedback: feedback,
+      lastFeedback: current.lastFeedback,
+      lastFeedbackKey: current.lastFeedbackKey,
       feedbackTone: tone,
     });
   }, []);

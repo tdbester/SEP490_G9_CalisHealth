@@ -289,6 +289,9 @@ export default {
     holdOverTime: "You have held long enough but your form is still off. Fix your position and keep holding.",
     pause: "Pause",
     resume: "Resume",
+    /** Voice coach đọc khi member tạm dừng / tiếp tục. */
+    paused: "Paused.",
+    resumed: "Resumed.",
     continue: "Continue",
     finishExercise: "Finish exercise",
     finishWorkout: "Finish workout",
@@ -465,6 +468,9 @@ export default {
     nextTargetReps: "{{count}} reps",
     nextTargetSeconds: "{{count}}s",
     nextVolume: "{{sets}} sets × {{target}}",
+    /** Voice coach đếm ngược nghỉ (3, 2, 1) rồi báo "Bắt đầu". */
+    countdownFinal: "Let's go!",
+    countdownTick: "{seconds} seconds",
   },
 
   history: {
