@@ -80,6 +80,11 @@ public class LibraryWorkoutService {
                 PageRequest.of(filter.getPage(), filter.getSize(),
                         Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"))));
 
+        String lockStatus = ExerciseService.normalizeLockStatus(filter.getLockStatus());
+        if (!ExerciseService.LOCK_STATUS_ALL.equals(lockStatus)) {
+            return filterSystemWorkoutsByLock(types, memberEmail, lockStatus, filter);
+        }
+
         // Tập bài đang khoá của member — tính MỘT LẦN cho cả trang để tránh N+1 query.
         Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, result.getContent());
 
@@ -91,6 +96,64 @@ public class LibraryWorkoutService {
                 result.getTotalPages(),
                 result.hasNext(),
                 result.hasPrevious());
+    }
+
+    /**
+     * Lọc danh sách workout hệ thống theo trạng thái khoá của member.
+     *
+     * <p>Trạng thái khoá của workout được suy ra từ trạng thái khoá của các bài
+     * trong nó (workout chỉ tập được khi MỌI bài đã mở), nên không lọc được
+     * bằng SQL thuần — phải nạp toàn bộ workout khớp bộ lọc, tính trạng thái
+     * rồi mới phân trang.
+     *
+     * <p>Số workout hệ thống nhỏ (vài chục) nên cách này không tốn kém.
+     *
+     * @param types       các type workout hợp lệ của tab
+     * @param memberEmail email member (null khi khách)
+     * @param lockStatus  UNLOCKED hoặc LOCKED
+     * @param filter      bộ lọc gốc (lấy size/page)
+     */
+    private PageResponseDTO<WorkoutListItemDTO> filterSystemWorkoutsByLock(
+            List<String> types,
+            String memberEmail,
+            String lockStatus,
+            WorkoutFilterRequestDTO filter
+    ) {
+        List<WorkoutEntry> candidates = workouts.findAll(
+                WorkoutSpecification.withSystemFilters(filter, types),
+                Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
+
+        List<WorkoutListItemDTO> all = candidates.stream()
+                .map(workout -> toListItem(workout, lockedExerciseIds))
+                .filter(item -> matchesLockStatus(item.locked(), lockStatus))
+                .toList();
+
+        int size = Math.max(1, filter.getSize());
+        int totalElements = all.size();
+        int totalPages = (int) Math.ceil((double) totalElements / size);
+        int page = Math.min(Math.max(0, filter.getPage()), Math.max(0, totalPages - 1));
+        int from = page * size;
+        int to = Math.min(totalElements, from + size);
+        List<WorkoutListItemDTO> content = from >= to ? List.of() : all.subList(from, to);
+        return new PageResponseDTO<>(
+                content,
+                page,
+                size,
+                totalElements,
+                totalPages,
+                page < totalPages - 1,
+                page > 0);
+    }
+
+    /**
+     * Workout có khớp trạng thái khoá đang lọc không.
+     *
+     * @param locked     workout đang khoá hay không
+     * @param lockStatus UNLOCKED hoặc LOCKED
+     */
+    private boolean matchesLockStatus(boolean locked, String lockStatus) {
+        return ExerciseService.LOCK_STATUS_LOCKED.equals(lockStatus) == locked;
     }
 
     /**

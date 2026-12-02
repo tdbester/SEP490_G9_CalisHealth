@@ -19,6 +19,15 @@ public class WorkoutFilterRequestDTO {
     @Pattern(regexp = "NEWEST|MOST_SAVED", flags = Pattern.Flag.CASE_INSENSITIVE)
     private String sortBy = "NEWEST";
 
+    /**
+     * Lọc theo trạng thái mở khoá của member đang xem.
+     *
+     * <p>ALL = không lọc, UNLOCKED = chỉ workout tập được (mọi bài trong đó
+     * đã mở), LOCKED = chỉ workout còn bài đang khoá.
+     */
+    @Pattern(regexp = "ALL|UNLOCKED|LOCKED", flags = Pattern.Flag.CASE_INSENSITIVE)
+    private String lockStatus = "ALL";
+
     @Min(0)
     private int page = 0;
 

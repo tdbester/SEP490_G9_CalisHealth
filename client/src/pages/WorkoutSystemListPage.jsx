@@ -11,6 +11,7 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { useSystemLevels } from "../useSystemLevels";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
+import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
 import "./ExerciseListPage.css";
 
 const MUSCLE_GROUPS = [
@@ -412,7 +413,16 @@ function FilterSidebar({ selectedMuscles, onToggleMuscle, isAllActive, getMuscle
   );
 }
 
-function SearchFilterBar({ searchInput, onSearchChange, selectedLevel, onLevelChange, levelOptions }) {
+function SearchFilterBar({
+  searchInput,
+  onSearchChange,
+  selectedLevel,
+  onLevelChange,
+  levelOptions,
+  lockStatus,
+  onLockStatusChange,
+  lockFilterDisabled,
+}) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-4 mb-4 w-full">
@@ -444,6 +454,12 @@ function SearchFilterBar({ searchInput, onSearchChange, selectedLevel, onLevelCh
           <ChevronDownIcon className="w-4 h-4 text-[#8a82af]" />
         </div>
       </div>
+      {/* Bộ lọc trạng thái khoá (đã mở / đang khoá) — chỉ member đã đăng nhập mới có. */}
+      <LockStatusFilter
+        value={lockStatus}
+        onChange={onLockStatusChange}
+        disabled={lockFilterDisabled}
+      />
     </div>
   );
 }
@@ -510,6 +526,14 @@ export default function WorkoutSystemListPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("All levels");
   const [selectedMuscles, setSelectedMuscles] = useState(["All"]);
+  /**
+   * Bộ lọc trạng thái khoá (ALL / UNLOCKED / LOCKED).
+   *
+   * GUEST chưa đăng nhập không có trạng thái khoá nên bộ lọc bị vô hiệu hoá.
+   */
+  const [lockStatus, setLockStatus] = useState(LOCK_STATUS_ALL);
+  const isGuest = isGuestSession();
+  const lockFilterDisabled = isGuest;
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [workouts, setWorkouts] = useState([]);
@@ -533,17 +557,21 @@ export default function WorkoutSystemListPage() {
     setLoading(true);
     setErrorMessage("");
     try {
+      // Bộ lọc trạng thái khoá do server tính (từ Cây bài tập) rồi phân trang.
+      const lockParam = lockFilterDisabled ? undefined : lockStatus;
       const firstPage = await getSystemWorkouts({
         type: activeTab === "skills" ? "SKILL" : "HEALTH",
+        lockStatus: lockParam,
         page: 0,
-        size: 5,
+        size: PAGE_SIZE,
       });
       const remainingPages = await Promise.all(
         Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
           getSystemWorkouts({
             type: activeTab === "skills" ? "SKILL" : "HEALTH",
+            lockStatus: lockParam,
             page: index + 1,
-            size: 5,
+            size: PAGE_SIZE,
           }),
         ),
       );
@@ -567,7 +595,7 @@ export default function WorkoutSystemListPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, lockStatus, lockFilterDisabled]);
 
   useEffect(() => {
     fetchWorkouts();
@@ -607,6 +635,7 @@ export default function WorkoutSystemListPage() {
   const handleTabSwitch = (tab) => {
     setSelectedMuscles(["All"]);
     setSelectedLevel("All levels");
+    setLockStatus(LOCK_STATUS_ALL);
     setCurrentPage(1);
     setSearchParams({ type: tab === "skills" ? "skills" : "health" });
   };
@@ -650,6 +679,7 @@ export default function WorkoutSystemListPage() {
     setDebouncedSearch("");
     setSelectedLevel("All levels");
     setSelectedMuscles(["All"]);
+    setLockStatus(LOCK_STATUS_ALL);
     setCurrentPage(1);
   };
 
@@ -703,6 +733,12 @@ export default function WorkoutSystemListPage() {
           setSelectedLevel(event.target.value);
           setCurrentPage(1);
         }}
+        lockStatus={lockStatus}
+        onLockStatusChange={(next) => {
+          setLockStatus(next);
+          setCurrentPage(1);
+        }}
+        lockFilterDisabled={lockFilterDisabled}
       />
 
       <div className="flex flex-col md:flex-row items-start gap-4 w-full">

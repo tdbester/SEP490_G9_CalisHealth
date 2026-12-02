@@ -49,6 +49,13 @@ public class ExerciseService {
     public static final String SOURCE_CUSTOM = "CUSTOM";
     public static final String SOURCE_SYSTEM = "SYSTEM";
 
+    /** Không lọc theo trạng thái khoá. */
+    public static final String LOCK_STATUS_ALL = "ALL";
+    /** Chỉ hiện bài đã mở khoá. */
+    public static final String LOCK_STATUS_UNLOCKED = "UNLOCKED";
+    /** Chỉ hiện bài còn khoá. */
+    public static final String LOCK_STATUS_LOCKED = "LOCKED";
+
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_INACTIVE = "INACTIVE";
     private static final String STATUS_DELETED = "DELETED";
@@ -87,6 +94,13 @@ public class ExerciseService {
         if (filter == null || filter.getType() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Exercise type is required");
         }
+        String lockStatus = normalizeLockStatus(filter.getLockStatus());
+        boolean filterByLock = !LOCK_STATUS_ALL.equals(lockStatus);
+
+        if (filterByLock) {
+            return getSystemExercisesFilteredByLock(filter, memberEmail, lockStatus);
+        }
+
         Page<Exercise> result = exercises.findAll(
                 ExerciseSpecification.withFilters(filter),
                 PageRequest.of(filter.getPage(), filter.getSize()));
@@ -95,22 +109,7 @@ public class ExerciseService {
         Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, result.getContent());
 
         List<ExerciseItemResponseDTO> content = result.getContent().stream()
-                .map(exercise -> new ExerciseItemResponseDTO(
-                        exercise.getId(),
-                        exercise.getName(),
-                        ExerciseFilterRequestDTO.ExerciseType.valueOf(exercise.getType().toUpperCase(Locale.ROOT)),
-                        exercise.getLevel(),
-                        exercise.getMuscleGroup(),
-                        exercise.getDefaultSets(),
-                        exercise.getDefaultReps(),
-                        exercise.getDefaultDuration(),
-                        exercise.getEquipment(),
-                        exercise.getGoal() == null ? null
-                                : ExerciseFilterRequestDTO.ExerciseGoal.valueOf(exercise.getGoal().name()),
-                        exercise.getTargetSkill() == null ? null
-                                : ExerciseFilterRequestDTO.TargetSkill.valueOf(exercise.getTargetSkill().name()),
-                        exercise.getIcon(),
-                        lockedExerciseIds == null ? null : lockedExerciseIds.contains(exercise.getId())))
+                .map(exercise -> toListItem(exercise, lockedExerciseIds))
                 .toList();
         return new PageResponseDTO<>(
                 content,
@@ -120,6 +119,109 @@ public class ExerciseService {
                 result.getTotalPages(),
                 result.hasNext(),
                 result.hasPrevious());
+    }
+
+    /**
+     * Danh sách bài hệ thống LỌC THEO TRẠNG THÁI KHOÁ của member.
+     *
+     * <p>Trạng thái khoá KHÔNG lưu trong cột của bài tập mà được suy ra từ đồ thị
+     * {@code progression_rules} + tiến độ thực tế của member (xem
+     * {@link ExerciseUnlockService}). Vì vậy không thể lọc bằng SQL thuần — phải
+     * nạp danh sách bài khớp bộ lọc khác, tính trạng thái rồi mới phân trang.
+     *
+     * <p>Số bài trong thư viện hệ thống nhỏ (vài chục) nên cách này không tốn kém.
+     *
+     * @param filter      bộ lọc danh sách
+     * @param memberEmail email member (null khi khách)
+     * @param lockStatus  UNLOCKED hoặc LOCKED
+     */
+    @Transactional(readOnly = true)
+    private PageResponseDTO<ExerciseItemResponseDTO> getSystemExercisesFilteredByLock(
+            ExerciseFilterRequestDTO filter,
+            String memberEmail,
+            String lockStatus
+    ) {
+        // Nạp toàn bộ bài khớp bộ lọc (bỏ phân trang) để tính trạng thái khoá.
+        List<Exercise> candidates = exercises.findAll(ExerciseSpecification.withFilters(filter));
+        Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
+
+        List<ExerciseItemResponseDTO> filtered = candidates.stream()
+                .filter(exercise -> matchesLockStatus(exercise, lockedExerciseIds, lockStatus))
+                .map(exercise -> toListItem(exercise, lockedExerciseIds))
+                .toList();
+
+        int size = Math.max(1, filter.getSize());
+        int totalElements = filtered.size();
+        int totalPages = (int) Math.ceil((double) totalElements / size);
+        int page = Math.min(Math.max(0, filter.getPage()), Math.max(0, totalPages - 1));
+        int from = page * size;
+        int to = Math.min(totalElements, from + size);
+        List<ExerciseItemResponseDTO> content = from >= to
+                ? List.of()
+                : filtered.subList(from, to);
+        return new PageResponseDTO<>(
+                content,
+                page,
+                size,
+                totalElements,
+                totalPages,
+                page < totalPages - 1,
+                page > 0);
+    }
+
+    /**
+     * Bài có khớp trạng thái khoá đang lọc không.
+     *
+     * @param exercise         bài tập
+     * @param lockedExerciseIds các bài đang khoá (null khi khách — không khoá gì)
+     * @param lockStatus       UNLOCKED hoặc LOCKED
+     */
+    private boolean matchesLockStatus(Exercise exercise, Set<Long> lockedExerciseIds, String lockStatus) {
+        boolean locked = lockedExerciseIds != null && lockedExerciseIds.contains(exercise.getId());
+        return LOCK_STATUS_LOCKED.equals(lockStatus) == locked;
+    }
+
+    /**
+     * Chuan hoa gia tri loc trang thai khoa (khong phan biet hoa thuong).
+     *
+     * @param raw gia tri tho
+     * @return ALL | UNLOCKED | LOCKED
+     */
+    static String normalizeLockStatus(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return LOCK_STATUS_ALL;
+        }
+        String value = raw.trim().toUpperCase(Locale.ROOT);
+        return switch (value) {
+            case LOCK_STATUS_UNLOCKED -> LOCK_STATUS_UNLOCKED;
+            case LOCK_STATUS_LOCKED -> LOCK_STATUS_LOCKED;
+            default -> LOCK_STATUS_ALL;
+        };
+    }
+
+    /**
+     * Chuyen bai tap sang item cua danh sach kem co khoa.
+     *
+     * @param exercise         bai tap
+     * @param lockedExerciseIds cac bai dang khoa cua member
+     */
+    private ExerciseItemResponseDTO toListItem(Exercise exercise, Set<Long> lockedExerciseIds) {
+        return new ExerciseItemResponseDTO(
+                exercise.getId(),
+                exercise.getName(),
+                ExerciseFilterRequestDTO.ExerciseType.valueOf(exercise.getType().toUpperCase(Locale.ROOT)),
+                exercise.getLevel(),
+                exercise.getMuscleGroup(),
+                exercise.getDefaultSets(),
+                exercise.getDefaultReps(),
+                exercise.getDefaultDuration(),
+                exercise.getEquipment(),
+                exercise.getGoal() == null ? null
+                        : ExerciseFilterRequestDTO.ExerciseGoal.valueOf(exercise.getGoal().name()),
+                exercise.getTargetSkill() == null ? null
+                        : ExerciseFilterRequestDTO.TargetSkill.valueOf(exercise.getTargetSkill().name()),
+                exercise.getIcon(),
+                lockedExerciseIds == null ? null : lockedExerciseIds.contains(exercise.getId()));
     }
 
     /**
@@ -136,7 +238,8 @@ public class ExerciseService {
         if (member == null) {
             return null;
         }
-        Map<Long, String> states = unlockService.statesByExercise(member.getId());        Set<Long> locked = exercises.stream()
+        Map<Long, String> states = unlockService.statesByExercise(member.getId());
+        Set<Long> locked = exercises.stream()
                 .map(Exercise::getId)
                 .filter(id -> ExerciseUnlockService.STATE_LOCKED.equals(states.get(id)))
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());

@@ -8,6 +8,7 @@ import trackingApi from "../api/tracking";
 import api from "../api/client";
 import SessionTopbar from "../components/session/SessionTopbar";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
+import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeSets } from "../utils/setResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
@@ -202,6 +203,14 @@ export default function PoseTrackingPage() {
    */
   const [exerciseDetail, setExerciseDetail] = useState(config.exercise || null);
 
+  /**
+   * Mở popup xem lại video demo ngay trong màn tập.
+   *
+   * <p>Member không cần quay lại màn chi tiết bài tập để xem lại kỹ thuật —
+   * bấm nút trên camera là xem được ngay, phiên tập vẫn giữ nguyên.
+   */
+  const [showDemoModal, setShowDemoModal] = useState(false);
+
   /** Bài HOLD (plank) đếm theo thời gian giữ + set, không tính rep. */
   const isHold = config.category === "HOLD";
   const targetHoldSeconds = config.durationSeconds || DEFAULT_HOLD_SECONDS;
@@ -218,6 +227,17 @@ export default function PoseTrackingPage() {
     }
     return getAnatomyImage(muscleGroups);
   }, [uploadedAnatomyImageUrl, failedAnatomyImageUrl, muscleGroups]);
+
+  /**
+   * Link video demo của bài đang tập (đã resolve về URL tuyệt đối).
+   *
+   * <p>`normalizeExercisePayload` đưa video qua `videoUrl`, còn API công khai
+   * trả `demoVideoUrl` -> nhận cả hai để nút "Xem video demo" luôn có nguồn.
+   */
+  const demoVideoSrc = useMemo(() => {
+    const raw = exerciseDetail?.demoVideoUrl || exerciseDetail?.videoUrl || "";
+    return raw ? mediaUrl(raw) || raw : "";
+  }, [exerciseDetail]);
 
   /**
    * Quỹ đạo tham chiếu của video demo (giai đoạn demo-based scoring).
@@ -341,13 +361,49 @@ export default function PoseTrackingPage() {
         if (!cancelled && data) {
           setExerciseDetail({
             name: data.name,
+            description: data.description,
             muscleGroup: data.muscleGroup,
             anatomyImageUrl: data.anatomyImageUrl,
+            demoVideoUrl: data.demoVideoUrl,
           });
         }
       })
       .catch(() => {
         // Không lấy được thì dùng hình giải phẫu vẽ mặc định theo suy luận.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.exercise, config.exerciseCode]);
+
+  /**
+   * Lấy link video demo của bài đang tập.
+   *
+   * <p>Route state có thể đã mang `videoUrl` (bài mở từ màn chi tiết) — khi đó
+   * khỏi gọi API. Bài tiếp theo trong workout thì không có -> gọi API lấy.
+   *
+   * <p>Độc lập với effect trên vì effect đó dừng sớm khi đã có `config.exercise`
+   * (chỉ để lấy ảnh giải phẫu).
+   */
+  useEffect(() => {
+    const known = config.exercise?.videoUrl || config.exercise?.demoVideoUrl;
+    if (known) {
+      setExerciseDetail((prev) => ({ ...(prev || {}), videoUrl: known }));
+      return undefined;
+    }
+    // Bài mở từ màn chi tiết luôn có `config.exercise` -> effect bên trên đã lấy
+    // đủ video demo trong response, không cần gọi API lần nữa.
+    if (!config.exercise || !config.exerciseCode) return undefined;
+
+    let cancelled = false;
+    api
+      .get(`/public/library/exercises/${encodeURIComponent(config.exerciseCode)}`)
+      .then(({ data }) => {
+        if (cancelled || !data?.demoVideoUrl) return;
+        setExerciseDetail((prev) => ({ ...(prev || {}), demoVideoUrl: data.demoVideoUrl }));
+      })
+      .catch(() => {
+        // Không có video demo -> nút "Xem video demo" hiện thông báo chưa có video.
       });
     return () => {
       cancelled = true;
@@ -444,7 +500,9 @@ export default function PoseTrackingPage() {
 
   const { status: modelStatus, error: modelError, fps } = usePoseDetection(
     videoRef,
-    running && cameraState === "on",
+    // Dừng nhận diện khi đang mở popup video demo — member đang xem hướng dẫn
+    // thì không nên cộng thêm frame (và bộ đếm không bị "đứng im" do bỏ khung).
+    running && cameraState === "on" && !showDemoModal,
     handleFrame,
   );
 
@@ -521,6 +579,7 @@ export default function PoseTrackingPage() {
           name: next.exerciseName,
           muscleGroup: next.muscleGroup,
           anatomyImageUrl: next.anatomyImageUrl,
+          videoUrl: next.videoUrl,
         },
         category: next.category || "REPS",
         sets: next.sets ?? DEFAULT_SETS,
@@ -1017,6 +1076,25 @@ export default function PoseTrackingPage() {
             )}
           </section>
 
+          {/* Nút "Xem video demo" — member xem lại kỹ thuật ngay trong màn tập,
+              không cần quay lại màn chi tiết bài tập. */}
+          <button
+            type="button"
+            className="pt-demo-btn"
+            onClick={() => setShowDemoModal(true)}
+            aria-label={t("member.tracking.watchDemoAria", { name: config.exerciseName || "" })}
+          >
+            <span className="pt-demo-btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </span>
+            <span className="pt-demo-btn__text">
+              <strong>{t("member.tracking.watchDemo")}</strong>
+              <small>{t("member.tracking.watchDemoHint")}</small>
+            </span>
+          </button>
+
           <section className="pt-card">
             <p className="pt-card-label">{primaryMetric.label}</p>
             <p className="pt-reps">{primaryMetric.value}</p>
@@ -1131,6 +1209,18 @@ export default function PoseTrackingPage() {
           </button>
         </aside>
       </div>
+
+      {/* Popup xem lại video demo — mở ngay trong màn tập, phiên tập giữ nguyên. */}
+      {showDemoModal && (
+        <VideoDemoModal
+          exercise={{
+            name: config.exerciseName || exerciseDetail?.name || "",
+            description: exerciseDetail?.description || "",
+          }}
+          videoSrc={demoVideoSrc}
+          onClose={() => setShowDemoModal(false)}
+        />
+      )}
     </div>
   );
 }

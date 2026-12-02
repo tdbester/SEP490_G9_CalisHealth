@@ -339,6 +339,9 @@ export default {
     restHintNextSet: "Rest {{seconds}}s, then start set {{set}}",
     anatomyTitle: "Muscle anatomy",
     anatomyAlt: "Muscle anatomy for {{name}}",
+    watchDemo: "Watch demo video",
+    watchDemoHint: "Review the technique without leaving this screen",
+    watchDemoAria: "Watch the demo video for {{name}}",
   },
 
   healthTracking: {
@@ -1007,6 +1010,12 @@ export default {
     exerciseLockedBadge: "Locked",
     exerciseLocked:
       "This exercise is still locked. Complete its prerequisites in the Exercise Tree first.",
+    lockFilter: {
+      label: "Lock status",
+      all: "All lock states",
+      unlocked: "Unlocked",
+      locked: "Locked",
+    },
     invalidExerciseId: "This workout exercise does not have a valid exercise ID.",
     loadingExercises: "Loading exercises...",
     loadFailed: "Unable to load your exercises. Please try again.",

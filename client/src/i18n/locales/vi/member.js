@@ -339,6 +339,9 @@ export default {
     restHintNextSet: "Nghỉ {{seconds}} giây, rồi bắt đầu hiệp {{set}}",
     anatomyTitle: "Giải phẫu cơ",
     anatomyAlt: "Giải phẫu cơ cho {{name}}",
+    watchDemo: "Xem video demo",
+    watchDemoHint: "Xem lại kỹ thuật ngay tại màn tập",
+    watchDemoAria: "Xem video demo của bài {{name}}",
   },
 
   healthTracking: {
@@ -1009,6 +1012,12 @@ export default {
     exerciseLockedBadge: "Đang khoá",
     exerciseLocked:
       "Bài tập này vẫn đang khoá. Hãy hoàn thành các bài tiền kiện trong Cây bài tập trước.",
+    lockFilter: {
+      label: "Trạng thái khoá",
+      all: "Tất cả trạng thái",
+      unlocked: "Đã mở khoá",
+      locked: "Đang khoá",
+    },
     invalidExerciseId: "Bài tập trong buổi tập này không có ID hợp lệ.",
     loadingExercises: "Đang tải bài tập...",
     loadFailed: "Không tải được danh sách bài tập của bạn. Vui lòng thử lại.",
