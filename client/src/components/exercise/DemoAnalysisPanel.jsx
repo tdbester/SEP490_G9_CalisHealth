@@ -209,6 +209,9 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
               {t("contentManager.detail.demoScoring.caption")}
             </Typography>
           </Box>
+          {/* Chip trạng thái — 3 trạng thái, phân biệt rõ "đã có dữ liệu để
+              áp dụng" với "chưa có". Trước đây chỉ có 2 chip (bật/tắt) nên
+              không biết bài đã sẵn sàng áp dụng hay chưa. */}
           {hasReference ? (
             <Chip
               size="small"
@@ -216,10 +219,31 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
               icon={<CheckCircleRoundedIcon />}
               label={t("contentManager.detail.demoScoring.active")}
             />
+          ) : canApply ? (
+            <Chip
+              size="small"
+              color="warning"
+              icon={<AutoAwesomeRoundedIcon />}
+              label={t("contentManager.detail.demoScoring.readyToApply")}
+            />
           ) : (
             <Chip size="small" variant="outlined" label={t("contentManager.detail.demoScoring.inactive")} />
           )}
         </Stack>
+
+        {/* Gợi ý điều kiện áp dụng — luôn nói rõ bài đang ở trạng thái nào
+            và cần làm gì tiếp theo. */}
+        <Alert
+          severity={hasReference ? "success" : canApply ? "warning" : "info"}
+          icon={hasReference ? <CheckCircleRoundedIcon /> : <AutoAwesomeRoundedIcon />}
+          sx={{ mb: 2 }}
+        >
+          {hasReference
+            ? t("contentManager.detail.demoScoring.activeHint", { reps: repCount })
+            : canApply
+              ? t("contentManager.detail.demoScoring.readyHint", { reps: repCount })
+              : t("contentManager.detail.demoScoring.notAnalyzedHint")}
+        </Alert>
 
         {!demoVideoUrl && (
           <Alert severity="info" sx={{ mb: 2 }}>
@@ -332,6 +356,11 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             color="success"
             startIcon={<CheckCircleRoundedIcon />}
             disabled={!canApply}
+            title={
+              canApply
+                ? t("contentManager.detail.demoScoring.apply")
+                : t("contentManager.detail.demoScoring.notAnalyzedHint")
+            }
             onClick={handleApply}
           >
             {t("contentManager.detail.demoScoring.apply")}
@@ -341,6 +370,11 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             color="warning"
             startIcon={<PowerSettingsNewRoundedIcon />}
             disabled={!canRevoke}
+            title={
+              canRevoke
+                ? t("contentManager.detail.demoScoring.revoke")
+                : t("contentManager.detail.demoScoring.notActiveHint")
+            }
             onClick={handleRevoke}
           >
             {t("contentManager.detail.demoScoring.revoke")}

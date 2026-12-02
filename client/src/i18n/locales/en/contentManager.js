@@ -981,6 +981,13 @@ export default {
       caption: "Scan the demo video to extract the reference trajectory, then activate it so members are scored against the demo.",
       active: "Active",
       inactive: "Not active",
+      readyToApply: "Analysed — ready to apply",
+      readyHint:
+        "{{reps}} reference reps are stored. Click “Apply” so members are scored against this demo video.",
+      activeHint:
+        "Demo-based scoring is on for this video ({{reps}} reference reps). Members count reps and are scored on how far they deviate from the demo.",
+      notAnalyzedHint: "The demo video has not been analysed yet, so there is no data to apply.",
+      notActiveHint: "This exercise is not scored by demo right now, so there is nothing to disable.",
       noVideo: "This exercise has no uploaded demo video yet, so it cannot be analysed.",
       corsBlocked:
         "The video host does not allow cross-origin access, so the browser cannot read the frames. Upload the video to the system again.",

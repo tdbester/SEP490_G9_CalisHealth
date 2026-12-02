@@ -978,6 +978,13 @@ export default {
       caption: "Quét video demo để lấy quỹ đạo chuẩn, rồi kích hoạt để thành viên được chấm theo độ lệch với demo.",
       active: "Đang áp dụng",
       inactive: "Chưa áp dụng",
+      readyToApply: "Đã phân tích — sẵn sàng áp dụng",
+      readyHint:
+        "Đã lưu {{reps}} lần tham chiếu. Bấm “Áp dụng” để thành viên được chấm điểm theo video demo này.",
+      activeHint:
+        "Đang chấm điểm theo video demo này ({{reps}} lần tham chiếu). Thành viên đếm rep và chấm tư thế theo độ lệch với demo.",
+      notAnalyzedHint: "Chưa phân tích video demo nên chưa có dữ liệu để áp dụng.",
+      notActiveHint: "Bài tập hiện không chấm theo demo nên không cần tắt.",
       noVideo: "Bài tập này chưa có video demo được tải lên nên chưa thể phân tích.",
       corsBlocked:
         "Máy chủ lưu video không cho phép truy cập chéo origin nên trình duyệt không đọc được khung hình. Hãy tải video lại vào hệ thống.",

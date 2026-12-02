@@ -183,6 +183,64 @@ check(
   false,
 );
 
+console.log("\n[5] Chip trang thai phai phan biet 3 trang thai");
+// Anchor ASCII-only: vi tieng Viet co the khac unicode normalize giua 2 file.
+const chipAnchor = source.indexOf('readyToApply');
+check("tim thay nhanh chip 'readyToApply'", chipAnchor > 0, true);
+const chipBlock = source.slice(Math.max(0, chipAnchor - 1200), chipAnchor + 200);
+check("chip co nhanh 'dang ap dung' dung hasReference", /hasReference \?/.test(chipBlock), true);
+check("chip co nhanh 'san sang ap dung' dung canApply", /canApply \?/.test(chipBlock), true);
+check(
+  "chip 'san sang ap dung' dung mau canh bao (warning)",
+  /color="warning"/.test(chipBlock),
+  true,
+);
+check(
+  "chip 'dang ap dung' dung mau thanh cong (success)",
+  /color="success"/.test(chipBlock),
+  true,
+);
+
+console.log("\n[6] Co thong bao dieu kien ap dung (Alert)");
+const alertAnchor = source.indexOf("severity={hasReference");
+check("tim thay Alert dieu kien ap dung", alertAnchor > 0, true);
+const alertBlock = source.slice(alertAnchor, alertAnchor + 900);
+check(
+  "Alert phan biet 3 trang thai qua hasReference / canApply",
+  /hasReference/.test(alertBlock) && /canApply/.test(alertBlock),
+  true,
+);
+check("Alert hien thi so rep tham chieu", /repCount/.test(alertBlock), true);
+check(
+  "Alert co 3 nhanh thong diep (activeHint / readyHint / notAnalyzedHint)",
+  /activeHint/.test(alertBlock) &&
+    /readyHint/.test(alertBlock) &&
+    /notAnalyzedHint/.test(alertBlock),
+  true,
+);
+
+console.log("\n[7] Nut co tooltip giai thich ly do bi khoa");
+check(
+  "nut 'Ap dung' co title giai thich",
+  /title=\{/.test(
+    source.slice(
+      source.lastIndexOf("<Button", source.indexOf("onClick={handleApply}")),
+      source.indexOf("onClick={handleApply}"),
+    ),
+  ),
+  true,
+);
+check(
+  "nut 'Tat' co title giai thich",
+  /title=\{/.test(
+    source.slice(
+      source.lastIndexOf("<Button", source.indexOf("onClick={handleRevoke}")),
+      source.indexOf("onClick={handleRevoke}"),
+    ),
+  ),
+  true,
+);
+
 console.log("\n============================================================");
 console.log(`Ket qua: ${passes} PASS, ${failures} FAIL`);
 console.log("============================================================");
