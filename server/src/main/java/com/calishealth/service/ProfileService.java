@@ -17,6 +17,7 @@ import com.calishealth.repository.UserActivityRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.service.survey.SurveyJson;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +45,7 @@ import java.util.Locale;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProfileService {
     private final UserRepository users;
     private final MemberProfileRepository memberProfiles;
@@ -54,6 +56,7 @@ public class ProfileService {
     private final PasswordEncoder encoder;
     private final UserActivityRepository activity;
     private final MemberFitnessLevelService fitnessLevelsService;
+    private final MemberPlanBuilderService planBuilder;
 
     private static final String AGE_QUESTION = "AGE";
 
@@ -256,6 +259,18 @@ public class ProfileService {
             }
         }
         memberProfiles.save(profile);
+        // Member điền đủ level + số buổi/tuần + mục tiêu ở hồ sơ thì có kế hoạch tập
+        // ngay, không cần làm khảo sát: dựng lịch tuần theo đúng tiêu chí chọn template
+        // mà đường khảo sát dùng (level + số buổi/tuần + mục tiêu).
+        if (u.getRole() == UserRole.MEMBER) {
+            try {
+                planBuilder.buildFromProfile(u.getEmail());
+            } catch (RuntimeException exception) {
+                // Không có template phù hợp / lỗi dữ liệu -> member vẫn dùng được hệ
+                // thống, chỉ là chưa có lịch tự động. Không chặn việc lưu hồ sơ.
+                log.warn("Could not build the training plan for member {}: {}", u.getId(), exception.getMessage());
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------

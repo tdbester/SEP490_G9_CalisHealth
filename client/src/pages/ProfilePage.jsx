@@ -295,6 +295,17 @@ export default function ProfilePage() {
         {successMessage && (
           <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccessMessage("")}>
             {successMessage}
+            {/* Điền đủ level + số buổi/tuần + mục tiêu thì đã có kế hoạch tập
+                (không cần làm khảo sát) — mời member xem ngay. */}
+            {profile?.member?.levelName ? (
+              <Button
+                size="small"
+                onClick={() => navigate("/plan")}
+                sx={{ mt: 1, ml: 1, display: "block" }}
+              >
+                {t("member.profile.planReady")}
+              </Button>
+            ) : null}
           </Alert>
         )}
 

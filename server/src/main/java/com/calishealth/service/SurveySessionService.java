@@ -377,11 +377,23 @@ public class SurveySessionService {
         return view(session);
     }
 
-    /** SKIPPED -> IN_PROGRESS, giữ version và câu trả lời cũ. */
+    /**
+     * SKIPPED -> IN_PROGRESS, giữ version và câu trả lời cũ.
+     *
+     * <p>Idempotent: nếu phiên đã ở trạng thái IN_PROGRESS thì trả về chính
+     * phiên đó thay vì báo lỗi. Lý do: member bấm "Làm survey" ở màn Tracking
+     * có thể gọi resume nhiều lần (bấm hai lần, React StrictMode, mở lại tab),
+     * và lần gọi sau bắt buộc phải cho vào được phiên đang làm dở thay vì chặn
+     * member bằng thông báo kỹ thuật khó hiểu.</p>
+     */
     @Transactional
     public SessionResponse resume(String email, Long sessionId) {
         User user = currentUser(email);
         SurveySession session = owned(sessions.findByIdForUpdate(sessionId), user);
+        if (session.getStatus() == SurveySession.Status.IN_PROGRESS) {
+            // Đã làm dở rồi -> trả về phiên đó, member vào tiếp được ngay.
+            return view(session);
+        }
         if (session.getStatus() != SurveySession.Status.SKIPPED) {
             throw SurveyException.conflict("INVALID_SESSION_STATE",
                     "Only a skipped session can be resumed (current status: " + session.getStatus() + ")");

@@ -1,0 +1,215 @@
+package com.calishealth.service;
+
+import com.calishealth.models.DailyPlanDay;
+import com.calishealth.models.DailyPlanTemplate;
+import com.calishealth.models.FitnessLevel;
+import com.calishealth.models.MemberProfile;
+import com.calishealth.models.MemberSchedule;
+import com.calishealth.models.MemberScheduleEntry;
+import com.calishealth.models.User;
+import com.calishealth.models.WorkoutEntry;
+import com.calishealth.repository.DailyPlanTemplateRepository;
+import com.calishealth.repository.MemberProfileRepository;
+import com.calishealth.repository.MemberScheduleRepository;
+import com.calishealth.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Dựng kế hoạch tập từ hồ sơ member (level + số buổi/tuần + mục tiêu).
+ *
+ * <p>Tiêu chí chọn template phải GIỐNG đường khảo sát: level + mục tiêu + số buổi/tuần.</p>
+ */
+class MemberPlanBuilderServiceTest {
+    private static final String EMAIL = "member@example.com";
+
+    private DailyPlanTemplateRepository templates;
+    private MemberScheduleRepository schedules;
+    private MemberProfileRepository profiles;
+    private UserRepository users;
+    private MemberPlanBuilderService service;
+
+    @BeforeEach
+    void setUp() {
+        templates = mock(DailyPlanTemplateRepository.class);
+        schedules = mock(MemberScheduleRepository.class);
+        profiles = mock(MemberProfileRepository.class);
+        users = mock(UserRepository.class);
+        service = new MemberPlanBuilderService(templates, schedules, profiles, users);
+
+        User user = new User();
+        user.setId(7L);
+        user.setEmail(EMAIL);
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+    }
+
+    @Test
+    @DisplayName("Chon template theo level + muc tieu + so buoi/tuan")
+    void picksTemplateByLevelGoalAndDays() {
+        givenProfile("Beginner", "HEALTH", 3);
+        when(templates.findAll()).thenReturn(List.of(
+                template("T-BEG-4", "Beginner", "HEALTH", 4),
+                template("T-BEG-3", "Beginner", "HEALTH", 3),
+                template("T-BEG-SK", "Beginner", "SKILLS", 3),
+                template("T-INT-3", "Intermediate", "HEALTH", 3)));
+
+        DailyPlanTemplate picked = service.pickTemplate(currentProfile);
+
+        assertThat(picked.getCode()).isEqualTo("T-BEG-3");
+    }
+
+    @Test
+    @DisplayName("Khong co template dung so buoi -> lay template gan nhat")
+    void fallsBackToClosestDaysPerWeek() {
+        givenProfile("Beginner", "HEALTH", 5);
+        when(templates.findAll()).thenReturn(List.of(
+                template("T-BEG-3", "Beginner", "HEALTH", 3),
+                template("T-BEG-4", "Beginner", "HEALTH", 4)));
+
+        DailyPlanTemplate picked = service.pickTemplate(currentProfile);
+
+        assertThat(picked.getCode()).isEqualTo("T-BEG-4");
+    }
+
+    @Test
+    @DisplayName("Muc tieu khac -> khong chon template nao")
+    void goalMustMatch() {
+        givenProfile("Beginner", "SKILLS", 3);
+        when(templates.findAll()).thenReturn(List.of(
+                template("T-BEG-3", "Beginner", "HEALTH", 3)));
+
+        assertThat(service.pickTemplate(currentProfile)).isNull();
+    }
+
+    @Test
+    @DisplayName("Chua co level -> khong co ke hoach")
+    void noLevelNoPlan() {
+        givenProfile(null, "HEALTH", 3);
+        when(templates.findAll()).thenReturn(List.of(
+                template("T-BEG-3", "Beginner", "HEALTH", 3)));
+
+        assertThat(service.pickTemplate(currentProfile)).isNull();
+    }
+
+    @Test
+    @DisplayName("Dung lich cho tuan hien tai theo template")
+    void buildsScheduleForCurrentWeek() {
+        givenProfile("Beginner", "HEALTH", 3);
+        DailyPlanTemplate template = template("T-BEG-3", "Beginner", "HEALTH", 3);
+        template.setDays(List.of(day(1, "W1"), day(2, "W2"), day(3, "W3")));
+        when(templates.findAll()).thenReturn(List.of(template));
+        when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.empty());
+
+        assertThat(service.buildFromProfile(EMAIL)).isTrue();
+
+        ArgumentCaptor<MemberSchedule> captor = ArgumentCaptor.forClass(MemberSchedule.class);
+        verify(schedules, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        MemberSchedule saved = captor.getValue();
+        assertThat(saved.getUser().getId()).isEqualTo(7L);
+        assertThat(saved.getEntries()).isNotEmpty();
+        // 3 buoi trong tuan -> trai deu Mon/Wed/Fri (hoac ngay trong tuần hien tai).
+        for (MemberScheduleEntry entry : saved.getEntries()) {
+            assertThat(entry.getScheduleDate()).isAfterOrEqualTo(LocalDate.now());
+            assertThat(entry.getWorkout()).isNotNull();
+        }
+    }
+
+    @Test
+    @DisplayName("Khong co template phu hop -> khong tao lich")
+    void noTemplateNoSchedule() {
+        givenProfile("Advanced", "HEALTH", 3);
+        when(templates.findAll()).thenReturn(List.of(
+                template("T-BEG-3", "Beginner", "HEALTH", 3)));
+
+        assertThat(service.buildFromProfile(EMAIL)).isFalse();
+        verify(schedules, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Ngay da co buoi tap -> giu nguyen, khong ghi de")
+    void keepsExistingEntry() {
+        givenProfile("Beginner", "HEALTH", 3);
+        DailyPlanTemplate template = template("T-BEG-3", "Beginner", "HEALTH", 3);
+        template.setDays(List.of(day(1, "W1"), day(2, "W2"), day(3, "W3")));
+        when(templates.findAll()).thenReturn(List.of(template));
+
+        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
+        MemberSchedule existing = new MemberSchedule();
+        existing.setId(5L);
+        existing.setPlanMonth(monday.withDayOfMonth(1));
+        MemberScheduleEntry entry = new MemberScheduleEntry();
+        entry.setScheduleDate(monday);
+        entry.setWorkout(workout("OLD"));
+        existing.setEntries(new ArrayList<>(List.of(entry)));
+        when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.of(existing));
+
+        assertThat(service.buildFromProfile(EMAIL)).isTrue();
+
+        // Ngay da co buoi tap -> khong them buoi tap moi cho ngay do.
+        long mondayCount = existing.getEntries().stream()
+                .filter(item -> item.getScheduleDate().equals(monday))
+                .count();
+        assertThat(mondayCount).isEqualTo(1);
+        assertThat(existing.getEntries().get(0).getWorkout().getCode()).isEqualTo("OLD");
+    }
+
+    // ---- helpers ----
+
+    private MemberProfile currentProfile;
+
+    private void givenProfile(String levelName, String goal, int daysPerWeek) {
+        currentProfile = new MemberProfile();
+        currentProfile.setId(11L);
+        currentProfile.setGoals(goal);
+        currentProfile.setDaysPerWeek(daysPerWeek);
+        if (levelName != null) {
+            FitnessLevel level = new FitnessLevel();
+            level.setId(1L);
+            level.setName(levelName);
+            currentProfile.setFitnessLevel(level);
+        }
+        when(profiles.findByUser_Id(7L)).thenReturn(Optional.of(currentProfile));
+    }
+
+    private static DailyPlanTemplate template(String code, String level, String goal, int days) {
+        DailyPlanTemplate template = new DailyPlanTemplate();
+        template.setCode(code);
+        template.setName(code);
+        template.setLevel(level);
+        template.setGoal(goal);
+        template.setDaysPerWeek(days);
+        template.setActive(true);
+        template.setDays(List.of());
+        return template;
+    }
+
+    private static DailyPlanDay day(int number, String workoutCode) {
+        DailyPlanDay day = new DailyPlanDay();
+        day.setDayNumber(number);
+        day.setWorkout(workout(workoutCode));
+        return day;
+    }
+
+    private static WorkoutEntry workout(String code) {
+        WorkoutEntry workout = new WorkoutEntry();
+        workout.setCode(code);
+        workout.setName(code);
+        return workout;
+    }
+}

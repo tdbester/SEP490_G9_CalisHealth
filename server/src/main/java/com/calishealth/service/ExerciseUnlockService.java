@@ -1,14 +1,17 @@
 package com.calishealth.service;
 
 import com.calishealth.models.Exercise;
+import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.MemberProfile;
 import com.calishealth.models.MemberSkillProgress;
 import com.calishealth.models.ProgressionRule;
+import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberSkillProgressRepository;
 import com.calishealth.repository.ProgressionRuleRepository;
 import com.calishealth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +41,13 @@ import java.util.Set;
  *   <li>{@code LOCKED} — còn bài tiền kiện chưa chinh phục.</li>
  * </ul>
  *
+ * <p><b>Ngoài ra</b>, sau khi member xác định trình độ (qua khảo sát hoặc tự chọn ở hồ sơ),
+ * mọi bài tập có độ khó <b>thấp hơn hoặc bằng</b> trình độ đó sẽ được mở khoá luôn — không
+ * cần chinh phục bài tiền kiện. Thang độ khó của bài tập chính là thang level của hệ thống
+ * (Beginner &lt; Intermediate &lt; Advanced), lấy từ {@code exercises.difficulty_level}.
+ * Nhờ vậy member mới tập được ngay các bài ở tầm với sức mình, còn các bài khó hơn vẫn phải
+ * đi qua cây progression như cũ.
+ *
  * <p>Lớp này là nguồn duy nhất cho quy tắc "member chỉ được tập bài đã mở khoá":
  * {@link ExerciseTreeService} dùng nó để dựng cây, còn luồng tập
  * ({@link ProgressionRuleService#submitResult}) dùng nó để chặn bài đang khoá.
@@ -51,10 +61,14 @@ public class ExerciseUnlockService {
     public static final String STATE_CURRENT = "CURRENT";
     public static final String STATE_LOCKED = "LOCKED";
 
+    /** Thang độ khó chuẩn của hệ thống, từ thấp đến cao. */
+    private static final List<String> LEVEL_LADDER = List.of("Beginner", "Intermediate", "Advanced");
+
     private final ProgressionRuleRepository progressionRules;
     private final MemberSkillProgressRepository skillProgress;
     private final MemberProfileRepository memberProfiles;
     private final UserRepository users;
+    private final FitnessLevelRepository fitnessLevels;
 
     /**
      * Trạng thái mở khoá của mọi bài trong cây, theo member.
@@ -83,7 +97,105 @@ public class ExerciseUnlockService {
         }
         Set<Long> exerciseIds = exercises.keySet();
         Map<Long, String> storedStates = loadSkillStates(memberId, exerciseIds);
-        return resolveStates(exercises, prerequisites, activePrerequisites, storedStates);
+        Map<Long, String> states = resolveStates(exercises, prerequisites, activePrerequisites, storedStates);
+        applyLevelUnlocks(exercises, states, memberId);
+        return states;
+    }
+
+    /**
+     * Mở khoá mọi bài tập có độ khó không vượt quá trình độ của member.
+     *
+     * <p>Member đã xác định trình độ (qua khảo sát hoặc tự chọn ở hồ sơ) thì được
+     * tập ngay các bài ở tầm với sức mình: Beginner mở hết bài Beginner,
+     * Intermediate mở Beginner + Intermediate, Advanced mở tất cả. Các bài khó
+     * hơn trình độ vẫn phải đi qua cây progression như cũ.
+     *
+     * <p>Bài đã MASTERED giữ nguyên trạng thái — mở khoá theo level không xoá
+     * tiến độ đã chinh phục.</p>
+     *
+     * @param exercises các bài trong cây (id -> bài)
+     * @param states     trạng thái hiện tại (sẽ được cập nhật tại chỗ)
+     * @param memberId   id user của member
+     */
+    private void applyLevelUnlocks(Map<Long, Exercise> exercises, Map<Long, String> states, Long memberId) {
+        int memberLevelRank = memberLevelRank(memberId);
+        if (memberLevelRank < 0) {
+            // Chưa có trình độ -> không mở khoá gì thêm, giữ luật progression.
+            return;
+        }
+        // Đọc thang level MỘT LẦN cho cả lần lượt bài (không query lặp).
+        List<String> ladder = levelLadder();
+        for (Map.Entry<Long, Exercise> entry : exercises.entrySet()) {
+            Long exerciseId = entry.getKey();
+            if (STATE_MASTERED.equals(states.get(exerciseId))) {
+                continue;
+            }
+            int exerciseLevelRank = levelRank(entry.getValue().getDifficultyLevel(), ladder);
+            if (exerciseLevelRank >= 0 && exerciseLevelRank <= memberLevelRank) {
+                states.put(exerciseId, STATE_CURRENT);
+            }
+        }
+    }
+
+    /**
+     * Thứ hạng trình độ của member trong thang level (0 = Beginner, 1 = Intermediate, 2 = Advanced).
+     *
+     * <p>Đọc từ {@code member_profiles.fitness_level_id}; member chưa xác định trình độ
+     * thì trả -1 (không mở khoá gì theo level).</p>
+     */
+    private int memberLevelRank(Long memberId) {
+        if (memberId == null) {
+            return -1;
+        }
+        MemberProfile profile = memberProfiles.findByUserId(memberId).orElse(null);
+        if (profile == null || profile.getFitnessLevel() == null) {
+            return -1;
+        }
+        return levelRank(profile.getFitnessLevel().getName(), levelLadder());
+    }
+
+    /**
+     * Thứ hạng của một tên level trong thang level.
+     *
+     * <p>So sánh không phân biệt hoa thường. Level không nằm trong thang (ví dụ level
+     * do Content Manager tự đặt) thì trả -1 để không mở khoá nhầm.</p>
+     *
+     * @param levelName tên level
+     * @param ladder    thang level đã đọc
+     * @return thứ hạng (0..n-1) hoặc -1 nếu không xác định được
+     */
+    private static int levelRank(String levelName, List<String> ladder) {
+        if (levelName == null || levelName.isBlank()) {
+            return -1;
+        }
+        String value = levelName.trim();
+        for (int index = 0; index < ladder.size(); index += 1) {
+            if (ladder.get(index).equalsIgnoreCase(value)) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Thang level của hệ thống, từ thấp đến cao.
+     *
+     * <p>Đọc từ bảng {@code fitness_levels} (sắp xếp theo {@code score_min}) để các
+     * level do Content Manager thêm vào cũng được tính đúng. Khi đọc lỗi thì rơi về
+     * thang mặc định.</p>
+     */
+    private List<String> levelLadder() {
+        try {
+            List<String> names = fitnessLevels.findAll(
+                            Sort.by(Sort.Order.asc("scoreMin"), Sort.Order.asc("id")))
+                    .stream()
+                    .map(FitnessLevel::getName)
+                    .filter(name -> name != null && !name.isBlank())
+                    .toList();
+            return names.isEmpty() ? LEVEL_LADDER : names;
+        } catch (RuntimeException exception) {
+            return LEVEL_LADDER;
+        }
     }
 
     /**

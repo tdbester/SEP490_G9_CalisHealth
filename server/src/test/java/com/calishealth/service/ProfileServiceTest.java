@@ -57,6 +57,7 @@ class ProfileServiceTest {
     @Mock private PasswordEncoder encoder;
     @Mock private UserActivityRepository activity;
     @Mock private MemberFitnessLevelService fitnessLevelsService;
+    @Mock private MemberPlanBuilderService planBuilder;
     @InjectMocks private ProfileService service;
 
     private static final String EMAIL = "member@example.test";

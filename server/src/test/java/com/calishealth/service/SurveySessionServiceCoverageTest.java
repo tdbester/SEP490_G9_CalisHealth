@@ -398,11 +398,14 @@ class SurveySessionServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("resume: phien dang chay -> conflict")
-    void resumeRejectsRunningSession() {
-        SurveyException error = surveyError(() -> service().resume(EMAIL, 10L));
+    @DisplayName("resume: phien dang chay -> tra ve chinh phien do (idempotent)")
+    void resumeIsIdempotentForRunningSession() {
+        // Member bam "Lam survey" o man Tracking nhieu lan (bam hai lan, mo lai tab,
+        // React StrictMode) -> lan gọi sau phai cho vao tiep duoc phien dang lam do
+        // thay vi bao loi ky thuat kho hieu.
+        var response = service().resume(EMAIL, 10L);
 
-        assertThat(error.getCode()).isEqualTo("INVALID_SESSION_STATE");
+        assertThat(response.status()).isEqualTo("IN_PROGRESS");
     }
 
     @Test
