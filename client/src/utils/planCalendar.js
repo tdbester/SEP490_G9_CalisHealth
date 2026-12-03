@@ -13,11 +13,24 @@ const DAY_INDEX = { MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4, SAT: 5, SUN: 6 };
 /** Key của các thứ trong tuần -> dùng để tra cụm từ đã dịch. */
 export const WEEKDAY_KEYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-/** Chữ cái đầu của thứ trong tuần, theo ngôn ngữ đang dùng (lịch tháng). */
+/**
+ * Chữ cái đầu của thứ trong tuần, theo ngôn ngữ đang dùng (lịch tháng).
+ *
+ * <p>Mốc ngày là 08/01/2024 — một THỨ HAI. Bắt buộc mốc này phải rơi vào
+ * thứ hai, vì {@link WEEKDAY_KEYS} đặt thứ hai trước (index 0) và lịch cũng
+ * tính thứ hai = 0. Trước đây mốc là 07/01/2024 (Chủ nhật) nên toàn bộ tiêu
+ * đề lệch đúng 1 ngày: cột mang nhãn "T3" thực chất là thứ tư, và ngày 3/12
+ * (thứ năm thật) rơi vào cột "T4" — hiển thị sai là thứ tư.</p>
+ *
+ * <p>Dùng {@code narrow} ("T2"…"T7", "CN") thay vì {@code short} ("Thứ 2")
+ * vì lịch là grid 7 cột hẹp — nhãn dài sẽ tràn cột, nhất là trên mobile.</p>
+ */
 export function weekdayInitials() {
   const locale = i18n.language === "vi" ? "vi-VN" : "en-US";
   return WEEKDAY_KEYS.map((key) =>
-    new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(new Date(2024, 0, 7 + DAY_INDEX[key])),
+    new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(
+      new Date(2024, 0, 8 + DAY_INDEX[key]),
+    ),
   );
 }
 
