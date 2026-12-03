@@ -39,4 +39,15 @@ public class MemberScheduleEntry {
     /** PENDING | COMPLETED | SKIPPED */
     @Column(name = "status", nullable = false, length = 20)
     private String status = "PENDING";
+
+    /**
+     * Các bài member đã hạ xuống độ khó thấp hơn trong buổi tập này, dạng JSON
+     * object {@code {"EX_240":"EX_239"}} (mã bài gốc -> mã bài thay thế).
+     *
+     * <p>Bản gốc của {@code workout_exercises} không bị sửa — đó là dữ liệu dùng
+     * chung do Content Manager quản lý. Lịch của từng member giữ phần riêng nên
+     * mỗi người có thể hạ bài khác nhau trong cùng một buổi tập.</p>
+     */
+    @Column(name = "exercise_overrides", columnDefinition = "TEXT")
+    private String exerciseOverrides;
 }

@@ -3,6 +3,7 @@ package com.calishealth.dtos;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /** DTOs cho chức năng member tự xếp lịch tập theo tháng (màn "Workout schedule"). */
 public final class MemberScheduleDtos {
@@ -114,6 +115,40 @@ public final class MemberScheduleDtos {
             List<ScheduleEntryResponse> entries
     ) {}
 
+    /**
+     * Gợi ý xếp lịch cho tuần hiện tại — nguồn dữ liệu cho nút "Xây dựng tự động
+     * theo gợi ý".
+     *
+     * <p>Các ngày tập đến từ kế hoạch gợi ý (Daily Training Plan Template đang
+     * active) và được trải đều theo nhịp tuần, đúng như màn "Gợi ý xây dựng
+     * lịch tập" hiển thị. Mỗi ngày có cờ {@code inPast} để biết ngày nào đã
+     * trôi qua (không thể chỉnh sửa) — nhờ vậy frontend biết chính xác vì sao
+     * nút không dùng được khi lịch lệch với gợi ý.</p>
+     *
+     * @param days           các ngày tập gợi ý trong tuần, đã sắp theo thứ tự
+     * @param blocked        true khi không thể xây dựng tự động (ngày gợi ý đã
+     *                       trôi qua lệch với lịch hiện tại của member)
+     * @param blockedReason  lý do bị khoá (null khi không bị khoá)
+     */
+    public record SuggestedWeekResponse(
+            List<SuggestedDayResponse> days,
+            boolean blocked,
+            String blockedReason
+    ) {}
+
+    /** Một ngày tập trong gợi ý của tuần hiện tại. */
+    public record SuggestedDayResponse(
+            LocalDate date,
+            /** Thứ trong tuần: MON..SUN. */
+            String weekday,
+            String workoutCode,
+            String workoutName,
+            int durationMinutes,
+            int exerciseCount,
+            /** true khi ngày này đã trôi qua — không thể tự động xếp. */
+            boolean inPast
+    ) {}
+
     /** Body khi lưu lịch của tuần hiện tại. */
     public record SaveWeekRequest(
             String templateCode,
@@ -123,6 +158,9 @@ public final class MemberScheduleDtos {
     /**
      * Một bài tập nằm trong buổi tập hôm nay (màn "Daily workout plan").
      * Cấu hình lấy từ workout_exercises để màn chi tiết hiển thị đúng số hiệp/số lần.
+     *
+     * @param originalCode mã bài GỐC trong workout (không đổi kể cả khi đã thay bài)
+     * @param originalName tên bài GỐC trong workout
      */
     public record TodayExerciseResponse(
             String exerciseCode,
@@ -133,9 +171,17 @@ public final class MemberScheduleDtos {
             int sets,
             Integer reps,
             Integer durationSeconds,
-            int restSeconds
-    ) {}
-
+            int restSeconds,
+            /** Mã bài gốc trong workout — dùng để tra nhánh cây progression. */
+            String originalCode,
+            /** Tên bài gốc trong workout — dùng làm gốc của cây progression. */
+            String originalName
+    ) {
+        /** Bài gốc trong workout (fallback về chính nó khi không có override). */
+        public String originalCodeOrSelf() {
+            return originalCode == null || originalCode.isBlank() ? exerciseCode : originalCode;
+        }
+    }
     /** Buổi tập đã xếp cho hôm nay; một ngày có thể có nhiều workout. */
     public record TodayWorkoutResponse(
             LocalDate date,
@@ -149,4 +195,86 @@ public final class MemberScheduleDtos {
             String status,
             List<TodayExerciseResponse> exercises
     ) {}
+
+    /**
+     * Một bài tập có thể thay cho bài gốc trong buổi tập — nằm trong cây
+     * progression, có thể dễ hơn (hạ bài) hoặc khó hơn (pick up bài).
+     *
+     * @param code      mã bài tập
+     * @param name      tên bài tập
+     * @param level     độ khó (Beginner / Intermediate / Advanced)
+     * @param distance  số cạnh từ bài gốc trong cây (1 = tiền kiện trực tiếp)
+     * @param type      HEALTH | SKILL
+     * @param direction EASIER (bài dễ hơn) | HARDER (bài khó hơn)
+     * @param locked    true khi bài đang khoá với member (chưa mở khoá được)
+     * @param parentCode mã bài cha trong cây (bài tiền kiện gần nhất về phía gốc);
+     *                 null khi bài này là tiền kiện trực tiếp của bài gốc.
+     */
+    public record ExerciseOptionResponse(
+            String code,
+            String name,
+            String level,
+            int distance,
+            String type,
+            String direction,
+            boolean locked,
+            String parentCode
+    ) {
+        /** Bài dễ hơn bài gốc (hạ độ khó). */
+        public boolean isEasier() {
+            return "EASIER".equals(direction);
+        }
+
+        /** Bài khó hơn bài gốc (pick up độ khó). */
+        public boolean isHarder() {
+            return "HARDER".equals(direction);
+        }
+
+        /** Bài này nằm ngay dưới bài gốc trong cây (tiền kiện trực tiếp). */
+        public boolean isRoot() {
+            return parentCode == null || parentCode.isBlank();
+        }
+    }
+
+    /**
+     * Danh sách bài tập của một buổi tập đã xếp, kèm các lựa chọn thay thế
+     * trong cây progression cho từng bài. Dùng cho pop-up "Bài tập hôm đó"
+     * ở màn lịch.
+     *
+     * @param date          ngày của buổi tập
+     * @param workoutCode   mã workout
+     * @param workoutName   tên workout
+     * @param workoutLevel  level của workout
+     * @param category      HEALTH | SKILL
+     * @param durationMinutes thời lượng ước lượng
+     * @param exercises     bài tập trong buổi tập (đã áp dụng bài đã thay)
+     * @param alternatives  mã bài gốc -> các bài có thể thay (dễ hơn / khó hơn)
+     */
+    public record WorkoutExerciseDetailResponse(
+            LocalDate date,
+            String workoutCode,
+            String workoutName,
+            String workoutLevel,
+            String category,
+            int durationMinutes,
+            List<TodayExerciseResponse> exercises,
+            Map<String, List<ExerciseOptionResponse>> alternatives
+    ) {}
+
+    /**
+     * Thay một bài trong buổi tập bằng bài khác trong cây progression.
+     *
+     * @param exerciseCode      mã bài gốc
+     * @param replacementCode   mã bài thay thế
+     * @param confirmHarder     member đã xác nhận cảnh báo khi chọn bài KHÓ hơn
+     */
+    public record SwapExerciseRequest(
+            String exerciseCode,
+            String replacementCode,
+            Boolean confirmHarder
+    ) {
+        public SwapExerciseRequest(String exerciseCode, String replacementCode) {
+            this(exerciseCode, replacementCode, Boolean.FALSE);
+        }
+    }
 }

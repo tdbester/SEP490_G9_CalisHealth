@@ -7,6 +7,8 @@ import com.calishealth.dtos.MemberScheduleDtos.SaveScheduleRequest;
 import com.calishealth.dtos.MemberScheduleDtos.SaveWeekRequest;
 import com.calishealth.dtos.MemberScheduleDtos.ScheduleEntryRequest;
 import com.calishealth.dtos.MemberScheduleDtos.ScheduleEntryResponse;
+import com.calishealth.dtos.MemberScheduleDtos.SuggestedDayResponse;
+import com.calishealth.dtos.MemberScheduleDtos.SuggestedWeekResponse;
 import com.calishealth.dtos.MemberScheduleDtos.TodayWorkoutResponse;
 import com.calishealth.dtos.MemberScheduleDtos.WeekRuleResponse;
 import com.calishealth.models.DailyPlanDay;
@@ -538,6 +540,176 @@ class MemberScheduleServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.weekRule(EMAIL));
     }
 
+    // ------------------------------------------------------------------ suggestedWeek
+
+    /**
+     * Template 3 ngày/tuần với 3 workout, dùng chung cho các test gợi ý.
+     */
+    private DailyPlanTemplate threeDayPlan() {
+        DailyPlanTemplate plan = template(1L, "PLAN", "Beginner", 3, true);
+        List<DailyPlanDay> days = new java.util.ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            DailyPlanDay day = new DailyPlanDay();
+            day.setDayNumber(i);
+            day.setWorkout(workout("W" + i, "Workout " + i, "Beginner", true));
+            days.add(day);
+        }
+        plan.setDays(days);
+        return plan;
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: trả các ngày tập theo nhịp tuần, không bị chặn khi lịch còn trống")
+    void suggestedWeekReturnsTemplateDays() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                workout("W1", "Workout 1", "Beginner", true),
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true)));
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.empty());
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        assertFalse(suggestion.blocked());
+        assertNull(suggestion.blockedReason());
+        assertEquals(3, suggestion.days().size());
+        // 3 ngày trong tuần -> rải vào thứ 2, thứ 4, thứ 6.
+        assertEquals(mondayOfThisWeek(), suggestion.days().get(0).date());
+        assertEquals("MON", suggestion.days().get(0).weekday());
+        assertEquals("W1", suggestion.days().get(0).workoutCode());
+        assertEquals(mondayOfThisWeek().plusDays(2), suggestion.days().get(1).date());
+        assertEquals("WED", suggestion.days().get(1).weekday());
+        assertEquals(mondayOfThisWeek().plusDays(4), suggestion.days().get(2).date());
+        assertEquals("FRI", suggestion.days().get(2).weekday());
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: ngày đã qua được đánh dấu inPast")
+    void suggestedWeekFlagsPastDays() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                workout("W1", "Workout 1", "Beginner", true),
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true)));
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.empty());
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        LocalDate today = LocalDate.now();
+        for (SuggestedDayResponse day : suggestion.days()) {
+            assertEquals(day.date().isBefore(today), day.inPast(),
+                    "Ngày " + day.date() + " phải khớp với trạng thái quá khứ");
+        }
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: ngày đã qua lệch với gợi ý -> chặn, member phải tự kéo tay")
+    void suggestedWeekBlocksWhenPastDayDiverges() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        LocalDate monday = mondayOfThisWeek();
+        LocalDate today = LocalDate.now();
+
+        // Chọn ngày đã trôi qua để mô phỏng member đã tự đổi lịch hôm đó.
+        LocalDate pastDay = monday;
+        while (!pastDay.isBefore(today)) {
+            pastDay = pastDay.minusDays(1);
+        }
+
+        WorkoutEntry suggested = workout("W1", "Workout 1", "Beginner", true);
+        WorkoutEntry actual = workout("W9", "Workout 9", "Beginner", true);
+
+        MemberSchedule current = schedule(1L, monday);
+        current.setEntries(List.of(entry(1L, pastDay, actual, 0, "PENDING")));
+
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.of(current));
+        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                suggested,
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true),
+                actual));
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        assertTrue(suggestion.blocked());
+        assertNotNull(suggestion.blockedReason());
+        assertTrue(suggestion.blockedReason().startsWith("PAST_DAYS_MISMATCH:"));
+        assertTrue(suggestion.blockedReason().contains(pastDay.toString()));
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: ngày đã qua chưa xếp gì -> vẫn xây dựng được, không chặn")
+    void suggestedWeekAllowsPastDayWithoutEntry() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        LocalDate monday = mondayOfThisWeek();
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.empty());
+        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                workout("W1", "Workout 1", "Beginner", true),
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true)));
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        // Ngày đã qua chưa có buổi tập nào -> không lệch gợi ý -> không chặn.
+        assertFalse(suggestion.blocked());
+        assertNull(suggestion.blockedReason());
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: ngày đã qua đã xếp đúng workout gợi ý -> không chặn")
+    void suggestedWeekAllowsPastDayMatchingSuggestion() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        LocalDate monday = mondayOfThisWeek();
+        LocalDate today = LocalDate.now();
+
+        // Workout của ngày đã qua phải là workout đầu tiên trong gợi ý (W1).
+        WorkoutEntry w1 = workout("W1", "Workout 1", "Beginner", true);
+
+        // Dùng ngày gợi ý đầu tiên (thứ 2) nếu nó đã trôi qua; nếu chưa thì
+        // không có ngày nào đã qua -> test vẫn hợp lệ (không chặn).
+        LocalDate firstSuggestedDay = monday;
+        boolean hasPastSuggestedDay = firstSuggestedDay.isBefore(today);
+
+        MemberSchedule current = schedule(1L, monday);
+        if (hasPastSuggestedDay) {
+            current.setEntries(List.of(entry(1L, firstSuggestedDay, w1, 0, "PENDING")));
+        }
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.of(current));
+        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                w1,
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true)));
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        assertFalse(suggestion.blocked(),
+                "Ngày đã qua khớp gợi ý thì không được chặn nút");
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: chưa có template active -> chặn vì không có kế hoạch gợi ý")
+    void suggestedWeekBlocksWithoutPlan() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        when(templates.findAll()).thenReturn(List.of());
+        // Chưa có gợi ý thì service trả về ngay, không cần đọc lịch tuần.
+        lenient().when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.empty());
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        assertTrue(suggestion.blocked());
+        assertEquals("NO_SUGGESTED_PLAN", suggestion.blockedReason());
+        assertTrue(suggestion.days().isEmpty());
+    }
     // ------------------------------------------------------------------ saveWeek
 
     @Test

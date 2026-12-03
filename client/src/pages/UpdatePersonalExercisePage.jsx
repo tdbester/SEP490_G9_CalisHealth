@@ -16,6 +16,11 @@ import {
   updateAcceptedPersonalExercise,
 } from '../api/library';
 import { getLevelLabel } from '../utils/levelLabel';
+import {
+  EQUIPMENT_CODES,
+  EQUIPMENT_FALLBACK_LABELS,
+  EQUIPMENT_LABEL_KEYS,
+} from '../utils/equipment';
 import { useSystemLevels } from '../useSystemLevels';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
@@ -107,6 +112,8 @@ export default function UpdatePersonalExercisePage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   /** Nhóm chuyển động — dùng để phân loại bài tập (rỗng = tự suy ra). */
   const [movementGroup, setMovementGroup] = useState('');
+  /** Mã dụng cụ bài cần (chuẩn trong `utils/equipment.js`). */
+  const [equipment, setEquipment] = useState('BODYWEIGHT_ONLY');
 
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -129,6 +136,15 @@ export default function UpdatePersonalExercisePage() {
       description: '',
     }));
   }, [activeLevels, level]);
+
+  // Danh sách dụng cụ — dùng chung bộ mã chuẩn với khảo sát và bộ lọc thư viện.
+  const equipmentChoices = useMemo(
+    () => EQUIPMENT_CODES.map((code) => ({
+      value: code,
+      label: t(EQUIPMENT_LABEL_KEYS[code], { defaultValue: EQUIPMENT_FALLBACK_LABELS[code] }),
+    })),
+    [t],
+  );
 
   useEffect(() => {
     if (!anatomyImageFile) {
@@ -155,6 +171,7 @@ export default function UpdatePersonalExercisePage() {
         guide: initialGuide,
         video: mockExercise.video || null,
         targetMuscles: parseMuscleGroups(mockExercise.targetMuscle),
+        equipment: mockExercise.equipment || 'BODYWEIGHT_ONLY',
       };
       setExercise({
         ...mockExercise,
@@ -168,6 +185,7 @@ export default function UpdatePersonalExercisePage() {
       setVideo(initialState.video);
       setTargetMuscles(initialState.targetMuscles);
       setMovementGroup(mockExercise.movementGroup || '');
+      setEquipment(initialState.equipment);
       setBaseline(JSON.stringify(initialState));
       return () => {
         active = false;
@@ -189,6 +207,7 @@ export default function UpdatePersonalExercisePage() {
             ? { name: currentExercise.videoUrl.split('/').pop(), size: 'Uploaded' }
             : null,
           targetMuscles: parseMuscleGroups(currentExercise.targetMuscle),
+          equipment: currentExercise.equipment || 'BODYWEIGHT_ONLY',
         };
         setExercise({
           ...currentExercise,
@@ -202,6 +221,7 @@ export default function UpdatePersonalExercisePage() {
         setVideo(initialState.video);
         setTargetMuscles(initialState.targetMuscles);
         setMovementGroup(currentExercise.movementGroup || '');
+        setEquipment(initialState.equipment);
         setBaseline(JSON.stringify(initialState));
       })
       .catch((error) => {
@@ -216,7 +236,7 @@ export default function UpdatePersonalExercisePage() {
     };
   }, [id, location.state, activeLevels]);
 
-  const currentState = JSON.stringify({ title, description, level, guide, video, targetMuscles });
+  const currentState = JSON.stringify({ title, description, level, guide, video, targetMuscles, equipment });
   const isDirty = baseline !== '' && (
     currentState !== baseline || uploadedFile !== null || anatomyImageFile !== null
   );
@@ -340,6 +360,8 @@ export default function UpdatePersonalExercisePage() {
         keepCurrentVideo: Boolean(video && !uploadedFile),
         // Chọn "Tự động suy ra" -> gửi null để server suy ra từ tên bài / nhóm cơ.
         movementGroup: movementGroup || null,
+        // Dụng cụ: `BODYWEIGHT_ONLY` = không dụng cụ, còn lại là mã dụng cụ chuẩn.
+        equipment: equipment || null,
       };
       if (exercise.isMock) {
         const mockPendingExercise = {
@@ -574,6 +596,25 @@ export default function UpdatePersonalExercisePage() {
             ))}
           </div>
           {showFieldError('level') && validationErrors.level && <p className="text-rose-400 text-[11px] mt-1">{validationErrors.level}</p>}
+        </div>
+
+        {/* Dụng cụ cần dùng — dùng để lọc bài tập theo dụng cụ ở thư viện. */}
+        <div>
+          <label className="block text-xs text-slate-400 mb-2" htmlFor="exercise-equipment">
+            {t("common.equipment.label")}
+          </label>
+          <select
+            id="exercise-equipment"
+            value={equipment}
+            onChange={(event) => setEquipment(event.target.value)}
+            className="w-full rounded-xl border border-[#44366f] bg-[#100b26] px-4 py-2.5 text-sm text-white outline-none focus:border-[#9b83ff]"
+          >
+            {equipmentChoices.map((choice) => (
+              <option key={choice.value} value={choice.value} className="bg-[#120d29] text-white">
+                {choice.label}
+              </option>
+            ))}
+          </select>
         </div>
       </section>
 

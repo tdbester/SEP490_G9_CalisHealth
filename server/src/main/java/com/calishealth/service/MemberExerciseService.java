@@ -152,7 +152,8 @@ public class MemberExerciseService {
                         timeAgo(exercise.getCreatedAt()),
                         exercise.getSaveCount() == null ? 0 : exercise.getSaveCount(),
                         savedIds.contains(exercise.getId()),
-                        exercise.getStatus()))
+                        exercise.getStatus(),
+                        exercise.getEquipment()))
                 .toList();
 
         return new PageResponseDTO<>(

@@ -467,6 +467,8 @@ export default {
     filterByStatus: "Filter by status",
     filterByLevel: "Filter by level",
     filterByType: "Filter by type",
+    filterByEquipment: "Filter by equipment",
+    workoutFilterByEquipment: "Filter by equipment",
     allStatus: "All status",
     allLevels: "All levels",
     allTypes: "All types",

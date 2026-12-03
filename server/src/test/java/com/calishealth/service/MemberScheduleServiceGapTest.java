@@ -3,6 +3,7 @@ package com.calishealth.service;
 import com.calishealth.models.MemberSchedule;
 import com.calishealth.models.User;
 import com.calishealth.repository.DailyPlanTemplateRepository;
+import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberScheduleRepository;
 import com.calishealth.repository.UserRepository;
@@ -44,7 +45,9 @@ class MemberScheduleServiceGapTest {
         users = mock(UserRepository.class);
         service = new MemberScheduleService(schedules, workouts,
                 mock(DailyPlanTemplateRepository.class),
-                mock(MemberProfileRepository.class), users);
+                mock(MemberProfileRepository.class), users,
+                mock(ExerciseRepository.class),
+                mock(WorkoutRegressionService.class));
     }
 
     private void member() {

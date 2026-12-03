@@ -24,8 +24,10 @@ public class ExerciseController {
     private final MediaRegistryService mediaRegistry;
 
     @GetMapping
-    public List<ExerciseResponse> list() {
-        return exercises.findAll();
+    public List<ExerciseResponse> list(
+            @RequestParam(required = false, defaultValue = "ALL") String equipment
+    ) {
+        return exercises.findAll(equipment);
     }
 
     @GetMapping("/approval-history")

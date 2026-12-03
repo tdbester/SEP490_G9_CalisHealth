@@ -5,6 +5,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
   MenuItem,
   Stack,
@@ -43,16 +44,47 @@ const EMPTY_FORM = {
   fitnessLevel: "",
   daysPerWeek: "",
   goal: "",
+  /** Mã dụng cụ member đang sẵn có (câu hỏi AVAILABLE_EQUIPMENT của khảo sát). */
+  availableEquipment: [],
 };
 
 /** 1..7 training days; the label spells out what the number means at a glance. */
 const DAYS_PER_WEEK_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+
+/**
+ * Danh sách dụng cụ (mã -> nhãn) cho ô checkbox ở hồ sơ.
+ *
+ * <p>Mã lấy từ `profile.equipmentOptions` (backend trả về) để không lệch với
+ * câu hỏi khảo sát; nhãn dịch theo ngôn ngữ đang chọn.</p>
+ */
+const EQUIPMENT_LABEL_KEYS = {
+  BODYWEIGHT_ONLY: "member.survey.questions.AVAILABLE_EQUIPMENT.options.BODYWEIGHT_ONLY",
+  PULL_UP_BAR: "member.survey.questions.AVAILABLE_EQUIPMENT.options.PULL_UP_BAR",
+  DIP_BARS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.DIP_BARS",
+  PULLUP_BARS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.PULLUP_BARS",
+  RINGS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.RINGS",
+  RESISTANCE_BAND: "member.survey.questions.AVAILABLE_EQUIPMENT.options.RESISTANCE_BAND",
+  DUMBBELLS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.DUMBBELLS",
+  BENCH: "member.survey.questions.AVAILABLE_EQUIPMENT.options.BENCH",
+};
 
 function normalizeGoal(value) {
   const normalized = String(value || "").toUpperCase();
   if (normalized.includes("SKILL")) return "SKILLS";
   if (normalized.includes("HEALTH")) return "HEALTH";
   return "";
+}
+
+/**
+ * So sánh 2 danh sách mã dụng cụ không quan tâm thứ tự.
+ *
+ * <p>Thứ tự chọn trên form không mang ý nghĩa gì, nên chỉ cần biết có khác nhau
+ * hay không để bật/tắt nút "Lưu".</p>
+ */
+function sameEquipment(left, right) {
+  const a = Array.isArray(left) ? [...left].sort() : [];
+  const b = Array.isArray(right) ? [...right].sort() : [];
+  return a.length === b.length && a.every((code, index) => code === b[index]);
 }
 
 function toForm(profile) {
@@ -67,6 +99,10 @@ function toForm(profile) {
     // Seeded from the onboarding survey answer, then owned by this screen.
     daysPerWeek: profile.member?.daysPerWeek ? String(profile.member.daysPerWeek) : "",
     goal: normalizeGoal(profile.member?.goal),
+    // Seeded from the onboarding survey answer ("Dụng cụ bạn đang sẵn có").
+    availableEquipment: Array.isArray(profile.member?.availableEquipment)
+      ? [...profile.member.availableEquipment]
+      : [],
   };
 }
 
@@ -138,7 +174,8 @@ export default function ProfilePage() {
       form.bio !== (profile.bio || "") ||
       form.fitnessLevel !== (profile.member?.levelName || "") ||
       form.daysPerWeek !== (profile.member?.daysPerWeek ? String(profile.member.daysPerWeek) : "") ||
-      form.goal !== normalizeGoal(profile.member?.goal)
+      form.goal !== normalizeGoal(profile.member?.goal) ||
+      !sameEquipment(form.availableEquipment, profile.member?.availableEquipment)
     );
   }, [form, profile]);
 
@@ -156,6 +193,20 @@ export default function ProfilePage() {
     setFieldError({});
   };
 
+  /** Bật/tắt một dụng cụ trong danh sách đã chọn. */
+  const toggleEquipment = (code) => {
+    setForm((current) => {
+      const selected = current.availableEquipment || [];
+      const next = selected.includes(code)
+        ? selected.filter((item) => item !== code)
+        : [...selected, code];
+      return { ...current, availableEquipment: next };
+    });
+    if (saveError) setSaveError("");
+    if (successMessage) setSuccessMessage("");
+    if (fieldError.availableEquipment) setFieldError((current) => ({ ...current, availableEquipment: "" }));
+  };
+
   const handleSave = async (event) => {
     event.preventDefault();
     setSaveError("");
@@ -163,6 +214,14 @@ export default function ProfilePage() {
 
     if (!form.fullName.trim()) {
       setFieldError({ fullName: t("member.profile.fullNameRequired") });
+      return;
+    }
+
+    // Dụng cụ sẵn có là bắt buộc (khảo sát cũng bắt buộc) — không có dụng cụ thì
+    // không dựng được kế hoạch bài tập phù hợp.
+    const equipment = form.availableEquipment || [];
+    if (equipment.length === 0) {
+      setFieldError({ availableEquipment: t("member.profile.equipmentRequired") });
       return;
     }
 
@@ -179,6 +238,7 @@ export default function ProfilePage() {
         fitnessLevel: form.fitnessLevel,
         daysPerWeek: form.daysPerWeek ? Number(form.daysPerWeek) : null,
         goal: form.goal,
+        availableEquipment: equipment,
       });
       applyProfile(updated, t("member.profile.saved"));
       setFieldError({});
@@ -501,6 +561,46 @@ export default function ProfilePage() {
                         if (successMessage) setSuccessMessage("");
                       }}
                     />
+                    {/* Dụng cụ đang sẵn có: lấy từ khảo sát, điều chỉnh được ở đây.
+                        Cùng bộ lựa chọn với câu hỏi AVAILABLE_EQUIPMENT nên mã
+                        dụng cụ luôn khớp giữa khảo sát và hồ sơ. */}
+                    <Box
+                      className="profile-equipment"
+                      sx={{ gridColumn: { xs: "auto", sm: "1 / -1" } }}
+                    >
+                      <Typography
+                        variant="subtitle2"
+                        sx={{ color: CM.text, fontWeight: 600, mb: 0.25 }}
+                      >
+                        {t("member.profile.availableEquipment")}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: CM.textMuted, display: "block", mb: 1.25 }}>
+                        {t("member.profile.availableEquipmentHelper")}
+                      </Typography>
+                      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                        {(profile?.equipmentOptions || Object.keys(EQUIPMENT_LABEL_KEYS)).map((code) => {
+                          const checked = (form.availableEquipment || []).includes(code);
+                          return (
+                            <Chip
+                              key={code}
+                              label={t(EQUIPMENT_LABEL_KEYS[code] ?? code)}
+                              onClick={() => toggleEquipment(code)}
+                              color={checked ? "primary" : "default"}
+                              variant={checked ? "filled" : "outlined"}
+                              icon={checked ? <CheckCircleRoundedIcon /> : undefined}
+                              aria-pressed={checked}
+                              disabled={!profile?.member || saving}
+                              sx={{ cursor: saving ? "default" : "pointer" }}
+                            />
+                          );
+                        })}
+                      </Box>
+                      {fieldError.availableEquipment && (
+                        <Typography variant="caption" sx={{ color: "#f87171", display: "block", mt: 1 }}>
+                          {fieldError.availableEquipment}
+                        </Typography>
+                      )}
+                    </Box>
                   </>
                 ) : (
                   <TextField

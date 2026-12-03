@@ -12,6 +12,8 @@ import {
   weekRangeFromStart,
   WEEKDAY_LABELS,
 } from "../api/memberSchedule";
+import WorkoutExercisesModal from "./WorkoutExercisesModal";
+import { messageFromPayload } from "../utils/apiError";
 import "./MemberSchedulePage.css";
 
 /** Số chip tối đa vẽ trong một ô ngày (ô chỉ cao 72px như Figma). */
@@ -200,13 +202,41 @@ function WorkoutCard({ workout, dragging, used, onDragStart, onDragEnd, t }) {
 }
 
 /** Chip workout đã xếp trong một ô ngày. */
-function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, t }) {
+function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, onOpen, t }) {
+  // Phân biệt "bấm để xem bài tập" với "kéo để di chuyển": một kéo-chuột có
+  // thể kết thúc bằng một click, nên ta chỉ coi là click khi chuột không di
+  // chuyển quá vài pixel và thời gian giữ ngắn.
+  const pointerRef = useRef({ x: 0, y: 0, moved: false });
+
   return (
     <div
       className={`event-chip event-chip--${categoryClass(entry.category)}${
         dragging ? " is-dragging" : ""
       }${locked ? " is-locked" : ""}`}
       draggable={!locked}
+      onMouseDown={(event) => {
+        pointerRef.current = {
+          x: event.clientX,
+          y: event.clientY,
+          moved: false,
+        };
+      }}
+      onMouseMove={(event) => {
+        const pointer = pointerRef.current;
+        if (!pointer || pointer.moved) return;
+        if (
+          Math.abs(event.clientX - pointer.x) > 4 ||
+          Math.abs(event.clientY - pointer.y) > 4
+        ) {
+          pointerRef.current = { ...pointer, moved: true };
+        }
+      }}
+      onClick={(event) => {
+        // Click sau khi kéo = thao tác di chuyển, không phải xem bài tập.
+        if (pointerRef.current?.moved) return;
+        event.stopPropagation();
+        onOpen?.();
+      }}
       onDragStart={(event) => {
         if (locked) {
           event.preventDefault();
@@ -265,14 +295,24 @@ export default function MemberSchedulePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [savedMessage, setSavedMessage] = useState("");
   const [dragging, setDragging] = useState(null); // { type: "library" | "entry", code, key?, fromIso? }
   const [overDate, setOverDate] = useState(null);
   const [overLibrary, setOverLibrary] = useState(false);
+  /** Buổi tập đang mở pop-up danh sách bài tập: { iso, code, name }. */
+  const [exerciseModal, setExerciseModal] = useState(null);
   /**
    * Ràng buộc tuần hiện tại từ backend:
    * { weekStart, weekEnd, maxDaysPerWeek, usedDays, usedWorkouts, daysLimitReached }
    */
   const [weekRule, setWeekRule] = useState(null);
+  /**
+   * Gợi ý xếp lịch cho tuần hiện tại (nguồn của nút "Xây dựng tự động").
+   * { days: [{date, weekday, workoutCode, workoutName, inPast}], blocked, blockedReason }
+   */
+  const [suggestedWeek, setSuggestedWeek] = useState(null);
+  /** Đang chạy thao tác xây dựng tự động. */
+  const [autoBuilding, setAutoBuilding] = useState(false);
   // Bản đồng bộ của `dragging`: dragover/drop phải biết ngay lập tức có đang kéo
   // hay không, không thể chờ React commit state (chậm 1 frame → drop bị nuốt).
   const dragSession = useRef(null);
@@ -306,18 +346,21 @@ export default function MemberSchedulePage() {
     async function load() {
       setLoading(true);
       try {
-        const [available, plan, rule] = await Promise.all([
+        const [available, plan, rule, suggestion] = await Promise.all([
           memberScheduleApi.getAvailableWorkouts(),
           memberScheduleApi.getPlanInfo().catch(() => null),
           // Không nuốt lỗi: nếu week-rule fail thì lịch sẽ hiện trống và member
           // tưởng mất dữ liệu. Báo lỗi rõ ràng thay vì hiển thị sai.
           memberScheduleApi.getWeekRule(),
+          // Gợi ý cho nút "Xây dựng tự động" — không chặn màn hình nếu lỗi.
+          memberScheduleApi.getSuggestedWeek().catch(() => null),
         ]);
         if (cancelled) return;
 
         setWorkouts(available || []);
         setPlanInfo(plan || null);
         setWeekRule(rule || null);
+        setSuggestedWeek(suggestion || null);
         // Lịch hiển thị chỉ gồm tuần hiện tại — backend đã gộp cả 2 tháng nếu
         // tuần trải qua ranh giới tháng.
         const savedEntries = groupEntries(rule?.entries || []);
@@ -337,8 +380,10 @@ export default function MemberSchedulePage() {
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(readApiError(loadError,
-            t("member.schedule.loadFailed")));
+          setError(
+            messageFromPayload(loadError?.response?.data) ||
+              t("member.schedule.loadFailed"),
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -353,9 +398,20 @@ export default function MemberSchedulePage() {
 
   const grid = useMemo(() => buildMonthGrid(viewMonth), [viewMonth]);
 
-  // Tuần hiện tại = tuần (Mon–Sun) chứa hôm nay. Chỉ tô khi hôm nay nằm trong
-  // tháng đang xem — nếu không, khi xem tháng trước thì hàng cuối (gồm cả ngày
-  // tháng trước lẫn tháng này) sẽ bị tô sáng, trông rất khó hiểu.
+  /**
+   * Lịch chia theo hàng tuần (mỗi hàng 7 ô từ Thứ 2 → Chủ nhật).
+   * Chia sẵn ở đây để mỗi hàng có thể được tô riêng — nhờ vậy tuần hiện tại
+   * nổi bật hẳn so với các tuần khác.
+   */
+  const weekRows = useMemo(() => {
+    const rows = [];
+    for (let i = 0; i < grid.length; i += 7) rows.push(grid.slice(i, i + 7));
+    return rows;
+  }, [grid]);
+
+  // Tuần hiện tại = tuần (Mon–Sun) chứa hôm nay. Chỉ tô hàng này khi hôm nay
+  // nằm trong tháng đang xem — nếu không, khi xem tháng trước thì hàng cuối
+  // (gồm cả ngày tháng trước lẫn tháng này) sẽ bị tô sáng, trông rất khó hiểu.
   const currentWeekIndex = useMemo(() => {
     const todayCell = grid.find((cell) => cell.iso === todayIso);
     return todayCell?.inMonth ? todayCell.weekIndex : null;
@@ -511,6 +567,119 @@ export default function MemberSchedulePage() {
       return next;
     });
   }, []);
+
+  /**
+   * Nút "Xây dựng tự động theo gợi ý": điền các ngày CHƯA QUA còn trống của
+   * tuần hiện tại bằng đúng workout theo gợi ý.
+   *
+   * <p>Nguyên tắc:</p>
+   * <ul>
+   *   <li>Chỉ điền ngày còn trống — phần member đã tự xếp giữ nguyên.</li>
+   *   <li>Ngày đã trôi qua không sửa được, nên bỏ qua.</li>
+   *   <li>Workout đã có trong tuần thì không xếp lần hai (ràng buộc backend).</li>
+   * </ul>
+   *
+   * <p>Khi lịch hiện tại lệch với gợi ý ở ngày đã trôi qua, nút bị khoá và
+   * member phải tự kéo các bài còn lại vào những ngày còn trống.</p>
+   */
+  const handleAutoBuild = useCallback(() => {
+    const days = suggestedWeek?.days || [];
+    if (!days.length || suggestedWeek?.blocked) return;
+
+    setAutoBuilding(true);
+    setError(null);
+    setSavedMessage("");
+
+    // Đọc lịch hiện tại từ ref để không phụ thuộc vào closure của `planned`.
+    const usedCodes = new Set();
+    Object.values(plannedRef.current).forEach((list) => {
+      (list || []).forEach((entry) => usedCodes.add(entry.workoutCode));
+    });
+
+    let added = 0;
+    setPlanned((previous) => {
+      const next = { ...previous };
+
+      days.forEach((day) => {
+        // Ngày đã trôi qua: không sửa được.
+        if (day.inPast) return;
+        // Ngày đã có buổi tập: giữ nguyên phần member tự xếp.
+        if ((next[day.date] || []).length) return;
+        // Workout đã xuất hiện trong tuần: không xếp lần hai.
+        if (usedCodes.has(day.workoutCode)) return;
+
+        const workout = workouts.find((item) => item.code === day.workoutCode);
+        if (!workout) return;
+
+        next[day.date] = [
+          {
+            key: `${day.workoutCode}-${day.date}-auto-${entrySeq.current++}`,
+            workoutCode: day.workoutCode,
+            workoutName: day.workoutName || workout.name,
+            category: workout.category,
+            durationMinutes: workout.durationMinutes,
+            exerciseCount: workout.exerciseCount,
+          },
+        ];
+        usedCodes.add(day.workoutCode);
+        added += 1;
+      });
+
+      return next;
+    });
+
+    if (added > 0) {
+      setSavedMessage(t("member.schedule.autoBuildAdded", { count: added }));
+    }
+    setAutoBuilding(false);
+  }, [suggestedWeek, workouts, t]);
+
+  /**
+   * Nút "Xây dựng tự động" có dùng được không.
+   *
+   * <p>Bị khoá khi: chưa có gợi ý, đã lệch ở ngày đã trôi qua, hoặc đã đủ số
+   * ngày tập cho phép trong tuần (không còn chỗ để xếp thêm).</p>
+   */
+  const autoBuildDisabled = useMemo(() => {
+    if (!suggestedWeek || autoBuilding) return true;
+    if (suggestedWeek.blocked) return true;
+    if (!suggestedWeek.days?.length) return true;
+    // Đã đủ hạn mức ngày tập trong tuần -> không xếp thêm được.
+    if (weekUsedDays >= maxDaysPerWeek) return true;
+    // Không còn ngày trống nào để điền.
+    const hasFreeDay = suggestedWeek.days.some(
+      (day) => !day.inPast && !(planned[day.date] || []).length,
+    );
+    return !hasFreeDay;
+  }, [suggestedWeek, autoBuilding, weekUsedDays, maxDaysPerWeek, planned]);
+
+  /**
+   * Lý do nút "Xây dựng tự động" bị khoá — hiển thị cho member biết phải tự
+   * kéo tay phần nào. Rỗng khi nút dùng được.
+   */
+  const autoBuildBlockedReason = useMemo(() => {
+    if (!suggestedWeek) return "";
+    if (suggestedWeek.blocked) {
+      const dates = String(suggestedWeek.blockedReason || "")
+        .replace("PAST_DAYS_MISMATCH:", "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (suggestedWeek.blockedReason === "NO_SUGGESTED_PLAN") {
+        return t("member.schedule.autoBuildNoPlan");
+      }
+      return t("member.schedule.autoBuildPastMismatch", {
+        dates: dates.join(", "),
+      });
+    }
+    if (!suggestedWeek.days?.length) {
+      return t("member.schedule.autoBuildNoPlan");
+    }
+    if (weekUsedDays >= maxDaysPerWeek) {
+      return t("member.schedule.autoBuildLimitReached", { max: maxDaysPerWeek });
+    }
+    return "";
+  }, [suggestedWeek, weekUsedDays, maxDaysPerWeek, t]);
 
   /**
    * Đổi ngày cho một workout đã xếp. Chỉ được đổi trong tuần hiện tại, sang
@@ -686,9 +855,14 @@ export default function MemberSchedulePage() {
         templateCode: planInfo?.templateCode ?? null,
         entries: weekEntries,
       });
-      navigate("/schedule/preview");
+      // Đã lưu xong -> đưa member sang màn "Buổi tập hôm nay" để bắt đầu tập.
+      setSavedMessage(t("member.schedule.saved"));
+      navigate("/plan");
     } catch (saveError) {
-      setError(readApiError(saveError, t("member.schedule.saveFailed")));
+      setError(
+        messageFromPayload(saveError?.response?.data) ||
+          t("member.schedule.saveFailed"),
+      );
       return;
     } finally {
       setSaving(false);
@@ -717,17 +891,54 @@ export default function MemberSchedulePage() {
           </button>
           <h1 className="schedule-title">{t("member.schedule.title")}</h1>
         </div>
-        <button
-          type="button"
-          className="schedule-save"
-          onClick={handleSave}
-          disabled={saving}
-        >
-          {saving ? t("member.schedule.savingSchedule") : t("member.schedule.saveSchedule")}
-        </button>
+        <div className="schedule-head__actions">
+          <button
+            type="button"
+            className="schedule-suggestion"
+            onClick={() => navigate("/schedule/suggestion")}
+          >
+            {t("member.schedule.suggestionButton")}
+          </button>
+          {/* Nút tự động hoá lịch theo gợi ý. Bị khoá khi lịch hiện tại đã
+              lệch với gợi ý ở những ngày đã trôi qua (không sửa được) — khi
+              đó member phải tự kéo các bài còn lại vào ngày còn trống. */}
+          <button
+            type="button"
+            className="schedule-autobuild"
+            onClick={handleAutoBuild}
+            disabled={autoBuildDisabled}
+            title={
+              autoBuildBlockedReason
+                ? autoBuildBlockedReason
+                : t("member.schedule.autoBuildHint")
+            }
+          >
+            {autoBuilding
+              ? t("member.schedule.autoBuilding")
+              : t("member.schedule.autoBuildButton")}
+          </button>
+          <button
+            type="button"
+            className="schedule-save"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving ? t("member.schedule.savingSchedule") : t("member.schedule.saveSchedule")}
+          </button>
+        </div>
       </header>
 
+      {/* Lý do nút "Xây dựng tự động" không dùng được. */}
+      {autoBuildBlockedReason && (
+        <div className="schedule-notice is-warning">
+          {autoBuildBlockedReason}
+        </div>
+      )}
+
       {error && <div className="schedule-alert">{error}</div>}
+      {!error && savedMessage && (
+        <div className="schedule-alert schedule-alert--success">{savedMessage}</div>
+      )}
 
       {/* Kế hoạch do Content Manager dựng: Day 1..N và workout tương ứng.
           Lịch của tuần đã được xếp sẵn theo kế hoạch này. */}
@@ -961,13 +1172,21 @@ export default function MemberSchedulePage() {
               handleDropOnDay(event, iso);
             }}
           >
-            {grid.map((cell) => {
+            {weekRows.map((row, rowIndex) => {
+              const isCurrentWeekRow = currentWeekIndex === rowIndex;
+              return (
+                <div
+                  key={rowIndex}
+                  className={[
+                    "calendar-row",
+                    isCurrentWeekRow ? "is-current-week" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {row.map((cell) => {
               const entries = planned[cell.iso] || [];
               const isToday = cell.iso === todayIso;
-              const isCurrentWeek =
-                currentWeekIndex !== null &&
-                cell.weekIndex === currentWeekIndex &&
-                cell.inMonth;
               // Ô nằm trong tuần hiện tại (kể cả khi rơi sang tháng kề) thì vẫn
               // được tô sáng và cho phép kéo thả.
               const isWeekCellNow = isWeekCell(cell.iso);
@@ -990,13 +1209,15 @@ export default function MemberSchedulePage() {
                   className={[
                     "calendar-cell",
                     cell.inMonth ? "" : "is-outside-month",
-                    isCurrentWeek ? "is-current-week" : "",
                     isWeekCellNow ? "is-week-cell" : "",
                     isToday ? "is-today" : "",
                     // Ô ngoài tuần hiện tại → khoá hoàn toàn (mờ, không tương tác).
                     // Ô ngày đã qua → vẫn đọc được, chỉ không sửa được.
                     isEditable || isPast ? "" : "is-locked",
                     isPast ? "is-past" : "",
+                    // Ô trong tuần hiện tại mà KHÔNG có buổi tập -> ngày nghỉ,
+                    // hiển thị rõ khác ngày có buổi tập.
+                    isEditable && entries.length === 0 ? "is-rest-day" : "",
                     isOver ? "is-drop-target" : "",
                   ]
                     .filter(Boolean)
@@ -1031,6 +1252,13 @@ export default function MemberSchedulePage() {
                         }
                         onDragEnd={resetDrag}
                         onRemove={() => removeFromDay(cell.iso, entry.key)}
+                        onOpen={() =>
+                          setExerciseModal({
+                            iso: cell.iso,
+                            code: entry.workoutCode,
+                            name: entry.workoutName,
+                          })
+                        }
                       />
                     ))}
 
@@ -1044,6 +1272,15 @@ export default function MemberSchedulePage() {
                       <div className="calendar-dropzone">{t("member.schedule.dropHere")}</div>
                     )}
                   </div>
+                </div>
+              );
+                  })}
+
+                  {isCurrentWeekRow && (
+                    <span className="calendar-row__label">
+                      {t("member.schedule.thisWeek")}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -1061,28 +1298,25 @@ export default function MemberSchedulePage() {
           })}
         </p>
       </footer>
+
+      {/* Pop-up danh sách bài tập của buổi tập được bấm (khác với kéo-thả).
+          Member có thể hạ bài xuống độ khó thấp hơn theo cây progression. */}
+      {exerciseModal && (
+        <WorkoutExercisesModal
+          date={exerciseModal.iso}
+          workoutCode={exerciseModal.code}
+          workoutName={exerciseModal.name}
+          onClose={() => setExerciseModal(null)}
+        />
+      )}
     </div>
   );
 }
 
 /**
- * Đọc message lỗi từ response của backend.
- *
- * GlobalExceptionHandler trả về 2 shape khác nhau:
- *  - `{ message, errors: { request: "..." } }`  → lỗi nghiệp vụ (ResponseStatusException)
- *  - `{ code, message }`                        → lỗi cấu trúc request
- * Nếu chỉ đọc `data.message` thì sẽ hiện "Dữ liệu không hợp lệ" thay vì
- * câu giải thích cụ thể, nên phải ưu tiên `errors.request` trước.
+ * Đọc message lỗi từ response của backend (dùng chung với các màn khác).
  */
-export function readApiError(error, fallback) {
-  const data = error?.response?.data;
-  const detailed = data?.errors?.request || data?.errors?.entries || data?.errors?.date;
-  if (typeof detailed === "string" && detailed.trim()) return detailed;
-  if (typeof data?.message === "string" && data.message.trim() && data.message !== "Dữ liệu không hợp lệ") {
-    return data.message;
-  }
-  return fallback;
-}
+export { messageFromPayload };
 
 /** Chuyển entries của API thành map theo ngày để render nhanh. */
 function groupEntries(entries) {

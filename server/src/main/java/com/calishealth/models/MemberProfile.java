@@ -64,4 +64,15 @@ public class MemberProfile {
     /** Target training days per week; the onboarding survey seeds it, 3 until then. */
     @Column(name = "days_per_week", nullable = false, columnDefinition = "int not null default 3")
     private int daysPerWeek = 3;
+
+    /**
+     * Dụng cụ member đang sẵn có, lưu dạng JSON array các mã lựa chọn của câu hỏi
+     * {@code AVAILABLE_EQUIPMENT} trong khảo sát onboarding (vd {@code ["PULL_UP_BAR","RINGS"]}).
+     *
+     * <p>Khảo sát ghi vào đây ({@code SurveyProfileSync}) và màn Profile đọc lại để
+     * member điều chỉnh. Lưu JSON array thay vì cột nhiều giá trị để không phụ thuộc
+     * dialect MySQL và để thêm lựa chọn mới không cần đổi schema.</p>
+     */
+    @Column(name = "available_equipment", columnDefinition = "TEXT")
+    private String availableEquipment;
 }

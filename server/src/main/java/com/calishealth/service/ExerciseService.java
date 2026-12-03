@@ -1,5 +1,7 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentFilter;
 import com.calishealth.dtos.ExerciseDtos.CreateExerciseRequest;
 import com.calishealth.dtos.ExerciseDtos.ExerciseResponse;
 import com.calishealth.dtos.ExerciseDtos.ExerciseModerationHistoryResponse;
@@ -410,9 +412,22 @@ public class ExerciseService {
 
     @Transactional(readOnly = true)
     public List<ExerciseResponse> findAll() {
+        return findAll(EquipmentFilter.ALL);
+    }
+
+    /**
+     * Danh sách bài tập của Content Manager, lọc theo dụng cụ.
+     *
+     * @param equipmentFilter ALL = không lọc, NONE = chỉ bài không cần dụng cụ,
+     *                        còn lại là mã dụng cụ cụ thể
+     */
+    @Transactional(readOnly = true)
+    public List<ExerciseResponse> findAll(String equipmentFilter) {
         Map<String, Boolean> activity = levelActivity();
+        String filter = EquipmentFilter.normalise(equipmentFilter);
         return exercises.findAll().stream()
                 .filter(exercise -> !STATUS_DELETED.equalsIgnoreCase(exercise.getModerationStatus()))
+                .filter(exercise -> EquipmentFilter.matches(filter, exercise.getEquipment()))
                 .sorted((first, second) -> second.getUpdatedAt().compareTo(first.getUpdatedAt()))
                 .map(exercise -> toResponse(exercise, activity))
                 .toList();
@@ -459,7 +474,10 @@ public class ExerciseService {
                 response.defaultSets(),
                 response.selfActive(),
                 response.levelActive(),
-                null);
+                null,
+                response.hasReference(),
+                response.demoScore(),
+                response.equipment());
     }
 
     @Transactional(readOnly = true)
@@ -551,6 +569,7 @@ public class ExerciseService {
         exercise.setSource(SOURCE_SYSTEM);
         exercise.setModerationStatus(STATUS_ACTIVE);
         exercise.setActive(true);
+        exercise.setEquipment(resolveEquipment(request.equipment()));
         applyMovementGroup(exercise, request, false);
         exercise.setCreatedBy(users.findByEmail(createdByEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The signed-in user no longer exists")));
@@ -618,6 +637,7 @@ public class ExerciseService {
         exercise.setExecutionSteps(request.guide());
         if (demoVideoUrl != null) exercise.setVideoUrl(demoVideoUrl);
         if (anatomyImageUrl != null) exercise.setAnatomyImageUrl(anatomyImageUrl);
+        exercise.setEquipment(resolveEquipment(request.equipment()));
         muscleGroupCatalog.assign(exercise, request.muscleGroup());
         applyMovementGroup(exercise, request, true);
         Exercise saved = exercises.save(exercise);
@@ -793,6 +813,19 @@ public class ExerciseService {
     }
 
     /**
+     * Chuan hoa gia tri equipment cua bai tap ve MA CHUAN.
+     *
+     * <p>Gia tri rong = bai khong can dung cu nao. Gia tri la text tu do (du lieu
+     * cu) duoc chuan hoa ve ma bang {@link EquipmentCodes#normalise(String)}.</p>
+     */
+    static String resolveEquipment(String value) {
+        if (value == null || value.isBlank()) {
+            return EquipmentCodes.BODYWEIGHT;
+        }
+        return EquipmentCodes.normalise(value);
+    }
+
+    /**
      * Gán nhóm chuyển động cho bài hệ thống.
      *
      * <p>CM khai báo nhóm khi tạo/sửa bài; nếu không khai báo thì suy ra từ tên
@@ -895,7 +928,9 @@ public class ExerciseService {
                 levelActive,
                 (includePhysiology && exercise.getId() != null) ? loadPhysiology(exercise.getId()) : null,
                 exercise.isHasReference(),
-                exercise.getDemoScore()
+                exercise.getDemoScore(),
+                // Mã dụng cụ chuẩn — client dùng để lọc và hiển thị nhãn.
+                exercise.getEquipment()
         );
     }
 }

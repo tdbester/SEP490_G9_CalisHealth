@@ -38,12 +38,31 @@ export function buildMonthCalendar(plan, today = new Date()) {
     const withinPlan = day <= planLength;
     const hasSession = withinPlan && sessionWeekdays.has(weekday);
     if (hasSession) sessionDays.push(day);
-    cells.push({ day, weekday, hasSession, isRecovery: !withinPlan });
+    cells.push({
+      day,
+      weekday,
+      hasSession,
+      isRecovery: !withinPlan,
+      /** Ngày hôm nay trong tháng đang xem. */
+      isToday: day === today.getDate(),
+      /** Tuần (hàng) chứa hôm nay — dùng để tách tuần hiện tại khỏi tuần khác. */
+      isCurrentWeek: false,
+    });
   }
   while (cells.length % 7 !== 0) cells.push(null);
 
   const weeks = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+
+  // Đánh dấu hàng chứa hôm nay để frontend tô đậm tuần hiện tại.
+  const currentWeekIndex = weeks.findIndex((week) =>
+    week.some((cell) => cell !== null && cell.isToday),
+  );
+  if (currentWeekIndex >= 0) {
+    weeks[currentWeekIndex].forEach((cell) => {
+      if (cell !== null) cell.isCurrentWeek = true;
+    });
+  }
 
   const firstOfMonth = new Date(year, month, 1);
   const locale = i18n.language === "vi" ? "vi-VN" : "en-US";
@@ -55,6 +74,8 @@ export function buildMonthCalendar(plan, today = new Date()) {
     weeks,
     sessionDays,
     weekdayKeys: WEEKDAY_KEYS,
+    /** Chỉ số hàng (tuần) đang chứa hôm nay; -1 khi hôm nay ngoài tháng. */
+    currentWeekIndex,
   };
 }
 

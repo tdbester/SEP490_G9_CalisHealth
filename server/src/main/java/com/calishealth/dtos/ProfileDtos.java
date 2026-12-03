@@ -50,7 +50,9 @@ public class ProfileDtos {
             SecurityInfo security,
             MemberSummary member,
             List<String> genderOptions,
-            List<String> fitnessLevelOptions) {
+            List<String> fitnessLevelOptions,
+            /** Các mã dụng cụ hợp lệ (câu hỏi AVAILABLE_EQUIPMENT) để client vẽ checkbox. */
+            List<String> equipmentOptions) {
 
         /**
          * The payload of the profile screen. The personal details come from the profile row that owns
@@ -66,7 +68,8 @@ public class ProfileDtos {
                     age,
                     profile == null ? null : profile.getBio(),
                     u.getAvatarUrl(), u.getRole().name(), roleLabel(u),
-                    u.isEnabled(), u.isActive(), u.getCreatedAt(), security, member, GENDERS, List.of());
+                    u.isEnabled(), u.isActive(), u.getCreatedAt(), security, member, GENDERS, List.of(),
+                    EquipmentCodes.ALL);
         }
 
         /** USR-00042, the same display id the admin user table uses. */
@@ -112,6 +115,11 @@ public class ProfileDtos {
      * ({@code HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE}), which
      * {@code SurveyProfileSync} copies onto {@code member_profiles.days_per_week}. It seeds the
      * "Training days per week" field on the profile screen and can be changed there afterwards.
+     * <p>
+     * availableEquipment holds the option codes of the survey question
+     * {@code AVAILABLE_EQUIPMENT} ("Dụng cụ bạn đang sẵn có"), copied onto
+     * {@code member_profiles.available_equipment}. The profile screen shows them as checkboxes
+     * and can change them.
      */
     public record MemberSummary(
             String levelName,
@@ -121,7 +129,8 @@ public class ProfileDtos {
             java.math.BigDecimal weightKg,
             int streakDays,
             int longestStreak,
-            int daysPerWeek) {
+            int daysPerWeek,
+            List<String> availableEquipment) {
 
         /** Raw row values; levelRank is filled in by ProfileService from the ordered level ladder. */
         public static MemberSummary of(MemberProfile p) {
@@ -129,7 +138,8 @@ public class ProfileDtos {
             return new MemberSummary(
                     p.getFitnessLevel() == null ? null : p.getFitnessLevel().getName(),
                     null, goalCode(p.getGoals()), p.getHeight(), p.getWeight(),
-                    p.getStreakCount(), p.getLongestStreak(), p.getDaysPerWeek());
+                    p.getStreakCount(), p.getLongestStreak(), p.getDaysPerWeek(),
+                    EquipmentCodes.parse(p.getAvailableEquipment()));
         }
 
         /** Keeps the profile select compatible with both survey codes and legacy display labels. */
@@ -177,7 +187,14 @@ public class ProfileDtos {
 
             @Pattern(regexp = "^$|^(?i:HEALTH|SKILLS)$",
                     message = "Goal must be HEALTH or SKILLS")
-            String goal) {}
+            String goal,
+
+            /**
+             * Mã dụng cụ member đang sẵn có (câu hỏi {@code AVAILABLE_EQUIPMENT}).
+             * Null = giữ nguyên; danh sách rỗng = bỏ hết dụng cụ đã chọn.
+             */
+            @Size(max = 16, message = "Too many equipment entries")
+            List<String> availableEquipment) {}
 
     /**
      * Change password from the profile screen. Unlike the first-login endpoint in AuthDtos, the

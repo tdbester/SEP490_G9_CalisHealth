@@ -69,7 +69,9 @@ export function requestError(error) {
 }
 
 export const contentManagerApi = {
-  exercises: () => contentApi.get("/content/exercises").then((r) => r.data),
+  /** Danh sách bài tập của Content Manager. `equipment` lọc theo dụng cụ (ALL/NONE/mã). */
+  exercises: (params = {}) =>
+    contentApi.get("/content/exercises", { params: { equipment: params.equipment || "ALL" } }).then((r) => r.data),
 
   levelBenchmarkConfiguration: () =>
     contentApi.get("/content/level-benchmarks").then((r) => r.data).catch((error) => { throw requestError(error); }),
@@ -211,7 +213,9 @@ export const contentManagerApi = {
 
   exerciseApprovalHistory: () => contentApi.get("/content/exercises/approval-history").then((r) => r.data),
 
-  workouts: () => contentApi.get("/content/workouts").then((r) => r.data),
+  /** Danh sách buổi tập của Content Manager. `equipment` lọc theo dụng cụ (ALL/NONE/mã). */
+  workouts: (params = {}) =>
+    contentApi.get("/content/workouts", { params: { equipment: params.equipment || "ALL" } }).then((r) => r.data),
 
   updateWorkoutStatus: (code, active) =>
     contentApi

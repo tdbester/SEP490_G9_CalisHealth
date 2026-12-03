@@ -96,6 +96,13 @@ export const memberScheduleApi = {
   getWeekRule: () =>
     api.get("/member/schedule/week-rule").then((res) => res.data),
 
+  /**
+   * Gợi ý xếp lịch cho tuần hiện tại: các ngày tập theo kế hoạch gợi ý,
+   * kèm cờ báo khoá khi lịch hiện tại đã lệch ở ngày đã trôi qua.
+   */
+  getSuggestedWeek: () =>
+    api.get("/member/schedule/suggested-week").then((res) => res.data),
+
   /** Lưu lịch của tuần hiện tại; các tuần khác trong tháng giữ nguyên. */
   saveWeek: ({ templateCode = null, entries }) =>
     api
@@ -148,6 +155,33 @@ export const memberScheduleApi = {
   getTodayWorkouts: (date) =>
     api
       .get("/member/schedule/today", { params: date ? { date: toIsoDate(date) } : {} })
+      .then((res) => res.data),
+
+  /**
+   * Chi tiết buổi tập đã xếp: danh sách bài tập + các bài dễ hơn có thể thay
+   * cho từng bài (theo cây progression). Dùng cho pop-up "Bài tập hôm đó".
+   */
+  getWorkoutDetail: ({ date, workoutCode }) =>
+    api
+      .get("/member/schedule/workout-detail", {
+        params: { date: toIsoDate(date), workoutCode },
+      })
+      .then((res) => res.data),
+
+  /**
+   * Thay một bài trong buổi tập bằng bài khác trong cây progression.
+   *
+   * - Bài dễ hơn: bài thay là tiền kiện của bài gốc và phải đã mở khóa.
+   * - Bài khó hơn: bài thay là hậu kiện của bài gốc; member phải xác nhận
+   *   cảnh báo quá sức / chấn thương bằng `confirmHarder: true`.
+   */
+  swapExercise: ({ date, workoutCode, exerciseCode, replacementCode, confirmHarder = false }) =>
+    api
+      .patch(
+        "/member/schedule/workout-exercise",
+        { exerciseCode, replacementCode, confirmHarder },
+        { params: { date: toIsoDate(date), workoutCode } },
+      )
       .then((res) => res.data),
 };
 

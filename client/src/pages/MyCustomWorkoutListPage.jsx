@@ -13,6 +13,30 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
 import { startLibraryWorkout } from "../utils/libraryWorkout";
 import { useSystemLevels } from "../useSystemLevels";
+import {
+  EQUIPMENT_CODES,
+  EQUIPMENT_FALLBACK_LABELS,
+  EQUIPMENT_LABEL_KEYS,
+} from "../utils/equipment";
+import {
+  EQUIPMENT_FILTER_ALL,
+  EQUIPMENT_FILTER_NONE,
+} from "../components/common/EquipmentFilter";
+
+/**
+ * Bộ lọc dụng cụ của workout: có dụng cụ / không dụng cụ / từng loại dụng cụ.
+ *
+ * <p>Gửi lên server (`equipment`) vì dụng cụ của workout suy ra từ các bài tập
+ * bên trong — server mới lọc + phân trang đúng.</p>
+ */
+const EQUIPMENT_OPTIONS = [
+  { value: EQUIPMENT_FILTER_ALL, labelKey: "common.equipment.all" },
+  { value: EQUIPMENT_FILTER_NONE, labelKey: "common.equipment.none" },
+  ...EQUIPMENT_CODES.filter((code) => code !== "BODYWEIGHT_ONLY").map((code) => ({
+    value: code,
+    labelKey: EQUIPMENT_LABEL_KEYS[code],
+  })),
+];
 
 const STORAGE_KEY = "my_custom_workouts";
 const INITIALIZED_KEY = `${STORAGE_KEY}_initialized`;
@@ -107,6 +131,11 @@ function LevelBadge({ level }) {
 function FilterDropdown({ value, onChange, options, label }) {
   const { t } = useTranslation();
   const labelFor = (option) => {
+    // Bộ lọc dụng cụ dùng key i18n riêng (nhãn mã dụng cụ).
+    if (option.labelKey) {
+      const translated = t(option.labelKey, { defaultValue: "" });
+      return translated || EQUIPMENT_FALLBACK_LABELS[option.value] || option.value;
+    }
     if (option.label === "All levels") return t("member.catalog.allLevels");
     if (option.label === "Any length") return t("member.catalog.anyLength");
     if (option.label === "Under 10 min") return t("member.catalog.under10");
@@ -183,6 +212,8 @@ export default function MyCustomWorkoutListPage() {
   const [level, setLevel] = useState("all");
   const [length, setLength] = useState("all");
   const [sort, setSort] = useState("newest");
+  /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — server lọc + phân trang luôn. */
+  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
   const [errorMessage, setErrorMessage] = useState("");
   const [startingWorkoutId, setStartingWorkoutId] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -190,11 +221,12 @@ export default function MyCustomWorkoutListPage() {
 
   useEffect(() => {
     let active = true;
+    const equipmentParam = equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment;
     const loadWorkouts = async () => {
-      const firstPage = await getMyWorkouts({ page: 0, size: 5 });
+      const firstPage = await getMyWorkouts({ page: 0, size: 5, equipment: equipmentParam });
       const remainingPages = await Promise.all(
         Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-          getMyWorkouts({ page: index + 1, size: 5 }),
+          getMyWorkouts({ page: index + 1, size: 5, equipment: equipmentParam }),
         ),
       );
       if (active) {
@@ -208,7 +240,7 @@ export default function MyCustomWorkoutListPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [equipment]);
 
   const filteredWorkouts = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -362,6 +394,15 @@ export default function MyCustomWorkoutListPage() {
             { value: "oldest", label: "Oldest" },
             { value: "saved", label: "Most saved" },
           ]}
+        />
+        <FilterDropdown
+          label={t("common.equipment.filterLabel")}
+          value={equipment}
+          onChange={(value) => {
+            setEquipment(value);
+            setCurrentPage(1);
+          }}
+          options={EQUIPMENT_OPTIONS}
         />
       </div>
 

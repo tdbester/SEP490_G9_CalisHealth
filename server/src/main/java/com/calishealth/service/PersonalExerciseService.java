@@ -1,5 +1,6 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
 import com.calishealth.dtos.CreatePersonalExerciseRequestDTO;
 import com.calishealth.dtos.ContentTextCheckRequestDTO;
 import com.calishealth.dtos.ContentTextCheckResponseDTO;
@@ -144,6 +145,7 @@ public class PersonalExerciseService {
             exercise.setAnatomyImageUrl(anatomyImageUrl);
             exercise.setShareWithCommunity(Boolean.TRUE.equals(request.shareWithCommunity()));
             applyMovementGroup(exercise, request);
+            applyEquipment(exercise, request);
             Exercise saved = exercises.save(exercise);
             saved.setCode(customExerciseCode(saved.getId()));
             muscleGroupCatalog.assign(saved, request.targetMuscle());
@@ -161,6 +163,9 @@ public class PersonalExerciseService {
         }
     }
 
+    /**
+     * Overload cũ (không có filter dụng cụ) — giữ lại để không phá vỡ call-site cũ.
+     */
     @Transactional(readOnly = true)
     public PageResponseDTO<PersonalExerciseResponseDTO> getMemberSubmissions(
             String memberEmail,
@@ -170,13 +175,26 @@ public class PersonalExerciseService {
             int page,
             int size
     ) {
+        return getMemberSubmissions(memberEmail, status, search, level, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponseDTO<PersonalExerciseResponseDTO> getMemberSubmissions(
+            String memberEmail,
+            Exercise.EntryStatus status,
+            String search,
+            String level,
+            String equipment,
+            int page,
+            int size
+    ) {
         User member = requireMember(memberEmail);
         validatePage(page, size);
         if (status == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Submission status is required");
         }
         Page<Exercise> result = exercises.findAll(
-                PersonalExerciseSpecification.withFilters(member.getId(), status, search, level),
+                PersonalExerciseSpecification.withFilters(member.getId(), status, search, level, equipment),
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         List<Exercise> content = result.getContent();
         Map<String, String> rejectionReasons = moderationHistory.findLatestRejectionReasons(
@@ -293,6 +311,7 @@ public class PersonalExerciseService {
                     : Exercise.EntryStatus.REJECTED);
             exercise.setActive(false);
             applyMovementGroup(exercise, request);
+            applyEquipment(exercise, request);
             Exercise saved = exercises.save(exercise);
             if (rejectionReason != null) {
                 recordRejection(saved, rejectionReason);
@@ -386,6 +405,7 @@ public class PersonalExerciseService {
                     : Exercise.EntryStatus.REJECTED);
             exercise.setActive(rejectionReason == null);
             applyMovementGroup(exercise, request);
+            applyEquipment(exercise, request);
             Exercise saved = exercises.save(exercise);
             if (rejectionReason != null) {
                 recordRejection(saved, rejectionReason);
@@ -465,6 +485,20 @@ public class PersonalExerciseService {
             group = inferMovementGroup(exercise.getName(), request.targetMuscle());
         }
         exercise.setMovementGroup(Exercise.MovementGroup.valueOf(group));
+    }
+
+    /**
+     * Lưu dụng cụ của bài tập theo mã chuẩn.
+     *
+     * <p>Rỗng = không cần dụng cụ nào. Giá trị lạ được chuẩn hoá về mã hợp lệ.</p>
+     */
+    private void applyEquipment(Exercise exercise, CreatePersonalExerciseRequestDTO request) {
+        String equipment = request.equipment();
+        if (equipment == null || equipment.isBlank()) {
+            exercise.setEquipment(EquipmentCodes.BODYWEIGHT);
+            return;
+        }
+        exercise.setEquipment(EquipmentCodes.normalise(equipment));
     }
 
     /**
@@ -548,7 +582,8 @@ public class PersonalExerciseService {
                 exercise.getDefaultDuration(),
                 exercise.getCreatedAt(),
                 exercise.getUpdatedAt(),
-                exercise.getMovementGroup() == null ? null : exercise.getMovementGroup().name());
+                exercise.getMovementGroup() == null ? null : exercise.getMovementGroup().name(),
+                exercise.getEquipment());
     }
 
     private String latestRejectionReason(Exercise exercise) {

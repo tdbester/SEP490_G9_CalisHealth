@@ -5,8 +5,11 @@ import com.calishealth.dtos.MemberScheduleDtos.MemberScheduleResponse;
 import com.calishealth.dtos.MemberScheduleDtos.PlanInfoResponse;
 import com.calishealth.dtos.MemberScheduleDtos.SaveScheduleRequest;
 import com.calishealth.dtos.MemberScheduleDtos.SaveWeekRequest;
+import com.calishealth.dtos.MemberScheduleDtos.SuggestedWeekResponse;
+import com.calishealth.dtos.MemberScheduleDtos.SwapExerciseRequest;
 import com.calishealth.dtos.MemberScheduleDtos.TodayWorkoutResponse;
 import com.calishealth.dtos.MemberScheduleDtos.WeekRuleResponse;
+import com.calishealth.dtos.MemberScheduleDtos.WorkoutExerciseDetailResponse;
 import com.calishealth.service.MemberScheduleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -55,6 +58,16 @@ public class MemberScheduleController {
         return scheduleService.weekRule(authentication.getName());
     }
 
+    /**
+     * Gợi ý xếp lịch cho tuần hiện tại: các ngày tập theo kế hoạch gợi ý,
+     * kèm cờ báo khoá khi lịch hiện tại đã lệch ở ngày đã trôi qua.
+     * Nguồn dữ liệu cho nút "Xây dựng tự động theo gợi ý".
+     */
+    @GetMapping("/suggested-week")
+    public SuggestedWeekResponse suggestedWeek(Authentication authentication) {
+        return scheduleService.suggestedWeek(authentication.getName());
+    }
+
     /** Lưu lịch của tuần hiện tại (các tuần khác giữ nguyên). */
     @PostMapping("/week")
     @ResponseStatus(HttpStatus.CREATED)
@@ -93,6 +106,31 @@ public class MemberScheduleController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             Authentication authentication) {
         return scheduleService.todayWorkouts(authentication.getName(), date);
+    }
+
+    /**
+     * Chi tiết một buổi tập trong lịch: danh sách bài tập kèm các bài dễ hơn
+     * có thể thay (theo cây progression). Dùng cho pop-up "Bài tập hôm đó".
+     */
+    @GetMapping("/workout-detail")
+    public WorkoutExerciseDetailResponse workoutDetail(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam String workoutCode,
+            Authentication authentication) {
+        return scheduleService.workoutDetail(authentication.getName(), date, workoutCode);
+    }
+
+    /**
+     * Thay một bài trong buổi tập bằng bài dễ hơn theo cây progression.
+     * Bài thay phải là tiền kiện của bài gốc và phải đã mở khóa với member.
+     */
+    @PatchMapping("/workout-exercise")
+    public WorkoutExerciseDetailResponse swapExercise(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam String workoutCode,
+            @RequestBody SwapExerciseRequest request,
+            Authentication authentication) {
+        return scheduleService.swapExercise(authentication.getName(), date, workoutCode, request);
     }
 
     @GetMapping("/all")

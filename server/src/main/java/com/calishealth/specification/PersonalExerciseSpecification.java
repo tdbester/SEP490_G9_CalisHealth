@@ -1,5 +1,7 @@
 package com.calishealth.specification;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentFilter;
 import com.calishealth.models.Exercise;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -14,7 +16,8 @@ public final class PersonalExerciseSpecification {
             Long memberId,
             Exercise.EntryStatus status,
             String search,
-            String level
+            String level,
+            String equipmentFilter
     ) {
         return (root, query, builder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
@@ -38,6 +41,14 @@ public final class PersonalExerciseSpecification {
                 predicates.add(builder.like(
                         builder.lower(root.get("name")),
                         "%" + search.trim().toLowerCase(Locale.ROOT) + "%"));
+            }
+            String equipment = EquipmentFilter.normalise(equipmentFilter);
+            if (EquipmentFilter.NONE.equals(equipment)) {
+                predicates.add(builder.or(
+                        builder.equal(root.get("equipment"), EquipmentCodes.BODYWEIGHT),
+                        builder.isNull(root.get("equipment"))));
+            } else if (!EquipmentFilter.ALL.equals(equipment)) {
+                predicates.add(builder.equal(root.get("equipment"), equipment));
             }
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };

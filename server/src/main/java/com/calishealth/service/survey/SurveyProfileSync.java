@@ -1,5 +1,6 @@
 package com.calishealth.service.survey;
 
+import com.calishealth.dtos.EquipmentCodes;
 import com.calishealth.models.AssessmentOption;
 import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.MemberProfile;
@@ -16,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,10 +52,13 @@ public class SurveyProfileSync {
             "WEIGHT", "member_profiles.weight",
             "GOAL_TYPE", "member_profiles.goals",
             "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE", "member_profiles.days_per_week",
+            "AVAILABLE_EQUIPMENT", "member_profiles.available_equipment",
             "WEIGHT + HEIGHT", "member_body_metrics (weight_kg, height_cm, bmi)"
     );
 
     private static final String DAYS_PER_WEEK = "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE";
+    /** Câu hỏi "Dụng cụ bạn đang sẵn có" -> danh sách mã dụng cụ. */
+    private static final String AVAILABLE_EQUIPMENT = "AVAILABLE_EQUIPMENT";
     private static final int MIN_DAYS_PER_WEEK = 1;
     private static final int MAX_DAYS_PER_WEEK = 7;
     /** Same wording MemberTrackingService uses for a measurement the member typed in. */
@@ -104,6 +109,7 @@ public class SurveyProfileSync {
         applyWeight(profile, values.get("WEIGHT"));
         applyGoal(profile, values.get("GOAL_TYPE"), labels);
         applyDaysPerWeek(profile, values.get(DAYS_PER_WEEK));
+        applyAvailableEquipment(profile, values.get(AVAILABLE_EQUIPMENT));
 
         profiles.save(profile);
         recordFirstMeasurement(profile);
@@ -180,6 +186,30 @@ public class SurveyProfileSync {
             return;
         }
         profile.setDaysPerWeek(days);
+    }
+
+    /**
+     * Lưu danh sách dụng cụ member chọn ở khảo sát vào
+     * {@code member_profiles.available_equipment}.
+     *
+     * <p>Câu hỏi là MULTIPLE_SELECT nên giá trị là mảng các mã lựa chọn
+     * (vd {@code ["PULL_UP_BAR","RINGS"]}). Mã không nằm trong danh sách hợp lệ thì bị
+     * bỏ — nhờ vậy dữ liệu cũ sau khi đổi bộ lựa chọn vẫn đọc được.</p>
+     */
+    private void applyAvailableEquipment(MemberProfile profile, JsonNode node) {
+        if (node == null || !node.isArray()) {
+            return;
+        }
+        List<String> codes = new ArrayList<>();
+        node.forEach(item -> {
+            if (item.isTextual()) {
+                codes.add(item.stringValue());
+            }
+        });
+        if (codes.isEmpty()) {
+            return;
+        }
+        profile.setAvailableEquipment(EquipmentCodes.toJson(codes));
     }
 
     /**

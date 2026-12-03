@@ -467,6 +467,8 @@ export default {
     filterByStatus: "Lọc theo trạng thái",
     filterByLevel: "Lọc theo trình độ",
     filterByType: "Lọc theo loại",
+    filterByEquipment: "Lọc theo dụng cụ",
+    workoutFilterByEquipment: "Lọc theo dụng cụ",
     allStatus: "Tất cả trạng thái",
     allLevels: "Tất cả trình độ",
     allTypes: "Tất cả loại",

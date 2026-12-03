@@ -12,6 +12,7 @@ import { useSystemLevels } from "../useSystemLevels";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
+import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
 import "./ExerciseListPage.css";
 
 const MUSCLE_GROUPS = [
@@ -422,6 +423,8 @@ function SearchFilterBar({
   lockStatus,
   onLockStatusChange,
   lockFilterDisabled,
+  equipment,
+  onEquipmentChange,
 }) {
   const { t } = useTranslation();
   return (
@@ -460,6 +463,8 @@ function SearchFilterBar({
         onChange={onLockStatusChange}
         disabled={lockFilterDisabled}
       />
+      {/* Bộ lọc dụng cụ: có dụng cụ / không dụng cụ / từng loại dụng cụ. */}
+      <EquipmentFilter value={equipment} onChange={onEquipmentChange} />
     </div>
   );
 }
@@ -534,6 +539,13 @@ export default function WorkoutSystemListPage() {
   const [lockStatus, setLockStatus] = useState(LOCK_STATUS_ALL);
   const isGuest = isGuestSession();
   const lockFilterDisabled = isGuest;
+  /**
+   * Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ).
+   *
+   * <p>Dụng cụ của workout suy ra từ các bài tập bên trong — server lọc + phân
+   * trang luôn nên client chỉ gửi giá trị lọc lên.</p>
+   */
+  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [workouts, setWorkouts] = useState([]);
@@ -559,9 +571,11 @@ export default function WorkoutSystemListPage() {
     try {
       // Bộ lọc trạng thái khoá do server tính (từ Cây bài tập) rồi phân trang.
       const lockParam = lockFilterDisabled ? undefined : lockStatus;
+      const equipmentParam = equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment;
       const firstPage = await getSystemWorkouts({
         type: activeTab === "skills" ? "SKILL" : "HEALTH",
         lockStatus: lockParam,
+        equipment: equipmentParam,
         page: 0,
         size: PAGE_SIZE,
       });
@@ -570,6 +584,7 @@ export default function WorkoutSystemListPage() {
           getSystemWorkouts({
             type: activeTab === "skills" ? "SKILL" : "HEALTH",
             lockStatus: lockParam,
+            equipment: equipmentParam,
             page: index + 1,
             size: PAGE_SIZE,
           }),
@@ -595,7 +610,7 @@ export default function WorkoutSystemListPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, lockStatus, lockFilterDisabled]);
+  }, [activeTab, lockStatus, lockFilterDisabled, equipment]);
 
   useEffect(() => {
     fetchWorkouts();
@@ -739,6 +754,11 @@ export default function WorkoutSystemListPage() {
           setCurrentPage(1);
         }}
         lockFilterDisabled={lockFilterDisabled}
+        equipment={equipment}
+        onEquipmentChange={(next) => {
+          setEquipment(next);
+          setCurrentPage(1);
+        }}
       />
 
       <div className="flex flex-col md:flex-row items-start gap-4 w-full">

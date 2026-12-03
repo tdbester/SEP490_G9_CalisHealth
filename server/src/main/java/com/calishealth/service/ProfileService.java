@@ -1,5 +1,6 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
 import com.calishealth.dtos.ProfileDtos;
 import com.calishealth.dtos.ProfileDtos.ChangeOwnPasswordRequest;
 import com.calishealth.dtos.ProfileDtos.MemberSummary;
@@ -159,7 +160,7 @@ public class ProfileService {
                 base.id(), base.userCode(), base.fullName(), base.username(), base.email(), base.phone(),
                 gender, base.dateOfBirth(), base.age(), base.bio(), base.avatarUrl(), base.role(),
                 base.roleLabel(), base.emailVerified(), base.active(), base.memberSince(), base.security(),
-                base.member(), base.genderOptions(), levels);
+                base.member(), base.genderOptions(), levels, EquipmentCodes.ALL);
     }
 
     /**
@@ -200,7 +201,7 @@ public class ProfileService {
         if (u.getRole() != UserRole.MEMBER) return null;
         MemberProfile profile = memberProfiles.findByUser_Id(u.getId()).orElse(null);
         if (profile == null) {
-            return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK);
+            return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK, List.of());
         }
         MemberSummary base = MemberSummary.of(profile);
         Integer rank = null;
@@ -211,7 +212,8 @@ public class ProfileService {
             rank = null;
         }
         return new MemberSummary(base.levelName(), rank, base.goal(), base.heightCm(),
-                base.weightKg(), base.streakDays(), base.longestStreak(), base.daysPerWeek());
+                base.weightKg(), base.streakDays(), base.longestStreak(), base.daysPerWeek(),
+                base.availableEquipment());
     }
 
     /** 1-based position of the member's level in the ordered ladder; null when it has no level yet. */
@@ -256,6 +258,10 @@ public class ProfileService {
             if (r.daysPerWeek() != null) profile.setDaysPerWeek(r.daysPerWeek());
             if (r.goal() != null && !r.goal().isBlank()) {
                 profile.setGoals(r.goal().trim().toUpperCase(Locale.ROOT));
+            }
+            // Dụng cụ sẵn có: null = giữ nguyên, danh sách rỗng = bỏ hết.
+            if (r.availableEquipment() != null) {
+                profile.setAvailableEquipment(EquipmentCodes.toJson(r.availableEquipment()));
             }
         }
         memberProfiles.save(profile);

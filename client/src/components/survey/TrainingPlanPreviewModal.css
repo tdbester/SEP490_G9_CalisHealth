@@ -97,8 +97,44 @@
   gap: 8px;
 }
 
-/* Figma: ngày nghỉ có viền + số sáng hơn; ngày có buổi tập không viền + số tối; ngày đang chọn nền tím */
+/* Mỗi hàng của lịch là MỘT TUẦN. Tuần hiện tại được tách rõ khỏi tuần khác
+   bằng nền sáng hơn + viền trên/dưới + nhãn "Tuần này". */
+.plan-preview-week {
+  position: relative;
+  padding: 3px 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+
+.plan-preview-week.is-current-week {
+  background: #241a4d;
+  border-color: #5d4b9b;
+  box-shadow:
+    inset 0 2px 0 rgba(167, 139, 250, 0.4),
+    inset 0 -2px 0 rgba(167, 139, 250, 0.4);
+}
+
+/* Nhãn "Tuần này" nằm giữa hàng, đè lên ranh giới giữa 2 tuần. */
+.plan-preview-week__label {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: #6c4fd0;
+  color: #f3efff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Ngày nghỉ: viền + nền rất tối, chữ mờ — dễ thấy là KHÔNG có buổi tập. */
 .plan-preview-day {
+  position: relative;
   height: 39px;
   width: 100%;
   display: flex;
@@ -115,15 +151,55 @@
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
+/* Ngày CÓ buổi tập: nền đậm + chữ sáng + chấm nhỏ -> nổi bật hẳn so với
+   ngày nghỉ, tránh tình trạng hai loại ngày giống nhau. */
 .plan-preview-day.has-session {
-  border-color: transparent;
-  color: #3f3861;
+  border-color: #4b3d8f;
+  background: #2b2159;
+  color: #cfc4ff;
 }
 
+.plan-preview-day__dot {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #a493e6;
+}
+
+/* Ngày nằm ngoài chương trình (recovery) — mờ hơn ngày nghỉ thường. */
+.plan-preview-day.is-recovery {
+  border-color: #241e42;
+  background: transparent;
+  color: #453e6b;
+}
+
+/* Hôm nay: viền sáng + nền tím, nổi bật nhất trong tuần hiện tại. */
+.plan-preview-day.is-today {
+  border-color: #a78bfa;
+  background: #4b2f9e;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.plan-preview-day.is-today .plan-preview-day__dot {
+  background: #ffffff;
+}
+
+/* Ngày đang chọn (xem chi tiết bên phải). */
 .plan-preview-day.is-active {
-  border-color: #5d4b9b;
-  background: #2d2350;
-  color: #a493e6;
+  border-color: #a78bfa;
+  background: #4b2f9e;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 0 12px -3px rgba(167, 139, 250, 0.8);
+}
+
+.plan-preview-day.is-active .plan-preview-day__dot {
+  background: #ffffff;
 }
 
 .plan-preview-day--empty {

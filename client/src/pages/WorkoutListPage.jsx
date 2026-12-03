@@ -34,6 +34,12 @@ import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
+import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
+import {
+  EQUIPMENT_ALL,
+  EQUIPMENT_NONE,
+  normaliseEquipment,
+} from "../utils/equipment";
 import {
   CONTENT_PATHS,
   ContentPageHeader,
@@ -94,6 +100,7 @@ export default function WorkoutListPage() {
   const [status, setStatus] = useState("all");
   const [source, setSource] = useState("all");
   const [level, setLevel] = useState("all");
+  const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -151,9 +158,17 @@ export default function WorkoutListPage() {
         source === "all" || workoutSource === source;
       const matchesLevel =
         level === "all" || String(workout.level || "").toLowerCase() === level;
-      return matchesSearch && matchesStatus && matchesSource && matchesLevel;
+      // Dụng cụ của workout suy ra từ các bài tập bên trong — lọc ở client vì
+      // danh sách CM đã tải hết.
+      const workoutEquipment = normaliseEquipment(workout.equipment);
+      const matchesEquipment =
+        equipment === EQUIPMENT_ALL ||
+        (equipment === EQUIPMENT_NONE
+          ? workoutEquipment === "BODYWEIGHT_ONLY"
+          : workoutEquipment === equipment);
+      return matchesSearch && matchesStatus && matchesSource && matchesLevel && matchesEquipment;
     });
-  }, [workouts, search, status, source, level]);
+  }, [workouts, search, status, source, level, equipment]);
 
   const rows = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
   const closeMenu = () => setMenu({ anchor: null, workout: null });
@@ -280,6 +295,14 @@ export default function WorkoutListPage() {
             <MenuItem value="system">{t("contentManager.exercises.typeSystem")}</MenuItem>
             <MenuItem value="custom">{t("contentManager.exercises.typeCustom")}</MenuItem>
           </TextField>
+          <EquipmentFilterSelect
+            value={equipment}
+            onChange={(event) => {
+              setEquipment(event.target.value);
+              setPage(0);
+            }}
+            label={t("contentManager.exercises.workoutFilterByEquipment")}
+          />
           <Tooltip title={t("contentManager.exercises.refresh")}>
             <span>
               <IconButton

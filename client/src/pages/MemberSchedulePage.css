@@ -90,6 +90,60 @@
   letter-spacing: -0.005em;
 }
 
+.schedule-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.schedule-suggestion {
+  height: 38px;
+  padding: 0 20px;
+  border: 1px solid #3a2f70;
+  border-radius: 999px;
+  background: #1e1646;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.schedule-suggestion:hover {
+  background: #2a1f5c;
+}
+
+/* Nút "Xây dựng theo gợi ý": nền tím để nổi giữa 2 nút viền, nhưng nhạt hơn
+   nút lưu. Khi bị khoá thì xám lại để thấy rõ là không dùng được. */
+.schedule-autobuild {
+  height: 38px;
+  padding: 0 20px;
+  border: 1px solid rgba(167, 139, 250, 0.55);
+  border-radius: 999px;
+  background: rgba(108, 79, 230, 0.24);
+  color: #e4dcff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.schedule-autobuild:hover:not(:disabled) {
+  background: rgba(108, 79, 230, 0.42);
+}
+
+.schedule-autobuild:disabled {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #7a7399;
+  cursor: not-allowed;
+}
+
 .schedule-save {
   height: 38px;
   padding: 0 26px;
@@ -337,13 +391,23 @@
   color: var(--text-dim);
 }
 
+/* Các nút lọc danh mục nằm trên MỘT dòng — không được xuống dòng dù khung
+   hẹp, nên dùng flex-wrap: nowrap + cuộn ngang khi cần. */
 .schedule-filters {
   display: flex;
+  flex-wrap: nowrap;
   gap: 6px;
   margin-top: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.schedule-filters::-webkit-scrollbar {
+  display: none;
 }
 
 .schedule-filter {
+  flex: 0 0 auto;
   height: 24px;
   padding: 0 11px;
   border-radius: 999px;
@@ -353,6 +417,7 @@
   font-family: inherit;
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease;
 }
@@ -624,11 +689,61 @@
 }
 
 .calendar-grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Mỗi hàng của lịch là MỘT TUẦN. Hàng tuần hiện tại được tách rõ khỏi
+   các tuần khác bằng nền sáng + viền + nhãn "Tuần này". */
+.calendar-row {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-auto-rows: 72px;
   flex: 1;
   min-height: 0;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.calendar-row:last-child {
+  border-bottom: none;
+}
+
+.calendar-row.is-current-week {
+  background: var(--week-bg);
+  box-shadow:
+    inset 0 2px 0 rgba(167, 139, 250, 0.65),
+    inset 0 -2px 0 rgba(167, 139, 250, 0.65);
+}
+
+/* Ô trong hàng tuần hiện tại để nền hàng lộ ra (nền tím) thay vì đè lên. */
+.calendar-row.is-current-week .calendar-cell {
+  background: transparent;
+}
+
+.calendar-row.is-current-week .calendar-cell.is-locked {
+  background: transparent;
+}
+
+/* Nhãn "Tuần này" nằm giữa hàng, đè lên ranh giới với hàng trên. */
+.calendar-row__label {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: #6c4fd0;
+  border: 1px solid rgba(167, 139, 250, 0.7);
+  color: #f3efff;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
 }
 
 .calendar-cell {
@@ -636,10 +751,13 @@
   padding: 5px 4px 4px;
   background: var(--cell-bg);
   border-right: 1px solid var(--panel-border);
-  border-bottom: 1px solid var(--panel-border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.calendar-cell:last-of-type {
+  border-right: none;
 }
 
 .calendar-cell:nth-child(7n) {
@@ -650,10 +768,11 @@
   opacity: 0.55;
 }
 
-/* Ô ngoài tuần hiện tại: bị khoá, không nhận drop. */
+/* Ô ngoài tuần hiện tại: bị khoá, không nhận drop. Mờ vừa đủ để thấy còn
+   lịch, nhưng rõ ràng là vùng không được chỉnh sửa. */
 .calendar-cell.is-locked {
-  opacity: 0.35;
-  filter: grayscale(0.6);
+  opacity: 0.42;
+  filter: grayscale(0.55);
   cursor: not-allowed;
 }
 
@@ -666,7 +785,7 @@
    không thay đổi được (không kéo ra sidebar, không đổi ngày, không xoá). */
 .calendar-cell.is-past {
   cursor: default;
-  filter: grayscale(0.35);
+  filter: grayscale(0.3);
 }
 
 .calendar-cell.is-past .event-chip {
@@ -689,16 +808,26 @@
   color: #c9bff0;
 }
 
-/* Tuần đang chứa hôm nay — nền sáng hơn + viền trên/dưới để tách khỏi tuần khác. */
-.calendar-cell.is-current-week {
-  background: var(--week-bg);
-  box-shadow:
-    inset 0 2px 0 rgba(167, 139, 250, 0.45),
-    inset 0 -2px 0 rgba(167, 139, 250, 0.45);
+/* Ô thuộc tuần hiện tại (kể cả khi rơi sang tháng kề) nền sáng hơn ô thường. */
+.calendar-cell.is-week-cell {
+  background: transparent;
 }
 
-.calendar-cell.is-current-week.is-outside-month {
-  background: var(--week-bg-outside);
+.calendar-cell.is-week-cell .calendar-cell__date {
+  color: #e2dbff;
+}
+
+/* Ngày nghỉ trong tuần hiện tại: nền rất tối + chấm nhỏ -> rõ là không có
+   buổi tập, khác hẳn ngày có chip buổi tập. */
+.calendar-cell.is-rest-day::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
 }
 
 /* Nổi bật mạnh nhất: hôm nay. */
@@ -736,10 +865,6 @@
   font-weight: 500;
   color: #c9bff0;
   border-radius: 6px;
-}
-
-.calendar-cell.is-current-week .calendar-cell__date {
-  color: #e2dbff;
 }
 
 .calendar-cell.is-outside-month .calendar-cell__date {

@@ -67,7 +67,12 @@ public class RecommendedPlanService {
 
         int perWeek = template.getDaysPerWeek() > 0 ? template.getDaysPerWeek() : 1;
         List<PlanDayItem> rhythm = new ArrayList<>();
+        // Chỉ giữ các ngày đã gắn workout TRƯỚC khi tính nhịp tuần: nhịp phải
+        // được chia trên đúng số ngày tập thật, nếu không màn "Gợi ý xây dựng
+        // lịch tập" và nút "Xây dựng theo gợi ý" ở màn lịch sẽ rơi vào
+        // các thứ khác nhau.
         List<DailyPlanDay> days = template.getDays().stream()
+                .filter(day -> day.getWorkout() != null)
                 .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
                 .toList();
         for (int index = 0; index < days.size(); index++) {
