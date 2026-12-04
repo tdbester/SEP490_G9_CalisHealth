@@ -47,7 +47,10 @@ class MemberScheduleServiceGapTest {
                 mock(DailyPlanTemplateRepository.class),
                 mock(MemberProfileRepository.class), users,
                 mock(ExerciseRepository.class),
-                mock(WorkoutRegressionService.class));
+                mock(WorkoutRegressionService.class),
+                new WeeklySchedulePlanner(mock(DailyPlanTemplateRepository.class),
+                        mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class)),
+                mock(MemberPlanSettingsService.class));
     }
 
     private void member() {

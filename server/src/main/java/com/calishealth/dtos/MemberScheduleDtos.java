@@ -112,8 +112,23 @@ public final class MemberScheduleDtos {
              * Các buổi tập đã xếp trong tuần hiện tại. Tuần có thể trải qua hai
              * tháng nên dữ liệu được gộp từ lịch của cả hai tháng.
              */
-            List<ScheduleEntryResponse> entries
-    ) {}
+            List<ScheduleEntryResponse> entries,
+            /**
+             * true khi member đã đổi số buổi/tuần nhưng thay đổi chỉ áp dụng từ
+             * tuần sau — tuần hiện tại vẫn giữ theo kế hoạch cũ.
+             */
+            boolean pendingChange,
+            /** Ngày áp dụng giá trị đang chờ (thứ 2 của tuần tới); null khi không chờ. */
+            LocalDate effectiveFrom
+    ) {
+        /** Ctor cũ — tuần không có thay đổi đang chờ. */
+        public WeekRuleResponse(LocalDate weekStart, LocalDate weekEnd, int maxDaysPerWeek, int usedDays,
+                                int usedWorkouts, boolean daysLimitReached,
+                                List<ScheduleEntryResponse> entries) {
+            this(weekStart, weekEnd, maxDaysPerWeek, usedDays, usedWorkouts, daysLimitReached,
+                    entries, false, null);
+        }
+    }
 
     /**
      * Gợi ý xếp lịch cho tuần hiện tại — nguồn dữ liệu cho nút "Xây dựng tự động
@@ -122,18 +137,21 @@ public final class MemberScheduleDtos {
      * <p>Các ngày tập đến từ kế hoạch gợi ý (Daily Training Plan Template đang
      * active) và được trải đều theo nhịp tuần, đúng như màn "Gợi ý xây dựng
      * lịch tập" hiển thị. Mỗi ngày có cờ {@code inPast} để biết ngày nào đã
-     * trôi qua (không thể chỉnh sửa) — nhờ vậy frontend biết chính xác vì sao
-     * nút không dùng được khi lịch lệch với gợi ý.</p>
+     * trôi qua (không thể chỉnh sửa) và {@code alreadyPlanned} để biết ngày
+     * nào member đã có buổi tập — nhờ vậy frontend chỉ điền vào những ngày
+     * còn trống với những bài chưa được đưa vào lịch.</p>
      *
-     * @param days           các ngày tập gợi ý trong tuần, đã sắp theo thứ tự
-     * @param blocked        true khi không thể xây dựng tự động (ngày gợi ý đã
-     *                       trôi qua lệch với lịch hiện tại của member)
-     * @param blockedReason  lý do bị khoá (null khi không bị khoá)
+     * @param days             các ngày tập gợi ý trong tuần, đã sắp theo thứ tự
+     * @param hasSuggestion    false khi member chưa có kế hoạch gợi ý nào
+     * @param mismatchedPastDays các ngày đã trôi qua mà lịch hiện tại KHÔNG
+     *                          khớp gợi ý. Không chặn nút — chỉ để frontend
+     *                          hiện cảnh báo nhẹ rằng phần đó không thể tự
+     *                          động hoá được.
      */
     public record SuggestedWeekResponse(
             List<SuggestedDayResponse> days,
-            boolean blocked,
-            String blockedReason
+            boolean hasSuggestion,
+            List<LocalDate> mismatchedPastDays
     ) {}
 
     /** Một ngày tập trong gợi ý của tuần hiện tại. */
@@ -146,7 +164,9 @@ public final class MemberScheduleDtos {
             int durationMinutes,
             int exerciseCount,
             /** true khi ngày này đã trôi qua — không thể tự động xếp. */
-            boolean inPast
+            boolean inPast,
+            /** true khi member đã có buổi tập ở ngày này — giữ nguyên. */
+            boolean alreadyPlanned
     ) {}
 
     /** Body khi lưu lịch của tuần hiện tại. */

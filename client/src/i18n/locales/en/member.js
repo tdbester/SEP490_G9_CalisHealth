@@ -141,6 +141,8 @@ export default {
     trainingDaysLeft: "{used}/{max} training days",
     weekFull: "You've reached your training day limit for this week.",
     tooManyDays: "This week has {used} training days, more than the {max} allowed by your plan. Remove a day to save.",
+    pendingFrequencyChange:
+      "The new number of sessions applies from next Monday ({{date}}). This week keeps the old plan ({{effective}} sessions/week). If you want to train more, add extra sessions from the library.",
     library: "Workouts",
     libraryEmpty: "No workout matches this filter yet.",
     noWorkoutsPlanned: "No workout planned for this day.",
@@ -238,11 +240,14 @@ export default {
     autoBuilding: "Building...",
     autoBuildHint:
       "Fills the free days of this week with the workouts from your recommended plan.",
-    autoBuildAdded: "Added {count} workouts from the suggestion.",
+    autoBuildAdded:
+      "Added {count} workouts from the suggestion. Click \"Save schedule\" to keep them.",
+    autoBuildNothingToAdd:
+      "Your schedule already matches the suggestion — there is nothing to add.",
     autoBuildNoPlan:
       "You don't have a recommended plan yet, so the schedule can't be built automatically. Take the fitness level survey first.",
     autoBuildPastMismatch:
-      "{dates} have already passed and can't be edited, so the schedule can't be aligned with the suggestion. Drag the remaining workouts into the free days of this week yourself.",
+      "{dates} have already passed and your schedule differs from the suggestion, so it can't be filled in automatically. Drag the remaining workouts into the free days of this week yourself.",
     autoBuildLimitReached:
       "This week already has the {max} training days in the plan. You can drag the workouts within the week to swap them.",
   },
@@ -906,6 +911,9 @@ export default {
     yearsOld: "{count} years old",
     ageHelper: "Taken from your onboarding survey answers.",
     daysHelper: "How many days you train each week. Your weekly training plan follows this.",
+    daysPendingHelper:
+      "The change applies from next Monday ({{date}}). This week keeps the old plan ({{effective}} sessions/week). If you want to train more, add extra sessions from the library.",
+    daysAppliedHelper: "Applied right away — this week starts today.",
     notSet: "Not set",
     daysPerWeekValue: "{count} {dayPlural} per week",
     goal: "Goal",

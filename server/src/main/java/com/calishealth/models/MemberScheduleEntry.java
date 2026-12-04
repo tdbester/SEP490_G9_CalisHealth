@@ -41,6 +41,16 @@ public class MemberScheduleEntry {
     private String status = "PENDING";
 
     /**
+     * Buổi tập này do ai đặt: {@code SYSTEM} (hệ thống sinh từ kế hoạch) hay
+     * {@code MANUAL} (member tự kéo-thả).
+     *
+     * <p>Khi member đổi số buổi/tuần, chỉ buổi {@code SYSTEM} mới được thay bằng
+     * buổi mới — buổi {@code MANUAL} là công sức của member nên giữ nguyên.</p>
+     */
+    @Column(name = "source", nullable = false, length = 20)
+    private String source = "MANUAL";
+
+    /**
      * Các bài member đã hạ xuống độ khó thấp hơn trong buổi tập này, dạng JSON
      * object {@code {"EX_240":"EX_239"}} (mã bài gốc -> mã bài thay thế).
      *

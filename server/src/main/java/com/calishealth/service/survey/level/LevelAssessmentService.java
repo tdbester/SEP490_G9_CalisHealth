@@ -69,6 +69,23 @@ public class LevelAssessmentService {
     /** Câu hỏi "mục tiêu chính của bạn" -> mục tiêu của Daily Training Plan. */
     private static final String GOAL_TYPE_QUESTION = "GOAL_TYPE";
 
+    /** Ke hoach goi y hien tai — dung DONG tu ho so + template + nhip tuan. */
+    public PlanResponse dynamicPlan(Long userId, LevelAssessment assessment) {
+        if (assessment == null || assessment.level() == null) {
+            return null;
+        }
+        MemberProfile profile = profiles.findByUser_Id(userId).orElse(null);
+        if (profile == null) {
+            return null;
+        }
+        int days = profile.getDaysPerWeek();
+        if (days <= 0) {
+            days = 3;
+        }
+        String goal = profile.getGoals() == null ? null : profile.getGoals().trim();
+        return plans.build(assessment.level().name(), days, goal, null);
+    }
+
     /** Kết quả đã chấm của phiên, nếu có. */
     public Optional<LevelAssessment> find(SurveySession session) {
         return results.findBySessionId(session.getId())
@@ -78,6 +95,10 @@ public class LevelAssessmentService {
     /**
      * "Start my training plan": ghi level và số buổi/tuần của kế hoạch vào hồ sơ member.
      * Level đã được lưu lúc chấm; hành động này xác nhận kế hoạch được bắt đầu nên nhịp tập cũng được cập nhật.
+     *
+     * <p>Số buổi/tuần lấy từ hồ sơ (được đồng bộ từ câu trả lời khảo sát), không
+     * lấy từ ảnh chụp kế hoạch — vì kế hoạch giờ được tính động theo hồ sơ và
+     * template/nhịp tuần hiện hành.</p>
      */
     @Transactional
     public void activatePlan(Long userId, LevelAssessment assessment) {
@@ -89,10 +110,11 @@ public class LevelAssessmentService {
             fitnessLevels.findById(assessment.level().id())
                     .ifPresent(level -> fitnessLevelsService.changeLevel(profile, level));
         }
-        if (assessment.plan() != null && assessment.plan().sessionsPerWeek() > 0) {
-            profile.setDaysPerWeek(assessment.plan().sessionsPerWeek());
+        int days = profile.getDaysPerWeek();
+        if (days > 0) {
+            profile.setDaysPerWeek(days);
+            profiles.save(profile);
         }
-        profiles.save(profile);
     }
 
     /** Xoá kết quả chấm của phiên (member mở lại level test để sửa). */
@@ -134,7 +156,6 @@ public class LevelAssessmentService {
             totalScore = BigDecimal.valueOf(assessed.totalScore());
             criteria = benchmarkCriteria(assessed);
             summary = benchmarkSummary(assessed);
-            plan = plans.build(level, daysPerWeek, goal, config);
         } else {
             reason = NO_BENCHMARK_RESULT;
             level = config.fallbackFitnessLevelId() == null ? null
@@ -142,9 +163,11 @@ public class LevelAssessmentService {
             method = level == null ? SurveyLevelResult.Method.NONE : SurveyLevelResult.Method.FALLBACK;
             levelItem = level == null ? null : new LevelItem(level.getId(), level.getName(), null);
             ladder = List.of();
-            plan = level == null ? null : plans.build(level, daysPerWeek, goal, config);
         }
 
+        // KHONG luu "ke hoach goi y" vao ket qua cham: ke hoach duoc dung DONG
+        // (template + nhip tuan cua Content Manager), nen khi member doi ho so
+        // hoac admin sua ke hoach thi man Result cung doi theo ngay.
         LocalDateTime now = LocalDateTime.now();
         LevelAssessment assessment = new LevelAssessment(method.name(), reason, levelItem, ladder,
                 totalScore, summary,

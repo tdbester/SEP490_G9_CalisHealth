@@ -31,7 +31,8 @@ class RecommendedPlanServiceCoverageTest {
     @BeforeEach
     void setUp() {
         templates = mock(DailyPlanTemplateRepository.class);
-        service = new RecommendedPlanService(templates);
+        service = new RecommendedPlanService(new com.calishealth.service.WeeklySchedulePlanner(
+                templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class)));
     }
 
     private static FitnessLevel level(String name) {
@@ -91,7 +92,7 @@ class RecommendedPlanServiceCoverageTest {
     @Test
     @DisplayName("build: level null -> null")
     void buildReturnsNullWithoutLevel() {
-        assertThat(service.build(null, 3, null, ResultConfig.defaults())).isNull();
+        assertThat(service.build((String) null, 3, null, ResultConfig.defaults())).isNull();
     }
 
     @Test
@@ -99,7 +100,7 @@ class RecommendedPlanServiceCoverageTest {
     void buildReturnsNullWithoutTemplate() {
         when(templates.findAll()).thenReturn(List.of(template("Beginner", 3, false, LocalDateTime.now())));
 
-        assertThat(service.build(level("Beginner"), 3, null, ResultConfig.defaults())).isNull();
+        assertThat(service.build("Beginner", 3, null, ResultConfig.defaults())).isNull();
     }
 
     @Test
@@ -107,7 +108,7 @@ class RecommendedPlanServiceCoverageTest {
     void buildReturnsNullForOtherLevel() {
         when(templates.findAll()).thenReturn(List.of(template("Advanced", 3, true, LocalDateTime.now())));
 
-        assertThat(service.build(level("Beginner"), 3, null, ResultConfig.defaults())).isNull();
+        assertThat(service.build("Beginner", 3, null, ResultConfig.defaults())).isNull();
     }
 
     @Test
@@ -118,7 +119,7 @@ class RecommendedPlanServiceCoverageTest {
         when(templates.findAll()).thenReturn(List.of(other, exact));
         exact.setDays(exercisesOf(1));
 
-        var plan = service.build(level("Beginner"), 3, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", 3, null, ResultConfig.defaults());
 
         assertThat(plan).isNotNull();
         assertThat(plan.name()).isEqualTo("Plan Beginner");
@@ -133,8 +134,9 @@ class RecommendedPlanServiceCoverageTest {
         DailyPlanTemplate four = template("Beginner", 4, true, LocalDateTime.of(2026, 2, 1, 0, 0));
         when(templates.findAll()).thenReturn(List.of(three, four));
         three.setDays(exercisesOf(1));
+        four.setDays(exercisesOf(1));
 
-        var plan = service.build(level("Beginner"), 4, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", 4, null, ResultConfig.defaults());
 
         assertThat(plan).isNotNull();
         assertThat(plan.sessionsPerWeek()).isEqualTo(4);
@@ -148,7 +150,7 @@ class RecommendedPlanServiceCoverageTest {
         template.setDays(List.of(day(1, entry), day(2, null)));
         when(templates.findAll()).thenReturn(List.of(template));
 
-        var plan = service.build(level("Beginner"), 2, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", 2, null, ResultConfig.defaults());
 
         assertThat(plan.rhythm()).hasSize(1);
         assertThat(plan.rhythm().get(0).name()).isEqualTo("Day 1");
@@ -162,7 +164,7 @@ class RecommendedPlanServiceCoverageTest {
         template.setDays(List.of(day(1, entry)));
         when(templates.findAll()).thenReturn(List.of(template));
 
-        var plan = service.build(level("Beginner"), 1, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", 1, null, ResultConfig.defaults());
 
         assertThat(plan.rhythm().get(0).exercises().get(0).detail())
                 .contains("3 × 45s").contains("rest 60s");
@@ -176,7 +178,7 @@ class RecommendedPlanServiceCoverageTest {
         template.setDays(List.of(day(1, entry)));
         when(templates.findAll()).thenReturn(List.of(template));
 
-        var plan = service.build(level("Beginner"), 1, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", 1, null, ResultConfig.defaults());
 
         assertThat(plan.rhythm().get(0).exercises().get(0).detail()).isEqualTo("3 × 12 reps");
     }
@@ -189,7 +191,7 @@ class RecommendedPlanServiceCoverageTest {
         template.setDays(List.of(day(1, entry)));
         when(templates.findAll()).thenReturn(List.of(template));
 
-        var plan = service.build(level("Beginner"), 1, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", 1, null, ResultConfig.defaults());
 
         assertThat(plan.rhythm().get(0).exercises().get(0).detail()).isEqualTo("1 set");
     }
@@ -203,7 +205,7 @@ class RecommendedPlanServiceCoverageTest {
         template.setDays(List.of(day(1, entry)));
         when(templates.findAll()).thenReturn(List.of(template));
 
-        var plan = service.build(level("Beginner"), 1, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", 1, null, ResultConfig.defaults());
 
         assertThat(plan.rhythm().get(0).exercises()).isEmpty();
     }
@@ -215,7 +217,7 @@ class RecommendedPlanServiceCoverageTest {
         template.setDays(exercisesOf(1));
         when(templates.findAll()).thenReturn(List.of(template));
 
-        var plan = service.build(level("Beginner"), null, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", null, null, ResultConfig.defaults());
 
         assertThat(plan.sessionsPerWeek()).isEqualTo(1);
     }
@@ -227,8 +229,9 @@ class RecommendedPlanServiceCoverageTest {
         DailyPlanTemplate newer = template("Beginner", 5, true, LocalDateTime.of(2026, 5, 1, 0, 0));
         when(templates.findAll()).thenReturn(List.of(older, newer));
         older.setDays(exercisesOf(1));
+        newer.setDays(exercisesOf(1));
 
-        var plan = service.build(level("Beginner"), null, null, ResultConfig.defaults());
+        var plan = service.build("Beginner", null, null, ResultConfig.defaults());
 
         assertThat(plan.sessionsPerWeek()).isEqualTo(5);
     }

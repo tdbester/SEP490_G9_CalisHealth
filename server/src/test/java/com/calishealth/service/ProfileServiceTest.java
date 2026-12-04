@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -58,6 +59,7 @@ class ProfileServiceTest {
     @Mock private UserActivityRepository activity;
     @Mock private MemberFitnessLevelService fitnessLevelsService;
     @Mock private MemberPlanBuilderService planBuilder;
+    @Mock private MemberPlanSettingsService planSettings;
     @InjectMocks private ProfileService service;
 
     private static final String EMAIL = "member@example.test";
@@ -378,6 +380,8 @@ class ProfileServiceTest {
         lenient().when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(memberProfiles.save(any(MemberProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        // Doi so buoi/tuan -> ap dung ngay lap tuc.
+        lenient().when(planSettings.changeDaysPerWeek(any(), anyInt())).thenReturn(true);
 
         service.update(EMAIL, new UpdateProfileRequest(
                 null, null, null, null, false, null, "Advanced", 5, "HEALTH", null));
@@ -430,6 +434,8 @@ class ProfileServiceTest {
         lenient().when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(memberProfiles.save(any(MemberProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        // Doi so buoi/tuan -> ap dung ngay lap tuc.
+        lenient().when(planSettings.changeDaysPerWeek(any(), anyInt())).thenReturn(true);
 
         service.update(EMAIL, new UpdateProfileRequest(
                 null, null, null, null, false, null, "Advanced", 5, "HEALTH", null));

@@ -43,6 +43,8 @@ class MemberPlanBuilderServiceTest {
     private MemberScheduleRepository schedules;
     private MemberProfileRepository profiles;
     private UserRepository users;
+    private WeeklySchedulePlanner planner;
+    private MemberPlanSettingsService planSettings;
     private MemberPlanBuilderService service;
 
     @BeforeEach
@@ -51,7 +53,13 @@ class MemberPlanBuilderServiceTest {
         schedules = mock(MemberScheduleRepository.class);
         profiles = mock(MemberProfileRepository.class);
         users = mock(UserRepository.class);
-        service = new MemberPlanBuilderService(templates, schedules, profiles, users);
+        planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class));
+        planSettings = mock(MemberPlanSettingsService.class);
+        when(planSettings.effectiveDaysPerWeek(anyLong())).thenAnswer(inv -> {
+            MemberProfile profile = currentProfile;
+            return profile == null ? 3 : profile.getDaysPerWeek();
+        });
+        service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings);
 
         User user = new User();
         user.setId(7L);

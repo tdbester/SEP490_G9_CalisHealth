@@ -24,14 +24,15 @@ import com.calishealth.models.User;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.models.WorkoutExerciseItem;
 import com.calishealth.repository.DailyPlanTemplateRepository;
+import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberScheduleRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.repository.WorkoutRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -40,13 +41,16 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -56,6 +60,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,7 +71,9 @@ class MemberScheduleServiceTest {
     @Mock private DailyPlanTemplateRepository templates;
     @Mock private MemberProfileRepository profiles;
     @Mock private UserRepository users;
-    @InjectMocks private MemberScheduleService service;
+    @Mock private MemberPlanSettingsService planSettings;
+    private WeeklySchedulePlanner planner;
+    private MemberScheduleService service;
 
     private static final String EMAIL = "member@example.test";
 
@@ -218,6 +225,14 @@ class MemberScheduleServiceTest {
         lenient().when(profiles.findByUserId(7L)).thenReturn(Optional.of(profile));
     }
 
+    @BeforeEach
+    void setUp() {
+        planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class));
+        service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
+                mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings);
+        // Chua co ban ghi cau hinh -> so buoi/tuan lay tu ho so.
+        lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
+    }
     private void stubProfileEmpty() {
         lenient().when(profiles.findByUserId(7L)).thenReturn(Optional.empty());
     }
@@ -254,7 +269,7 @@ class MemberScheduleServiceTest {
         memberOne.setSystem(false);
 
         when(workouts.findAll()).thenReturn(List.of(published, draft, dailyPlan, memberOne));
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 
@@ -277,7 +292,7 @@ class MemberScheduleServiceTest {
                 item(pushUp, 3, 10, null, 60));
 
         when(workouts.findAll()).thenReturn(List.of(beginner, advanced));
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 
@@ -301,7 +316,7 @@ class MemberScheduleServiceTest {
         plan.setDays(List.of(day));
 
         when(workouts.findAll()).thenReturn(List.of(inPlan, notInPlan));
-        when(templates.findAll()).thenReturn(List.of(plan));
+        lenient().when(templates.findAll()).thenReturn(List.of(plan));
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 
@@ -319,7 +334,7 @@ class MemberScheduleServiceTest {
         WorkoutEntry advanced = workout("W2", "Advanced Plan", "Advanced", true, item(pushUp, 3, 10, null, 60));
 
         when(workouts.findAll()).thenReturn(List.of(beginner, advanced));
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
 
         assertEquals(2, service.availableWorkouts(EMAIL).size());
     }
@@ -335,7 +350,7 @@ class MemberScheduleServiceTest {
                 item(pushUp, 3, 10, null, 60), item(handstand, 3, 5, null, 60));
 
         when(workouts.findAll()).thenReturn(List.of(mixed));
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 
@@ -365,7 +380,7 @@ class MemberScheduleServiceTest {
         DailyPlanTemplate wrongLevel = template(3L, "PLAN_ADV_3", "Advanced", 3, true);
         DailyPlanTemplate inactive = template(4L, "PLAN_BEG_2", "Beginner", 2, false);
 
-        when(templates.findAll()).thenReturn(List.of(exact, other, wrongLevel, inactive));
+        lenient().when(templates.findAll()).thenReturn(List.of(exact, other, wrongLevel, inactive));
 
         PlanInfoResponse info = service.planInfo(EMAIL).orElseThrow();
 
@@ -383,7 +398,7 @@ class MemberScheduleServiceTest {
         DailyPlanTemplate twoDays = template(1L, "PLAN_BEG_2", "Beginner", 2, true);
         DailyPlanTemplate fourDays = template(2L, "PLAN_BEG_4", "Beginner", 4, true);
 
-        when(templates.findAll()).thenReturn(List.of(twoDays, fourDays));
+        lenient().when(templates.findAll()).thenReturn(List.of(twoDays, fourDays));
 
         // |2-3| == |4-3| -> tie, chọn theo MOST_RECENT_TEMPLATE (updatedAt mới hơn).
         assertEquals("PLAN_BEG_4", service.planInfo(EMAIL).orElseThrow().templateCode());
@@ -399,7 +414,7 @@ class MemberScheduleServiceTest {
         DailyPlanTemplate newer = template(2L, "PLAN_NEW", "Beginner", 3, true);
         newer.setUpdatedAt(LocalDateTime.of(2026, 6, 1, 0, 0));
 
-        when(templates.findAll()).thenReturn(List.of(older, newer));
+        lenient().when(templates.findAll()).thenReturn(List.of(older, newer));
 
         assertEquals("PLAN_NEW", service.planInfo(EMAIL).orElseThrow().templateCode());
     }
@@ -409,7 +424,7 @@ class MemberScheduleServiceTest {
     void planInfoReturnsEmptyWhenNoActiveTemplate() {
         stubUser();
         stubProfile("Beginner", 3);
-        when(templates.findAll()).thenReturn(List.of(template(1L, "PLAN", "Beginner", 3, false)));
+        lenient().when(templates.findAll()).thenReturn(List.of(template(1L, "PLAN", "Beginner", 3, false)));
 
         assertTrue(service.planInfo(EMAIL).isEmpty());
     }
@@ -431,7 +446,7 @@ class MemberScheduleServiceTest {
         empty.setDayNumber(3);
         plan.setDays(List.of(second, first, empty));
 
-        when(templates.findAll()).thenReturn(List.of(plan));
+        lenient().when(templates.findAll()).thenReturn(List.of(plan));
 
         PlanInfoResponse info = service.planInfo(EMAIL).orElseThrow();
 
@@ -559,11 +574,11 @@ class MemberScheduleServiceTest {
     }
 
     @Test
-    @DisplayName("Gợi ý tuần: trả các ngày tập theo nhịp tuần, không bị chặn khi lịch còn trống")
+    @DisplayName("Gợi ý tuần: các ngày gợi ý nằm đúng thứ trong tuần của kế hoạch")
     void suggestedWeekReturnsTemplateDays() {
         stubUser();
         stubProfile("Beginner", 3);
-        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
         when(workouts.findAll()).thenReturn(List.of(
                 workout("W1", "Workout 1", "Beginner", true),
                 workout("W2", "Workout 2", "Beginner", true),
@@ -572,17 +587,55 @@ class MemberScheduleServiceTest {
 
         SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
 
-        assertFalse(suggestion.blocked());
-        assertNull(suggestion.blockedReason());
+        assertTrue(suggestion.hasSuggestion());
+        assertTrue(suggestion.mismatchedPastDays().isEmpty());
         assertEquals(3, suggestion.days().size());
-        // 3 ngày trong tuần -> rải vào thứ 2, thứ 4, thứ 6.
-        assertEquals(mondayOfThisWeek(), suggestion.days().get(0).date());
+
+        LocalDate monday = mondayOfThisWeek();
+        // 3 ngày trong tuần -> rải vào thứ 2, thứ 4, thứ 6 (không dồn, không
+        // phụ thuộc hôm nay là thứ mấy).
+        assertEquals(monday, suggestion.days().get(0).date());
         assertEquals("MON", suggestion.days().get(0).weekday());
         assertEquals("W1", suggestion.days().get(0).workoutCode());
-        assertEquals(mondayOfThisWeek().plusDays(2), suggestion.days().get(1).date());
+        assertEquals(monday.plusDays(2), suggestion.days().get(1).date());
         assertEquals("WED", suggestion.days().get(1).weekday());
-        assertEquals(mondayOfThisWeek().plusDays(4), suggestion.days().get(2).date());
+        assertEquals("W2", suggestion.days().get(1).workoutCode());
+        assertEquals(monday.plusDays(4), suggestion.days().get(2).date());
         assertEquals("FRI", suggestion.days().get(2).weekday());
+        assertEquals("W3", suggestion.days().get(2).workoutCode());
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: ngày đã trôi qua giữ nguyên thứ, không dồn sang ngày khác")
+    void suggestedWeekKeepsPastDaysInPlace() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        LocalDate monday = mondayOfThisWeek();
+        LocalDate today = LocalDate.now();
+
+        // Member đã có buổi tập ở thứ hai -> ngày gợi ý đầu tiên vẫn là thứ 2.
+        WorkoutEntry w1 = workout("W1", "Workout 1", "Beginner", true);
+        MemberSchedule current = schedule(1L, monday);
+        current.setEntries(List.of(entry(1L, monday, w1, 0, "PENDING")));
+
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.of(current));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                w1,
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true)));
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        assertEquals(3, suggestion.days().size());
+        assertEquals(monday, suggestion.days().get(0).date(),
+                "Ngày gợi ý không được dồn sang ngày khác");
+        assertEquals(monday.plusDays(2), suggestion.days().get(1).date());
+        assertEquals(monday.plusDays(4), suggestion.days().get(2).date());
+        // Cờ quá khứ khớp với ngày thực tế.
+        for (SuggestedDayResponse day : suggestion.days()) {
+            assertEquals(day.date().isBefore(today), day.inPast());
+        }
     }
 
     @Test
@@ -590,7 +643,7 @@ class MemberScheduleServiceTest {
     void suggestedWeekFlagsPastDays() {
         stubUser();
         stubProfile("Beginner", 3);
-        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
         when(workouts.findAll()).thenReturn(List.of(
                 workout("W1", "Workout 1", "Beginner", true),
                 workout("W2", "Workout 2", "Beginner", true),
@@ -607,27 +660,60 @@ class MemberScheduleServiceTest {
     }
 
     @Test
-    @DisplayName("Gợi ý tuần: ngày đã qua lệch với gợi ý -> chặn, member phải tự kéo tay")
-    void suggestedWeekBlocksWhenPastDayDiverges() {
+    @DisplayName("Gợi ý tuần: ngày đã có buổi tập được đánh dấu alreadyPlanned")
+    void suggestedWeekFlagsPlannedDays() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        LocalDate monday = mondayOfThisWeek();
+        WorkoutEntry w1 = workout("W1", "Workout 1", "Beginner", true);
+
+        MemberSchedule current = schedule(1L, monday);
+        current.setEntries(List.of(entry(1L, monday, w1, 0, "PENDING")));
+
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.of(current));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                w1,
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true)));
+
+        SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+        assertTrue(suggestion.days().get(0).alreadyPlanned(),
+                "Ngày đã có buổi tập phải được đánh dấu");
+        assertFalse(suggestion.days().get(1).alreadyPlanned());
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: ngày đã qua lệch gợi ý -> báo ngày lệch để khoá nút")
+    void suggestedWeekReportsPastMismatchWithoutBlocking() {
         stubUser();
         stubProfile("Beginner", 3);
         LocalDate monday = mondayOfThisWeek();
         LocalDate today = LocalDate.now();
 
-        // Chọn ngày đã trôi qua để mô phỏng member đã tự đổi lịch hôm đó.
-        LocalDate pastDay = monday;
-        while (!pastDay.isBefore(today)) {
-            pastDay = pastDay.minusDays(1);
+        // Chọn ngày gợi ý đã trôi qua (MON, WED hoặc FRI) để mô phỏng member
+        // đã tự đổi lịch ở ngày đó.
+        LocalDate pastSuggestedDay = monday;
+        while (!pastSuggestedDay.isBefore(today)) {
+            pastSuggestedDay = pastSuggestedDay.plusDays(2);
+            if (pastSuggestedDay.isAfter(monday.plusDays(4))) {
+                // Hôm nay là cuối tuần -> không có ngày gợi ý nào đã qua.
+                pastSuggestedDay = null;
+                break;
+            }
         }
+        org.junit.jupiter.api.Assumptions.assumeTrue(pastSuggestedDay != null,
+                "Tuần hiện tại chưa có ngày gợi ý nào đã trôi qua");
 
         WorkoutEntry suggested = workout("W1", "Workout 1", "Beginner", true);
         WorkoutEntry actual = workout("W9", "Workout 9", "Beginner", true);
 
         MemberSchedule current = schedule(1L, monday);
-        current.setEntries(List.of(entry(1L, pastDay, actual, 0, "PENDING")));
+        current.setEntries(List.of(entry(1L, pastSuggestedDay, actual, 0, "PENDING")));
 
         when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.of(current));
-        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
         when(workouts.findAll()).thenReturn(List.of(
                 suggested,
                 workout("W2", "Workout 2", "Beginner", true),
@@ -636,20 +722,20 @@ class MemberScheduleServiceTest {
 
         SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
 
-        assertTrue(suggestion.blocked());
-        assertNotNull(suggestion.blockedReason());
-        assertTrue(suggestion.blockedReason().startsWith("PAST_DAYS_MISMATCH:"));
-        assertTrue(suggestion.blockedReason().contains(pastDay.toString()));
+        // Vẫn có gợi ý, nhưng báo ngày lệch để frontend khoá nút.
+        assertTrue(suggestion.hasSuggestion());
+        assertEquals(1, suggestion.mismatchedPastDays().size());
+        assertEquals(pastSuggestedDay, suggestion.mismatchedPastDays().get(0));
     }
 
     @Test
-    @DisplayName("Gợi ý tuần: ngày đã qua chưa xếp gì -> vẫn xây dựng được, không chặn")
+    @DisplayName("Gợi ý tuần: ngày đã qua chưa xếp gì -> không có ngày lệch")
     void suggestedWeekAllowsPastDayWithoutEntry() {
         stubUser();
         stubProfile("Beginner", 3);
         LocalDate monday = mondayOfThisWeek();
         when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.empty());
-        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
         when(workouts.findAll()).thenReturn(List.of(
                 workout("W1", "Workout 1", "Beginner", true),
                 workout("W2", "Workout 2", "Beginner", true),
@@ -657,13 +743,13 @@ class MemberScheduleServiceTest {
 
         SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
 
-        // Ngày đã qua chưa có buổi tập nào -> không lệch gợi ý -> không chặn.
-        assertFalse(suggestion.blocked());
-        assertNull(suggestion.blockedReason());
+        // Ngày đã qua chưa có buổi tập nào -> không lệch gợi ý.
+        assertTrue(suggestion.hasSuggestion());
+        assertTrue(suggestion.mismatchedPastDays().isEmpty());
     }
 
     @Test
-    @DisplayName("Gợi ý tuần: ngày đã qua đã xếp đúng workout gợi ý -> không chặn")
+    @DisplayName("Gợi ý tuần: ngày đã qua đã xếp đúng workout gợi ý -> không có ngày lệch")
     void suggestedWeekAllowsPastDayMatchingSuggestion() {
         stubUser();
         stubProfile("Beginner", 3);
@@ -674,7 +760,7 @@ class MemberScheduleServiceTest {
         WorkoutEntry w1 = workout("W1", "Workout 1", "Beginner", true);
 
         // Dùng ngày gợi ý đầu tiên (thứ 2) nếu nó đã trôi qua; nếu chưa thì
-        // không có ngày nào đã qua -> test vẫn hợp lệ (không chặn).
+        // không có ngày nào đã qua -> test vẫn hợp lệ.
         LocalDate firstSuggestedDay = monday;
         boolean hasPastSuggestedDay = firstSuggestedDay.isBefore(today);
 
@@ -683,7 +769,7 @@ class MemberScheduleServiceTest {
             current.setEntries(List.of(entry(1L, firstSuggestedDay, w1, 0, "PENDING")));
         }
         when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.of(current));
-        when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
         when(workouts.findAll()).thenReturn(List.of(
                 w1,
                 workout("W2", "Workout 2", "Beginner", true),
@@ -691,25 +777,25 @@ class MemberScheduleServiceTest {
 
         SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
 
-        assertFalse(suggestion.blocked(),
-                "Ngày đã qua khớp gợi ý thì không được chặn nút");
+        assertTrue(suggestion.mismatchedPastDays().isEmpty(),
+                "Ngày đã qua khớp gợi ý thì không được báo lệch");
     }
 
     @Test
-    @DisplayName("Gợi ý tuần: chưa có template active -> chặn vì không có kế hoạch gợi ý")
+    @DisplayName("Gợi ý tuần: chưa có template active -> không có gợi ý")
     void suggestedWeekBlocksWithoutPlan() {
         stubUser();
         stubProfile("Beginner", 3);
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
         // Chưa có gợi ý thì service trả về ngay, không cần đọc lịch tuần.
         lenient().when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.empty());
 
         SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
 
-        assertTrue(suggestion.blocked());
-        assertEquals("NO_SUGGESTED_PLAN", suggestion.blockedReason());
+        assertFalse(suggestion.hasSuggestion());
         assertTrue(suggestion.days().isEmpty());
     }
+
     // ------------------------------------------------------------------ saveWeek
 
     @Test
@@ -1217,7 +1303,7 @@ class MemberScheduleServiceTest {
         WorkoutEntry empty = workout("W1", "Empty", "Beginner", true);
 
         when(workouts.findAll()).thenReturn(List.of(empty));
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
 
         assertEquals(0, service.availableWorkouts(EMAIL).get(0).durationMinutes());
     }
@@ -1231,7 +1317,7 @@ class MemberScheduleServiceTest {
         WorkoutEntry w = workout("W1", "Full Body", "Beginner", true, item(pushUp, 3, 10, null, 60));
 
         when(workouts.findAll()).thenReturn(List.of(w));
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
 
         // 3 hiệp * (10 reps * 3s) = 90s + 2 * 60s nghỉ = 210s -> 4 phút (làm tròn)
         assertEquals(4, service.availableWorkouts(EMAIL).get(0).durationMinutes());
@@ -1246,7 +1332,7 @@ class MemberScheduleServiceTest {
         WorkoutEntry w = workout("W1", "Full Body", "Beginner", true, item(plank, 3, null, 60, 30));
 
         when(workouts.findAll()).thenReturn(List.of(w));
-        when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of());
 
         // 3 * 60s + 2 * 30s nghỉ = 240s -> 4 phút
         assertEquals(4, service.availableWorkouts(EMAIL).get(0).durationMinutes());

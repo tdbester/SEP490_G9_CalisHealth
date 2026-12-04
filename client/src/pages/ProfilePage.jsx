@@ -207,6 +207,26 @@ export default function ProfilePage() {
     if (fieldError.availableEquipment) setFieldError((current) => ({ ...current, availableEquipment: "" }));
   };
 
+  /**
+   * Gợi ý dưới ô "Số buổi tập mỗi tuần".
+   *
+   * <p>Đổi số buổi/tuần chỉ áp dụng ngay khi hôm nay là thứ 2. Giữa tuần thì
+   * thay đổi chờ tuần sau — tuần này giữ theo kế hoạch cũ, nên cần nói rõ với
+   * member để họ không tưởng lịch đã bị đổi.</p>
+   */
+  const daysPerWeekHelper = () => {
+    const member = profile?.member;
+    if (!member?.pendingChange) return t("member.profile.daysHelper");
+    const effectiveFrom = member.effectiveFrom;
+    const dateText = effectiveFrom
+      ? new Date(`${effectiveFrom}T00:00:00`).toLocaleDateString("vi-VN")
+      : null;
+    return t("member.profile.daysPendingHelper", {
+      effective: member.effectiveDaysPerWeek,
+      date: dateText,
+    });
+  };
+
   const handleSave = async (event) => {
     event.preventDefault();
     setSaveError("");
@@ -507,7 +527,7 @@ export default function ProfilePage() {
                       disabled={!profile?.member || saving}
                       error={Boolean(fieldError.daysPerWeek)}
                       helperText={
-                        fieldError.daysPerWeek || t("member.profile.daysHelper")
+                        fieldError.daysPerWeek || daysPerWeekHelper()
                       }
                       InputLabelProps={{ shrink: true }}
                       SelectProps={{

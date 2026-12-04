@@ -191,6 +191,7 @@ export function formatDateTime(value) {
 export const CONTENT_PATHS = {
   dashboard: "/content/dashboard",
   templates: "/content/daily-training-plans",
+  rhythmRules: "/content/weekly-rhythm-rules",
   exercises: "/content/exercises",
   progressionRules: "/content/progression-rules",
   levelCriteria: "/content/benchmark-criteria",

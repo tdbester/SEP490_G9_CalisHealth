@@ -6,6 +6,7 @@ import com.calishealth.models.MemberProfile;
 import com.calishealth.models.MemberSchedule;
 import com.calishealth.models.MemberScheduleEntry;
 import com.calishealth.models.User;
+import com.calishealth.models.WeeklyRhythmRule;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.MemberProfileRepository;
@@ -18,12 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -32,50 +30,40 @@ import java.util.Set;
  *
  * <p><b>Vì sao cần lớp này?</b> Trước đây kế hoạch tập chỉ được sinh ra từ khảo sát
  * onboarding. Nay member điền đủ thông tin ở màn Profile (level, số buổi/tuần, mục tiêu)
- * thì cũng có kế hoạch tập ngay mà không cần làm khảo sát.
+ * thì cũng có kế hoạch tập ngay mà không cần làm khảo sát.</p>
  *
  * <p><b>Tiêu chí chọn kế hoạch GIỐNG HỆT</b> đường khảo sát
- * ({@link com.calishealth.service.survey.level.RecommendedPlanService}):
+ * ({@link WeeklySchedulePlanner}):
  * <ol>
  *   <li>Level của member khớp {@code template.level}.</li>
  *   <li>Mục tiêu của member khớp {@code template.goal} (thiếu thì coi như {@code HEALTH}).</li>
  *   <li>Số buổi/tuần: ưu tiên template có đúng số buổi, không có thì lấy template
  *       cùng level + mục tiêu có số buổi gần nhất.</li>
  * </ol>
- * Cùng level + mục tiêu + số buổi thì lấy template cập nhật gần nhất.
  *
- * <p>Ngày tập được trải đều trong tuần (3 ngày -> MON, WED, FRI) đúng như màn lịch
- * đang làm ở client, và ngày đã trôi qua được dồn sang ngày trống gần nhất phía sau
- * để member vẫn nhận đủ số buổi trong tuần.
+ * <p>Ngày tập trong tuần lấy từ <b>nhịp tuần</b> do Content Manager cấu hình
+ * ({@link WeeklyRhythmRule}); khi chưa có rule thì hệ thống chia đều các ngày
+ * trong tuần — đây là mặc định, không phải quy tắc nghiệp vụ.</p>
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class MemberPlanBuilderService {
-
-    /** Thứ trong tuần, thứ hai trước — dùng để trải đều ngày tập. */
+    /** Thứ trong tuần, thứ hai trước — dùng để trải đều ngày tập khi chưa có rule. */
     private static final int DAYS_IN_WEEK = 7;
-
-    /** Template không khai báo mục tiêu được coi như mặc định {@code HEALTH}. */
-    private static final String DEFAULT_GOAL = "HEALTH";
-
-    /** Cùng level + mục tiêu + số buổi: lấy template cập nhật gần nhất. */
-    private static final Comparator<DailyPlanTemplate> MOST_RECENT =
-            Comparator.comparing(DailyPlanTemplate::getUpdatedAt,
-                            Comparator.nullsFirst(Comparator.naturalOrder()))
-                    .thenComparing(DailyPlanTemplate::getId)
-                    .reversed();
 
     private final DailyPlanTemplateRepository templates;
     private final MemberScheduleRepository schedules;
     private final MemberProfileRepository profiles;
     private final UserRepository users;
+    private final WeeklySchedulePlanner planner;
+    private final MemberPlanSettingsService planSettings;
 
     /**
      * Dựng lịch tập cho tuần hiện tại từ hồ sơ member.
      *
      * <p>Hàm này <b>không ghi đè</b> lịch member đã xếp tay: nếu một ngày đã có
-     * buổi tập thì giữ nguyên, chỉ bổ sung những ngày còn trống.
+     * buổi tập thì giữ nguyên, chỉ bổ sung những ngày còn trống.</p>
      *
      * @param email email member
      * @return true nếu đã dựng được lịch, false nếu không đủ thông tin hoặc không có template
@@ -90,17 +78,50 @@ public class MemberPlanBuilderService {
         if (profile == null) {
             return false;
         }
+        // Thay doi cho tuần sau da den han -> ap dung truoc khi dung so buoi.
+        planSettings.applyPendingIfDue(profile);
+
         DailyPlanTemplate template = pickTemplate(profile);
         if (template == null) {
             log.info("No active daily plan template for member {} level {} goal {}",
                     user.getId(), levelName(profile), goalOf(profile));
             return false;
         }
-        Map<LocalDate, WorkoutEntry> plan = spreadTrainingDays(template, LocalDate.now());
+        Map<LocalDate, WorkoutEntry> plan =
+                spreadTrainingDays(template, WeeklyRhythm.today(), rhythmRule(profile));
         if (plan.isEmpty()) {
             return false;
         }
         applyToSchedule(user, template, plan);
+        return true;
+    }
+
+    /**
+     * Dựng sẵn lịch cho TUẦN SAU của member.
+     *
+     * <p>Dùng bởi job thứ 2 00:00: khi số buổi/tuần mới bắt đầu áp dụng, lịch
+     * của tuần mới được dựng sẵn để member mở app là thấy đúng kế hoạch, không
+     * phải tự xếp lại từ đầu.</p>
+     *
+     * @param profile hồ sơ member
+     * @return true nếu dựng được lịch
+     */
+    @Transactional
+    public boolean buildForNextWeek(MemberProfile profile) {
+        if (profile == null) {
+            return false;
+        }
+        DailyPlanTemplate template = pickTemplate(profile);
+        if (template == null) {
+            return false;
+        }
+        LocalDate nextMonday = WeeklyRhythm.nextMonday(WeeklyRhythm.today());
+        Map<LocalDate, WorkoutEntry> plan =
+                spreadTrainingDays(template, nextMonday, rhythmRule(profile));
+        if (plan.isEmpty()) {
+            return false;
+        }
+        applyToSchedule(profile.getUser(), template, plan);
         return true;
     }
 
@@ -118,31 +139,26 @@ public class MemberPlanBuilderService {
         if (level == null || level.isBlank()) {
             return null;
         }
-        String goal = goalOf(profile);
-        Integer days = profile.getDaysPerWeek() > 0 ? profile.getDaysPerWeek() : null;
+        return planner.pickTemplate(level, goalOf(profile), effectiveDays(profile));
+    }
 
-        List<DailyPlanTemplate> forLevel = templates.findAll().stream()
-                .filter(DailyPlanTemplate::isActive)
-                .filter(item -> level.equalsIgnoreCase(item.getLevel()))
-                .filter(item -> goal.equals(normaliseGoal(item.getGoal())))
-                .toList();
-        if (forLevel.isEmpty()) {
+    /**
+     * Rule nhịp tuần đang active cho member (null khi chưa có).
+     */
+    public WeeklyRhythmRule rhythmRule(MemberProfile profile) {
+        if (profile == null) {
             return null;
         }
-        if (days != null) {
-            DailyPlanTemplate exact = forLevel.stream()
-                    .filter(item -> item.getDaysPerWeek() == days)
-                    .min(MOST_RECENT)
-                    .orElse(null);
-            if (exact != null) {
-                return exact;
-            }
+        String level = levelName(profile);
+        if (level == null || level.isBlank()) {
+            return null;
         }
-        return forLevel.stream()
-                .min(Comparator.comparingInt((DailyPlanTemplate item) ->
-                                days == null ? 0 : Math.abs(item.getDaysPerWeek() - days))
-                        .thenComparing(MOST_RECENT))
-                .orElse(null);
+        return planner.pickRule(level, goalOf(profile), effectiveDays(profile));
+    }
+
+    /** Số buổi/tuần ĐANG áp dụng (chưa phải giá trị member vừa khai ở profile). */
+    private int effectiveDays(MemberProfile profile) {
+        return planSettings.effectiveDaysPerWeek(profile.getId());
     }
 
     /**
@@ -153,16 +169,18 @@ public class MemberPlanBuilderService {
      *
      * @param template  template đã chọn
      * @param reference ngày tham chiếu (thường là hôm nay)
+     * @param rule      rule nhịp tuần (null = chia đều mặc định)
      * @return map ngày -> workout cần tập, theo thứ tự ngày tăng dần
      */
-    private Map<LocalDate, WorkoutEntry> spreadTrainingDays(DailyPlanTemplate template, LocalDate reference) {
+    private Map<LocalDate, WorkoutEntry> spreadTrainingDays(
+            DailyPlanTemplate template, LocalDate reference, WeeklyRhythmRule rule) {
         List<DailyPlanDay> days = template.getDays().stream()
-                .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
+                .sorted(java.util.Comparator.comparingInt(DailyPlanDay::getDayNumber))
                 .toList();
         if (days.isEmpty()) {
             return Map.of();
         }
-        LocalDate weekStart = reference.with(DayOfWeek.MONDAY);
+        LocalDate weekStart = WeeklyRhythm.weekStart(reference);
         LocalDate[] weekDates = new LocalDate[DAYS_IN_WEEK];
         for (int index = 0; index < DAYS_IN_WEEK; index += 1) {
             weekDates[index] = weekStart.plusDays(index);
@@ -173,6 +191,10 @@ public class MemberPlanBuilderService {
         Map<LocalDate, WorkoutEntry> result = new LinkedHashMap<>();
         int total = days.size();
 
+        // Thứ trong tuần của mỗi buổi tập: theo rule của Content Manager, không
+        // có rule thì chia đều.
+        List<DayOfWeek> weekdays = planner.weekdaysFor(total, template.getDaysPerWeek(), rule);
+
         for (int index = 0; index < total; index += 1) {
             WorkoutEntry workout = days.get(index).getWorkout();
             if (workout == null || workout.getCode() == null) {
@@ -182,7 +204,8 @@ public class MemberPlanBuilderService {
                 // Mỗi workout chỉ xuất hiện một lần trong tuần.
                 continue;
             }
-            int weekdayIndex = Math.min(index * DAYS_IN_WEEK / total, DAYS_IN_WEEK - 1);
+            DayOfWeek weekday = weekdays.get(Math.min(index, weekdays.size() - 1));
+            int weekdayIndex = weekday.getValue() - 1;
             LocalDate slot = weekDates[weekdayIndex];
             if (slot == null || slot.isBefore(reference) || taken.contains(slot)) {
                 // Ngày đã trôi qua hoặc đã có buổi tập khác -> dồn sang ngày trống gần nhất.
@@ -224,6 +247,9 @@ public class MemberPlanBuilderService {
             entry.setWorkout(item.getValue());
             entry.setOrderInDay(0);
             entry.setStatus("PENDING");
+            // Do hệ thống sinh -> khi member đổi số buổi/tuần thì buổi này
+            // có thể bị thay bằng buổi mới (buổi member tự xếp thì giữ nguyên).
+            entry.setSource("SYSTEM");
             schedule.getEntries().add(entry);
             schedules.save(schedule);
         }
@@ -247,15 +273,6 @@ public class MemberPlanBuilderService {
 
     /** Mục tiêu của member: {@code HEALTH} (mặc định) hoặc {@code SKILLS}. */
     private static String goalOf(MemberProfile profile) {
-        return normaliseGoal(profile.getGoals());
-    }
-
-    /** Chuẩn hoá mục tiêu: rỗng -> {@code HEALTH}, {@code SKILLS} -> {@code SKILLS}. */
-    private static String normaliseGoal(String goal) {
-        if (goal == null || goal.isBlank()) {
-            return DEFAULT_GOAL;
-        }
-        String value = goal.trim().toUpperCase(Locale.ROOT);
-        return "SKILLS".equals(value) ? "SKILLS" : DEFAULT_GOAL;
+        return WeeklySchedulePlanner.normaliseGoal(profile.getGoals());
     }
 }

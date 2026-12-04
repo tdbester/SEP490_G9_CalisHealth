@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
-import { surveyApi, surveyErrorMessage } from "../api/survey";
+import { surveyErrorMessage } from "../api/survey";
 import { memberScheduleApi } from "../api/memberSchedule";
 import { TrainingPlanPreviewContent } from "../components/survey/TrainingPlanPreviewModal";
 import "./ScheduleSuggestionPage.css";
@@ -10,10 +10,13 @@ import "./ScheduleSuggestionPage.css";
 /**
  * Màn "Gợi ý xây dựng lịch tập phù hợp".
  *
- * <p>Nguồn dữ liệu là KẾ HOẠCH GỢI Ý mà khảo sát đã sinh ra
- * ({@code GET /survey-sessions/{id}/result} -> {@code assessment.plan}) — cùng
- * nguồn với popup "Preview training plan" ở màn Result nên hiển thị giống hệt.
- * Member dùng màn này để tham khảo trước khi tự xếp lịch ở màn "Lịch tập".</p>
+ * <p>Nguồn dữ liệu là KẾ HOẠCH TUẦN ĐỘNG của member
+ * ({@code GET /member/schedule/plan-preview}) — được suy ra từ hồ sơ (level, mục
+ * tiêu, số buổi/tuần đang áp dụng) + Daily Training Plan Template + nhịp tuần
+ * do Content Manager cấu hình.</p>
+ *
+ * <p>Vì kế hoạch được tính động nên màn này luôn khớp với màn "Lịch tập" và
+ * cập nhật ngay khi member đổi hồ sơ hoặc admin sửa template/nhịp tuần.</p>
  */
 export default function ScheduleSuggestionPage() {
   const navigate = useNavigate();
@@ -26,23 +29,14 @@ export default function ScheduleSuggestionPage() {
   const load = useCallback(async () => {
     setState({ status: "loading" });
     try {
-      const sessions = await surveyApi.sessions();
-      const completed = (sessions ?? []).find((item) => item.status === "COMPLETED");
-
-      if (!completed) {
-        setState({ status: "empty" });
-        return;
-      }
-
-      const result = await surveyApi.result(completed.sessionId);
-      const plan = result?.assessment?.plan ?? null;
+      const plan = await memberScheduleApi.getPlanPreview();
 
       if (!plan) {
         setState({ status: "empty" });
         return;
       }
 
-      setState({ status: "ready", plan, level: result.assessment.level ?? null });
+      setState({ status: "ready", plan });
     } catch (error) {
       setState({
         status: "error",
@@ -166,18 +160,12 @@ export default function ScheduleSuggestionPage() {
               </span>
             </div>
 
-            {state.level?.name && (
-              <p className="suggestion-level">
-                {t("member.schedule.suggestionLevel", { name: state.level.name })}
-              </p>
-            )}
+            {plan.note && <p className="suggestion-note">{plan.note}</p>}
           </section>
 
           <section className="suggestion-calendar">
             <TrainingPlanPreviewContent plan={plan} />
           </section>
-
-          {plan.note && <p className="suggestion-note">{plan.note}</p>}
 
           <div className="suggestion-actions">
             <button

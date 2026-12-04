@@ -141,6 +141,8 @@ export default {
     trainingDaysLeft: "{used}/{max} ngày tập",
     weekFull: "Bạn đã đạt giới hạn ngày tập của tuần này.",
     tooManyDays: "Tuần này có {used} ngày tập, vượt quá {max} ngày mà kế hoạch cho phép. Hãy bỏ bớt một ngày để lưu.",
+    pendingFrequencyChange:
+      "Số buổi tập mới sẽ áp dụng từ thứ 2 tuần sau ({{date}}). Tuần này vẫn giữ theo kế hoạch cũ ({{effective}} buổi/tuần). Nếu cần tập thêm, hãy thêm buổi tập trong thư viện.",
     library: "Buổi tập",
     libraryEmpty: "Chưa có buổi tập nào khớp bộ lọc.",
     noWorkoutsPlanned: "Ngày này chưa xếp buổi tập nào.",
@@ -236,12 +238,14 @@ export default {
     // ---- nút tự động hoá lịch theo gợi ý ----
     autoBuildButton: "Xây dựng theo gợi ý",
     autoBuilding: "Đang xây dựng...",
-    autoBuildHint: "Điền các ngày còn trống trong tuần này theo đúng kế hoạch gợi ý.",
-    autoBuildAdded: "Đã thêm {count} buổi tập theo gợi ý.",
+    autoBuildHint: "Điền các ngày chưa qua còn trống trong tuần này theo đúng kế hoạch gợi ý.",
+    autoBuildAdded: "Đã thêm {count} buổi tập theo gợi ý. Bấm \"Lưu lịch tập\" để ghi lại.",
+    autoBuildNothingToAdd:
+      "Lịch của bạn đã có đủ buổi tập theo gợi ý, không có gì để thêm vào.",
     autoBuildNoPlan:
       "Chưa có kế hoạch gợi ý cho bạn, nên chưa thể tự động xây dựng lịch. Hãy làm khảo sát trình độ trước.",
     autoBuildPastMismatch:
-      "Lịch của ngày {dates} đã trôi qua không thể chỉnh sửa, nên không thể đưa lịch về khớp gợi ý. Bạn cần tự kéo các bài tập còn lại vào những ngày còn trống trong tuần.",
+      "Ngày {dates} đã trôi qua và lịch tập của bạn đang lệch so với gợi ý, nên không thể tự động điền lại. Bạn cần tự kéo các bài tập còn lại vào những ngày còn trống trong tuần.",
     autoBuildLimitReached:
       "Tuần này đã đủ {max} ngày tập theo kế hoạch. Bạn có thể kéo lại các bài tập trong tuần để đổi chỗ.",
   },
@@ -908,6 +912,10 @@ export default {
     yearsOld: "{count} tuổi",
     ageHelper: "Lấy từ câu trả lời khảo sát ban đầu của bạn.",
     daysHelper: "Số ngày tập trong tuần. Kế hoạch tập hằng tuần của bạn sẽ theo giá trị này.",
+    daysPendingHelper:
+      "Thay đổi sẽ áp dụng từ thứ 2 tuần sau ({{date}}). Tuần này vẫn giữ theo kế hoạch cũ ({{effective}} buổi/tuần). Nếu cần tập thêm, hãy thêm buổi tập trong thư viện.",
+    daysAppliedHelper:
+      "Đã áp dụng ngay — tuần này bắt đầu từ hôm nay.",
     notSet: "Chưa đặt",
     daysPerWeekValue: "{count} {dayPlural} mỗi tuần",
     goal: "Mục tiêu",

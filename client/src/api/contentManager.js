@@ -278,6 +278,32 @@ export const contentManagerApi = {
     contentApi.delete(`/content/daily-plan-templates/${encodeURIComponent(code)}`)
       .catch((error) => { throw requestError(error); }),
 
+  // ---- Nhịp tuần cho kế hoạch tập ----
+  /** Danh sách rule nhịp tuần (level + mục tiêu + số buổi/tuần -> các thứ tập). */
+  weeklyRhythmRules: () =>
+    contentApi.get("/content/weekly-rhythm-rules").then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  weeklyRhythmRule: (code) =>
+    contentApi.get(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}`).then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  createWeeklyRhythmRule: (data) =>
+    contentApi.post("/content/weekly-rhythm-rules", data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateWeeklyRhythmRule: (code, data) =>
+    contentApi.put(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}`, data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateWeeklyRhythmRuleStatus: (code, active) =>
+    contentApi.patch(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}/status`, { active })
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  deleteWeeklyRhythmRule: (code) =>
+    contentApi.delete(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}`)
+      .catch((error) => { throw requestError(error); }),
+
   // ---- Góp ý & khiếu nại của Member ----
   /**
    * Danh sách đơn góp ý.

@@ -62,7 +62,8 @@ class ProfileServiceExtraCoverageTest {
         activity = mock(UserActivityRepository.class);
         fitnessLevelsService = mock(MemberFitnessLevelService.class);
         service = new ProfileService(users, memberProfiles, fitnessLevels, answers, avatars,
-                registry, encoder, activity, fitnessLevelsService, mock(MemberPlanBuilderService.class));
+                registry, encoder, activity, fitnessLevelsService, mock(MemberPlanBuilderService.class),
+                mock(MemberPlanSettingsService.class));
     }
 
     private static User member() {

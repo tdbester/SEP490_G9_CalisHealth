@@ -11,6 +11,7 @@ import {
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
 import EventNoteRoundedIcon from "@mui/icons-material/EventNoteRounded";
+import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import RuleRoundedIcon from "@mui/icons-material/RuleRounded";
 import SupportAgentRoundedIcon from "@mui/icons-material/SupportAgentRounded";
@@ -27,6 +28,7 @@ export const CONTENT_LINKS = [
   { to: CONTENT_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon },
   { to: CONTENT_PATHS.exercises, label: "Exercise & Workout", labelKey: "nav.exercises", icon: FitnessCenterRoundedIcon },
   { to: CONTENT_PATHS.templates, label: "Daily Training Plans", labelKey: "nav.dailyTrainingPlans", icon: EventNoteRoundedIcon },
+  { to: CONTENT_PATHS.rhythmRules, label: "Weekly Rhythm Rules", labelKey: "nav.weeklyRhythmRules", icon: CalendarMonthRoundedIcon },
   { to: CONTENT_PATHS.progressionRules, label: "Progression Rules", labelKey: "nav.progressionRules", icon: TrendingUpRoundedIcon },
   { to: CONTENT_PATHS.levelCriteria, label: "Level Criteria", labelKey: "nav.levelCriteria", icon: RuleRoundedIcon },
   { to: CONTENT_PATHS.feedback, label: "Feedback", labelKey: "nav.feedback", icon: SupportAgentRoundedIcon },

@@ -132,6 +132,7 @@ export default {
     feedback: "Feedback",
     tracking: "Health & Progress",
     dailyTrainingPlans: "Daily Training Plans",
+    weeklyRhythmRules: "Weekly Rhythm Rules",
     healthProgress: "Health & Progress",
     profile: "Profile",
     settings: "Settings",

@@ -10,6 +10,7 @@ import com.calishealth.dtos.MemberScheduleDtos.SwapExerciseRequest;
 import com.calishealth.dtos.MemberScheduleDtos.TodayWorkoutResponse;
 import com.calishealth.dtos.MemberScheduleDtos.WeekRuleResponse;
 import com.calishealth.dtos.MemberScheduleDtos.WorkoutExerciseDetailResponse;
+import com.calishealth.dtos.SurveyDtos.PlanResponse;
 import com.calishealth.service.MemberScheduleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -47,6 +48,17 @@ public class MemberScheduleController {
     @GetMapping("/plan-info")
     public PlanInfoResponse planInfo(Authentication authentication) {
         return scheduleService.planInfo(authentication.getName()).orElse(null);
+    }
+
+    /**
+     * Kế hoạch tuần động của member — nguồn cho màn "Gợi ý xây dựng lịch tập".
+     *
+     * <p>Suy ra từ hồ sơ + template + nhịp tuần hiện hành, nên luôn khớp với màn
+     * "Lịch tập" và phản ánh ngay khi member đổi hồ sơ.</p>
+     */
+    @GetMapping("/plan-preview")
+    public PlanResponse planPreview(Authentication authentication) {
+        return scheduleService.planPreview(authentication.getName()).orElse(null);
     }
 
     /**

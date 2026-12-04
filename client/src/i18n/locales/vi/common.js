@@ -132,6 +132,7 @@ export default {
     feedback: "Góp ý",
     tracking: "Sức khỏe & Tiến độ",
     dailyTrainingPlans: "Kế hoạch tập hằng ngày",
+    weeklyRhythmRules: "Nhịp tập trong tuần",
     healthProgress: "Sức khỏe & Tiến độ",
     profile: "Hồ sơ",
     settings: "Cài đặt",

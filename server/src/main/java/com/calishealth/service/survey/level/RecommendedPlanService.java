@@ -1,23 +1,16 @@
 package com.calishealth.service.survey.level;
 
-import com.calishealth.dtos.SurveyDtos.PlanDayItem;
-import com.calishealth.dtos.SurveyDtos.PlanExerciseItem;
 import com.calishealth.dtos.SurveyDtos.PlanResponse;
 import com.calishealth.dtos.SurveyDtos.ResultConfig;
-import com.calishealth.models.DailyPlanDay;
 import com.calishealth.models.DailyPlanTemplate;
 import com.calishealth.models.FitnessLevel;
-import com.calishealth.models.WorkoutEntry;
-import com.calishealth.models.WorkoutExerciseItem;
-import com.calishealth.repository.DailyPlanTemplateRepository;
+import com.calishealth.models.WeeklyRhythmRule;
+import com.calishealth.service.WeeklySchedulePlanner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
 
 /**
@@ -26,143 +19,57 @@ import java.util.Locale;
  *
  * <p>Template được chọn theo level của member (tên level khớp tên cột {@code level}) và số buổi/tuần
  * member muốn; nếu không có template khớp chính xác thì lấy template của level đó có số buổi gần nhất.
- * Nhịp tuần ánh xạ từ {@code day_number} của template sang thứ trong tuần (MON, WED, FRI...).</p>
+ * Nhịp tuần lấy từ rule mà Content Manager cấu hình; chưa có rule thì hệ thống chia đều các ngày
+ * trong tuần (mặc định, không phải quy tắc nghiệp vụ).</p>
+ *
+ * <p>Phần chọn template + dựng nhịp tuần nằm trong {@link WeeklySchedulePlanner} — nguồn duy nhất
+ * cho cả màn Result, màn "Gợi ý xây dựng lịch tập" và màn "Lịch tập".</p>
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class RecommendedPlanService {
-    /** Thứ trong tuần, thứ hai trước. */
-    private static final String[] WEEK_DAYS = {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
-
-    /** Cùng level + cùng số buổi/tuần: lấy plan cập nhật gần nhất (mỗi cặp chỉ nên có 1 plan active). */
-    private static final Comparator<DailyPlanTemplate> MOST_RECENT =
-            Comparator.comparing(DailyPlanTemplate::getUpdatedAt,
-                            Comparator.nullsFirst(Comparator.naturalOrder()))
-                    .thenComparing(DailyPlanTemplate::getId)
-                    .reversed();
-
-    private final DailyPlanTemplateRepository templates;
+    private final WeeklySchedulePlanner planner;
 
     /**
-     * @param level             level member vừa được chấm, null = không có kế hoạch gợi ý
-     * @param desiredDaysPerWeek số buổi/tuần member muốn (từ khảo sát hoặc cấu hình bước Result)
-     * @param goal              mục tiêu member chọn ở khảo sát ({@code GOAL_TYPE}): {@code HEALTH} hoặc {@code SKILLS}
-     * @param config            cấu hình bước Result (số tuần, phút/buổi)
-     * @return kế hoạch gợi ý, null khi không có template nào cho level này
+     * Ke hoach goi y cho MOT BO (level, muc tieu, so buoi/tuan) — dung dong.
+     *
+     * <p>Day la nguon suy ra cho ca man Result, man "Goi y xay dung lich tap" va
+     * man "Lich tap": khi member doi ho so hoac admin sua template/nhip tuan, ke
+     * hoach doi theo ngay.</p>
+     *
+     * @param levelName      ten level (vd {@code Beginner})
+     * @param desiredDaysPerWeek so buoi/tuan
+     * @param goal           muc tieu ({@code HEALTH} / {@code SKILLS})
+     * @param config         cau hinh buoc Result (null = dung mac dinh cua rule)
      */
     @Transactional(readOnly = true)
-    public PlanResponse build(FitnessLevel level, Integer desiredDaysPerWeek, String goal, ResultConfig config) {
-        if (level == null || level.getName() == null) {
+    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config) {
+        if (levelName == null || levelName.isBlank()) {
             return null;
         }
-        List<DailyPlanTemplate> active = templates.findAll().stream()
-                .filter(DailyPlanTemplate::isActive)
-                .toList();
-        DailyPlanTemplate template = pick(active, level.getName(), goal, desiredDaysPerWeek);
+        int daysPerWeek = desiredDaysPerWeek == null ? 0 : desiredDaysPerWeek;
+        DailyPlanTemplate template = planner.pickTemplate(levelName, goal, daysPerWeek);
         if (template == null) {
-            log.info("No active daily plan template for level {} and goal {}", level.getName(), goal);
+            log.info("No active daily plan template for level {} and goal {}", levelName, goal);
             return null;
         }
-
-        int perWeek = template.getDaysPerWeek() > 0 ? template.getDaysPerWeek() : 1;
-        List<PlanDayItem> rhythm = new ArrayList<>();
-        // Chỉ giữ các ngày đã gắn workout TRƯỚC khi tính nhịp tuần: nhịp phải
-        // được chia trên đúng số ngày tập thật, nếu không màn "Gợi ý xây dựng
-        // lịch tập" và nút "Xây dựng theo gợi ý" ở màn lịch sẽ rơi vào
-        // các thứ khác nhau.
-        List<DailyPlanDay> days = template.getDays().stream()
-                .filter(day -> day.getWorkout() != null)
-                .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
-                .toList();
-        for (int index = 0; index < days.size(); index++) {
-            WorkoutEntry workout = days.get(index).getWorkout();
-            if (workout == null) {
-                continue;
-            }
-            rhythm.add(new PlanDayItem(
-                    WEEK_DAYS[Math.min(index * WEEK_DAYS.length / days.size(), WEEK_DAYS.length - 1)],
-                    workout.getName(),
-                    exercises(workout)));
-        }
-
-        return new PlanResponse(
-                template.getName(),
-                template.getDescription(),
-                "Built for your " + level.getName() + " level · " + perWeek + " sessions per week.",
-                config.planDurationWeeks(),
-                perWeek,
-                config.minutesPerSession(),
-                rhythm);
-    }
-
-    /**
-     * Template của level, ưu tiên đúng số buổi/tuần member muốn.
-     *
-     * <p>Mục tiêu ({@code goal}) là tiêu chí bắt buộc: kế hoạch được xây dựng theo
-     * mục tiêu member chọn ở khảo sát nên phải lấy đúng template của mục tiêu đó.
-     * Khi member chưa chọn mục tiêu thì ưu tiên {@code HEALTH}.</p>
-     */
-    private DailyPlanTemplate pick(List<DailyPlanTemplate> active, String levelName, String goal, Integer desiredDaysPerWeek) {
-        String wantedGoal = normaliseGoal(goal);
-        List<DailyPlanTemplate> forLevel = active.stream()
-                .filter(item -> levelName.equalsIgnoreCase(item.getLevel()))
-                .filter(item -> normaliseGoal(item.getGoal()).equals(wantedGoal))
-                .toList();
-        if (forLevel.isEmpty()) {
+        WeeklyRhythmRule rule = planner.pickRule(levelName, goal, daysPerWeek);
+        PlanResponse plan = planner.build(template, rule);
+        if (plan == null) {
             return null;
         }
-        if (desiredDaysPerWeek != null && desiredDaysPerWeek > 0) {
-            DailyPlanTemplate exact = forLevel.stream()
-                    .filter(item -> item.getDaysPerWeek() == desiredDaysPerWeek)
-                    .min(MOST_RECENT)
-                    .orElse(null);
-            if (exact != null) {
-                return exact;
-            }
+        if (rule == null && config != null) {
+            return new PlanResponse(
+                    plan.name(),
+                    plan.description(),
+                    plan.note(),
+                    config.planDurationWeeks(),
+                    plan.sessionsPerWeek(),
+                    config.minutesPerSession(),
+                    plan.rhythm());
         }
-        return forLevel.stream()
-                .min(Comparator.comparingInt((DailyPlanTemplate item) ->
-                                desiredDaysPerWeek == null ? 0 : Math.abs(item.getDaysPerWeek() - desiredDaysPerWeek))
-                        .thenComparing(MOST_RECENT))
-                .orElse(null);
-    }
-
-    /** Template không khai báo mục tiêu được coi như mặc định {@code HEALTH}. */
-    static String normaliseGoal(String goal) {
-        if (goal == null || goal.isBlank()) {
-            return "HEALTH";
-        }
-        String value = goal.trim().toUpperCase(Locale.ROOT);
-        return "SKILLS".equals(value) ? "SKILLS" : "HEALTH";
-    }
-
-    /** Bài tập của buổi tập: tên bài + số hiệp/số giây để member thấy ngay trong nhịp tuần. */
-    private static List<PlanExerciseItem> exercises(WorkoutEntry workout) {
-        List<PlanExerciseItem> items = new ArrayList<>();
-        for (WorkoutExerciseItem item : workout.getExercises()) {
-            if (item.getExercise() == null) {
-                continue;
-            }
-            items.add(new PlanExerciseItem(item.getExercise().getName(), detail(item)));
-        }
-        return items;
-    }
-
-    private static String detail(WorkoutExerciseItem item) {
-        int sets = item.getSets() > 0 ? item.getSets() : 1;
-        String amount;
-        if (item.getDurationSeconds() != null && item.getDurationSeconds() > 0) {
-            amount = sets + " × " + item.getDurationSeconds() + "s";
-        } else if (item.getReps() != null && item.getReps() > 0) {
-            amount = sets + " × " + item.getReps() + " reps";
-        } else {
-            amount = sets + " set" + (sets == 1 ? "" : "s");
-        }
-        if (item.getRestSeconds() > 0) {
-            amount = amount + " · rest " + item.getRestSeconds() + "s";
-        }
-        return amount;
+        return plan;
     }
 
     /** Tên level trong DB so với tên level của template: so sánh không phân biệt hoa thường. */

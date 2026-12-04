@@ -58,6 +58,7 @@ public class ProfileService {
     private final UserActivityRepository activity;
     private final MemberFitnessLevelService fitnessLevelsService;
     private final MemberPlanBuilderService planBuilder;
+    private final MemberPlanSettingsService planSettings;
 
     private static final String AGE_QUESTION = "AGE";
 
@@ -201,7 +202,8 @@ public class ProfileService {
         if (u.getRole() != UserRole.MEMBER) return null;
         MemberProfile profile = memberProfiles.findByUser_Id(u.getId()).orElse(null);
         if (profile == null) {
-            return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK, List.of());
+            return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK,
+                    List.of(), DEFAULT_DAYS_PER_WEEK, false, null);
         }
         MemberSummary base = MemberSummary.of(profile);
         Integer rank = null;
@@ -211,9 +213,14 @@ public class ProfileService {
             // Fitness level may not exist or be properly configured
             rank = null;
         }
+        // Ke hoach tap dang hieu luc: so buoi/tuan ap dung cho lich + trang thai
+        // cho thay doi (chi doi so buoi/tuan giua tuan -> cho sang tuan sau).
+        int effective = planSettings.effectiveDaysPerWeek(profile.getId());
+        boolean pending = planSettings.hasPendingChange(profile.getId());
+        java.time.LocalDate effectiveFrom = planSettings.effectiveFrom(profile.getId());
         return new MemberSummary(base.levelName(), rank, base.goal(), base.heightCm(),
                 base.weightKg(), base.streakDays(), base.longestStreak(), base.daysPerWeek(),
-                base.availableEquipment());
+                base.availableEquipment(), effective, pending, effectiveFrom);
     }
 
     /** 1-based position of the member's level in the ordered ladder; null when it has no level yet. */
@@ -265,10 +272,16 @@ public class ProfileService {
             }
         }
         memberProfiles.save(profile);
+        // Đổi số buổi/tuần: chỉ áp dụng ngay khi hôm nay là thứ 2 (tuan mới bắt đầu).
+        // Nếu giữa tuần thì thay đổi chờ tuần sau, tuần này giữ theo kế hoạch cũ.
+        boolean appliedNow = true;
+        if (u.getRole() == UserRole.MEMBER && r.daysPerWeek() != null) {
+            appliedNow = planSettings.changeDaysPerWeek(profile, r.daysPerWeek());
+        }
         // Member điền đủ level + số buổi/tuần + mục tiêu ở hồ sơ thì có kế hoạch tập
         // ngay, không cần làm khảo sát: dựng lịch tuần theo đúng tiêu chí chọn template
         // mà đường khảo sát dùng (level + số buổi/tuần + mục tiêu).
-        if (u.getRole() == UserRole.MEMBER) {
+        if (u.getRole() == UserRole.MEMBER && appliedNow) {
             try {
                 planBuilder.buildFromProfile(u.getEmail());
             } catch (RuntimeException exception) {

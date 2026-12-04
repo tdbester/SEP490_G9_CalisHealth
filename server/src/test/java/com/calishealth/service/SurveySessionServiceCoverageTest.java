@@ -313,6 +313,7 @@ class SurveySessionServiceCoverageTest {
         when(levels.find(session)).thenReturn(Optional.of(new LevelAssessment(
                 "RULES", null, new LevelItem(1L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), null, LocalDateTime.now())));
+        when(levels.dynamicPlan(eq(1L), any())).thenReturn(null);
 
         SurveyException error = surveyError(() -> service().startPlan(EMAIL, 10L));
 
@@ -328,6 +329,7 @@ class SurveySessionServiceCoverageTest {
         when(levels.find(session)).thenReturn(Optional.of(new LevelAssessment(
                 "RULES", null, new LevelItem(1L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), plan, LocalDateTime.now())));
+        when(levels.dynamicPlan(eq(1L), any())).thenReturn(plan);
 
         var response = service().startPlan(EMAIL, 10L);
 

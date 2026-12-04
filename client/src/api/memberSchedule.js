@@ -90,6 +90,16 @@ export const memberScheduleApi = {
     api.get("/member/schedule/plan-info").then((res) => res.data),
 
   /**
+   * Kế hoạch tuần ĐỘNG của member (level + mục tiêu + số buổi/tuần đang áp dụng
+   * + template + nhịp tuần của Content Manager).
+   *
+   * <p>Đây là nguồn cho màn "Gợi ý xây dựng lịch tập" — luôn khớp với màn
+   * "Lịch tập" và phản ánh ngay khi member đổi hồ sơ.</p>
+   */
+  getPlanPreview: () =>
+    api.get("/member/schedule/plan-preview").then((res) => res.data),
+
+  /**
    * Ràng buộc tuần hiện tại: weekStart/weekEnd, số ngày tập tối đa, số ngày
    * đã dùng và cờ đã chạm giới hạn.
    */

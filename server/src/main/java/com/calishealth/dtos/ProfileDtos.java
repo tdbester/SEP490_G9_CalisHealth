@@ -129,8 +129,15 @@ public class ProfileDtos {
             java.math.BigDecimal weightKg,
             int streakDays,
             int longestStreak,
+            /** So buoi/tuan member da khai (gia tri dang chay tren man Profile). */
             int daysPerWeek,
-            List<String> availableEquipment) {
+            List<String> availableEquipment,
+            /** So buoi/tuan DANG ap dung cho lich — chi doi khi bat dau tuan moi. */
+            int effectiveDaysPerWeek,
+            /** Dang co thay doi so buoi/tuan cho tuan sau khong? */
+            boolean pendingChange,
+            /** Ngay ap dung gia tri dang cho (thu 2 cua tuan toi); null khi khong cho. */
+            java.time.LocalDate effectiveFrom) {
 
         /** Raw row values; levelRank is filled in by ProfileService from the ordered level ladder. */
         public static MemberSummary of(MemberProfile p) {
@@ -139,7 +146,21 @@ public class ProfileDtos {
                     p.getFitnessLevel() == null ? null : p.getFitnessLevel().getName(),
                     null, goalCode(p.getGoals()), p.getHeight(), p.getWeight(),
                     p.getStreakCount(), p.getLongestStreak(), p.getDaysPerWeek(),
-                    EquipmentCodes.parse(p.getAvailableEquipment()));
+                    EquipmentCodes.parse(p.getAvailableEquipment()),
+                    p.getDaysPerWeek(), false, null);
+        }
+
+        /**
+         * Ban ghi co day du thong tin ke hoach tap dang hieu luc.
+         *
+         * @param effective so buoi/tuan dang ap dung cho lich
+         * @param pending   dang co thay doi cho tuan sau khong
+         * @param from      ngay ap dung gia tri dang cho
+         */
+        public MemberSummary withPlanSettings(int effective, boolean pending, java.time.LocalDate from) {
+            return new MemberSummary(levelName, levelRank, goal, heightCm, weightKg,
+                    streakDays, longestStreak, daysPerWeek, availableEquipment,
+                    effective, pending, from);
         }
 
         /** Keeps the profile select compatible with both survey codes and legacy display labels. */

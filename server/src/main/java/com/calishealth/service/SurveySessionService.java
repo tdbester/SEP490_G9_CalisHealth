@@ -2,6 +2,7 @@ package com.calishealth.service;
 
 import com.calishealth.dtos.SurveyDtos.AnswerItem;
 import com.calishealth.dtos.SurveyDtos.LevelAssessment;
+import com.calishealth.dtos.SurveyDtos.PlanResponse;
 import com.calishealth.dtos.SurveyDtos.PlanStartResponse;
 import com.calishealth.dtos.SurveyDtos.SaveAnswersRequest;
 import com.calishealth.dtos.SurveyDtos.SessionQuestionResponse;
@@ -306,8 +307,34 @@ public class SurveySessionService {
             return levels.find(locked).orElseGet(() ->
                     levels.assess(locked, loader.load(locked.getSurvey()), values(storedAnswers(locked))));
         });
+        // Ke hoach goi y duoc dung DONG tu ho so + template + nhip tuan hien hanh,
+        // nen khong phai doc tu anh chup cua luc cham.
+        LevelAssessment withPlan = withDynamicPlan(user.getId(), assessment);
         return new SurveyResultResponse(session.getId(), session.getSurvey().getSurveyCode(),
-                session.getSurveyVersion(), session.getCompletedAt(), assessment);
+                session.getSurveyVersion(), session.getCompletedAt(), withPlan);
+    }
+
+    /** Gan ke hoach goi y hien tai vao ket qua cham da luu. */
+    private LevelAssessment withDynamicPlan(Long userId, LevelAssessment assessment) {
+        if (assessment == null || assessment.plan() != null) {
+            return assessment;
+        }
+        PlanResponse plan = levels.dynamicPlan(userId, assessment);
+        if (plan == null) {
+            return assessment;
+        }
+        return new LevelAssessment(
+                assessment.method(),
+                assessment.reason(),
+                assessment.level(),
+                assessment.levels(),
+                assessment.totalScore(),
+                assessment.summary(),
+                assessment.showLevelBreakdown(),
+                assessment.showPlanPreview(),
+                assessment.criteria(),
+                plan,
+                assessment.evaluatedAt());
     }
 
     /**
@@ -327,15 +354,18 @@ public class SurveySessionService {
         LevelAssessment assessment = levels.find(session).orElseThrow(() ->
                 SurveyException.conflict("RESULT_NOT_AVAILABLE",
                         "The result of this session is not available yet; please take the survey again"));
-        if (assessment.plan() == null) {
+        // Ke hoach goi y lay DONG (khong phai anh chup luc cham) nen luon phan
+        // anh suy ra tu ho so + template + nhip tuan hien hanh.
+        PlanResponse plan = levels.dynamicPlan(user.getId(), assessment);
+        if (plan == null) {
             throw SurveyException.conflict("PLAN_NOT_AVAILABLE",
                     "There is no recommended training plan for this session yet");
         }
         levels.activatePlan(user.getId(), assessment);
         return new PlanStartResponse(session.getId(),
                 assessment.level() == null ? null : assessment.level().name(),
-                assessment.plan().name(), assessment.plan().weeks(), assessment.plan().sessionsPerWeek(),
-                assessment.plan().minutesPerSession(), assessment.plan().rhythm(), LocalDateTime.now());
+                plan.name(), plan.weeks(), plan.sessionsPerWeek(),
+                plan.minutesPerSession(), plan.rhythm(), LocalDateTime.now());
     }
 
     /**
