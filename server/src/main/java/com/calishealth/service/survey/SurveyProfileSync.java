@@ -69,6 +69,7 @@ public class SurveyProfileSync {
     private final AssessmentOptionRepository options;
     private final com.calishealth.repository.AssessmentQuestionRepository questions;
     private final com.calishealth.service.MemberFitnessLevelService fitnessLevelsService;
+    private final com.calishealth.service.MemberPlanSettingsService planSettings;
 
     /**
      * Which survey questions end up in a profile or body-metrics column, and which do not.
@@ -108,10 +109,16 @@ public class SurveyProfileSync {
         applyHeight(profile, values.get("HEIGHT"));
         applyWeight(profile, values.get("WEIGHT"));
         applyGoal(profile, values.get("GOAL_TYPE"), labels);
-        applyDaysPerWeek(profile, values.get(DAYS_PER_WEEK));
+        int daysPerWeek = applyDaysPerWeek(profile, values.get(DAYS_PER_WEEK));
         applyAvailableEquipment(profile, values.get(AVAILABLE_EQUIPMENT));
 
         profiles.save(profile);
+        // Lan dau member chon so buoi/tuan -> lich phai dung dung so nay ngay.
+        // Khong tao ban ghi cau hinh thi lich se mac dinh 3 buoi/tuần.
+        // Gọi SAU khi lưu hồ sơ vì bản ghi cấu hình cần khoá hồ sơ đã có.
+        if (daysPerWeek > 0) {
+            planSettings.applySurveyDaysPerWeek(profile, daysPerWeek);
+        }
         recordFirstMeasurement(profile);
         return Optional.of(profile);
     }
@@ -175,17 +182,18 @@ public class SurveyProfileSync {
         }
     }
 
-    private void applyDaysPerWeek(MemberProfile profile, JsonNode node) {
+    private int applyDaysPerWeek(MemberProfile profile, JsonNode node) {
         if (node == null || !node.canConvertToInt()) {
-            return;
+            return 0;
         }
         int days = node.intValue();
         if (days < MIN_DAYS_PER_WEEK || days > MAX_DAYS_PER_WEEK) {
             log.warn("Ignoring {} = {}; the profile only accepts {}..{} days",
                     DAYS_PER_WEEK, days, MIN_DAYS_PER_WEEK, MAX_DAYS_PER_WEEK);
-            return;
+            return 0;
         }
         profile.setDaysPerWeek(days);
+        return days;
     }
 
     /**

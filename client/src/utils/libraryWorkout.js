@@ -169,6 +169,8 @@ export function normalizeExercisePayload(exercise) {
     defaultSets: source.defaultSets ?? source.sets ?? null,
     defaultReps: source.defaultReps ?? source.reps ?? null,
     defaultDuration: source.defaultDuration ?? source.duration ?? null,
+    // Mã dụng cụ — màn chi tiết và màn tập hiển thị chú thích dụng cụ.
+    equipment: source.equipment ?? null,
   };
   return payload;
 }

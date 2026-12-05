@@ -226,6 +226,12 @@ export default {
     suggestionButton: "Gợi ý xây dựng lịch tập",
     suggestionTitle: "Gợi ý xây dựng lịch tập phù hợp",
     suggestionEyebrow: "KẾ HOẠCH GỢI Ý",
+    /**
+     * Cảnh báo khi số buổi/tuần ĐANG CHẠY khác số member đã khai ở profile
+     * (đổi giữa tuần -> giá trị mới chờ thứ 2 tuần sau).
+     */
+    suggestionPendingFrequency:
+      "Lịch này đang chạy {effective} buổi/tuần — số {declared} buổi/tuần bạn khai ở hồ sơ sẽ áp dụng từ {date}.",
     suggestionLoading: "Đang tải gợi ý lịch tập...",
     suggestionLoadFailed: "Không tải được gợi ý lịch tập.",
     suggestionEmpty: "Bạn chưa có kế hoạch gợi ý. Hãy làm khảo sát trình độ để nhận kế hoạch phù hợp với bạn.",
@@ -248,6 +254,12 @@ export default {
       "Ngày {dates} đã trôi qua và lịch tập của bạn đang lệch so với gợi ý, nên không thể tự động điền lại. Bạn cần tự kéo các bài tập còn lại vào những ngày còn trống trong tuần.",
     autoBuildLimitReached:
       "Tuần này đã đủ {max} ngày tập theo kế hoạch. Bạn có thể kéo lại các bài tập trong tuần để đổi chỗ.",
+    /**
+     * Thông báo khi member bấm "Xây dựng" mà chưa đủ dữ liệu để tạo lịch:
+     * chưa làm khảo sát và hồ sơ cũng chưa đủ thông tin.
+     */
+    needSurveyFirst:
+      "Hãy làm khảo sát trình độ (hoặc điền đủ thông tin ở hồ sơ) để hệ thống xây dựng lịch tập cho bạn.",
   },
 
   plan: {
@@ -325,6 +337,14 @@ export default {
     equipmentReplacedWith: "Thay bằng {name} — bạn không có {equipment}",
     /** Nút mở cây tiến trình để member tự chọn bài khác. */
     equipmentOpenTree: "Xem cây tiến trình để đổi bài →",
+    /** Chú thích dụng cụ ngắn ghi dưới tên bài tập. */
+    equipmentNote: "Dụng cụ: {equipment}",
+    /** Nhãn ngắn cho mã BODYWEIGHT_ONLY (tránh dài và tràn dòng). */
+    equipmentNone: "Không dụng cụ",
+    /** Chú thích rút gọn cho bài không cần dụng cụ. */
+    equipmentNoteNone: "Không cần dụng cụ",
+    /** Nhãn nút quay lại màn lịch tập ở màn "Buổi tập hôm nay". */
+    backToSchedule: "Về lịch tập",
   },
 
   tracking: {
@@ -408,6 +428,8 @@ export default {
     restHintNextSet: "Nghỉ {{seconds}} giây, rồi bắt đầu hiệp {{set}}",
     anatomyTitle: "Giải phẫu cơ",
     anatomyAlt: "Giải phẫu cơ cho {{name}}",
+    /** Nhãn phần chú thích dụng cụ ở màn tập. */
+    equipmentTitle: "Dụng cụ",
     watchDemo: "Xem video demo",
     watchDemoHint: "Xem lại kỹ thuật ngay tại màn tập",
     watchDemoAria: "Xem video demo của bài {{name}}",
@@ -929,7 +951,10 @@ export default {
     daysAppliedHelper:
       "Đã áp dụng ngay — tuần này bắt đầu từ hôm nay.",
     notSet: "Chưa đặt",
-    daysPerWeekValue: "{count} {dayPlural} mỗi tuần",
+    daysPerWeekValue: "{count} buổi mỗi tuần",
+    /** Nhắc số buổi/tuần đang ÁP DỤNG cho lịch khi đã khai số khác (chờ tuần sau). */
+    daysCurrentlyApplied:
+      "Lịch tập hiện tại vẫn chạy {effective} buổi/tuần — số {declared} buổi/tuần bạn vừa chọn sẽ áp dụng từ tuần sau.",
     goal: "Mục tiêu",
     goalHelper: "Chọn trọng tâm cho kế hoạch tập của bạn.",
     availableEquipment: "Dụng cụ bạn đang sẵn có",
@@ -1155,6 +1180,8 @@ export default {
     notAvailable: "Bài tập này không khả dụng.",
     loadFailed: "Không tải được bài tập này. Vui lòng thử lại.",
     exerciseOf: "Bài {{index}} / {{total}}",
+    /** Nhãn phần chú thích dụng cụ của bài tập. */
+    equipmentTitle: "Dụng cụ:",
     demoVideo: "Video hướng dẫn",
     noDemoVideoYet: "Chưa có video hướng dẫn",
     description: "Mô tả",

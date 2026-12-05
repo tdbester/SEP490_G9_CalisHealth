@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { surveyErrorMessage } from "../api/survey";
 import { memberScheduleApi } from "../api/memberSchedule";
+import { profileApi } from "../api/profile";
 import { TrainingPlanPreviewContent } from "../components/survey/TrainingPlanPreviewModal";
 import "./ScheduleSuggestionPage.css";
 
@@ -29,14 +30,26 @@ export default function ScheduleSuggestionPage() {
   const load = useCallback(async () => {
     setState({ status: "loading" });
     try {
-      const plan = await memberScheduleApi.getPlanPreview();
+      const [plan, profile] = await Promise.all([
+        memberScheduleApi.getPlanPreview(),
+        // Hồ sơ chỉ để biết số buổi/tuần member ĐÃ KHAI — khi khác với số
+        // buổi đang chạy thì cần nói rõ để member không tưởng lịch bị sai.
+        profileApi.get().catch(() => null),
+      ]);
 
       if (!plan) {
         setState({ status: "empty" });
         return;
       }
 
-      setState({ status: "ready", plan });
+      setState({
+        status: "ready",
+        plan,
+        declaredDaysPerWeek: profile?.member?.daysPerWeek ?? null,
+        effectiveDaysPerWeek: profile?.member?.effectiveDaysPerWeek ?? null,
+        pendingChange: Boolean(profile?.member?.pendingChange),
+        effectiveFrom: profile?.member?.effectiveFrom ?? null,
+      });
     } catch (error) {
       setState({
         status: "error",
@@ -71,6 +84,28 @@ export default function ScheduleSuggestionPage() {
   }, [state.status]);
 
   const plan = state.plan ?? null;
+
+  /**
+   * Cảnh báo: số buổi/tuần đang chạy khác số member đã khai ở profile.
+   *
+   * <p>Chuyện này xảy ra khi member đổi số buổi giữa tuần — theo quy tắc đã
+   * chốt, giá trị mới chỉ áp dụng từ thứ 2 tuần sau, tuần này giữ kế hoạch cũ.
+   * Không nói rõ thì member sẽ tưởng hệ thống tính sai.</p>
+   */
+  const pendingFrequencyNote = useMemo(() => {
+    if (!state.pendingChange) return null;
+    const declared = state.declaredDaysPerWeek;
+    const effective = state.effectiveDaysPerWeek ?? plan?.sessionsPerWeek;
+    if (!declared || !effective || declared === effective) return null;
+    const dateText = state.effectiveFrom
+      ? new Date(`${state.effectiveFrom}T00:00:00`).toLocaleDateString("vi-VN")
+      : null;
+    return t("member.schedule.suggestionPendingFrequency", {
+      effective,
+      declared,
+      date: dateText,
+    });
+  }, [state.pendingChange, state.declaredDaysPerWeek, state.effectiveDaysPerWeek, state.effectiveFrom, plan, t]);
 
   return (
     <div className="suggestion-page">
@@ -161,6 +196,12 @@ export default function ScheduleSuggestionPage() {
             </div>
 
             {plan.note && <p className="suggestion-note">{plan.note}</p>}
+
+            {pendingFrequencyNote && (
+              <p className="suggestion-pending-frequency" role="status">
+                {pendingFrequencyNote}
+              </p>
+            )}
           </section>
 
           <section className="suggestion-calendar">

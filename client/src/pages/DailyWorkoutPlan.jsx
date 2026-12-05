@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import { memberScheduleApi } from '../api/memberSchedule';
-import { EQUIPMENT_FALLBACK_LABELS } from '../utils/equipment';
+import { equipmentLabel, equipmentNote } from '../utils/equipmentNote';
 import { startWorkoutSession, setWorkoutOrigin } from '../utils/workoutResults';
 import {
   isDailyPlanCompleted,
@@ -38,17 +39,6 @@ function exerciseSummary(exercise, t) {
       : t('member.plan.repsUnit', { count: exercise.reps ?? 0 });
   const muscles = exercise.muscleGroup ? ` · ${exercise.muscleGroup}` : '';
   return `${t('member.plan.summarySets', { sets: exercise.sets, count })}${muscles}`;
-}
-
-/**
- * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ
- * để cùng một cách gọi ở mọi màn.
- */
-function equipmentLabel(code, t) {
-  if (!code) return '';
-  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
-  const translated = t(key, { defaultValue: '' });
-  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
 }
 
 /** Trăng khuyết: biểu tượng nghỉ ngơi / hồi phục. */
@@ -162,6 +152,10 @@ export default function DailyWorkoutPlan() {
         reps: exercise.reps,
         durationSeconds: exercise.durationSeconds,
         restSeconds: exercise.restSeconds,
+        // Mã dụng cụ của bài đang xếp — màn chi tiết hiển thị chú thích dụng cụ
+        // đúng với bài member đang tập (bài gốc có thể đã bị thay theo thiết bị).
+        equipment: exercise.equipment,
+        requiredEquipment: exercise.requiredEquipment,
         index: index + 1,
         total: workout.exercises.length,
         nextExercises: workout.exercises.slice(index + 1).map((item) => ({
@@ -186,6 +180,16 @@ export default function DailyWorkoutPlan() {
   };
   const header = (
     <div className="plan-header">
+      {/* Nút quay lại màn lịch tập — member thường vào màn này từ lịch. */}
+      <button
+        type="button"
+        className="plan-back"
+        onClick={() => navigate('/schedule')}
+        aria-label={t('member.plan.backToSchedule')}
+      >
+        <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+        <span>{t('member.plan.backToSchedule')}</span>
+      </button>
       <div className="plan-date">{formatDate(locale)}</div>
       <h1 className="plan-title">{t('member.plan.title')}</h1>
     </div>
@@ -450,6 +454,13 @@ export default function DailyWorkoutPlan() {
                           ⚠ {t('member.plan.equipmentBlocked', {
                             equipment: equipmentLabel(exercise.requiredEquipment, t),
                           })}
+                        </span>
+                      )}
+                      {/* Chú thích dụng cụ của bài — member cần biết phải chuẩn bị
+                          dụng cụ gì trước khi tập bài này. */}
+                      {equipmentNote(exercise.equipment, t) && (
+                        <span className="equipment-note">
+                          {equipmentNote(exercise.equipment, t)}
                         </span>
                       )}
                     </span>

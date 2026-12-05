@@ -15,6 +15,7 @@ import { createDemoScoringSession } from "../utils/demoScoringSession";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { getAnatomyImage } from "../utils/anatomyImages";
+import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
 import "./PoseTrackingPage.css";
@@ -123,6 +124,11 @@ function useSessionConfig() {
     // HOLD = bài tính theo thời gian giữ (plank), REPS = bài tính theo số lần.
     category: state?.category || saved?.category || "REPS",
     durationSeconds: state?.durationSeconds ?? saved?.durationSeconds ?? DEFAULT_HOLD_SECONDS,
+    // Mã dụng cụ của bài đang tập — hiển thị chú thích dụng cụ trên màn tập.
+    equipment: state?.equipment || saved?.equipment || state?.exercise?.equipment || null,
+    // Mã dụng cụ bắt buộc của bài GỐC (khi bài đã bị thay theo thiết bị).
+    requiredEquipment:
+      state?.requiredEquipment || saved?.requiredEquipment || null,
     // Các bài còn lại trong buổi tập — dùng cho nút "Finish" sang bài tiếp theo.
     nextExercises: state?.nextExercises || saved?.nextExercises || [],
   };
@@ -221,6 +227,9 @@ export default function PoseTrackingPage() {
     () => readMuscleGroups(exerciseDetail),
     [exerciseDetail],
   );
+
+  /** Chú thích dụng cụ của bài đang tập (rỗng khi bài không cần dụng cụ). */
+  const equipmentNoteText = equipmentNote(config.equipment, t);
   const uploadedAnatomyImageUrl = exerciseDetail?.anatomyImageUrl || "";
   const anatomyImageUrl = useMemo(() => {
     if (uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl) {
@@ -1092,6 +1101,23 @@ export default function PoseTrackingPage() {
               </div>
             )}
           </section>
+
+          {/* Chú thích dụng cụ của bài đang tập — member cần biết mình đang
+              dùng dụng cụ gì, và bài nào bị thay vì thiếu dụng cụ. */}
+          {equipmentNoteText && (
+            <section className="pt-card pt-card--equipment">
+              <p className="pt-card-label">{t("member.tracking.equipmentTitle")}</p>
+              <p className="pt-equipment-value">{equipmentLabel(config.equipment, t)}</p>
+              {config.requiredEquipment &&
+                config.requiredEquipment !== config.equipment && (
+                  <p className="pt-equipment-note">
+                    ⚠ {t("member.plan.equipmentBlocked", {
+                      equipment: equipmentLabel(config.requiredEquipment, t),
+                    })}
+                  </p>
+                )}
+            </section>
+          )}
 
           {/* Nút "Xem video demo" — member xem lại kỹ thuật ngay trong màn tập,
               không cần quay lại màn chi tiết bài tập. */}

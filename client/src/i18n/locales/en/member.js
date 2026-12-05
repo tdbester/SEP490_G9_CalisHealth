@@ -226,6 +226,12 @@ export default {
     suggestionButton: "Schedule suggestion",
     suggestionTitle: "Suggested schedule for you",
     suggestionEyebrow: "RECOMMENDED PLAN",
+    /**
+     * Warning shown when the RUNNING sessions/week differs from the one declared
+     * in the profile (mid-week change -> new value waits for next Monday).
+     */
+    suggestionPendingFrequency:
+      "This schedule runs {effective} sessions/week — the {declared} sessions/week you set in your profile applies from next week{date}.",
     suggestionLoading: "Loading your schedule suggestion…",
     suggestionLoadFailed: "Could not load the schedule suggestion.",
     suggestionEmpty: "You don't have a recommended plan yet. Take the fitness level survey to get a plan tailored to you.",
@@ -250,6 +256,12 @@ export default {
       "{dates} have already passed and your schedule differs from the suggestion, so it can't be filled in automatically. Drag the remaining workouts into the free days of this week yourself.",
     autoBuildLimitReached:
       "This week already has the {max} training days in the plan. You can drag the workouts within the week to swap them.",
+    /**
+     * Shown when the member taps "Build" without enough data to generate a schedule:
+     * no completed survey and the profile is still missing required fields.
+     */
+    needSurveyFirst:
+      "Take the fitness level survey (or fill in the required fields in your profile) so we can build a training schedule for you.",
   },
 
   plan: {
@@ -327,6 +339,14 @@ export default {
     equipmentReplacedWith: "Replaced with {name} — you don't have {equipment}",
     /** Nút mở cây tiến trình để member tự chọn bài khác. */
     equipmentOpenTree: "Open the progression tree to swap it →",
+    /** Chú thích dụng cụ ngắn ghi dưới tên bài tập. */
+    equipmentNote: "Equipment: {equipment}",
+    /** Nhãn ngắn cho mã BODYWEIGHT_ONLY (tránh dài và tràn dòng). */
+    equipmentNone: "No equipment",
+    /** Chú thích rút gọn cho bài không cần dụng cụ. */
+    equipmentNoteNone: "No equipment needed",
+    /** Nhãn nút quay lại màn lịch tập ở màn "Today's workout". */
+    backToSchedule: "Back to schedule",
   },
 
   tracking: {
@@ -410,6 +430,8 @@ export default {
     restHintNextSet: "Rest {{seconds}}s, then start set {{set}}",
     anatomyTitle: "Muscle anatomy",
     anatomyAlt: "Muscle anatomy for {{name}}",
+    /** Nhãn phần chú thích dụng cụ ở màn tập. */
+    equipmentTitle: "Equipment",
     watchDemo: "Watch demo video",
     watchDemoHint: "Review the technique without leaving this screen",
     watchDemoAria: "Watch the demo video for {{name}}",
@@ -927,7 +949,10 @@ export default {
       "The change applies from next Monday ({{date}}). This week keeps the old plan ({{effective}} sessions/week). If you want to train more, add extra sessions from the library.",
     daysAppliedHelper: "Applied right away — this week starts today.",
     notSet: "Not set",
-    daysPerWeekValue: "{count} {dayPlural} per week",
+    daysPerWeekValue: "{count} days per week",
+    /** Reminds which sessions/week actually drive the schedule when a new value waits for next week. */
+    daysCurrentlyApplied:
+      "Your current schedule still runs {effective} sessions/week — the {declared} sessions/week you just chose applies from next week.",
     goal: "Goal",
     goalHelper: "Choose the focus for your training plan.",
     availableEquipment: "Equipment you currently have",
@@ -1154,6 +1179,8 @@ export default {
     notAvailable: "This exercise is not available.",
     loadFailed: "Couldn't load this exercise. Please try again.",
     exerciseOf: "Exercise {{index}} of {{total}}",
+    /** Nhãn phần chú thích dụng cụ của bài tập. */
+    equipmentTitle: "Equipment:",
     demoVideo: "Demo video",
     noDemoVideoYet: "No demo video yet",
     description: "Description",

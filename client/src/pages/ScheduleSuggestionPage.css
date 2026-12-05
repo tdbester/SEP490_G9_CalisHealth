@@ -268,6 +268,19 @@
   color: #9d92ce;
 }
 
+/* Cảnh báo: số buổi/tuần đang chạy khác số member đã khai ở hồ sơ
+   (đổi giữa tuần -> giá trị mới chờ thứ 2 tuần sau). */
+.suggestion-pending-frequency {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.1);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #fcd34d;
+}
+
 .suggestion-actions {
   display: flex;
   justify-content: flex-end;

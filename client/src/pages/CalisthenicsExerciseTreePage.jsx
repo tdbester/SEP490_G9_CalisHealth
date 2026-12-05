@@ -6,17 +6,7 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { GAP_X, GAP_Y, NODE_H, NODE_W, layoutChain, rootsOf } from "../exerciseTreeLayout";
 import { routeEdges } from "../exerciseTreeRouting";
-import { EQUIPMENT_FALLBACK_LABELS } from "../utils/equipment";
-
-/**
- * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ.
- */
-function equipmentLabel(code, t) {
-  if (!code) return "";
-  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
-  const translated = t(key, { defaultValue: "" });
-  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
-}
+import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 
 function normalizeExerciseName(value) {
   return String(value || "")
@@ -258,6 +248,10 @@ export default function CalisthenicsExerciseTreePage() {
   const selectedTreeItem = spots.get(selectedCode)
       || spots.get(selectedExercise?.code)
       || (rootCode ? spots.get(rootCode) : null);
+
+  /** Nhãn + chú thích dụng cụ của bài đang chọn trong cây. */
+  const selectedEquipmentLabel = equipmentLabel(selectedTreeItem?.node?.equipment, t);
+  const selectedEquipmentNote = equipmentNote(selectedTreeItem?.node?.equipment, t);
 
   const handleNodeClick = (node) => {
     setExerciseFilter(node.name);
@@ -546,6 +540,16 @@ export default function CalisthenicsExerciseTreePage() {
                         </span>
                       </div>
                     )}
+
+                    {/* Chú thích dụng cụ của bài trong cây — member cần biết bài
+                        này cần chuẩn bị dụng cụ gì trước khi tập. */}
+                    {equipmentNote(node.equipment, t) && (
+                      <div className="flex justify-center">
+                        <span className="text-[10px] leading-snug text-center text-[#8d84b8] px-1">
+                          {equipmentNote(node.equipment, t)}
+                        </span>
+                      </div>
+                    )}
                   </button>
               );
             })}
@@ -611,6 +615,16 @@ export default function CalisthenicsExerciseTreePage() {
                     muscles: (selectedTreeItem.node.muscleGroups || []).join(", "),
                   })}
                 </p>
+
+                {/* Chú thích dụng cụ của bài đang chọn trong cây — member cần biết
+                    bài này cần chuẩn bị dụng cụ gì. */}
+                {selectedEquipmentNote && (
+                  <p className="text-xs text-[#c4b5fd] mt-1.5 font-semibold">
+                    {t("member.plan.equipmentNote", {
+                      equipment: selectedEquipmentLabel,
+                    })}
+                  </p>
+                )}
 
                 <p className="text-xs text-slate-300 mt-1">
                   {t("member.exerciseTree.previousLabel")}:{" "}

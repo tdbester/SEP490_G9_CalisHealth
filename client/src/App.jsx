@@ -21,6 +21,7 @@ import DayStreak from "./pages/DayStreak";
 import DailyWorkoutPlan from "./pages/DailyWorkoutPlan";
 import MemberSchedulePage from "./pages/MemberSchedulePage";
 import ScheduleSuggestionPage from "./pages/ScheduleSuggestionPage";
+import ScheduleAccessGuard from "./components/schedule/ScheduleAccessGuard";
 import ExerciseDetailPreview from "./pages/ExerciseDetailPreview";
 import PoseTrackingPage from "./pages/PoseTrackingPage";
 import RestCountdownPage from "./pages/RestCountdownPage";
@@ -282,9 +283,23 @@ export default function App() {
 
         {/* Member daily training flow: schedule → daily plan → exercise detail */}
         <Route path="/plan" element={memberPage(<DailyWorkoutPlan />)} />
-        <Route path="/schedule" element={memberPage(<MemberSchedulePage />)} />
+        <Route
+          path="/schedule"
+          element={memberPage(
+            <ScheduleAccessGuard>
+              <MemberSchedulePage />
+            </ScheduleAccessGuard>,
+          )}
+        />
         {/* Màn "Gợi ý xây dựng lịch tập phù hợp" — lấy từ preview plan của survey. */}
-        <Route path="/schedule/suggestion" element={memberPage(<ScheduleSuggestionPage />)} />
+        <Route
+          path="/schedule/suggestion"
+          element={memberPage(
+            <ScheduleAccessGuard>
+              <ScheduleSuggestionPage />
+            </ScheduleAccessGuard>,
+          )}
+        />
         <Route path="/exercises/:code" element={memberPage(<ExerciseDetailPreview />)} />
         {/* Real-time AI Pose Tracking — mở sau khi member bấm "Ready · Start counting".
             Màn này fullscreen nên không dùng layout sidebar của member. */}

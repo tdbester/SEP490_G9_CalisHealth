@@ -227,6 +227,30 @@ export default function ProfilePage() {
     });
   };
 
+  /**
+   * Số buổi/tuần ĐANG ÁP DỤNG cho lịch tập hiện tại.
+   *
+   * <p>Khác với `form.daysPerWeek` (giá trị member vừa khai), số này mới là
+   * thứ quyết định kế hoạch tuần. Khi đang có thay đổi chờ tuần sau, member
+   * cần thấy rõ "lịch hiện tại vẫn chạy N buổi/tuần" để không tưởng lịch
+   * đã bị đổi ngay.</p>
+   */
+  const effectiveDays = profile?.member?.effectiveDaysPerWeek ?? null;
+  const isPendingFrequency = Boolean(profile?.member?.pendingChange);
+
+  /**
+   * Nhãn phụ dưới ô "Số buổi tập mỗi tuần" cho biết số nào đang chạy.
+   *
+   * @returns {string|null} chuỗi hiển thị, null khi không cần hiện
+   */
+  const effectiveDaysNote = () => {
+    if (!isPendingFrequency || !effectiveDays) return null;
+    return t("member.profile.daysCurrentlyApplied", {
+      effective: effectiveDays,
+      declared: profile?.member?.daysPerWeek,
+    });
+  };
+
   const handleSave = async (event) => {
     event.preventDefault();
     setSaveError("");
@@ -527,7 +551,31 @@ export default function ProfilePage() {
                       disabled={!profile?.member || saving}
                       error={Boolean(fieldError.daysPerWeek)}
                       helperText={
-                        fieldError.daysPerWeek || daysPerWeekHelper()
+                        fieldError.daysPerWeek ? (
+                          fieldError.daysPerWeek
+                        ) : (
+                          <Box component="span" sx={{ display: "block" }}>
+                            {/* Dòng 1: quy tắc áp dụng (chờ tuần sau / áp dụng ngay). */}
+                            <Typography component="span" variant="caption" sx={{ display: "block" }}>
+                              {daysPerWeekHelper()}
+                            </Typography>
+                            {/* Dòng 2: số buổi/tuần ĐANG chạy cho lịch hiện tại. */}
+                            {effectiveDaysNote() && (
+                              <Typography
+                                component="span"
+                                variant="caption"
+                                sx={{
+                                  display: "block",
+                                  mt: 0.5,
+                                  color: "#fbbf24",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {effectiveDaysNote()}
+                              </Typography>
+                            )}
+                          </Box>
+                        )
                       }
                       InputLabelProps={{ shrink: true }}
                       SelectProps={{

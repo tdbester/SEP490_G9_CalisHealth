@@ -8,18 +8,8 @@ import TrendingDownRoundedIcon from "@mui/icons-material/TrendingDownRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import { memberScheduleApi } from "../api/memberSchedule";
 import { messageFromPayload } from "../utils/apiError";
-import { EQUIPMENT_FALLBACK_LABELS } from "../utils/equipment";
+import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import "./WorkoutExercisesModal.css";
-
-/**
- * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ.
- */
-function equipmentLabel(code, t) {
-  if (!code) return "";
-  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
-  const translated = t(key, { defaultValue: "" });
-  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
-}
 
 /**
  * Pop-up danh sách bài tập của một buổi tập đã xếp.
@@ -171,6 +161,18 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
           /** Bài đang dùng trong buổi tập (để hiển thị số hiệp/số lần). */
           current: exercise,
           /**
+           * Chú thích dụng cụ của bài GỐC trong workout.
+           *
+           * <p>Lấy từ bài gốc chứ không phải bài đang dùng: khi member đã thay
+           * bài, gốc cây vẫn là bài trong workout nên chú thích phải khớp với
+           * bài gốc đó.</p>
+           */
+          rootEquipmentNote: equipmentNote(
+            options.find((item) => item.code === rootCode)?.equipment ||
+              exercise.equipment,
+            t,
+          ),
+          /**
            * Hai nhánh của cây progression, dựng riêng vì đi theo hai hướng
            * ngược nhau trong cây:
            * - EASIER: bài dễ hơn (hạ độ khó) — nằm bên dưới bài gốc.
@@ -180,7 +182,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
           harderNodes: buildTreeNodes(options, exercise.exerciseCode, "HARDER"),
         };
       }),
-    [exercises, alternatives],
+    [exercises, alternatives, t],
   );
 
   const totalOptions = trees.reduce(
@@ -282,6 +284,13 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                           })}
                         </span>
                       )}
+                      {/* Chú thích dụng cụ của bài đang dùng — member cần biết
+                          bài này cần chuẩn bị dụng cụ gì trước khi tập. */}
+                      {equipmentNote(current?.equipment, t) && (
+                        <span className="exercises-modal__equipment-note">
+                          {equipmentNote(current.equipment, t)}
+                        </span>
+                      )}
                       {current?.equipmentMissing && (
                         <p className="exercises-modal__equipment-hint">
                           {t("member.plan.equipmentBlockedHint")}
@@ -331,6 +340,11 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                         <span className="exercises-modal__option-name">
                           {tree.rootName}
                         </span>
+                        {tree.rootEquipmentNote && (
+                          <span className="exercises-modal__option-equipment">
+                            {tree.rootEquipmentNote}
+                          </span>
+                        )}
                         {tree.currentCode === tree.rootCode ? (
                           <span className="exercises-modal__option-current">
                             <CheckRoundedIcon sx={{ fontSize: 13 }} />
@@ -584,6 +598,13 @@ function renderTreeNode(node, ctx) {
               })}`
             : ""}
         </span>
+        {/* Chú thích dụng cụ của bài trong cây — member cần biết bài thay thế
+            này cần chuẩn bị dụng cụ gì. */}
+        {equipmentNote(node.equipment, t) && (
+          <span className="exercises-modal__option-equipment">
+            {equipmentNote(node.equipment, t)}
+          </span>
+        )}
         {equipmentBlocked && (
           <span className="exercises-modal__option-lock is-equipment">
             ⚠ {t("member.plan.equipmentBlocked", {

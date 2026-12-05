@@ -252,7 +252,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  /* Chú thích dụng cụ có thể dài -> cho phép xuống dòng thay vì tràn ra ngoài. */
+  flex-wrap: wrap;
+  gap: 4px 10px;
   padding: 9px 12px;
   border-radius: 10px;
   border: 1px solid rgba(160, 140, 255, 0.45);
@@ -264,6 +266,7 @@
 
 .exercises-modal__tree-root .exercises-modal__option-name {
   font-weight: 600;
+  min-width: 0;
 }
 
 .exercises-modal__option {
@@ -348,6 +351,29 @@
   font-size: 11px;
   line-height: 1.4;
   color: #a79bd6;
+}
+
+/* Chú thích dụng cụ ngắn ghi dưới tên bài tập (dòng chính của pop-up) */
+.exercises-modal__equipment-note {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #8d84b8;
+}
+
+/* Chú thích dụng cụ của một bài trong cây tiến trình.
+   Không dùng `white-space: nowrap` vì chú thích dài sẽ tràn ra ngoài hộp;
+   thay vào đó chú thích nằm riêng một dòng (basis 100%) và được phép xuống
+   dòng tiếp nếu vẫn dài, nên không bao giờ tràn ra ngoài node. */
+.exercises-modal__option-equipment {
+  order: 10;
+  flex: 1 0 100%;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #8d84b8;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .exercises-modal__equipment-link {
@@ -465,6 +491,8 @@
   width: 100%;
   display: flex;
   align-items: center;
+  /* Chú thích dụng cụ nằm riêng dòng nên node phải cho phép xuống dòng. */
+  flex-wrap: wrap;
   gap: 10px;
   padding: 9px 12px;
   border-radius: 10px;

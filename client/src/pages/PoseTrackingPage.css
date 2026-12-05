@@ -274,6 +274,46 @@
   background: #141029;
 }
 
+/* ------------------------------------------- chú thích dụng cụ của bài */
+.pt-card--equipment {
+  border-color: #2f2a55;
+  background: #141029;
+}
+
+.pt-equipment-value {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ddd6fe;
+}
+
+.pt-equipment-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fcd34d;
+}
+
+/* -------------------------------------------------- equipment (dụng cụ) */
+.pt-card--equipment {
+  border-color: #3a2f6b;
+  background: #16112f;
+}
+
+.pt-equipment-value {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ddd6fe;
+}
+
+.pt-equipment-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #fcd34d;
+}
+
 .pt-anatomy {
   margin-top: 12px;
   display: flex;

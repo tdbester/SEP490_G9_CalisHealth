@@ -225,21 +225,53 @@
 .plan-preview-exercises {
   list-style: none;
   margin: 16px 0 0;
-  padding: 0;
+  padding: 0 4px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* Chỉ hiện 4 bài đầu, phần còn lại cuộn xuống để xem — tránh kéo giãn
+     chiều cao màn hình khi buổi tập có nhiều bài.
+     4 * 70px (chiều cao 1 bài) + 3 * 12px (khoảng cách) = 316px. */
+  max-height: 316px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Thanh cuộn mảnh cho nền tối. */
+  scrollbar-width: thin;
+  scrollbar-color: #3b3266 transparent;
+}
+
+.plan-preview-exercises::-webkit-scrollbar {
+  width: 6px;
+}
+
+.plan-preview-exercises::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.plan-preview-exercises::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #3b3266;
 }
 
 .plan-preview-exercises li {
+  /* KHÔNG cho phép co lại: container có max-height nên flex-shrink sẽ bóp item
+     về chiều cao tối thiểu (70px) trong khi nội dung bên trong cao hơn ->
+     nội dung tràn ra ngoài và các bài chồng lên nhau. */
+  flex: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   min-height: 70px;
   padding: 12px 16px;
   border-radius: 8px;
   border: 1px solid #292244;
   background: #181330;
+}
+
+/* Khối chữ trong mỗi bài: phải co lại được để tên bài dài không đẩy bài ra ngoài. */
+.plan-preview-exercises li > div {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .plan-preview-exercise-icon {
@@ -254,10 +286,12 @@
   color: #9d93cd;
 }
 
+/* Tên bài dài phải xuống dòng thay vì tràn ngang ra ngoài thẻ. */
 .plan-preview-exercise-name {
   font-size: 17px;
   font-weight: 600;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .plan-preview-exercise-detail {

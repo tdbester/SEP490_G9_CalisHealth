@@ -9,20 +9,19 @@ import {
   sessionForWeekday,
   weekdayInitials,
 } from "../../utils/planCalendar";
-import { EQUIPMENT_FALLBACK_LABELS } from "../../utils/equipment";
+import { equipmentLabel as sharedEquipmentLabel } from "../../utils/equipmentNote";
 import "./TrainingPlanPreviewModal.css";
 
 /**
- * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ.
+ * Nhãn dụng cụ từ mã chuẩn — dùng chung với mọi màn hiển thị bài tập.
  *
- * <p>Component này dùng namespace `member`, nên key phải bỏ tiền tố `member.`
- * (nếu giữ, i18next sẽ tra `member.member....` và không tìm thấy).</p>
+ * <p>Hàm dùng chung tự tra cả hai dạng key (`survey....` và `member.survey....`)
+ * nên hoạt động với mọi namespace; đồng thời rút gọn "Bodyweight only" thành
+ * "No equipment" để chú thích không bị dài và tràn dòng.</p>
  */
 function equipmentLabel(code, t) {
   if (!code) return "";
-  const key = `survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
-  const translated = t(key, { defaultValue: "" });
-  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
+  return sharedEquipmentLabel(code, t) || code;
 }
 
 /**
