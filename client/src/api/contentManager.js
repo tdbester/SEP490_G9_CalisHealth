@@ -304,6 +304,24 @@ export const contentManagerApi = {
     contentApi.delete(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}`)
       .catch((error) => { throw requestError(error); }),
 
+  // ---- Ánh xạ dụng cụ: bài thay thế cho bài cần dụng cụ ----
+  /** Toàn bộ ánh xạ dụng cụ do Content Manager khai báo. */
+  equipmentSubstitutions: () =>
+    contentApi.get("/content/equipment-substitutions").then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  createEquipmentSubstitution: (data) =>
+    contentApi.post("/content/equipment-substitutions", data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateEquipmentSubstitution: (id, data) =>
+    contentApi.put(`/content/equipment-substitutions/${id}`, data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  deleteEquipmentSubstitution: (id) =>
+    contentApi.delete(`/content/equipment-substitutions/${id}`)
+      .catch((error) => { throw requestError(error); }),
+
   // ---- Góp ý & khiếu nại của Member ----
   /**
    * Danh sách đơn góp ý.

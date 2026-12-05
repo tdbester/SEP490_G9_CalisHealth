@@ -181,6 +181,11 @@ public final class MemberScheduleDtos {
      *
      * @param originalCode mã bài GỐC trong workout (không đổi kể cả khi đã thay bài)
      * @param originalName tên bài GỐC trong workout
+     * @param equipment         mã dụng cụ của bài đang hiển thị
+     * @param requiredEquipment mã dụng cụ bắt buộc của bài gốc (null khi bài gốc không cần dụng cụ)
+     * @param adapted           true khi bài này đã bị điều chỉnh theo dụng cụ member có
+     * @param equipmentMissing  true khi member thiếu dụng cụ để làm bài này
+     * @param adaptReason       lý do điều chỉnh (null khi không điều chỉnh)
      */
     public record TodayExerciseResponse(
             String exerciseCode,
@@ -195,11 +200,25 @@ public final class MemberScheduleDtos {
             /** Mã bài gốc trong workout — dùng để tra nhánh cây progression. */
             String originalCode,
             /** Tên bài gốc trong workout — dùng làm gốc của cây progression. */
-            String originalName
+            String originalName,
+            String equipment,
+            String requiredEquipment,
+            boolean adapted,
+            boolean equipmentMissing,
+            String adaptReason
     ) {
         /** Bài gốc trong workout (fallback về chính nó khi không có override). */
         public String originalCodeOrSelf() {
             return originalCode == null || originalCode.isBlank() ? exerciseCode : originalCode;
+        }
+
+        /** Ctor cũ — bài không bị điều chỉnh theo dụng cụ. */
+        public TodayExerciseResponse(
+                String exerciseCode, String exerciseName, String category, String muscleGroup,
+                int sets, Integer reps, Integer durationSeconds, int restSeconds,
+                String originalCode, String originalName) {
+            this(exerciseCode, exerciseName, category, muscleGroup, sets, reps, durationSeconds,
+                    restSeconds, originalCode, originalName, null, null, false, false, null);
         }
     }
     /** Buổi tập đã xếp cho hôm nay; một ngày có thể có nhiều workout. */
@@ -229,6 +248,10 @@ public final class MemberScheduleDtos {
      * @param locked    true khi bài đang khoá với member (chưa mở khoá được)
      * @param parentCode mã bài cha trong cây (bài tiền kiện gần nhất về phía gốc);
      *                 null khi bài này là tiền kiện trực tiếp của bài gốc.
+     * @param equipment mã dụng cụ của bài — member chỉ dùng được bài không cần dụng cụ
+     *                 hoặc bài cần đúng dụng cụ này.
+     * @param equipmentAvailable member có dụng cụ để làm bài này không; null khi
+     *                           không xác định (chưa biết dụng cụ của member).
      */
     public record ExerciseOptionResponse(
             String code,
@@ -238,7 +261,9 @@ public final class MemberScheduleDtos {
             String type,
             String direction,
             boolean locked,
-            String parentCode
+            String parentCode,
+            String equipment,
+            Boolean equipmentAvailable
     ) {
         /** Bài dễ hơn bài gốc (hạ độ khó). */
         public boolean isEasier() {
@@ -253,6 +278,18 @@ public final class MemberScheduleDtos {
         /** Bài này nằm ngay dưới bài gốc trong cây (tiền kiện trực tiếp). */
         public boolean isRoot() {
             return parentCode == null || parentCode.isBlank();
+        }
+
+        /** Member thiếu dụng cụ nên không làm được bài này. */
+        public boolean isEquipmentBlocked() {
+            return Boolean.FALSE.equals(equipmentAvailable);
+        }
+
+        /** Ctor cũ — bài không khai báo dụng cụ. */
+        public ExerciseOptionResponse(
+                String code, String name, String level, int distance, String type,
+                String direction, boolean locked, String parentCode) {
+            this(code, name, level, distance, type, direction, locked, parentCode, null, null);
         }
     }
 

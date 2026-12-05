@@ -53,7 +53,9 @@ class MemberPlanBuilderServiceTest {
         schedules = mock(MemberScheduleRepository.class);
         profiles = mock(MemberProfileRepository.class);
         users = mock(UserRepository.class);
-        planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class));
+        planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
+                mock(com.calishealth.repository.ExerciseRepository.class),
+                mock(com.calishealth.service.EquipmentAdapterService.class));
         planSettings = mock(MemberPlanSettingsService.class);
         when(planSettings.effectiveDaysPerWeek(anyLong())).thenAnswer(inv -> {
             MemberProfile profile = currentProfile;

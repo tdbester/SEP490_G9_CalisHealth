@@ -266,6 +266,27 @@
   color: #7a7399;
 }
 
+/* Badge dụng cụ: bài đã điều chỉnh, hoặc bài member còn thiếu dụng cụ */
+.plan-preview-exercise-badge {
+  display: inline-block;
+  margin-top: 6px !important;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.plan-preview-exercise-badge.is-adapted {
+  background: rgba(52, 211, 153, 0.14);
+  color: #34d399;
+}
+
+.plan-preview-exercise-badge.is-blocked {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+}
+
 .plan-preview-note {
   margin-top: 24px !important;
   font-size: 14px;

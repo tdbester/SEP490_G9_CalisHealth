@@ -133,6 +133,8 @@ export default {
     tracking: "Health & Progress",
     dailyTrainingPlans: "Daily Training Plans",
     weeklyRhythmRules: "Weekly Rhythm Rules",
+    equipmentSubstitutions: "Equipment Substitutions",
+    equipmentSubstitutions: "Equipment Substitutions",
     healthProgress: "Health & Progress",
     profile: "Profile",
     settings: "Settings",

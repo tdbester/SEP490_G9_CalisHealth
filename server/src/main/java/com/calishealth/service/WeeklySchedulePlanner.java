@@ -1,14 +1,19 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentDtos.AdaptedExercise;
+import com.calishealth.dtos.EquipmentDtos.AdaptationResult;
 import com.calishealth.dtos.SurveyDtos.PlanDayItem;
 import com.calishealth.dtos.SurveyDtos.PlanExerciseItem;
 import com.calishealth.dtos.SurveyDtos.PlanResponse;
 import com.calishealth.models.DailyPlanDay;
 import com.calishealth.models.DailyPlanTemplate;
+import com.calishealth.models.Exercise;
 import com.calishealth.models.WeeklyRhythmRule;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.models.WorkoutExerciseItem;
 import com.calishealth.repository.DailyPlanTemplateRepository;
+import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.WeeklyRhythmRuleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Ke hoach tuan cho member — nguon duy nhat cho ca 3 man:
@@ -51,6 +57,8 @@ public class WeeklySchedulePlanner {
 
     private final DailyPlanTemplateRepository templates;
     private final WeeklyRhythmRuleRepository rules;
+    private final ExerciseRepository exercises;
+    private final EquipmentAdapterService adapter;
 
     /**
      * Ke hoach tuan cho mot bo (level, muc tieu, so buoi/tuan).
@@ -62,12 +70,23 @@ public class WeeklySchedulePlanner {
      */
     @Transactional(readOnly = true)
     public PlanResponse plan(String level, String goal, int daysPerWeek) {
+        return plan(level, goal, daysPerWeek, List.of());
+    }
+
+    /**
+     * Ke hoach tuan cho mot bo (level, muc tieu, so buoi/tuan), co giu y theo dung cu.
+     *
+     * @param memberCodes ma dung cu member dang co — bai can dung cu khong co se duoc
+     *                   dieu chinh hoac gan co "can dung cu"
+     */
+    @Transactional(readOnly = true)
+    public PlanResponse plan(String level, String goal, int daysPerWeek, List<String> memberCodes) {
         DailyPlanTemplate template = pickTemplate(level, goal, daysPerWeek);
         if (template == null) {
             return null;
         }
         WeeklyRhythmRule rule = pickRule(level, goal, daysPerWeek);
-        return build(template, rule);
+        return build(template, rule, memberCodes);
     }
 
     /**
@@ -126,6 +145,17 @@ public class WeeklySchedulePlanner {
      * @param rule     rule nhip tuan (null = chia deu mac dinh)
      */
     public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule) {
+        return build(template, rule, List.of());
+    }
+
+    /**
+     * Do ke hoach tuan tu template + rule, co dieu chinh theo dung cu member.
+     *
+     * @param template    template da chon
+     * @param rule        rule nhip tuan (null = chia deu mac dinh)
+     * @param memberCodes ma dung cu member dang co
+     */
+    public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule, List<String> memberCodes) {
         if (template == null) {
             return null;
         }
@@ -146,7 +176,7 @@ public class WeeklySchedulePlanner {
             rhythm.add(new PlanDayItem(
                     WeeklyRhythm.WEEKDAY_CODES[day.getValue() - 1],
                     workout.getName(),
-                    exercises(workout)));
+                    exercises(workout, memberCodes)));
         }
 
         int weeks = rule == null || rule.getPlanDurationWeeks() <= 0
@@ -186,20 +216,46 @@ public class WeeklySchedulePlanner {
         return weekdays;
     }
 
-    /** Bai tap cua buoi tap: ten bai + so hiep/so giay de member thay ngay trong nhip tuan. */
-    private static List<PlanExerciseItem> exercises(WorkoutEntry workout) {
+    /**
+     * Bai tap cua buoi tap: ten bai + so hiep/so giay de member thay ngay trong nhip tuan.
+     *
+     * <p>Bai duoc dieu chinh theo dung cu member dang co: bai can dung cu ma member
+     * thieu se duoc thay bang bai tuong duong (neu tim duoc), hoac giu nguyen kem
+     * co "can dung cu" de member tu chon bai khac trong cay progression.</p>
+     */
+    private List<PlanExerciseItem> exercises(WorkoutEntry workout, List<String> memberCodes) {
+        AdaptationResult adaptation = adapter.adapt(workout, memberCodes, null);
+        // Adapter co the tra null (vidu khi bi stub lai trong test) -> coi nhu
+        // khong co dieu chinh nao, dung dung ban goc.
+        Map<String, AdaptedExercise> adaptedByCode = adaptation == null
+                ? Map.of()
+                : adaptation.details();
         List<PlanExerciseItem> items = new ArrayList<>();
         for (WorkoutExerciseItem item : workout.getExercises()) {
             if (item.getExercise() == null) {
                 continue;
             }
-            items.add(new PlanExerciseItem(item.getExercise().getName(), detail(item)));
+            String originalCode = item.getExercise().getCode();
+            AdaptedExercise detail = adaptedByCode.get(originalCode);
+            Exercise shown = item.getExercise();
+            if (detail != null && detail.adapted()) {
+                Exercise replacement = exercises.findByCode(detail.exerciseCode()).orElse(null);
+                if (replacement != null) {
+                    shown = replacement;
+                }
+            }
+            items.add(new PlanExerciseItem(
+                    shown.getName(),
+                    detail(item),
+                    EquipmentCodes.normalise(shown.getEquipment()),
+                    detail == null ? null : detail.requiredEquipment(),
+                    detail != null && detail.adapted(),
+                    detail != null && detail.equipmentMissing()));
         }
         return items;
     }
 
-    private static String detail(WorkoutExerciseItem item) {
-        int sets = item.getSets() > 0 ? item.getSets() : 1;
+    private static String detail(WorkoutExerciseItem item) {        int sets = item.getSets() > 0 ? item.getSets() : 1;
         String amount;
         if (item.getDurationSeconds() != null && item.getDurationSeconds() > 0) {
             amount = sets + " × " + item.getDurationSeconds() + "s";

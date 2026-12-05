@@ -1,5 +1,6 @@
 package com.calishealth.exception;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -80,6 +82,7 @@ public class GlobalExceptionHandler {
     /** JSON hỏng hoặc sai kiểu ở mức cấu trúc request - không trả chi tiết parser ra ngoài. */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> handleUnreadable(HttpMessageNotReadableException e) {
+        log.warn("Unreadable request body: {}", e.getMostSpecificCause().getMessage());
         return invalidRequest("Request body is missing or is not valid JSON for this endpoint");
     }
 

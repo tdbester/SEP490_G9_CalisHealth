@@ -133,6 +133,7 @@ export default {
     tracking: "Sức khỏe & Tiến độ",
     dailyTrainingPlans: "Kế hoạch tập hằng ngày",
     weeklyRhythmRules: "Nhịp tập trong tuần",
+    equipmentSubstitutions: "Ánh xạ dụng cụ",
     healthProgress: "Sức khỏe & Tiến độ",
     profile: "Hồ sơ",
     settings: "Cài đặt",

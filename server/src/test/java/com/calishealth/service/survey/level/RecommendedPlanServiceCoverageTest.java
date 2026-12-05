@@ -32,7 +32,9 @@ class RecommendedPlanServiceCoverageTest {
     void setUp() {
         templates = mock(DailyPlanTemplateRepository.class);
         service = new RecommendedPlanService(new com.calishealth.service.WeeklySchedulePlanner(
-                templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class)));
+                templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
+                mock(com.calishealth.repository.ExerciseRepository.class),
+                mock(com.calishealth.service.EquipmentAdapterService.class)));
     }
 
     private static FitnessLevel level(String name) {

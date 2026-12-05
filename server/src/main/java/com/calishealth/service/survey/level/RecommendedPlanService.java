@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -45,6 +46,26 @@ public class RecommendedPlanService {
      */
     @Transactional(readOnly = true)
     public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config) {
+        return build(levelName, desiredDaysPerWeek, goal, config, List.of());
+    }
+
+    /**
+     * Ke hoach goi y cho MOT BO (level, muc tieu, so buoi/tuan) — dung dong.
+     *
+     * <p>Day la nguon suy ra cho ca man Result, man "Goi y xay dung lich tap" va
+     * man "Lich tap": khi member doi ho so hoac admin sua template/nhip tuan, ke
+     * hoach doi theo ngay.</p>
+     *
+     * @param levelName      ten level (vd {@code Beginner})
+     * @param desiredDaysPerWeek so buoi/tuan
+     * @param goal           muc tieu ({@code HEALTH} / {@code SKILLS})
+     * @param config         cau hinh buoc Result (null = dung mac dinh cua rule)
+     * @param memberCodes    ma dung cu member dang co — bai can dung cu khong co se
+     *                       duoc dieu chinh hoac gan co "can dung cu"
+     */
+    @Transactional(readOnly = true)
+    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config,
+                              List<String> memberCodes) {
         if (levelName == null || levelName.isBlank()) {
             return null;
         }
@@ -55,7 +76,7 @@ public class RecommendedPlanService {
             return null;
         }
         WeeklyRhythmRule rule = planner.pickRule(levelName, goal, daysPerWeek);
-        PlanResponse plan = planner.build(template, rule);
+        PlanResponse plan = planner.build(template, rule, memberCodes);
         if (plan == null) {
             return null;
         }

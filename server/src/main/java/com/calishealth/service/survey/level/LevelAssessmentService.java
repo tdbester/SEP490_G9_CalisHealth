@@ -1,5 +1,6 @@
 package com.calishealth.service.survey.level;
 
+import com.calishealth.dtos.EquipmentCodes;
 import com.calishealth.dtos.LevelBenchmarkDtos.BenchmarkAssessment;
 import com.calishealth.dtos.LevelBenchmarkDtos.BenchmarkLevel;
 import com.calishealth.dtos.LevelBenchmarkDtos.BenchmarkScoreItem;
@@ -83,7 +84,9 @@ public class LevelAssessmentService {
             days = 3;
         }
         String goal = profile.getGoals() == null ? null : profile.getGoals().trim();
-        return plans.build(assessment.level().name(), days, goal, null);
+        // Bai tap duoc dieu chinh theo dung cu member dang co.
+        List<String> equipment = EquipmentCodes.parse(profile.getAvailableEquipment());
+        return plans.build(assessment.level().name(), days, goal, null, equipment);
     }
 
     /** Kết quả đã chấm của phiên, nếu có. */

@@ -36,7 +36,7 @@ class ExerciseTreeServiceTest {
         memberProfiles = mock(MemberProfileRepository.class);
         users = mock(UserRepository.class);
         unlockService = mock(ExerciseUnlockService.class);
-        service = new ExerciseTreeService(progressionRules, users, unlockService);
+        service = new ExerciseTreeService(progressionRules, users, mock(MemberProfileRepository.class), unlockService);
     }
 
     @Test

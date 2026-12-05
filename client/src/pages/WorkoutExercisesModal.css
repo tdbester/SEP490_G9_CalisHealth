@@ -310,6 +310,63 @@
   font-weight: 600;
 }
 
+.exercises-modal__option-lock.is-equipment {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+}
+
+/* Bài trong cây tiến trình mà member thiếu dụng cụ — làm mờ nhưng vẫn bấm được */
+.exercises-modal__option.is-equipment-blocked {
+  opacity: 0.62;
+}
+
+/* Badge dụng cụ ở dòng bài tập chính của pop-up */
+.exercises-modal__equipment-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.exercises-modal__equipment-badge.is-adapted {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+
+.exercises-modal__equipment-badge.is-blocked {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+}
+
+.exercises-modal__equipment-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #a79bd6;
+}
+
+.exercises-modal__equipment-link {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #a78bfa;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.exercises-modal__equipment-link:hover {
+  color: #c4b5fd;
+}
+
 /* ---- Hộp thoại cảnh báo bài khó hơn ---- */
 
 .exercises-modal__confirm {

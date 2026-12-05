@@ -137,7 +137,9 @@ public class ProfileDtos {
             /** Dang co thay doi so buoi/tuan cho tuan sau khong? */
             boolean pendingChange,
             /** Ngay ap dung gia tri dang cho (thu 2 cua tuan toi); null khi khong cho. */
-            java.time.LocalDate effectiveFrom) {
+            java.time.LocalDate effectiveFrom,
+            /** Ma dung cu member dang chon — dung cho dieu chinh ke hoach tap. */
+            List<String> effectiveEquipment) {
 
         /** Raw row values; levelRank is filled in by ProfileService from the ordered level ladder. */
         public static MemberSummary of(MemberProfile p) {
@@ -147,7 +149,8 @@ public class ProfileDtos {
                     null, goalCode(p.getGoals()), p.getHeight(), p.getWeight(),
                     p.getStreakCount(), p.getLongestStreak(), p.getDaysPerWeek(),
                     EquipmentCodes.parse(p.getAvailableEquipment()),
-                    p.getDaysPerWeek(), false, null);
+                    p.getDaysPerWeek(), false, null,
+                    EquipmentCodes.parse(p.getAvailableEquipment()));
         }
 
         /**
@@ -160,7 +163,7 @@ public class ProfileDtos {
         public MemberSummary withPlanSettings(int effective, boolean pending, java.time.LocalDate from) {
             return new MemberSummary(levelName, levelRank, goal, heightCm, weightKg,
                     streakDays, longestStreak, daysPerWeek, availableEquipment,
-                    effective, pending, from);
+                    effective, pending, from, effectiveEquipment);
         }
 
         /** Keeps the profile select compatible with both survey codes and legacy display labels. */
@@ -191,7 +194,13 @@ public class ProfileDtos {
             @Past(message = "Date of birth must be in the past")
             LocalDate dateOfBirth,
 
-            boolean clearDateOfBirth,
+            /**
+             * Xoá ngày sinh đã lưu. Kiểu Boolean (không phải boolean) vì client gửi cả
+             * trường này lẫn ngày sinh trong cùng một payload: nếu là boolean nguyên
+             * thuỷ thì JSON {@code null} (khi client gửi ngày sinh) làm cả request
+             * hỏng — member không lưu được hồ sơ.
+             */
+            Boolean clearDateOfBirth,
 
             @Size(max = 500, message = "Bio must be 500 characters or fewer")
             String bio,

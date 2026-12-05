@@ -1,5 +1,6 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
 import com.calishealth.dtos.MemberScheduleDtos.ExerciseOptionResponse;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.ProgressionRule;
@@ -65,6 +66,18 @@ public class WorkoutRegressionService {
      */
     @Transactional(readOnly = true)
     public List<ExerciseOptionResponse> regressionsOf(String exerciseCode, Long memberId) {
+        return regressionsOf(exerciseCode, memberId, null);
+    }
+
+    /**
+     * Các bài có thể thay cho {@code exerciseCode}, kèm trạng thái dụng cụ.
+     *
+     * @param owned dụng cụ member đang có — bài cần dụng cụ khác được gắn cờ
+     *             {@code equipmentAvailable = false} để member biết ngay bài nào
+     *             mình làm được; null = không đánh dấu
+     */
+    @Transactional(readOnly = true)
+    public List<ExerciseOptionResponse> regressionsOf(String exerciseCode, Long memberId, List<String> owned) {
         Exercise target = exercises.findByCode(exerciseCode).orElse(null);
         if (target == null) {
             return List.of();
@@ -102,7 +115,9 @@ public class WorkoutRegressionService {
                     candidate.getType(),
                     DIRECTION_EASIER,
                     locked.contains(entry.getKey()),
-                    codeOf(byId.get(entry.getValue().parentId()))));
+                    codeOf(byId.get(entry.getValue().parentId())),
+                    EquipmentCodes.normalise(candidate.getEquipment()),
+                    equipmentAvailable(candidate, owned)));
         }
 
         options.sort(Comparator
@@ -110,6 +125,18 @@ public class WorkoutRegressionService {
                 .thenComparingInt(option -> levelRank(option.level()))
                 .thenComparing(ExerciseOptionResponse::name, String.CASE_INSENSITIVE_ORDER));
         return options;
+    }
+
+    /**
+     * Member có làm được bài này với dụng cụ đang có không.
+     *
+     * @return null khi chưa biết dụng cụ của member (không đánh dấu), true/false khi đã biết
+     */
+    private static Boolean equipmentAvailable(Exercise candidate, List<String> owned) {
+        if (owned == null) {
+            return null;
+        }
+        return EquipmentCodes.isSatisfied(candidate.getEquipment(), owned);
     }
 
     /**
@@ -125,6 +152,17 @@ public class WorkoutRegressionService {
      */
     @Transactional(readOnly = true)
     public List<ExerciseOptionResponse> progressionsOf(String exerciseCode, Long memberId) {
+        return progressionsOf(exerciseCode, memberId, null);
+    }
+
+    /**
+     * Các bài KHÓ hơn {@code exerciseCode}, kèm trạng thái dụng cụ.
+     *
+     * @param owned dụng cụ member đang có — bài cần dụng cụ khác được gắn cờ
+     *             {@code equipmentAvailable = false}; null = không đánh dấu
+     */
+    @Transactional(readOnly = true)
+    public List<ExerciseOptionResponse> progressionsOf(String exerciseCode, Long memberId, List<String> owned) {
         Exercise target = exercises.findByCode(exerciseCode).orElse(null);
         if (target == null) {
             return List.of();
@@ -159,7 +197,9 @@ public class WorkoutRegressionService {
                     candidate.getType(),
                     DIRECTION_HARDER,
                     locked.contains(entry.getKey()),
-                    codeOf(byId.get(entry.getValue().parentId()))));
+                    codeOf(byId.get(entry.getValue().parentId())),
+                    EquipmentCodes.normalise(candidate.getEquipment()),
+                    equipmentAvailable(candidate, owned)));
         }
 
         options.sort(Comparator

@@ -141,6 +141,36 @@ public final class EquipmentCodes {
         return BODYWEIGHT;
     }
 
+    /**
+     * Member có dùng được dụng cụ này không?
+     *
+     * <p>Bài tập không cần dụng cụ ({@link #BODYWEIGHT}) thì luôn dùng được. Bài
+     * cần dụng cụ cụ thể thì member phải có đúng mã đó trong danh sách của mình.</p>
+     *
+     * <p>Danh sách rỗng hoặc null = member chưa khai báo dụng cụ nào. Khi đó chỉ
+     * bài tập không cần dụng cụ mới dùng được — nếu coi là "có mọi dụng cụ" thì
+     * member không chọn dụng cụ nào cũng nhận kế hoạch đầy dụng cụ, vô lý.</p>
+     *
+     * @param equipment   mã dụng cụ của bài tập (null = không cần dụng cụ)
+     * @param memberCodes danh sách mã dụng cụ member đang có
+     * @return true khi member làm được bài tập này
+     */
+    public static boolean isSatisfied(String equipment, List<String> memberCodes) {
+        String required = normalise(equipment);
+        if (BODYWEIGHT.equals(required)) {
+            return true;
+        }
+        if (memberCodes == null || memberCodes.isEmpty()) {
+            return false;
+        }
+        for (String code : memberCodes) {
+            if (required.equals(normalise(code))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Mã chuẩn có hợp lệ không. */
     public static boolean isValid(String code) {
         if (code == null || code.isBlank()) {

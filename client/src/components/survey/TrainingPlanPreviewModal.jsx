@@ -9,7 +9,18 @@ import {
   sessionForWeekday,
   weekdayInitials,
 } from "../../utils/planCalendar";
+import { EQUIPMENT_FALLBACK_LABELS } from "../../utils/equipment";
 import "./TrainingPlanPreviewModal.css";
+
+/**
+ * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ.
+ */
+function equipmentLabel(code, t) {
+  if (!code) return "";
+  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
+  const translated = t(key, { defaultValue: "" });
+  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
+}
 
 /**
  * Nội dung "Preview training plan": lịch tháng + chi tiết ngày đang chọn.
@@ -125,6 +136,18 @@ export function TrainingPlanPreviewContent({ plan, calendar: calendarProp, selec
               <div>
                 <p className="plan-preview-exercise-name">{exercise.name}</p>
                 {exercise.detail && <p className="plan-preview-exercise-detail">{exercise.detail}</p>}
+                {exercise.adapted && (
+                  <p className="plan-preview-exercise-badge is-adapted">
+                    {t("member.plan.equipmentAdapted")}
+                  </p>
+                )}
+                {exercise.equipmentMissing && (
+                  <p className="plan-preview-exercise-badge is-blocked">
+                    ⚠ {t("member.plan.equipmentBlocked", {
+                      equipment: equipmentLabel(exercise.requiredEquipment, t),
+                    })}
+                  </p>
+                )}
               </div>
             </li>
           ))}

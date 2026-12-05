@@ -60,6 +60,7 @@ import DailyPlanTemplateBuilderPage from "./pages/DailyPlanTemplateBuilderPage";
 import DailyPlanTemplateDetailPage from "./pages/DailyPlanTemplateDetailPage";
 import WeeklyRhythmRuleListPage from "./pages/WeeklyRhythmRuleListPage";
 import WeeklyRhythmRuleBuilderPage from "./pages/WeeklyRhythmRuleBuilderPage";
+import EquipmentSubstitutionListPage from "./pages/EquipmentSubstitutionListPage";
 import ProgressionRulesPage, {
   ProgressionRuleDetailPage,
   ProgressionRuleFormPage,
@@ -175,6 +176,8 @@ export default function App() {
           <Route path="weekly-rhythm-rules" element={<WeeklyRhythmRuleListPage />} />
           <Route path="weekly-rhythm-rules/new" element={<WeeklyRhythmRuleBuilderPage />} />
           <Route path="weekly-rhythm-rules/:code/edit" element={<WeeklyRhythmRuleBuilderPage />} />
+          {/* Ánh xạ dụng cụ: bài thay thế cho bài cần dụng cụ member không có. */}
+          <Route path="equipment-substitutions" element={<EquipmentSubstitutionListPage />} />
           {/* Old Workout Templates URL */}
           <Route path="workout-templates" element={<Navigate to="/content/daily-training-plans" replace />} />
           {/* Survey Management moved to the Admin area */}

@@ -1,5 +1,8 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentDtos.AdaptedExercise;
+import com.calishealth.dtos.EquipmentDtos.AdaptationResult;
 import com.calishealth.dtos.MemberScheduleDtos.AvailableWorkoutResponse;
 import com.calishealth.dtos.MemberScheduleDtos.ExerciseOptionResponse;
 import com.calishealth.dtos.MemberScheduleDtos.MemberScheduleResponse;
@@ -96,6 +99,7 @@ public class MemberScheduleService {
     private final WorkoutRegressionService regressions;
     private final WeeklySchedulePlanner planner;
     private final MemberPlanSettingsService planSettings;
+    private final EquipmentAdapterService equipmentAdapter;
 
     // ------------------------------------------------------------------ workouts
 
@@ -199,7 +203,7 @@ public class MemberScheduleService {
         String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
         int days = memberDaysPerWeek(user);
         com.calishealth.dtos.SurveyDtos.PlanResponse plan =
-                planner.plan(level.get(), goal, days);
+                planner.plan(level.get(), goal, days, memberEquipment(user));
         return Optional.ofNullable(plan);
     }
 
@@ -701,12 +705,28 @@ public class MemberScheduleService {
     public List<TodayWorkoutResponse> todayWorkouts(String email, LocalDate date) {
         LocalDate day = date == null ? WeeklyRhythm.today() : date;
         User user = loadUser(email);
+        List<String> owned = memberEquipment(user);
         return schedules.findByUserIdAndPlanMonth(user.getId(), firstOfMonth(day))
                 .map(schedule -> schedule.getEntries().stream()
                         .filter(entry -> day.equals(entry.getScheduleDate()))
                         .sorted(Comparator.comparingInt(MemberScheduleEntry::getOrderInDay))
-                        .map(entry -> toTodayWorkout(entry, overridesOf(entry)))
+                        .map(entry -> toTodayWorkout(entry, overridesOf(entry), owned, user.getId()))
                         .toList())
+                .orElseGet(List::of);
+    }
+
+    /**
+     * Dụng cụ member đang có — nguồn cho việc điều chỉnh kế hoạch theo dụng cụ.
+     *
+     * <p>Member chưa chọn dụng cụ nào thì coi như chỉ có trọng lượng cơ thể, nên
+     * kế hoạch chỉ gồm các bài không cần dụng cụ.</p>
+     */
+    private List<String> memberEquipment(User user) {
+        if (user == null) {
+            return List.of();
+        }
+        return profiles.findByUserId(user.getId())
+                .map(profile -> EquipmentCodes.parse(profile.getAvailableEquipment()))
                 .orElseGet(List::of);
     }
 
@@ -735,10 +755,11 @@ public class MemberScheduleService {
             WorkoutEntry unsaved = workouts.findByCode(workoutCode == null ? "" : workoutCode.trim())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                             "No workout \"" + workoutCode + "\" is scheduled on " + day));
-            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of());
+            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), false);
         }
 
-        return buildWorkoutDetail(day, entry.getWorkout(), user.getId(), overridesOf(entry));
+        return buildWorkoutDetail(day, entry.getWorkout(), user.getId(), overridesOf(entry),
+                "SYSTEM".equalsIgnoreCase(entry.getSource()));
     }
 
     /**
@@ -754,10 +775,20 @@ public class MemberScheduleService {
             LocalDate day,
             WorkoutEntry workout,
             Long memberId,
-            Map<String, String> overrides) {
+            Map<String, String> overrides,
+            boolean entrySourceIsSystem) {
+
+        List<String> owned = memberEquipment(userById(memberId));
+        // Chi buoi do HE THONG sinh moi duoc dieu chinh theo dung cu — buoi member
+        // tu xep giu nguyen.
+        boolean systemGenerated = entrySourceIsSystem;
+        AdaptationResult adaptation = systemGenerated
+                ? equipmentAdapter.adapt(workout, owned, memberId)
+                : AdaptationResult.empty();
 
         List<TodayExerciseResponse> exercises = workout.getExercises().stream()
-                .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode())))
+                .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
+                        adaptation))
                 .toList();
 
         Map<String, List<ExerciseOptionResponse>> alternatives = new LinkedHashMap<>();
@@ -765,10 +796,13 @@ public class MemberScheduleService {
             String code = item.getExercise().getCode();
             List<ExerciseOptionResponse> options = new ArrayList<>();
             // Bài dễ hơn — member hạ độ khó, dùng được ngay nếu đã mở khoá.
-            options.addAll(regressions.regressionsOf(code, memberId));
+            options.addAll(regressions.regressionsOf(code, memberId, owned));
             // Bài khó hơn — member "pick up" bài; bài chưa mở khoá vẫn hiện kèm
             // cờ locked để frontend hiện nút khoá + cảnh báo quá sức.
-            options.addAll(regressions.progressionsOf(code, memberId));
+            options.addAll(regressions.progressionsOf(code, memberId, owned));
+            // Cây tiến trình hiện ĐẦY ĐỦ (kể cả bài member thiếu dụng cụ) — bài thiếu
+            // dụng cụ được gắn cờ equipmentAvailable=false để member biết ngay bài
+            // nào mình làm được, thay vì mất bài khỏi cây.
             if (!options.isEmpty()) {
                 alternatives.put(code, options);
             }
@@ -778,8 +812,8 @@ public class MemberScheduleService {
             String replacement = overrides.get(code);
             if (replacement != null && !replacement.isBlank()) {
                 List<ExerciseOptionResponse> replacementOptions = new ArrayList<>();
-                replacementOptions.addAll(regressions.regressionsOf(replacement, memberId));
-                replacementOptions.addAll(regressions.progressionsOf(replacement, memberId));
+                replacementOptions.addAll(regressions.regressionsOf(replacement, memberId, owned));
+                replacementOptions.addAll(regressions.progressionsOf(replacement, memberId, owned));
                 if (!replacementOptions.isEmpty()) {
                     alternatives.put(replacement, replacementOptions);
                 }
@@ -795,6 +829,14 @@ public class MemberScheduleService {
                 estimatedMinutes(workout),
                 exercises,
                 alternatives);
+    }
+
+    /** Tìm user theo id (nội bộ — id luôn hợp lệ vì lấy từ token). */
+    private User userById(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return users.findById(userId).orElse(null);
     }
 
     /**
@@ -1072,17 +1114,31 @@ public class MemberScheduleService {
 
     /** Buổi tập hôm nay kèm danh sách bài và cấu hình hiệp/lần thực tế. */
     private TodayWorkoutResponse toTodayWorkout(MemberScheduleEntry entry) {
-        return toTodayWorkout(entry, overridesOf(entry));
+        return toTodayWorkout(entry, overridesOf(entry), List.of(), null);
     }
 
     /**
      * Buổi tập hôm nay; {@code overrides} là map bài đã thay của entry này
      * (mã bài gốc -> mã bài dễ hơn mà member đã chọn).
+     *
+     * <p>{@code owned} là dụng cụ member có — dùng để điều chỉnh bài theo dụng cụ.
+     * Thứ tự ưu tiên: bài member đã tự thay > bài điều chỉnh theo dụng cụ > bài gốc.</p>
+     *
+     * <p>Chỉ buổi do HỆ THỐNG sinh ({@code source = SYSTEM}) mới được điều chỉnh theo
+     * dụng cụ. Buổi member tự xếp ({@code MANUAL}) là công sức của họ nên giữ nguyên —
+     * kể cả khi bài trong buổi đó cần dụng cụ họ chưa có, thì buổi tập vẫn hiện
+     * bình thường và chỉ có cây tiến trình mới gắn cờ thiếu dụng cụ.</p>
      */
-    private TodayWorkoutResponse toTodayWorkout(MemberScheduleEntry entry, Map<String, String> overrides) {
+    private TodayWorkoutResponse toTodayWorkout(MemberScheduleEntry entry, Map<String, String> overrides,
+                                                 List<String> owned, Long memberId) {
         WorkoutEntry workout = entry.getWorkout();
+        boolean systemGenerated = "SYSTEM".equalsIgnoreCase(entry.getSource());
+        AdaptationResult adaptation = systemGenerated
+                ? equipmentAdapter.adapt(workout, owned, memberId)
+                : AdaptationResult.empty();
         List<TodayExerciseResponse> exercises = workout.getExercises().stream()
-                .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode())))
+                .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
+                        adaptation))
                 .toList();
 
         return new TodayWorkoutResponse(
@@ -1100,11 +1156,25 @@ public class MemberScheduleService {
     /**
      * Một bài trong workout. {@code replacementCode} là bài dễ hơn member đã
      * thay cho bài gốc; null = giữ nguyên bài gốc.
+     *
+     * <p>Nếu member đã tự thay bài thì lựa chọn của member thắng — không điều
+     * chỉnh theo dụng cụ nữa (nguyên tắc "giữ nguyên phần member đã tự xếp").</p>
      */
-    private TodayExerciseResponse toTodayExercise(WorkoutExerciseItem item, String replacementCode) {
+    private TodayExerciseResponse toTodayExercise(WorkoutExerciseItem item, String replacementCode,
+                                                  AdaptationResult adaptation) {
         Exercise exercise = item.getExercise();
-        if (replacementCode != null && !replacementCode.isBlank()) {
+        String originalCode = item.getExercise().getCode();
+        boolean memberSwapped = replacementCode != null && !replacementCode.isBlank();
+        if (memberSwapped) {
             Exercise replacement = exercises.findByCode(replacementCode).orElse(null);
+            if (replacement != null) {
+                exercise = replacement;
+            }
+        }
+        AdaptedExercise detail = adaptation == null ? null : adaptation.details().get(originalCode);
+        if (!memberSwapped && detail != null && detail.adapted()) {
+            // Bài đã bị điều chỉnh theo dụng cụ -> hiển thị bài thay thế.
+            Exercise replacement = exercises.findByCode(detail.exerciseCode()).orElse(null);
             if (replacement != null) {
                 exercise = replacement;
             }
@@ -1125,7 +1195,12 @@ public class MemberScheduleService {
                 hold ? durationSeconds : null,
                 item.getRestSeconds(),
                 item.getExercise().getCode(),
-                item.getExercise().getName());
+                item.getExercise().getName(),
+                EquipmentCodes.normalise(exercise.getEquipment()),
+                detail == null ? null : detail.requiredEquipment(),
+                detail != null && detail.adapted(),
+                detail != null && detail.equipmentMissing(),
+                detail == null ? null : detail.adaptReason());
     }
 
     /** "Chest · Arms"; null khi bài chưa gắn muscle group nào. */
@@ -1166,8 +1241,11 @@ public class MemberScheduleService {
     private ScheduleEntryResponse toEntryResponse(MemberScheduleEntry entry) {
         WorkoutEntry workout = entry.getWorkout();
         Map<String, String> overrides = overridesOf(entry);
+        // Chip lịch tháng chi can ten bai + cau hinh, khong can dieu chinh dung cu.
+        AdaptationResult adaptation = AdaptationResult.empty();
         List<TodayExerciseResponse> exercises = workout.getExercises().stream()
-                .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode())))
+                .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
+                        adaptation))
                 .toList();
         return new ScheduleEntryResponse(
                 entry.getId(),

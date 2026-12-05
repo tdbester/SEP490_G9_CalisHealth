@@ -283,6 +283,37 @@ export default {
     weekdaySun: "Sunday",
   },
 
+  equipmentSubstitutions: {
+    pageTitle: "Equipment Substitutions",
+    pageDescription:
+      "Declare the replacement exercise for exercises that need equipment a member does not own. The system finds a replacement from the progression tree on its own — use this table when two exercises differ in mechanics but play the same role in the workout.",
+    create: "Add mapping",
+    formTitle: "Add equipment mapping",
+    formHint:
+      "This mapping has the highest priority: when a member lacks the equipment, the system uses this replacement before searching the progression tree.",
+    allRules: "All mappings",
+    rules: "mappings",
+    active: "Active",
+    variants: "Replacements",
+    fieldsRequired: "Pick both the original exercise and the replacement.",
+    save: "Save mapping",
+    cancel: "Cancel",
+    delete: "Delete",
+    deleteConfirm: "Delete this mapping?",
+    loadFailed: "Could not load the equipment substitutions. {{message}}",
+    empty:
+      "No mappings yet. The system still finds replacements from the progression tree — add one here when you want to point at a specific exercise.",
+    colExercise: "Original exercise",
+    colReplacement: "Replacement exercise",
+    colRequired: "Required equipment",
+    colRelation: "Relation type",
+    colPriority: "Priority",
+    colNote: "Note",
+    colAction: "Actions",
+    relationVariant: "Replacement (auto-swap)",
+    relationOnly: "Keep original (flag it)",
+  },
+
   exerciseTree: {
     title: "Calisthenics Exercise Tree",
     description:

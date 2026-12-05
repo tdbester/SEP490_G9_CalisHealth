@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { memberScheduleApi } from '../api/memberSchedule';
+import { EQUIPMENT_FALLBACK_LABELS } from '../utils/equipment';
 import { startWorkoutSession, setWorkoutOrigin } from '../utils/workoutResults';
 import {
   isDailyPlanCompleted,
@@ -37,6 +38,17 @@ function exerciseSummary(exercise, t) {
       : t('member.plan.repsUnit', { count: exercise.reps ?? 0 });
   const muscles = exercise.muscleGroup ? ` · ${exercise.muscleGroup}` : '';
   return `${t('member.plan.summarySets', { sets: exercise.sets, count })}${muscles}`;
+}
+
+/**
+ * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ
+ * để cùng một cách gọi ở mọi màn.
+ */
+function equipmentLabel(code, t) {
+  if (!code) return '';
+  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
+  const translated = t(key, { defaultValue: '' });
+  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
 }
 
 /** Trăng khuyết: biểu tượng nghỉ ngơi / hồi phục. */
@@ -417,7 +429,7 @@ export default function DailyWorkoutPlan() {
                   <button
                     type="button"
                     key={`${workout.workoutCode}-${exercise.exerciseCode}`}
-                    className="exercise-card"
+                    className={`exercise-card${exercise.equipmentMissing ? ' is-blocked' : ''}`}
                     onClick={() => openExercise(workout, exercise, index)}
                   >
                     <span className="exercise-icon">
@@ -428,6 +440,18 @@ export default function DailyWorkoutPlan() {
                     <span className="exercise-info">
                       <span className="exercise-name">{exercise.exerciseName}</span>
                       <span className="exercise-details">{exerciseSummary(exercise, t)}</span>
+                      {exercise.adapted && (
+                        <span className="equipment-badge is-adapted">
+                          {t('member.plan.equipmentAdapted')}
+                        </span>
+                      )}
+                      {exercise.equipmentMissing && (
+                        <span className="equipment-badge is-blocked">
+                          ⚠ {t('member.plan.equipmentBlocked', {
+                            equipment: equipmentLabel(exercise.requiredEquipment, t),
+                          })}
+                        </span>
+                      )}
                     </span>
                     <span className="exercise-chevron" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none">

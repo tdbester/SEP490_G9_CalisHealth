@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import LockRoundedIcon from "@mui/icons-material/LockRounded";
@@ -7,7 +8,18 @@ import TrendingDownRoundedIcon from "@mui/icons-material/TrendingDownRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import { memberScheduleApi } from "../api/memberSchedule";
 import { messageFromPayload } from "../utils/apiError";
+import { EQUIPMENT_FALLBACK_LABELS } from "../utils/equipment";
 import "./WorkoutExercisesModal.css";
+
+/**
+ * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ.
+ */
+function equipmentLabel(code, t) {
+  if (!code) return "";
+  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
+  const translated = t(key, { defaultValue: "" });
+  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
+}
 
 /**
  * Pop-up danh sách bài tập của một buổi tập đã xếp.
@@ -20,6 +32,7 @@ import "./WorkoutExercisesModal.css";
  */
 export default function WorkoutExercisesModal({ date, workoutCode, workoutName, onClose }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -257,6 +270,42 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                             })}`
                           : ""}
                       </span>
+                      {current?.adapted && (
+                        <span className="exercises-modal__equipment-badge is-adapted">
+                          {t("member.plan.equipmentAdapted")}
+                        </span>
+                      )}
+                      {current?.equipmentMissing && (
+                        <span className="exercises-modal__equipment-badge is-blocked">
+                          ⚠ {t("member.plan.equipmentBlocked", {
+                            equipment: equipmentLabel(current.requiredEquipment, t),
+                          })}
+                        </span>
+                      )}
+                      {current?.equipmentMissing && (
+                        <p className="exercises-modal__equipment-hint">
+                          {t("member.plan.equipmentBlockedHint")}
+                        </p>
+                      )}
+                      {current?.equipmentMissing && (
+                        <button
+                          type="button"
+                          className="exercises-modal__equipment-link"
+                          onClick={() => {
+                            onClose();
+                            navigate("/library/skills/tree", {
+                              state: {
+                                selectedExercise: {
+                                  code: current.originalCode || current.exerciseCode,
+                                  name: current.originalName || current.exerciseName,
+                                },
+                              },
+                            });
+                          }}
+                        >
+                          {t("member.plan.equipmentOpenTree")}
+                        </button>
+                      )}
                     </div>
 
                     {tree.easierNodes.length + tree.harderNodes.length > 0 ? (
@@ -502,6 +551,9 @@ function renderTreeNode(node, ctx) {
   const locked = Boolean(node.locked);
   const isHarder = node.direction === "HARDER";
   const isCurrent = node.code === currentCode;
+  // Member thiếu dụng cụ của bài này -> làm mờ và gắn nhãn, nhưng VẪN bấm
+  // được: cây tiến trình phải đầy đủ để member tự tìm bài khác.
+  const equipmentBlocked = node.equipmentAvailable === false;
 
   return (
     <div className="exercises-modal__tree-level">
@@ -512,6 +564,7 @@ function renderTreeNode(node, ctx) {
           isHarder ? "is-harder" : "",
           locked ? "is-locked" : "",
           isCurrent ? "is-current" : "",
+          equipmentBlocked ? "is-equipment-blocked" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -531,6 +584,13 @@ function renderTreeNode(node, ctx) {
               })}`
             : ""}
         </span>
+        {equipmentBlocked && (
+          <span className="exercises-modal__option-lock is-equipment">
+            ⚠ {t("member.plan.equipmentBlocked", {
+              equipment: equipmentLabel(node.equipment, t),
+            })}
+          </span>
+        )}
         {locked && (
           <span className="exercises-modal__option-lock">
             <LockRoundedIcon sx={{ fontSize: 13 }} />

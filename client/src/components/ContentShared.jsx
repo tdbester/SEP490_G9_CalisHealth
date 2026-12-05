@@ -192,6 +192,7 @@ export const CONTENT_PATHS = {
   dashboard: "/content/dashboard",
   templates: "/content/daily-training-plans",
   rhythmRules: "/content/weekly-rhythm-rules",
+  equipmentSubstitutions: "/content/equipment-substitutions",
   exercises: "/content/exercises",
   progressionRules: "/content/progression-rules",
   levelCriteria: "/content/benchmark-criteria",

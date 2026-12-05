@@ -62,6 +62,10 @@ public class SecurityConfig {
                         // Nhip tuan ke hoach tap: Content Manager quan ly, Admin cung duoc xem/sua.
                         .requestMatchers("/api/content/weekly-rhythm-rules/**")
                         .hasAnyRole("CONTENT_MANAGER", "ADMIN")
+                        // Anh xa dung cu: Content Manager khai bai bai thay the cho bai
+                        // can dung cu ma member khong co.
+                        .requestMatchers("/api/content/equipment-substitutions/**")
+                        .hasAnyRole("CONTENT_MANAGER", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/content/**").hasRole("CONTENT_MANAGER")
                         .requestMatchers("/api/content/**").hasRole("CONTENT_MANAGER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

@@ -315,6 +315,16 @@ export default {
     congratsBackDashboard: "Về bảng điều khiển",
     congratsGoLibrary: "Tập thêm trong thư viện",
     congratsPreviewPlan: "Xem trước kế hoạch hôm nay",
+    /** Bài đã được điều chỉnh vì member thiếu dụng cụ của bài gốc. */
+    equipmentAdapted: "Đã điều chỉnh cho dụng cụ",
+    /** Bài vẫn giữ nguyên vì không tìm được bài thay thế — member thiếu dụng cụ. */
+    equipmentBlocked: "Cần {equipment}",
+    /** Bài bị chặn vì thiếu dụng cụ — gợi ý member tự chọn bài khác. */
+    equipmentBlockedHint: "Bạn chưa có dụng cụ này. Chọn bài khác trong cây tiến trình.",
+    /** Thông báo trong pop-up chi tiết khi bài bị điều chỉnh. */
+    equipmentReplacedWith: "Thay bằng {name} — bạn không có {equipment}",
+    /** Nút mở cây tiến trình để member tự chọn bài khác. */
+    equipmentOpenTree: "Xem cây tiến trình để đổi bài →",
   },
 
   tracking: {
@@ -862,6 +872,8 @@ export default {
     stateCurrent: "Hiện tại",
     stateMastered: "Đã thành thạo",
     stateLocked: "Đang khóa",
+    /** Bài cần dụng cụ member chưa có — node trong cây bị làm mờ. */
+    equipmentMissing: "Cần {equipment}",
     detailMeta: "Cấp {{level}} · {{difficulty}} · {{muscles}}",
     noLevel: "Chưa có cấp độ",
     previousLabel: "Trước",

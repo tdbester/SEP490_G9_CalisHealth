@@ -203,7 +203,7 @@ public class ProfileService {
         MemberProfile profile = memberProfiles.findByUser_Id(u.getId()).orElse(null);
         if (profile == null) {
             return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK,
-                    List.of(), DEFAULT_DAYS_PER_WEEK, false, null);
+                    List.of(), DEFAULT_DAYS_PER_WEEK, false, null, List.of());
         }
         MemberSummary base = MemberSummary.of(profile);
         Integer rank = null;
@@ -220,7 +220,8 @@ public class ProfileService {
         java.time.LocalDate effectiveFrom = planSettings.effectiveFrom(profile.getId());
         return new MemberSummary(base.levelName(), rank, base.goal(), base.heightCm(),
                 base.weightKg(), base.streakDays(), base.longestStreak(), base.daysPerWeek(),
-                base.availableEquipment(), effective, pending, effectiveFrom);
+                base.availableEquipment(), effective, pending, effectiveFrom,
+                base.effectiveEquipment());
     }
 
     /** 1-based position of the member's level in the ordered ladder; null when it has no level yet. */
@@ -251,7 +252,7 @@ public class ProfileService {
             return created;
         });
         if (r.gender() != null) profile.setGender(normaliseGender(r.gender()));
-        if (r.clearDateOfBirth()) profile.setDateOfBirth(null);
+        if (Boolean.TRUE.equals(r.clearDateOfBirth())) profile.setDateOfBirth(null);
         else if (r.dateOfBirth() != null) profile.setDateOfBirth(validateDateOfBirth(r.dateOfBirth()));
         if (r.bio() != null) profile.setBio(blankToNull(r.bio()));
         if (u.getRole() == UserRole.MEMBER) {

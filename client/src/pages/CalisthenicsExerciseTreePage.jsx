@@ -6,6 +6,17 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { GAP_X, GAP_Y, NODE_H, NODE_W, layoutChain, rootsOf } from "../exerciseTreeLayout";
 import { routeEdges } from "../exerciseTreeRouting";
+import { EQUIPMENT_FALLBACK_LABELS } from "../utils/equipment";
+
+/**
+ * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ.
+ */
+function equipmentLabel(code, t) {
+  if (!code) return "";
+  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
+  const translated = t(key, { defaultValue: "" });
+  return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
+}
 
 function normalizeExerciseName(value) {
   return String(value || "")
@@ -447,6 +458,9 @@ export default function CalisthenicsExerciseTreePage() {
 
               const isMastered = node.state === "mastered";
               const isCurrent = node.state === "current";
+              // Member chưa có dụng cụ của bài này -> làm mờ node nhưng vẫn bấm
+              // được để xem hướng dẫn và chọn bài khác trong nhánh.
+              const isEquipmentBlocked = node.equipmentBlocked === true;
 
               return (
                   <button
@@ -471,7 +485,7 @@ export default function CalisthenicsExerciseTreePage() {
                           isSelected
                               ? "ring-2 ring-purple-300 ring-offset-2 ring-offset-[#171133] z-10"
                               : "hover:scale-[1.01]"
-                      }`}
+                      } ${isEquipmentBlocked ? "opacity-55 grayscale-[0.35]" : ""}`}
                   >
                     {/* Status icon + Level badge */}
                     <div className="flex items-center justify-between">
@@ -521,6 +535,17 @@ export default function CalisthenicsExerciseTreePage() {
                     {getLevelLabel(node.difficulty)}
                   </span>
                     </div>
+
+                    {/* Cảnh báo thiếu dụng cụ */}
+                    {isEquipmentBlocked && (
+                      <div className="flex justify-center">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50">
+                          ⚠ {t("member.exerciseTree.equipmentMissing", {
+                            equipment: equipmentLabel(node.equipment, t),
+                          })}
+                        </span>
+                      </div>
+                    )}
                   </button>
               );
             })}

@@ -282,6 +282,37 @@ export default {
     weekdaySun: "Chủ nhật",
   },
 
+  equipmentSubstitutions: {
+    pageTitle: "Ánh xạ dụng cụ",
+    pageDescription:
+      "Khai báo bài thay thế cho bài cần dụng cụ mà thành viên không có. Hệ thống tự suy ra bài thay thế từ cây tiến trình — bảng này dùng khi hai bài khác cơ chế nhưng cùng vai trò trong buổi tập.",
+    create: "Thêm ánh xạ",
+    formTitle: "Thêm ánh xạ dụng cụ",
+    formHint:
+      "Ánh xạ có ưu tiên cao nhất: khi thành viên thiếu dụng cụ, hệ thống dùng bài thay thế này trước khi tự tìm trong cây tiến trình.",
+    allRules: "Tất cả ánh xạ",
+    rules: "ánh xạ",
+    active: "Đang hoạt động",
+    variants: "Bài thay thế",
+    fieldsRequired: "Chọn cả bài gốc và bài thay thế.",
+    save: "Lưu ánh xạ",
+    cancel: "Hủy",
+    delete: "Xóa",
+    deleteConfirm: "Xóa ánh xạ này?",
+    loadFailed: "Không tải được danh sách ánh xạ dụng cụ. {{message}}",
+    empty:
+      "Chưa có ánh xạ nào. Hệ thống vẫn tự tìm bài thay thế trong cây tiến trình — thêm ở đây khi bạn muốn chỉ định bài thay thế cụ thể.",
+    colExercise: "Bài gốc",
+    colReplacement: "Bài thay thế",
+    colRequired: "Dụng cụ cần có",
+    colRelation: "Loại quan hệ",
+    colPriority: "Ưu tiên",
+    colNote: "Ghi chú",
+    colAction: "Thao tác",
+    relationVariant: "Bài thay thế (tự đổi)",
+    relationOnly: "Giữ bài gốc (gắn cờ)",
+  },
+
   exerciseTree: {
     title: "Cây bài tập Calisthenics",
     description:
