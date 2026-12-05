@@ -14,10 +14,13 @@ import "./TrainingPlanPreviewModal.css";
 
 /**
  * Nhãn dụng cụ từ mã chuẩn — dùng chung bản dịch với ô checkbox ở hồ sơ.
+ *
+ * <p>Component này dùng namespace `member`, nên key phải bỏ tiền tố `member.`
+ * (nếu giữ, i18next sẽ tra `member.member....` và không tìm thấy).</p>
  */
 function equipmentLabel(code, t) {
   if (!code) return "";
-  const key = `member.survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
+  const key = `survey.questions.AVAILABLE_EQUIPMENT.options.${code}`;
   const translated = t(key, { defaultValue: "" });
   return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
 }
@@ -138,12 +141,12 @@ export function TrainingPlanPreviewContent({ plan, calendar: calendarProp, selec
                 {exercise.detail && <p className="plan-preview-exercise-detail">{exercise.detail}</p>}
                 {exercise.adapted && (
                   <p className="plan-preview-exercise-badge is-adapted">
-                    {t("member.plan.equipmentAdapted")}
+                    {t("plan.equipmentAdapted")}
                   </p>
                 )}
                 {exercise.equipmentMissing && (
                   <p className="plan-preview-exercise-badge is-blocked">
-                    ⚠ {t("member.plan.equipmentBlocked", {
+                    ⚠ {t("plan.equipmentBlocked", {
                       equipment: equipmentLabel(exercise.requiredEquipment, t),
                     })}
                   </p>
