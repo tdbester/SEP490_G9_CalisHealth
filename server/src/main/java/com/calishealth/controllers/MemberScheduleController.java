@@ -5,6 +5,8 @@ import com.calishealth.dtos.MemberScheduleDtos.MemberScheduleResponse;
 import com.calishealth.dtos.MemberScheduleDtos.PlanInfoResponse;
 import com.calishealth.dtos.MemberScheduleDtos.SaveScheduleRequest;
 import com.calishealth.dtos.MemberScheduleDtos.SaveWeekRequest;
+import com.calishealth.dtos.MemberScheduleDtos.ScheduleEntryRequest;
+import com.calishealth.dtos.MemberScheduleDtos.SuggestWeekRequest;
 import com.calishealth.dtos.MemberScheduleDtos.SuggestedWeekResponse;
 import com.calishealth.dtos.MemberScheduleDtos.SwapExerciseRequest;
 import com.calishealth.dtos.MemberScheduleDtos.TodayWorkoutResponse;
@@ -78,6 +80,21 @@ public class MemberScheduleController {
     @GetMapping("/suggested-week")
     public SuggestedWeekResponse suggestedWeek(Authentication authentication) {
         return scheduleService.suggestedWeek(authentication.getName());
+    }
+
+    /**
+     * Gợi ý xếp lịch tính trên lịch ĐANG HIỂN THỊ của member.
+     *
+     * <p>Frontend gửi kèm lịch tuần đang thấy (kể cả buổi chưa lưu) để gợi ý
+     * khớp chính xác với màn hình — tránh tình trạng member xoá một buổi rồi
+     * bấm nút mà bài bị dồn sang ngày khác so với lịch vừa xoá.</p>
+     */
+    @PostMapping("/suggested-week")
+    public SuggestedWeekResponse suggestedWeek(
+            @RequestBody(required = false) SuggestWeekRequest request,
+            Authentication authentication) {
+        List<ScheduleEntryRequest> entries = request == null ? null : request.entries();
+        return scheduleService.suggestedWeek(authentication.getName(), entries);
     }
 
     /** Lưu lịch của tuần hiện tại (các tuần khác giữ nguyên). */

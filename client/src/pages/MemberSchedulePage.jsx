@@ -59,86 +59,43 @@ function SearchIcon() {
 }
 
 /**
- * Thứ trong tuần, thứ hai trước — cùng quy ước với backend
- * (`RecommendedPlanService`) để nhịp tuần hiển thị giống nhau ở màn Result
- * và màn lịch.
- */
-const TEMPLATE_WEEK_DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-
-/**
- * Ngày trong tuần (Thứ 2 -> Chủ nhật) mà một "ngày tập" của template rơi vào.
+ * Xếp lịch tuần từ gợi ý của backend.
  *
- * Template chỉ quy định "Day 1..N" chứ không phải thứ cụ thể, nên ta trải
- * đều các ngày tập trong tuần: 3 ngày/tuần -> MON, WED, FRI;
- * 4 ngày/tuần -> MON, TUE, THU, SAT.
- */
-function templateWeekdayIndex(index, totalDays) {
-  const slot = Math.floor((index * TEMPLATE_WEEK_DAYS.length) / Math.max(totalDays, 1));
-  return Math.min(slot, TEMPLATE_WEEK_DAYS.length - 1);
-}
-
-/**
- * Xếp sẵn lịch tuần từ Daily Training Plan Template của Content Manager.
+ * <p>Backend là nguồn quyết định duy nhất cho ngày tập: nó đã dồn các ngày
+ * gợi ý rơi vào quá khứ sang ngày trống gần nhất phía sau và bỏ qua những
+ * ngày member đã xếp sẵn. Frontend KHÔNG tự tính lại ngày — nếu tự tính thì
+ * lịch pre-fill và lịch do nút "Xây dựng theo gợi ý" sinh ra sẽ lệch nhau
+ * (một bên vào thứ 6, bên kia vào thứ 5).</p>
  *
- * Template quy định: Day 1..N và workout tương ứng. Ta trải các ngày tập đều
- * trong tuần theo nhịp chuẩn, bỏ qua ngày đã trôi qua, và nếu ngày tập rơi
- * vào quá khứ thì dồn sang ngày trống gần nhất — để member vẫn nhận đủ N buổi
- * trong tuần như kế hoạch đã được duyệt.
- *
- * @param {Array} planDays - `planInfo.days` từ backend
- * @param {Array} weekDates - 7 ngày của tuần (Thứ 2 → Chủ nhật)
+ * @param {Array} days - `suggestedWeek.days` từ backend
  * @param {Array} workouts - danh sách workout khả dụng để lấy metadata
- * @param {string} todayIso - hôm nay (YYYY-MM-DD)
  * @returns {Object} map { isoDate: [entry, ...] }
  */
-export function buildPlannedFromTemplate(planDays, weekDates, workouts, todayIso) {
+export function plannedFromSuggestion(days, workouts) {
   const result = {};
-  if (!Array.isArray(planDays) || planDays.length === 0) return result;
-  if (!Array.isArray(weekDates) || weekDates.length === 0) return result;
+  if (!Array.isArray(days) || days.length === 0) return result;
 
-  const totalDays = planDays.length;
-
-  // Thứ trong tuần của mỗi ngày tập (0 = Thứ 2) -> ngày cụ thể trong tuần.
-  const slots = planDays.map((day, index) => ({
-    day,
-    weekdayIndex: templateWeekdayIndex(index, totalDays),
-  }));
-
-  // Đi theo thứ tự trong tuần để các ngày tập không bị lộn xộn.
-  slots.sort((a, b) => a.weekdayIndex - b.weekdayIndex);
-
-  const taken = new Set();
   const usedCodes = new Set();
-
-  slots.forEach(({ day, weekdayIndex }) => {
+  days.forEach((day) => {
     const code = day?.workoutCode;
     if (!code) return;
+    // Ngày đã trôi qua thì không xếp được.
+    if (day.inPast) return;
     // Mỗi workout chỉ xuất hiện một lần trong tuần.
     if (usedCodes.has(code)) return;
-
-    const workout = workouts.find((item) => item.code === code);
-    if (!workout) return;
-
-    // Ưu tiên đúng ngày theo nhịp; nếu ngày đó đã trôi qua hoặc đã có buổi
-    // tập khác thì dồn sang ngày trống gần nhất phía sau.
-    let slot = weekDates[weekdayIndex];
-    if (!slot || slot < todayIso || taken.has(slot)) {
-      slot = weekDates.find((iso) => iso >= todayIso && !taken.has(iso));
-    }
-    if (!slot) return;
-
-    taken.add(slot);
     usedCodes.add(code);
-    result[slot] = [
-      {
-        key: `${code}-${slot}-template-${day.dayNumber ?? 0}`,
-        workoutCode: code,
-        workoutName: workout.name,
-        category: workout.category,
-        durationMinutes: workout.durationMinutes,
-        exerciseCount: workout.exerciseCount,
-      },
-    ];
+
+    const workout = (workouts || []).find((item) => item.code === code);
+    const list = result[day.date] || [];
+    list.push({
+      key: `${code}-${day.date}-suggestion`,
+      workoutCode: code,
+      workoutName: day.workoutName || workout?.name,
+      category: workout?.category,
+      durationMinutes: day.durationMinutes ?? workout?.durationMinutes,
+      exerciseCount: day.exerciseCount ?? workout?.exerciseCount,
+    });
+    result[day.date] = list;
   });
 
   return result;
@@ -366,16 +323,12 @@ export default function MemberSchedulePage() {
         // tuần trải qua ranh giới tháng.
         const savedEntries = groupEntries(rule?.entries || []);
 
-        // Member chưa có lịch trong tuần này -> xếp sẵn theo Daily Training
-        // Plan Template mà Content Manager đã dựng (Day 1..N). Đây là nơi
-        // "kế hoạch của CM" thực sự đến với member.
-        if (savedEntries.length === 0 && plan?.days?.length) {
-          const dates = rule?.weekStart
-            ? weekRangeFromStart(rule.weekStart).dates
-            : currentWeekRange(new Date()).dates;
-          setPlanned(
-            buildPlannedFromTemplate(plan.days, dates, available || [], todayIso),
-          );
+        // Member chưa có lịch trong tuần này -> xếp sẵn theo GỢI Ý của
+        // backend (Daily Training Plan Template mà Content Manager đã dựng).
+        // Ngày tập do backend quyết định — frontend không tự tính lại, để
+        // lịch pre-fill khớp đúng với lịch mà nút "Xây dựng theo gợi ý" tạo ra.
+        if (savedEntries.length === 0 && suggestion?.days?.length) {
+          setPlanned(plannedFromSuggestion(suggestion.days, available || []));
         } else {
           setPlanned(savedEntries);
         }
@@ -583,9 +536,8 @@ export default function MemberSchedulePage() {
    *
    * <p>Sau khi điền, member bấm "Lưu lịch tập" để ghi xuống — nút không tự lưu.</p>
    */
-  const handleAutoBuild = useCallback(() => {
-    const days = suggestedWeek?.days || [];
-    if (!days.length) return;
+  const handleAutoBuild = useCallback(async () => {
+    if (!suggestedWeek?.hasSuggestion) return;
 
     setAutoBuilding(true);
     setError(null);
@@ -594,76 +546,107 @@ export default function MemberSchedulePage() {
     // Lịch hiện tại: đọc từ ref để không phụ thuộc vào closure của `planned`.
     const current = plannedRef.current;
 
-    // Mã workout đã có trong tuần -> không xếp lần hai (ràng buộc backend).
-    const usedCodes = new Set();
-    Object.values(current).forEach((list) => {
-      (list || []).forEach((entry) => usedCodes.add(entry.workoutCode));
-    });
+    try {
+      // NGAY TRƯỚC KHI DỒN: hỏi backend gợi ý trên ĐÚNG lịch member đang
+      // thấy (kể cả buổi vừa xoá mà chưa lưu). Nếu dùng bản gợi ý đã tải
+      // lúc mở trang, backend vẫn tính trên lịch đã lưu trong DB -> buổi đã
+      // xoá vẫn bị coi là chiếm ngày -> bài bị dồn sang ngày khác so với
+      // lịch member đang nhìn.
+      const liveEntries = currentWeek.dates.flatMap((iso) =>
+        (current[iso] || []).map((entry, index) => ({
+          date: iso,
+          workoutCode: entry.workoutCode,
+          orderInDay: index,
+        })),
+      );
+      const fresh = await memberScheduleApi.getSuggestedWeekFor(liveEntries);
+      const days = fresh?.days || [];
 
-    // Tính trước danh sách buổi sẽ thêm, ngoài updater của setPlanned: React
-    // có thể gọi updater nhiều lần (StrictMode), nên không được mutate state
-    // bên ngoài bên trong updater — nếu không lần gọi sau sẽ thấy "đã dùng"
-    // và bỏ sót buổi cần thêm.
-    const additions = [];
-    const pendingCodes = new Set(usedCodes);
-
-    days.forEach((day) => {
-      // Ngày đã trôi qua: không sửa được.
-      if (day.inPast) return;
-      // Ngày đã có buổi tập: giữ nguyên phần member tự xếp.
-      if ((current[day.date] || []).length) return;
-      // Bài gợi ý này đã có trong lịch -> không xếp lần hai.
-      if (pendingCodes.has(day.workoutCode)) return;
-
-      const workout = workouts.find((item) => item.code === day.workoutCode);
-      if (!workout) return;
-
-      pendingCodes.add(day.workoutCode);
-      additions.push({
-        date: day.date,
-        entry: {
-          key: `${day.workoutCode}-${day.date}-auto-${entrySeq.current++}`,
-          workoutCode: day.workoutCode,
-          workoutName: day.workoutName || workout.name,
-          category: workout.category,
-          durationMinutes: workout.durationMinutes,
-          exerciseCount: workout.exerciseCount,
-        },
+      // Mã workout đã có trong tuần -> không xếp lần hai (ràng buộc backend).
+      const usedCodes = new Set();
+      Object.values(current).forEach((list) => {
+        (list || []).forEach((entry) => usedCodes.add(entry.workoutCode));
       });
-    });
 
-    if (!additions.length) {
-      setSavedMessage(t("member.schedule.autoBuildNothingToAdd"));
+      // Tính trước danh sách buổi sẽ thêm, ngoài updater của setPlanned: React
+      // có thể gọi updater nhiều lần (StrictMode), nên không được mutate state
+      // bên ngoài bên trong updater — nếu không lần gọi sau sẽ thấy "đã dùng"
+      // và bỏ sót buổi cần thêm.
+      const additions = [];
+      const pendingCodes = new Set(usedCodes);
+      // Chỉ được thêm tới khi đủ hạn mức ngày tập trong tuần.
+      let capacity = Math.max(maxDaysPerWeek - countUsedDays(current), 0);
+
+      days.forEach((day) => {
+        // Ngày đã trôi qua: không sửa được.
+        if (day.inPast) return;
+        // Ngày đã có buổi tập: giữ nguyên phần member tự xếp.
+        if ((current[day.date] || []).length) return;
+        // Bài gợi ý này đã có trong lịch -> không xếp lần hai.
+        if (pendingCodes.has(day.workoutCode)) return;
+        // Hết hạn mức ngày tập trong tuần -> dừng.
+        if (capacity <= 0) return;
+
+        const workout = workouts.find((item) => item.code === day.workoutCode);
+        if (!workout) return;
+
+        pendingCodes.add(day.workoutCode);
+        capacity -= 1;
+        additions.push({
+          date: day.date,
+          entry: {
+            key: `${day.workoutCode}-${day.date}-auto-${entrySeq.current++}`,
+            workoutCode: day.workoutCode,
+            workoutName: day.workoutName || workout.name,
+            category: workout.category,
+            durationMinutes: workout.durationMinutes,
+            exerciseCount: workout.exerciseCount,
+          },
+        });
+      });
+
+      if (!additions.length) {
+        setSavedMessage(t("member.schedule.autoBuildNothingToAdd"));
+        setAutoBuilding(false);
+        return;
+      }
+
+      setPlanned((previous) => {
+        const next = { ...previous };
+        additions.forEach(({ date, entry }) => {
+          // Chỉ điền vào ngày còn trống — không ghi đè phần member đã tự xếp.
+          if ((next[date] || []).length) return;
+          next[date] = [entry];
+        });
+        return next;
+      });
+
+      // Cập nhật gợi ý đã dùng để dựng lịch, để lần bấm sau cùng nhất quán.
+      setSuggestedWeek(fresh);
+      setSavedMessage(t("member.schedule.autoBuildAdded", { count: additions.length }));
+    } catch (buildError) {
+      setError(
+        messageFromPayload(buildError?.response?.data) ||
+          t("member.schedule.loadFailed"),
+      );
+    } finally {
       setAutoBuilding(false);
-      return;
     }
-
-    setPlanned((previous) => {
-      const next = { ...previous };
-      additions.forEach(({ date, entry }) => {
-        // Chỉ điền vào ngày còn trống — không ghi đè phần member đã tự xếp.
-        if ((next[date] || []).length) return;
-        next[date] = [entry];
-      });
-      return next;
-    });
-
-    setSavedMessage(t("member.schedule.autoBuildAdded", { count: additions.length }));
-    setAutoBuilding(false);
-  }, [suggestedWeek, workouts, t, entrySeq]);
+  }, [suggestedWeek, workouts, t, entrySeq, maxDaysPerWeek, currentWeek]);
 
   /**
    * Nút "Xây dựng theo gợi ý" có dùng được không.
    *
-   * <p>Bị khoá khi: chưa có gợi ý, lịch đã lệch với gợi ý ở ngày đã trôi qua
-   * (không thể đưa về khớp nên member phải tự điền), tuần đã đủ số ngày tập
-   * cho phép, hoặc không còn ngày trống nào để điền.</p>
+   * <p>Bị khoá khi: chưa có gợi ý, tuần đã đủ số ngày tập cho phép, hoặc
+   * không còn ngày trống nào để điền.</p>
+   *
+   * <p>Lệch ở ngày đã trôi qua KHÔNG khoá nút: backend đã dồn các ngày gợi ý
+   * đã trôi qua sang ngày trống gần nhất phía sau, nên member vẫn nhận đủ buổi
+   * tập trong tuần (xem `MemberScheduleService.suggestedWeek`).</p>
    */
   const autoBuildDisabled = useMemo(() => {
     if (!suggestedWeek?.hasSuggestion || autoBuilding) return true;
     if (!suggestedWeek.days?.length) return true;
-    // Lịch đã lệch với gợi ý ở ngày đã trôi qua -> không thể tự động hoá.
-    if (suggestedWeek.mismatchedPastDays?.length) return true;
     // Đã đủ hạn mức ngày tập trong tuần -> không xếp thêm được.
     if (weekUsedDays >= maxDaysPerWeek) return true;
     // Không còn ngày trống nào để điền.
@@ -681,18 +664,18 @@ export default function MemberSchedulePage() {
     if (!suggestedWeek?.hasSuggestion || !suggestedWeek.days?.length) {
       return t("member.schedule.autoBuildNoPlan");
     }
-    // Lịch lệch với gợi ý ở ngày đã trôi qua -> không thể fill lại, tự điền.
-    const dates = suggestedWeek.mismatchedPastDays || [];
-    if (dates.length) {
-      return t("member.schedule.autoBuildPastMismatch", {
-        dates: dates.join(", "),
-      });
-    }
     if (weekUsedDays >= maxDaysPerWeek) {
       return t("member.schedule.autoBuildLimitReached", { max: maxDaysPerWeek });
     }
+    // Còn ngày trống nhưng mọi gợi ý đều đã có trong lịch -> không có gì để thêm.
+    const hasFreeDay = suggestedWeek.days.some(
+      (day) => !day.inPast && !(planned[day.date] || []).length,
+    );
+    if (!hasFreeDay) {
+      return t("member.schedule.autoBuildNothingToAdd");
+    }
     return "";
-  }, [suggestedWeek, weekUsedDays, maxDaysPerWeek, t]);
+  }, [suggestedWeek, weekUsedDays, maxDaysPerWeek, planned, t]);
 
   /**
    * Đổi ngày cho một workout đã xếp. Chỉ được đổi trong tuần hiện tại, sang
@@ -1010,6 +993,16 @@ export default function MemberSchedulePage() {
       {isViewingCurrentMonth && hasPastDays && (
         <div className="schedule-notice">
           {t("member.schedule.pastDaysLocked")}
+        </div>
+      )}
+
+      {/* Lịch lệch với gợi ý ở ngày đã trôi qua: cảnh báo nhẹ, KHÔNG khoá nút —
+          các buổi còn lại vẫn được dồn sang ngày trống phía sau. */}
+      {suggestedWeek?.mismatchedPastDays?.length > 0 && (
+        <div className="schedule-notice is-warning">
+          {t("member.schedule.autoBuildPastMismatchNotice", {
+            dates: suggestedWeek.mismatchedPastDays.join(", "),
+          })}
         </div>
       )}
 

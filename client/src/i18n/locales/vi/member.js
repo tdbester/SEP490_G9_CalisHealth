@@ -252,6 +252,8 @@ export default {
       "Chưa có kế hoạch gợi ý cho bạn, nên chưa thể tự động xây dựng lịch. Hãy làm khảo sát trình độ trước.",
     autoBuildPastMismatch:
       "Ngày {dates} đã trôi qua và lịch tập của bạn đang lệch so với gợi ý, nên không thể tự động điền lại. Bạn cần tự kéo các bài tập còn lại vào những ngày còn trống trong tuần.",
+    autoBuildPastMismatchNotice:
+      "Ngày {dates} đã trôi qua và lịch của bạn lệch so với gợi ý, nên phần đó không thể tự động điền. Các buổi còn lại vẫn được dồn sang những ngày trống phía sau.",
     autoBuildLimitReached:
       "Tuần này đã đủ {max} ngày tập theo kế hoạch. Bạn có thể kéo lại các bài tập trong tuần để đổi chỗ.",
     /**

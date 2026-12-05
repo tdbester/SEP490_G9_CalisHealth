@@ -169,6 +169,20 @@ public final class MemberScheduleDtos {
             boolean alreadyPlanned
     ) {}
 
+    /**
+     * Body khi member hỏi gợi ý xếp lịch theo lịch ĐANG HIỂN THỊ.
+     *
+     * <p>Frontend gửi kèm lịch sống của tuần (kể cả những buổi chưa lưu) để
+     * backend tính ngày gợi ý trên đúng trạng thái member đang thấy. Nếu
+     * không gửi, backend dùng lịch đã lưu trong DB — khi đó việc member vừa
+     * xoá một buổi ở màn hình chưa được phản ánh, và gợi ý sẽ dồn sang ngày
+     * khác so với lịch đang hiển thị.</p>
+     *
+     * @param entries lịch tuần đang hiển thị; null/rỗng -> dùng lịch đã lưu
+     */
+    public record SuggestWeekRequest(
+            List<ScheduleEntryRequest> entries
+    ) {}
     /** Body khi lưu lịch của tuần hiện tại. */
     public record SaveWeekRequest(
             String templateCode,

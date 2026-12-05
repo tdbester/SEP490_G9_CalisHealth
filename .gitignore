@@ -88,6 +88,10 @@ boot.out
 boot.err
 vite.out
 vite.err
+# Log stderr cua cac tien trinh chay nen (vite, spring-boot)
+client/vite-dev.log.err
+server/backend-run.err
+*.log.err
 
 # ===== Prototype local (khong commit) =====
 prototype/

@@ -319,16 +319,34 @@ public class MemberScheduleService {
      * những bài gợi ý chưa được đưa vào lịch — phần member đã tự xếp giữ
      * nguyên.</p>
      *
-     * <p>Ngày gợi ý rơi vào thứ nào trong tuần thì giữ nguyên thứ đó, KHÔNG
-     * dồn sang ngày khác: nếu ngày đó đã trôi qua thì không thể đưa lịch về
-     * khớp gợi ý, nên member phải tự điền thủ công phần còn lại.</p>
+     * <p>Ngày gợi ý rơi vào thứ nào trong tuần thì giữ nguyên thứ đó. Nếu ngày đó
+     * đã trôi qua (hoặc đã có buổi tập của member) thì DỒN sang ngày trống gần
+     * nhất phía sau trong tuần — để member vẫn nhận đủ N buổi tập như kế hoạch
+     * đã được duyệt, và nút "Xây dựng theo gợi ý" vẫn dùng được khi tuần còn
+     * đủ ngày trống.</p>
      *
      * <p>Ngày đã trôi qua mà lịch hiện tại lệch với gợi ý được trả về trong
-     * {@code mismatchedPastDays} — frontend dùng để KHOÁ nút "Xây dựng theo gợi
-     * ý" và giải thích bằng tooltip rằng member cần tự điền.</p>
+     * {@code mismatchedPastDays} — đây chỉ là cảnh báo nhẹ (phần đó không thể
+     * tự động hoá được), KHÔNG khoá nút.</p>
+     *
+     * <p>Buổi đã có trong lịch ở ngày chưa qua được GIỮ NGUYÊN ngày đó, kể cả
+     * khi ngày đó không còn là "ngày gốc" của kế hoạch (trường hợp buổi đã bị
+     * dồn từ quá khứ). Nhờ vậy gợi ý ổn định: bấm nút nhiều lần thì ngày tập
+     * không bị trượt dần.</p>
      */
     @Transactional(readOnly = true)
     public SuggestedWeekResponse suggestedWeek(String email) {
+        return suggestedWeek(email, null);
+    }
+
+    /**
+     * Gợi ý xếp lịch cho tuần hiện tại, tính trên lịch ĐANG HIỂN THỊ.
+     *
+     * @param liveEntries lịch tuần member đang thấy (có thể chứa buổi chưa lưu).
+     *                    null -> dùng lịch đã lưu trong DB.
+     */
+    @Transactional(readOnly = true)
+    public SuggestedWeekResponse suggestedWeek(String email, List<ScheduleEntryRequest> liveEntries) {
         User user = loadUser(email);
         LocalDate today = WeeklyRhythm.today();
         LocalDate weekStart = WeeklyRhythm.weekStart(today);
@@ -346,13 +364,18 @@ public class MemberScheduleService {
                         WorkoutEntry::getCode, item -> item, (a, b) -> a, LinkedHashMap::new));
 
         // Lịch hiện tại của member trong tuần: ngày nào đã có buổi tập rồi.
-        List<MemberScheduleEntry> current = weekEntries(user, weekStart, weekEnd);
-        Map<LocalDate, String> currentWorkout = current.stream()
-                .collect(Collectors.toMap(
-                        MemberScheduleEntry::getScheduleDate,
-                        entry -> entry.getWorkout().getCode(),
-                        (a, b) -> a,
-                        LinkedHashMap::new));
+        // Ưu tiên lịch ĐANG HIỂN THỊ do frontend gửi lên (có thể chứa buổi
+        // chưa lưu, hoặc rỗng nếu member đã xoá hết) — nếu không thì member
+        // vừa xoá một buổi ở màn hình sẽ không được phản ánh, và gợi ý sẽ
+        // dồn sang ngày khác so với lịch member đang thấy.
+        Map<LocalDate, String> currentWorkout = liveEntries != null
+                ? liveWorkoutMap(liveEntries)
+                : weekEntries(user, weekStart, weekEnd).stream()
+                        .collect(Collectors.toMap(
+                                MemberScheduleEntry::getScheduleDate,
+                                entry -> entry.getWorkout().getCode(),
+                                (a, b) -> a,
+                                LinkedHashMap::new));
 
         // Trải các ngày tập trong tuần theo nhịp tuần đã cấu hình (rule của
         // Content Manager), đúng như màn gợi ý hiển thị. Không có rule thì
@@ -364,41 +387,138 @@ public class MemberScheduleService {
         List<DayOfWeek> ordered = weekdays.stream().sorted().toList();
 
         List<LocalDate> mismatchedPast = new ArrayList<>();
+        // Ngày đã dồn cho gợi ý: mỗi ngày trong tuần chỉ nhận một buổi gợi ý.
+        Set<LocalDate> taken = new LinkedHashSet<>();
+        // Buổi đã xếp ở ngày chưa qua -> GIỮ NGUYÊN ngày đó, không dồn lại.
+        // Cần thiết vì một buổi gợi ý đã bị dồn sang ngày trống (thứ trong
+        // tuần đã trôi qua) sẽ không còn nằm ở "ngày gốc" của kế hoạch nữa.
+        // Nếu không giữ, mỗi lần bấm nút buổi đó lại bị dồn tiếp -> lịch
+        // trượt dần sang các ngày khác.
+        Map<String, LocalDate> existingByCode = new LinkedHashMap<>();
+        for (Map.Entry<LocalDate, String> entry : currentWorkout.entrySet()) {
+            if (!entry.getKey().isBefore(today)) {
+                existingByCode.putIfAbsent(entry.getValue(), entry.getKey());
+            }
+        }
+
         for (int index = 0; index < totalDays; index++) {
             PlanDayResponse planDay = planDays.get(index);
             WorkoutEntry workout = workoutByCode.get(planDay.workoutCode());
             if (workout == null) {
                 continue;
             }
+
+            // Buổi này đã có trong lịch ở một ngày chưa qua -> giữ nguyên ngày
+            // đó (thường là ngày đã dồn từ quá khứ). Đây là điều kiện giữ cho
+            // gợi ý ổn định: bấm nút nhiều lần thì lịch không trượt.
+            LocalDate existingDate = existingByCode.get(workout.getCode());
+            if (existingDate != null) {
+                taken.add(existingDate);
+                int existingWeekdayIndex = existingDate.getDayOfWeek().getValue() - 1;
+                days.add(new SuggestedDayResponse(
+                        existingDate,
+                        WEEKDAY_CODES[existingWeekdayIndex],
+                        workout.getCode(),
+                        workout.getName(),
+                        estimatedMinutes(workout),
+                        workout.getExercises().size(),
+                        false,
+                        true));
+                continue;
+            }
+
             DayOfWeek weekday = ordered.get(Math.min(index, ordered.size() - 1));
             int weekdayIndex = weekday.getValue() - 1;
 
-            // Ngày gợi ý: đúng thứ trong tuần của kế hoạch. Không dồn sang ngày
-            // khác — nếu ngày đó đã trôi qua thì không sửa được và member phải
-            // tự điền, nên báo lại để khoá nút.
-            LocalDate date = weekStart.plusDays(weekdayIndex);
+            // Ngày gợi ý: đúng thứ trong tuần của kế hoạch.
+            LocalDate canonical = weekStart.plusDays(weekdayIndex);
+            String plannedCode = currentWorkout.get(canonical);
 
-            // Ngày đã trôi qua mà lịch hiện tại KHÔNG khớp gợi ý: không thể
-            // đưa lịch về khớp gợi ý được.
-            if (date.isBefore(today)) {
-                String actual = currentWorkout.get(date);
-                if (actual != null && !actual.equals(workout.getCode())) {
-                    mismatchedPast.add(date);
+            if (canonical.isBefore(today)) {
+                // Ngày đã trôi qua: không thể xếp lại.
+                if (plannedCode == null) {
+                    // Chưa xếp gì -> dồn sang ngày trống phía sau.
+                } else if (plannedCode.equals(workout.getCode())) {
+                    // Member đã tập đúng buổi này rồi -> khỏi gợi ý lần hai.
+                    continue;
+                } else {
+                    // Lịch lệch với gợi ý ở ngày đã trôi qua -> cảnh báo nhẹ,
+                    // phần đó không thể tự động hoá được nhưng KHÔNG khoá nút.
+                    mismatchedPast.add(canonical);
                 }
+            } else if (plannedCode != null && plannedCode.equals(workout.getCode())) {
+                // Member đã xếp đúng buổi này ở ngày chưa qua -> giữ nguyên.
+                taken.add(canonical);
+                days.add(new SuggestedDayResponse(
+                        canonical,
+                        WEEKDAY_CODES[weekdayIndex],
+                        workout.getCode(),
+                        workout.getName(),
+                        estimatedMinutes(workout),
+                        workout.getExercises().size(),
+                        false,
+                        true));
+                continue;
             }
 
+            // Ngày đích của gợi ý: ưu tiên đúng thứ trong tuần của kế hoạch. Nếu
+            // ngày đó đã trôi qua / đã có buổi tập của member / đã bị một gợi ý
+            // khác chiếm thì DỒN sang ngày trống gần nhất phía sau — mirror hành
+            // vi pre-fill của frontend (`buildPlannedFromTemplate`) để BE và FE
+            // cùng nhìn một bảng lịch. Nhờ vậy member vẫn nhận đủ N buổi tập.
+            LocalDate target = null;
+            LocalDate from = canonical.isBefore(today) ? today : canonical;
+            for (LocalDate candidate = from; !candidate.isAfter(weekEnd);
+                    candidate = candidate.plusDays(1)) {
+                boolean free = !taken.contains(candidate)
+                        && !currentWorkout.containsKey(candidate);
+                if (free) {
+                    target = candidate;
+                    break;
+                }
+            }
+            if (target == null) {
+                // Hết ngày trống trong tuần -> bỏ qua gợi ý này.
+                continue;
+            }
+            taken.add(target);
+            int targetWeekdayIndex = target.getDayOfWeek().getValue() - 1;
+
             days.add(new SuggestedDayResponse(
-                    date,
-                    WEEKDAY_CODES[weekdayIndex],
+                    target,
+                    WEEKDAY_CODES[targetWeekdayIndex],
                     workout.getCode(),
                     workout.getName(),
                     estimatedMinutes(workout),
                     workout.getExercises().size(),
-                    date.isBefore(today),
-                    currentWorkout.containsKey(date)));
+                    false,
+                    currentWorkout.containsKey(target)));
         }
 
         return new SuggestedWeekResponse(days, true, mismatchedPast);
+    }
+
+    /**
+     * Map ngày -> mã workout từ lịch ĐANG HIỂN THỊ do frontend gửi lên.
+     *
+     * <p>Chỉ giữ các ngày trong tuần hiện tại. Ngày đã trôi qua vẫn giữ: buổi
+     * đã tập là lịch sử, không được xếp lại.</p>
+     */
+    private Map<LocalDate, String> liveWorkoutMap(List<ScheduleEntryRequest> liveEntries) {
+        LocalDate today = WeeklyRhythm.today();
+        LocalDate weekStart = WeeklyRhythm.weekStart(today);
+        LocalDate weekEnd = WeeklyRhythm.weekEnd(today);
+
+        Map<LocalDate, String> map = new LinkedHashMap<>();
+        for (ScheduleEntryRequest entry : liveEntries) {
+            if (entry == null || entry.date() == null) continue;
+            LocalDate date = entry.date();
+            if (date.isBefore(weekStart) || date.isAfter(weekEnd)) continue;
+            String code = entry.workoutCode() == null ? null : entry.workoutCode().trim();
+            if (code == null || code.isBlank()) continue;
+            map.putIfAbsent(date, code);
+        }
+        return map;
     }
 
     /**

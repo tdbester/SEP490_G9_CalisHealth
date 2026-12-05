@@ -254,6 +254,8 @@ export default {
       "You don't have a recommended plan yet, so the schedule can't be built automatically. Take the fitness level survey first.",
     autoBuildPastMismatch:
       "{dates} have already passed and your schedule differs from the suggestion, so it can't be filled in automatically. Drag the remaining workouts into the free days of this week yourself.",
+    autoBuildPastMismatchNotice:
+      "{dates} have already passed and your schedule differs from the suggestion, so that part can't be filled in automatically. The remaining workouts are still moved to the free days that follow.",
     autoBuildLimitReached:
       "This week already has the {max} training days in the plan. You can drag the workouts within the week to swap them.",
     /**
