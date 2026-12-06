@@ -142,6 +142,37 @@ module.exports = [
 }),
 
   // ------------------------------------------- Preview step
+  E('admin-content-surveys-step-detail', 'GET', '/api/content/surveys/{surveyCode}/steps/{stepId}', {
+    feature: F, section: 'Update step', role: ROLE.ADMIN,
+    desc: 'Open the detail of a survey step with its questions and configuration',
+    proc: [
+      'Run request "GET /api/content/surveys/{surveyCode}/steps/{stepId}" from the Postman collection folder "Admin > Update step"',
+      'Path variables: surveyCode = "CALISHEALTH_ONBOARDING", stepId = the id of the step',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the step title, the step type and the status',
+      'Response body contains the question list of the step with their options',
+    ],
+    pre: PRE_ADMIN,
+    expect: [200],    pathValues: { surveyCode: 'CALISHEALTH_ONBOARDING', stepId: '{{stepId}}' },
+}),
+  E('admin-content-surveys-step-available-questions', 'GET', '/api/content/surveys/{surveyCode}/steps/{stepId}/available-questions', {
+    feature: F, section: 'Update step', role: ROLE.ADMIN,
+    desc: 'List the questions that can still be added to an existing survey step',
+    proc: [
+      'Run request "GET /api/content/surveys/{surveyCode}/steps/{stepId}/available-questions" from the Postman collection folder "Admin > Update step"',
+      'Path variables: surveyCode = "CALISHEALTH_ONBOARDING", stepId = the id of the step',
+      'Query param: search = the keyword to filter the questions (optional)',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body lists the questions that are not used by the step yet',
+    ],
+    pre: PRE_ADMIN,
+    query: { search: '' },
+    expect: [200],    pathValues: { surveyCode: 'CALISHEALTH_ONBOARDING', stepId: '{{stepId}}' },
+}),
   E('admin-content-surveys-preview-step', 'GET', '/api/content/surveys/{surveyCode}/steps/{stepId}/preview', {
     feature: F, section: 'Preview step', role: ROLE.ADMIN,
     desc: 'Preview a survey step exactly as the member will see it',
@@ -459,7 +490,25 @@ module.exports = [
       'A blocked account can no longer log in',
     ],
     pre: PRE_ADMIN,
-    body: { ids: [2, 3], active: false },
+    // Only the disposable test accounts are blocked. The seed accounts of the
+    // demo environment must stay usable, so the next case switches them back on.
+    body: { ids: [27, 28], active: false },
+    expect: [200],
+  }),
+  E('admin-users-update-status-restore', 'PATCH', '/api/admin/users/status', {
+    feature: F, section: 'User details & activity log', role: ROLE.ADMIN,
+    desc: 'Switch the accounts blocked by the previous case back on',
+    proc: [
+      'Run request "PATCH /api/admin/users/status" from the Postman collection folder "Admin > User details & activity log"',
+      'Body: the same ids[] with active = true',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the number of affected accounts',
+      'The blocked accounts can log in again',
+    ],
+    pre: PRE_ADMIN,
+    body: { ids: [27, 28], active: true },
     expect: [200],
   }),
 
@@ -1057,6 +1106,220 @@ module.exports = [
     ],
     query: { serviceKey: 'MEMBER_APP_ACCESS' },
     expect: [200],
+  }),
+  E('admin-maintenance-schedule-start', 'PATCH', '/api/admin/maintenance-schedules/{id}/start', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Start a maintenance schedule so that the affected areas are locked immediately',
+    proc: [
+      'Run request "PATCH /api/admin/maintenance-schedules/{id}/start" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Path variable: id = the id of a scheduled maintenance window',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the schedule with the status "IN_PROGRESS"',
+      'The affected areas are locked while the maintenance window is running',
+    ],
+    pre: [
+      ...PRE_ADMIN,
+      '3. A maintenance schedule exists with the status "SCHEDULED"',
+    ],
+    expect: [200],
+    pathValues: { id: '{{scheduleEntryId}}' },
+  }),
+  E('admin-maintenance-schedule-complete', 'PATCH', '/api/admin/maintenance-schedules/{id}/complete', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Complete a running maintenance schedule and release the locked areas',
+    proc: [
+      'Run request "PATCH /api/admin/maintenance-schedules/{id}/complete" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Path variable: id = the id of a running maintenance window',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the schedule with the status "COMPLETED"',
+      'The areas locked by the schedule are released',
+    ],
+    pre: [
+      ...PRE_ADMIN,
+      '3. A maintenance schedule exists with the status "IN_PROGRESS"',
+    ],
+    expect: [200],
+    pathValues: { id: '{{scheduleEntryId}}' },
+  }),
+  E('admin-maintenance-schedule-cancel', 'PATCH', '/api/admin/maintenance-schedules/{id}/cancel', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Cancel a maintenance schedule that has not started yet',
+    proc: [
+      'Run request "PATCH /api/admin/maintenance-schedules/{id}/cancel" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Path variable: id = the id of a scheduled maintenance window',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the schedule with the status "CANCELLED"',
+      'The affected areas are never locked',
+    ],
+    pre: [
+      ...PRE_ADMIN,
+      '3. A maintenance schedule exists with the status "SCHEDULED"',
+    ],
+    expect: [200],
+    pathValues: { id: '{{scheduleEntryId}}' },
+  }),
+
+  // ------------------------------------------- Maintenance schedule management (legacy alias)
+  E('admin-maintenance-alias-list', 'GET', '/api/admin/maintenance', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'List the maintenance schedules through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "GET /api/admin/maintenance" from the Postman collection folder "Admin > Maintenance schedule management"',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the same paged list of schedules as /api/admin/maintenance-schedules',
+    ],
+    pre: PRE_ADMIN,
+    expect: [200],
+  }),
+  E('admin-maintenance-alias-detail', 'GET', '/api/admin/maintenance/{id}', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Open the detail of a maintenance schedule through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "GET /api/admin/maintenance/{id}" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Path variable: id = the id of the schedule',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the schedule details and the affected areas',
+    ],
+    pre: PRE_ADMIN,
+    expect: [200],
+    pathValues: { id: '{{scheduleEntryId}}' },
+  }),
+  E('admin-maintenance-alias-create', 'POST', '/api/admin/maintenance', {
+    feature: F, section: 'Create maintenance schedule', role: ROLE.ADMIN,
+    desc: 'Create a maintenance schedule through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "POST /api/admin/maintenance" from the Postman collection folder "Admin > Create maintenance schedule"',
+      'Body: title, message, startsAt, endsAt, affectedAreas[], notifyMembers and reminderHours',
+    ],
+    exp: [
+      'HTTP 200 OK (or 201 Created) is returned',
+      'Response body contains the created schedule with its id and the affected areas',
+    ],
+    pre: PRE_ADMIN,
+    body: {
+      title: 'Storage cleanup window',
+      message: 'The member app will be unavailable during the cleanup window.',
+      startsAt: '2026-12-05T02:00:00',
+      endsAt: '2026-12-05T04:00:00',
+      affectedAreas: ['MEMBER_APP_ACCESS'],
+      notifyMembers: false,
+      reminderHours: 12,
+    },
+    expect: [200, 201],
+  }),
+  E('admin-maintenance-alias-locks-list', 'GET', '/api/admin/maintenance/locks', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'List the area locks through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "GET /api/admin/maintenance/locks" from the Postman collection folder "Admin > Maintenance schedule management"',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body lists the locked areas with their reason',
+    ],
+    pre: PRE_ADMIN,
+    expect: [200],
+  }),
+  E('admin-maintenance-alias-lock-update', 'PATCH', '/api/admin/maintenance/locks', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Lock or unlock an area through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "PATCH /api/admin/maintenance/locks" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Body: area, locked and reason',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the updated lock state of the area',
+    ],
+    pre: PRE_ADMIN,
+    body: {
+      area: 'MEMBER_APP_ACCESS',
+      locked: 'false',
+      reason: 'Maintenance finished',
+    },
+    expect: [200],
+  }),
+  E('admin-maintenance-alias-service-status', 'GET', '/api/admin/maintenance/service-status', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Read the service status flags through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "GET /api/admin/maintenance/service-status" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Query param: serviceKey = "MEMBER_APP_ACCESS"',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the availability flag of the requested service area',
+    ],
+    pre: PRE_ADMIN,
+    query: { serviceKey: 'MEMBER_APP_ACCESS' },
+    expect: [200],
+  }),
+  E('admin-maintenance-alias-start', 'PATCH', '/api/admin/maintenance/{id}/start', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Start a maintenance schedule through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "PATCH /api/admin/maintenance/{id}/start" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Path variable: id = the id of a scheduled maintenance window',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the schedule with the status "IN_PROGRESS"',
+      'The affected areas are locked while the maintenance window is running',
+    ],
+    pre: [
+      ...PRE_ADMIN,
+      '3. A maintenance schedule exists with the status "SCHEDULED"',
+    ],
+    expect: [200],
+    pathValues: { id: '{{scheduleEntryId}}' },
+  }),
+  E('admin-maintenance-alias-complete', 'PATCH', '/api/admin/maintenance/{id}/complete', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Complete a running maintenance schedule through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "PATCH /api/admin/maintenance/{id}/complete" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Path variable: id = the id of a running maintenance window',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the schedule with the status "COMPLETED"',
+      'The areas locked by the schedule are released',
+    ],
+    pre: [
+      ...PRE_ADMIN,
+      '3. A maintenance schedule exists with the status "IN_PROGRESS"',
+    ],
+    expect: [200],
+    pathValues: { id: '{{scheduleEntryId}}' },
+  }),
+  E('admin-maintenance-alias-cancel', 'PATCH', '/api/admin/maintenance/{id}/cancel', {
+    feature: F, section: 'Maintenance schedule management', role: ROLE.ADMIN,
+    desc: 'Cancel a maintenance schedule through the short /api/admin/maintenance alias',
+    proc: [
+      'Run request "PATCH /api/admin/maintenance/{id}/cancel" from the Postman collection folder "Admin > Maintenance schedule management"',
+      'Path variable: id = the id of a scheduled maintenance window',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the schedule with the status "CANCELLED"',
+      'The affected areas are never locked',
+    ],
+    pre: [
+      ...PRE_ADMIN,
+      '3. A maintenance schedule exists with the status "SCHEDULED"',
+    ],
+    expect: [200],
+    pathValues: { id: '{{scheduleEntryId}}' },
   }),
 
   // ------------------------------------------- Feedback & complaints management
