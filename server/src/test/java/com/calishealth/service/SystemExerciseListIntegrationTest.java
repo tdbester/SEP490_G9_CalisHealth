@@ -90,7 +90,14 @@ class SystemExerciseListIntegrationTest {
             assertThat(exercise.getCategory()).isIn("REPS", "HOLD");
         });
 
-        var systemExerciseKeys = exercises.stream()
+        // Chi xet bai DANG hoat dong: V96 soft-delete bai cu (active=0, DELETED)
+        // roi V98 seed lai cung ten -> `findAll()` tra ca ban DELETED lan ACTIVE.
+        // Trung ten o ban DELETED khong phai loi du lieu.
+        var activeExercises = exercises.stream()
+                .filter(Exercise::isActive)
+                .toList();
+
+        var systemExerciseKeys = activeExercises.stream()
                 .filter(Exercise::isSystem)
                 .map(exercise -> exercise.getName().trim().toLowerCase(Locale.ROOT)
                         + "|" + exercise.getType().toUpperCase(Locale.ROOT))
