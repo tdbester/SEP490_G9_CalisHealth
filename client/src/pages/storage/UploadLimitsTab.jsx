@@ -68,6 +68,7 @@ const SECTIONS = [
       { key: "rejectedRetentionDays", unit: "days", min: 7, max: 90, icon: DeleteOutlineRoundedIcon, tone: "pink" },
       { key: "orphanGraceHours", unit: "hours", min: 1, max: 72, icon: LinkOffRoundedIcon, tone: "amber" },
       { key: "trashRetentionDays", unit: "days", min: 0, max: 30, icon: RestoreFromTrashOutlinedIcon, tone: "violet", tag: "softDelete" },
+      { key: "linkedTrashRetentionDays", unit: "days", min: 0, max: 90, icon: LinkOffRoundedIcon, tone: "amber" },
       { key: "restoreGraceDays", unit: "days", min: 0, max: 30, icon: HistoryRoundedIcon, tone: "green" },
     ],
     toggle: { key: "autoCleanupEnabled", icon: AutoDeleteOutlinedIcon, tone: "green", i18n: "toggleAutoCleanup" },

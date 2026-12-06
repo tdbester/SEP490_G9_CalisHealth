@@ -52,6 +52,15 @@ public class StorageSettings {
     @Column(name = "trash_retention_days", nullable = false)
     private int trashRetentionDays;
 
+    /**
+     * How long a file that was linked to an exercise stays in the trash.
+     *
+     * <p>Longer than {@link #trashRetentionDays} on purpose: a file that a live exercise used is
+     * kept longer, so a wrong cleanup can still be undone.
+     */
+    @Column(name = "linked_trash_retention_days", nullable = false)
+    private int linkedTrashRetentionDays;
+
     @Column(name = "restore_grace_days", nullable = false)
     private int restoreGraceDays;
 

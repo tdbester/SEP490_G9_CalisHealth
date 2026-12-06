@@ -447,6 +447,10 @@ export default {
         label: "Giữ tệp đã xóa trong thùng rác trong",
         desc: "Tệp đã xóa và tệp hết hạn vẫn khôi phục được trong thùng rác, sau đó bị xóa vĩnh viễn. Dung lượng chỉ được giải phóng tại thời điểm đó. 0 = xóa ngay lập tức.",
       },
+      linkedTrashRetentionDays: {
+        label: "Giữ tệp từng gắn vào bài tập trong",
+        desc: "Tệp đã từng là video demo hay ảnh anatomy của một bài tập được giữ lâu hơn trong thùng rác, để một lần dọn dẹp nhầm vẫn khôi phục được. 0 = dùng cùng thời hạn với tệp thường.",
+      },
       restoreGraceDays: {
         label: "Bảo vệ tệp đã khôi phục trong",
         desc: "Sau khi tệp được khôi phục từ thùng rác, tự động dọn dẹp bỏ qua nó trong thời gian này. Quản trị viên vẫn có thể chuyển vào thùng rác bằng tay. 0 = chỉ cho tới ngày dọn dẹp gốc.",

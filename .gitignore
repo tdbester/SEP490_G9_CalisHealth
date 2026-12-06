@@ -74,6 +74,8 @@ vite.config.d.ts
 
 # ===== Backup / file tam khi sync git =====
 .git-local-backup-*/
+# Backup du lieu media (scripts/backup-media.ps1) - khong commit
+backups/
 mockup-result.png
 calishealth@0.1.0
 /npm

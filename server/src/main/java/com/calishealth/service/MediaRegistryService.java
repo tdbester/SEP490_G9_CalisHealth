@@ -290,6 +290,9 @@ public class MediaRegistryService {
         }
         StorageSettings s = settings();
         if (MediaFile.ACTIVE.equals(state)) {
+            // The file is used by a live exercise, so it is remembered as "was linked": it stays in
+            // the trash longer when it is deleted later, so a wrong clean-up can be undone.
+            file.setWasLinked(true);
             activate(file);
         } else if (MediaFile.REJECTED.equals(state)) {
             if (!MediaFile.REJECTED.equals(status)) {
