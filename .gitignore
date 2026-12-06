@@ -37,6 +37,16 @@ application-local.properties
 jacoco/
 target/site/jacoco/
 target/jacoco.exec
+coverage/
+*.tsbuildinfo
+
+# ===== File sinh ra khi chay e2e / build (khong commit) =====
+# Anh chup man hinh do e2e script ghi ra (client/scripts/e2e-helpers.mjs)
+/screenshots/
+# Ban build tam cua cac lan deploy
+/client/.build-*/
+# Ban export tu Figma (chi dung khi can moc lai)
+/assets/figma-*.json
 
 # ===== File cá nhân / debug =====
 verify-token.txt
