@@ -20,8 +20,10 @@ public class WorkoutController {
     private final WorkoutService workouts;
 
     @GetMapping
-    public List<WorkoutResponse> list() {
-        return workouts.findAll();
+    public List<WorkoutResponse> list(
+            @RequestParam(required = false, defaultValue = "ALL") String equipment
+    ) {
+        return workouts.findAll(equipment);
     }
 
     @GetMapping("/{code}")

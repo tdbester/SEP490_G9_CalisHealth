@@ -140,7 +140,7 @@ Collection `D:\doc-caps\api-docs\postman\CalisHealth-Survey.postman_collection.j
 
 ```bash
 cd server
-.\mvnw.cmd test              # 2205 test, cần MySQL đang chạy
+.\mvnw.cmd test              # 2311 test, cần MySQL đang chạy
 ```
 
 Backend dùng **JaCoCo** (`server/pom.xml`):

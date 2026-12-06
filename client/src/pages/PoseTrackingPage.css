@@ -274,6 +274,46 @@
   background: #141029;
 }
 
+/* ------------------------------------------- chú thích dụng cụ của bài */
+.pt-card--equipment {
+  border-color: #2f2a55;
+  background: #141029;
+}
+
+.pt-equipment-value {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ddd6fe;
+}
+
+.pt-equipment-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fcd34d;
+}
+
+/* -------------------------------------------------- equipment (dụng cụ) */
+.pt-card--equipment {
+  border-color: #3a2f6b;
+  background: #16112f;
+}
+
+.pt-equipment-value {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ddd6fe;
+}
+
+.pt-equipment-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #fcd34d;
+}
+
 .pt-anatomy {
   margin-top: 12px;
   display: flex;
@@ -309,6 +349,68 @@
   font-size: 0.6875rem;
   font-weight: 600;
   color: #c4b5fd;
+}
+
+/* Nút "Xem video demo" — mở ngay trong màn tập. */
+.pt-demo-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.55);
+  background: rgba(139, 92, 246, 0.14);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.pt-demo-btn:hover {
+  border-color: #8b6fe0;
+  background: rgba(139, 92, 246, 0.24);
+}
+
+.pt-demo-btn:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
+}
+
+.pt-demo-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #7c5dfa;
+  color: #fff;
+}
+
+.pt-demo-btn__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.pt-demo-btn__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pt-demo-btn__text strong {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.pt-demo-btn__text small {
+  font-size: 0.75rem;
+  color: #b4aedb;
 }
 
 .pt-voice-head {

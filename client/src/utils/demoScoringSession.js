@@ -23,6 +23,14 @@ import { aggregateSetScore, combineScores, scoreRepAgainstDemo } from "./demoSco
 import { compareTrajectories, groupFramesByRepIndex } from "./referenceMatcher.js";
 
 /**
+ * So moc tu the toi da cua demo (dung cho bai HOLD).
+ *
+ * <p>Video demo co the dai (hang tram frame). So sanh tung frame voi tat ca
+ * moc se ton CPU -> gioi han so moc lai.
+ */
+const MAX_DEMO_POSE_MASKS = 120;
+
+/**
  * Gom cac dong rep cua server theo `repIndex`.
  *
  * @param {Array} reps - dong tu API (`{ repIndex, joint, topAngle, bottomAngle, avgAngle }`)
@@ -76,6 +84,67 @@ export function pickDemoFrames(demoFrameGroups, repIndex) {
 }
 
 /**
+ * Tao moc tu the cua demo theo TUNG REP (fallback khi demo khong luu frame).
+ *
+ * <p>Moi rep trong demo co 1 goc trung binh cho moi khop -> moc tu the cua rep
+ * do dung de so sanh khi khong co frame tho (chi co `reps`).
+ *
+ * @param {Array} demoReps - ket qua `groupRepsByIndex`
+ * @returns {Array<object>} danh sach moc (`{ [joint]: { avgAngle } }`)
+ */
+export function buildDemoRepMasks(demoReps) {
+  const masks = [];
+  for (const rep of Array.isArray(demoReps) ? demoReps : []) {
+    const mask = {};
+    for (const [joint, entry] of Object.entries(rep?.joints || {})) {
+      const angle = entry?.avgAngle;
+      if (angle == null || !Number.isFinite(angle)) continue;
+      mask[joint] = { avgAngle: angle };
+    }
+    if (Object.keys(mask).length) masks.push(mask);
+  }
+  return masks;
+}
+
+/**
+ * Tao moc tu the cua demo theo TUNG FRAME (dung cho bai HOLD).
+ *
+ * <p>Moi frame demo duoc chuyen thanh bo goc 3D cua cac khop can theo doi, dung
+ * lam "moc" de so sanh voi frame cua nguoi tap. Nguoi tap duoc coi la "dung
+ * tu the" o BAT KY moc nao -> diem tot nhat trong tat ca moc.
+ *
+ * <p>Video demo cua bai CHUYEN DONG (arm circles, shoulder mobility...) co
+ * nhieu rep, moi rep mot vi tri trong chu ky — day la ly do bai HOLD truoc day
+ * khong dem duoc thoi gian (chi so voi rep 0).
+ *
+ * @param {Array} demoFrameGroups - ket qua `groupFramesByRepIndex`
+ * @param {string[]} joints - cac khop can so sanh
+ * @returns {Array<object>} danh sach moc (`{ [joint]: { avgAngle } }`)
+ */
+export function buildDemoPoseMasks(demoFrameGroups, joints = TRACKED_JOINTS) {
+  const masks = [];
+  for (const group of Array.isArray(demoFrameGroups) ? demoFrameGroups : []) {
+    for (const frame of Array.isArray(group?.frames) ? group.frames : []) {
+      const points = frame?.points;
+      if (!Array.isArray(points) || points.length < 29) continue;
+      const mask = {};
+      for (const joint of joints) {
+        const angle = jointAngle3D(points, joint);
+        if (angle == null || !Number.isFinite(angle)) continue;
+        mask[joint] = { avgAngle: angle };
+      }
+      // Can it nhat mot khop co gia tri moi so sanh duoc.
+      if (!Object.keys(mask).length) continue;
+      masks.push(mask);
+      // Gioi han so moc -> tranh so sanh qua nhieu lan moi frame (video demo
+      // dai co the co hang tram frame).
+      if (masks.length >= MAX_DEMO_POSE_MASKS) return masks;
+    }
+  }
+  return masks;
+}
+
+/**
  * Tao phien cham diem theo demo.
  *
  * @param {object} options
@@ -97,6 +166,64 @@ export function createDemoScoringSession({
   const demoScore = reference?.demoScore ?? null;
   /** Co the so sanh duong cong khong (demo da luu frame tho chua?). */
   const hasTrajectory = demoFrameGroups.some((group) => group.frames.length > 1);
+
+  /**
+   * Moc tu the cua demo theo TUNG FRAME (dung cho bai HOLD).
+   *
+   * <p>Bai HOLD co thể co video demo la bai CHUYEN DONG (arm circles, shoulder
+   * mobility flow...): chu ky cua video co nhieu rep, moi rep mot vi tri khac
+   * nhau. Neu chi so voi goc TRUNG BINH cua rep 0, nguoi tap o vi tri khac se
+   * lech > 15 do -> diem < nguong sach -> `cleanSeconds` KHONG BAO GIO tang ->
+   * dong ho giu dung im (bug "Arm Circles & Shoulder Mobility Flow").
+   *
+   * <p>Dung muc tu the theo frame: nguoi tap duoc cham duoc o BAT KY pha nao
+   * cua chu ky — dung nghĩa cua bai "giu co" la giu duoc o VI TRI nao cung
+   * dung trong chu ky.
+   *
+   * <p>Neu demo khong luu frame tho -> khong co moc frame -> quay ve so voi
+   * goc trung binh cua tung rep (phuong an A).
+   */
+  const demoPoseMasks = buildDemoPoseMasks(demoFrameGroups, joints);
+
+  /**
+   * So bo goc do cua nguoi tap voi TAT CA cac moc tu the cua demo -> diem tot nhat.
+   *
+   * @param {Array} userAngles - `[{ joint, angle }]`
+   * @returns {{score: number, details: object[]}|null}
+   */
+  function scoreAgainstAngles(userAngles) {
+    if (!Array.isArray(userAngles) || !userAngles.length) return null;
+    // Uu tien moc theo FRAME (chinh xac nhat) -> fallback sang moc theo REP.
+    const targets = demoPoseMasks.length ? demoPoseMasks : buildDemoRepMasks(demoReps);
+    let best = null;
+    for (const target of targets) {
+      const result = scoreRepAgainstDemo({
+        userAngles,
+        demoRep: target,
+        rules,
+        phase: "avg",
+      });
+      if (!result.details.length) continue;
+      if (!best || result.score > best.score) best = result;
+    }
+    return best;
+  }
+
+  /**
+   * Diem frame hien tai so voi TAT CA cac moc tu the cua demo -> diem tot nhat.
+   *
+   * @param {Array} points - diem 3D chuan hoa
+   * @returns {{score: number, details: object[]}|null}
+   */
+  function scoreAgainstDemoPoses(points) {
+    const userAngles = [];
+    for (const joint of joints) {
+      const angle = jointAngle3D(points, joint);
+      if (angle == null || !Number.isFinite(angle)) continue;
+      userAngles.push({ joint, angle });
+    }
+    return scoreAgainstAngles(userAngles);
+  }
 
   /** Buffer frame cua rep dang chay. */
   let buffer = [];
@@ -237,35 +364,30 @@ export function createDemoScoringSession({
    * Cham diem MOT FRAME hien tai so voi tu the cua demo (bai HOLD).
    *
    * Bai HOLD khong co rep -> khong the dung `endRep()`. Thay vao do, tung
-   * frame duoc so sanh truc tiep voi goc trung binh cua demo (rep 0) de
-   * biet frame do co "dung tu the" khong.
+   * frame duoc so sanh truc tiep voi tu the cua demo de biet frame do co
+   * "dung tu the" khong.
+   *
+   * QUAN TRONG: so voi TAT CA cac moc tu the cua demo, lay diem tot nhat.
+   *
+   * <p>Bai HOLD co thể chứa video demo là bài CHUYEN DONG (arm circles,
+   * shoulder mobility flow...): video co nhieu rep, moi rep mot vi tri
+   * khuac nhau trong chu ky. Neu chi so voi rep 0, nguoi tap o vi tri nao
+   * khac rep 0 se lech > 15 do -> diem < nguong sach -> `cleanSeconds` KHONG
+   * BAO GIO tang -> dong ho giu dung im (bug: "Arm Circles & Shoulder
+   * Mobility Flow" khong chay thoi gian).
+   *
+   * <p>Quy tac dung: giu duoc o BAT KY vi tri nao trong chu ky deu la "dung
+   * tu the" -> so voi tung moc va lay diem cao nhat.
    *
    * @param {Array} worldLandmarks - 33 diem 3D tu MediaPipe
    * @returns {{score: number, details: object[]}|null} null khi khong cham duoc
    */
   function scoreFrame(worldLandmarks) {
     if (!enabled) return null;
-    const demoRep = pickDemoRep(demoReps, 0);
-    if (!demoRep) return null;
+    if (!demoReps.length) return null;
     const { points } = normalizeFrame(worldLandmarks);
     if (!points) return null;
-
-    const userAngles = [];
-    for (const joint of joints) {
-      const angle = jointAngle3D(points, joint);
-      if (angle == null || !Number.isFinite(angle)) continue;
-      userAngles.push({ joint, angle });
-    }
-    if (!userAngles.length) return null;
-
-    const result = scoreRepAgainstDemo({
-      userAngles,
-      demoRep: demoRep.joints,
-      rules,
-      phase: "avg",
-    });
-    if (!result.details.length) return null;
-    return result;
+    return scoreAgainstDemoPoses(points);
   }
 
   /**
@@ -273,6 +395,8 @@ export function createDemoScoringSession({
    *
    * Khac voi bai REPS: bai HOLD khong co rep. Toan bo frame cua lan giu duoc
    * gom lai, goc 3D trung binh cua ca lan giu duoc so sanh voi goc cua demo.
+   *
+   * <p>So voi TAT CA cac moc tu the cua demo va lay diem tot nhat (xem `scoreFrame`).
    *
    * @returns {{score: number, details: object[], trajectoryDistance: number|null}|null}
    *          null khi khong cham duoc
@@ -286,22 +410,15 @@ export function createDemoScoringSession({
     const userFrames = buffer;
     buffer = [];
     if (!userAngles.length) return null;
+    if (!demoReps.length) return null;
 
-    const demoRep = pickDemoRep(demoReps, 0);
-    if (!demoRep) return null;
-
-    const result = scoreRepAgainstDemo({
-      userAngles,
-      demoRep: demoRep.joints,
-      rules,
-      phase: "avg",
-    });
-    if (!result.details.length) return null;
+    const best = scoreAgainstAngles(userAngles);
+    if (!best) return null;
     // Bai HOLD: so sanh TOAN BO duong cong cua lan giu voi duong cong demo.
     const distance = measureTrajectoryDistance(0, userFrames);
     return {
-      ...result,
-      score: combineScores({ angleScore: result.score, distance }),
+      ...best,
+      score: combineScores({ angleScore: best.score, distance }),
       trajectoryDistance: distance,
     };
   }
@@ -338,20 +455,14 @@ export function createDemoScoringSession({
     if (!enabled) return null;
     const userAngles = measureRepAngles();
     if (!userAngles.length) return null;
+    if (!demoReps.length) return null;
 
-    const demoRep = pickDemoRep(demoReps, 0);
-    if (!demoRep) return null;
-
-    const result = scoreRepAgainstDemo({
-      userAngles,
-      demoRep: demoRep.joints,
-      rules,
-      phase: "avg",
-    });
-    if (!result.details.length) return null;
+    // So voi tat ca moc tu the cua demo -> diem tot nhat.
+    const best = scoreAgainstAngles(userAngles);
+    if (!best) return null;
     // DTW tinh tren buffer hien tai (khong xoa buffer).
     const distance = measureTrajectoryDistance(0, buffer);
-    return combineScores({ angleScore: result.score, distance });
+    return combineScores({ angleScore: best.score, distance });
   }
 
   /** Xoá toan bo trang thai (dung khi reset tracker). */

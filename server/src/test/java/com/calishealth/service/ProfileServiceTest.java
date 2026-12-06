@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -57,6 +58,8 @@ class ProfileServiceTest {
     @Mock private PasswordEncoder encoder;
     @Mock private UserActivityRepository activity;
     @Mock private MemberFitnessLevelService fitnessLevelsService;
+    @Mock private MemberPlanBuilderService planBuilder;
+    @Mock private MemberPlanSettingsService planSettings;
     @InjectMocks private ProfileService service;
 
     private static final String EMAIL = "member@example.test";
@@ -260,7 +263,7 @@ class ProfileServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         ProfileResponse response = service.update(EMAIL, new UpdateProfileRequest(
-                "  Nguyen Van B  ", "0912345678", null, null, false, null, null, null, null));
+                "  Nguyen Van B  ", "0912345678", null, null, false, null, null, null, null, null));
 
         assertEquals("Nguyen Van B", response.fullName());
         assertEquals("0912345678", response.phone());
@@ -277,7 +280,7 @@ class ProfileServiceTest {
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.update(EMAIL, new UpdateProfileRequest(
-                        "   ", null, null, null, false, null, null, null, null)));
+                        "   ", null, null, null, false, null, null, null, null, null)));
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
     }
 
@@ -295,7 +298,7 @@ class ProfileServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         assertNull(service.update(EMAIL, new UpdateProfileRequest(
-                null, "   ", null, null, false, null, null, null, null)).phone());
+                null, "   ", null, null, false, null, null, null, null, null)).phone());
     }
 
     @Test
@@ -309,7 +312,7 @@ class ProfileServiceTest {
         lenient().when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, "Female", null, false, "A bio", null, null, null));
+                null, null, "Female", null, false, "A bio", null, null, null, null));
 
         ArgumentCaptor<MemberProfile> captor = ArgumentCaptor.forClass(MemberProfile.class);
         verify(memberProfiles).save(captor.capture());
@@ -328,7 +331,7 @@ class ProfileServiceTest {
         lenient().when(fitnessLevels.findAll(any(Sort.class))).thenReturn(List.of());
 
         assertThrows(ResponseStatusException.class, () -> service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, LocalDate.now().plusDays(1), false, null, null, null, null)));
+                null, null, null, LocalDate.now().plusDays(1), false, null, null, null, null, null)));
     }
 
     @Test
@@ -341,7 +344,7 @@ class ProfileServiceTest {
         lenient().when(fitnessLevels.findAll(any(Sort.class))).thenReturn(List.of());
 
         assertThrows(ResponseStatusException.class, () -> service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, LocalDate.now().minusYears(121), false, null, null, null, null)));
+                null, null, null, LocalDate.now().minusYears(121), false, null, null, null, null, null)));
     }
 
     @Test
@@ -359,7 +362,7 @@ class ProfileServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         ProfileResponse response = service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, true, null, null, null, null));
+                null, null, null, null, true, null, null, null, null, null));
 
         assertNull(response.dateOfBirth());
     }
@@ -377,9 +380,11 @@ class ProfileServiceTest {
         lenient().when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(memberProfiles.save(any(MemberProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        // Doi so buoi/tuan -> ap dung ngay lap tuc.
+        lenient().when(planSettings.changeDaysPerWeek(any(), anyInt())).thenReturn(true);
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, false, null, "Advanced", 5, "HEALTH"));
+                null, null, null, null, false, null, "Advanced", 5, "HEALTH", null));
 
         ArgumentCaptor<FitnessLevel> captor = ArgumentCaptor.forClass(FitnessLevel.class);
         verify(fitnessLevelsService).changeLevel(eq(p), captor.capture());
@@ -399,7 +404,7 @@ class ProfileServiceTest {
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.update(EMAIL, new UpdateProfileRequest(
-                        null, null, null, null, false, null, "Advanced", null, null)));
+                        null, null, null, null, false, null, "Advanced", null, null, null)));
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
     }
 
@@ -415,7 +420,7 @@ class ProfileServiceTest {
         lenient().when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         assertThrows(ResponseStatusException.class, () -> service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, false, null, "Ghost", null, null)));
+                null, null, null, null, false, null, "Ghost", null, null, null)));
     }
 
     @Test
@@ -429,9 +434,11 @@ class ProfileServiceTest {
         lenient().when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(memberProfiles.save(any(MemberProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        // Doi so buoi/tuan -> ap dung ngay lap tuc.
+        lenient().when(planSettings.changeDaysPerWeek(any(), anyInt())).thenReturn(true);
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, false, null, "Advanced", 5, "HEALTH"));
+                null, null, null, null, false, null, "Advanced", 5, "HEALTH", null));
 
         verify(fitnessLevelsService, never()).changeLevel(any(), any());
     }

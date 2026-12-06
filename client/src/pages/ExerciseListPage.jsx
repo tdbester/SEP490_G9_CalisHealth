@@ -35,6 +35,12 @@ import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
+import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
+import {
+  EQUIPMENT_ALL,
+  EQUIPMENT_NONE,
+  normaliseEquipment,
+} from "../utils/equipment";
 import {
   CONTENT_PATHS,
   ContentPageHeader,
@@ -123,6 +129,7 @@ export default function ExerciseListPage() {
   const [status, setStatus] = useState("all");
   const [type, setType] = useState("all");
   const [level, setLevel] = useState("all");
+  const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = useState(0);
   const rowsPerPage = 5;
@@ -175,9 +182,17 @@ export default function ExerciseListPage() {
         (type === "custom" ? isCustom : String(entry.type).toLowerCase() === type);
       const matchesLevel =
         level === "all" || String(entry.level || "").toLowerCase() === level;
-      return matchesSearch && matchesStatus && matchesType && matchesLevel;
+      // Dụng cụ: lọc ở client để không phải gọi lại API mỗi lần đổi bộ lọc
+      // (danh sách CM vốn đã tải hết).
+      const entryEquipment = normaliseEquipment(entry.equipment);
+      const matchesEquipment =
+        equipment === EQUIPMENT_ALL ||
+        (equipment === EQUIPMENT_NONE
+          ? entryEquipment === "BODYWEIGHT_ONLY"
+          : entryEquipment === equipment);
+      return matchesSearch && matchesStatus && matchesType && matchesLevel && matchesEquipment;
     });
-  }, [entries, search, status, type, level]);
+  }, [entries, search, status, type, level, equipment]);
 
   const pageEntries = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
@@ -308,12 +323,16 @@ export default function ExerciseListPage() {
             onChange={resetPage(setType)}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByType") } }}
             sx={{ minWidth: { xs: 0, sm: 120 } }}
-          >
-            <MenuItem value="all">{t("contentManager.exercises.allTypes")}</MenuItem>
+          >            <MenuItem value="all">{t("contentManager.exercises.allTypes")}</MenuItem>
             <MenuItem value="health">{t("contentManager.exercises.typeHealth")}</MenuItem>
             <MenuItem value="skill">{t("contentManager.exercises.typeSkill")}</MenuItem>
             <MenuItem value="custom">{t("contentManager.exercises.typeCustom")}</MenuItem>
           </TextField>
+          <EquipmentFilterSelect
+            value={equipment}
+            onChange={resetPage(setEquipment)}
+            label={t("contentManager.exercises.filterByEquipment")}
+          />
           <Tooltip title={t("contentManager.exercises.refresh")}>
             <span>
               <IconButton

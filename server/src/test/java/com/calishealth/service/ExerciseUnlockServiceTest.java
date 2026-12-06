@@ -7,6 +7,7 @@ import com.calishealth.models.ProgressionRule;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberSkillProgressRepository;
 import com.calishealth.repository.ProgressionRuleRepository;
+import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,8 @@ class ExerciseUnlockServiceTest {
                 rules,
                 skillProgress,
                 memberProfiles,
-                mock(UserRepository.class));
+                mock(UserRepository.class),
+                mock(FitnessLevelRepository.class));
     }
 
     @Test

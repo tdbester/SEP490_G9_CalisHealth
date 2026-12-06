@@ -11,6 +11,8 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import { useSystemLevels } from "../useSystemLevels";
+import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
+import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
 import "./ExerciseListPage.css";
 
 // SVG Icons matching Figma design
@@ -261,6 +263,11 @@ function SearchFilterBar({
   selectedLevel,
   onLevelChange,
   levelOptions,
+  lockStatus,
+  onLockStatusChange,
+  lockFilterDisabled,
+  equipment,
+  onEquipmentChange,
 }) {
   const { t } = useTranslation();
   return (
@@ -299,6 +306,16 @@ function SearchFilterBar({
           <ChevronDownIcon className="w-4 h-4 text-[#8a82af]" />
         </div>
       </div>
+
+      {/* Bộ lọc trạng thái khoá (đã mở / đang khoá) — chỉ member đã đăng nhập mới có. */}
+      <LockStatusFilter
+        value={lockStatus}
+        onChange={onLockStatusChange}
+        disabled={lockFilterDisabled}
+      />
+
+      {/* Bộ lọc dụng cụ: có dụng cụ / không dụng cụ / từng loại dụng cụ. */}
+      <EquipmentFilter value={equipment} onChange={onEquipmentChange} />
     </div>
   );
 }
@@ -376,6 +393,24 @@ export default function ExerciseListPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [selectedLevel, setSelectedLevel] = useState(ALL_LEVELS);
+
+  /**
+   * Bộ lọc trạng thái khoá (ALL / UNLOCKED / LOCKED).
+   *
+   * GUEST chưa đăng nhập không có trạng thái khoá (mọi bài đều "mở") nên bộ lọc
+   * bị vô hiệu hoá — server cũng trả `locked = null` cho guest.
+   */
+  const [lockStatus, setLockStatus] = useState(LOCK_STATUS_ALL);
+  const isGuest = isGuestSession();
+  const lockFilterDisabled = isGuest;
+
+  /**
+   * Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ).
+   *
+   * <p>Gửi lên server để server lọc + phân trang luôn (không lọc ở client để
+   * không lệch số lượng với phân trang server).</p>
+   */
+  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
 
   // Level của hệ thống lấy động: Content Manager có thể thêm/đổi tên level nên
   // dropdown filter không được hard-code danh sách level.
@@ -480,6 +515,10 @@ export default function ExerciseListPage() {
         level: selectedLevel === ALL_LEVELS ? undefined : selectedLevel.toUpperCase(),
         targetMuscle: musclesQuery,
         search: debouncedSearch.trim() || undefined,
+        // Bộ lọc trạng thái khoá — server tính từ Cây bài tập rồi phân trang lại.
+        lockStatus: lockFilterDisabled ? undefined : lockStatus,
+        // Bộ lọc dụng cụ (có dụng cụ / không dụng cụ / từng loại dụng cụ).
+        equipment: equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment,
         page: currentPage - 1,
         size: pageSize,
       });
@@ -506,7 +545,7 @@ export default function ExerciseListPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, selectedLevel, selectedMuscles, debouncedSearch, currentPage]);
+  }, [activeTab, selectedLevel, selectedMuscles, debouncedSearch, currentPage, lockStatus, lockFilterDisabled, equipment]);
 
   useEffect(() => {
     fetchList();
@@ -517,6 +556,7 @@ export default function ExerciseListPage() {
     setActiveTab(newTab);
     setCurrentPage(1);
     setSelectedMuscles(["All"]);
+    setLockStatus(LOCK_STATUS_ALL);
     if (tab) {
       navigate(`/library/exercises/${newTab === "skill" ? "skill" : "health"}`);
     } else {
@@ -562,6 +602,8 @@ export default function ExerciseListPage() {
     setDebouncedSearch("");
     setSelectedLevel(ALL_LEVELS);
     setSelectedMuscles(["All"]);
+    setLockStatus(LOCK_STATUS_ALL);
+    setEquipment(EQUIPMENT_FILTER_ALL);
     setCurrentPage(1);
   };
 
@@ -651,6 +693,17 @@ export default function ExerciseListPage() {
         selectedLevel={selectedLevel}
         onLevelChange={handleLevelChange}
         levelOptions={levelNames}
+        lockStatus={lockStatus}
+        onLockStatusChange={(next) => {
+          setLockStatus(next);
+          setCurrentPage(1);
+        }}
+        lockFilterDisabled={lockFilterDisabled}
+        equipment={equipment}
+        onEquipmentChange={(next) => {
+          setEquipment(next);
+          setCurrentPage(1);
+        }}
       />
       {/* 4. BỐ CỤC CHÍNH 2 CỘT ĐỒNG BỘ 1:1 CHO CẢ HEALTH VÀ SKILLS */}
       <div className="flex flex-col md:flex-row items-start gap-4 w-full">

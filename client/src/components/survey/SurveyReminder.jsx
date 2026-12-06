@@ -20,7 +20,13 @@ export default function SurveyReminder() {
       .sessions()
       .then((sessions) => {
         if (!active || sessions.some((s) => s.status === "COMPLETED")) return;
-        setStatus(sessions[0]?.status ?? "NONE");
+        // Ưu tiên phiên đang làm dở; nếu không có thì lấy phiên mới nhất
+        // (thường là phiên vừa bỏ qua) để nút "Làm survey" mở lại đúng phiên đó.
+        const resumable =
+          sessions.find((s) => s.status === "IN_PROGRESS") ??
+          sessions.find((s) => s.status === "SKIPPED") ??
+          sessions[0];
+        setStatus(resumable?.status ?? "NONE");
       })
       .catch(() => {});
     return () => {

@@ -8,6 +8,7 @@ export default {
     greeting: "Chào mừng trở lại",
     title: "Bảng điều khiển của bạn",
     startWorkout: "Bắt đầu tập",
+    buildSchedule: "Xây dựng",
     viewSchedule: "Xem lịch tập",
     currentStreak: "Chuỗi ngày hiện tại",
     days: "ngày",
@@ -22,7 +23,7 @@ export default {
     nextSession: "Buổi tập tiếp theo",
     planEyebrow: "KẾ HOẠCH TẬP HÔM NAY",
     planHeading: "Lịch tập của bạn được sắp xếp cho hôm nay",
-    planDescription: "Xây dựng sức mạnh với một chuỗi calisthenics tập trung.",
+    planDescription: "Xây dựng lịch tập luyện dành cho riêng bạn.",
     exploreTitle: "Khám phá",
     exploreSubtitle: "Chọn nhóm cơ để bắt đầu tập.",
     muscleFocusExercise: "Nhóm cơ · Bài tập",
@@ -140,6 +141,8 @@ export default {
     trainingDaysLeft: "{used}/{max} ngày tập",
     weekFull: "Bạn đã đạt giới hạn ngày tập của tuần này.",
     tooManyDays: "Tuần này có {used} ngày tập, vượt quá {max} ngày mà kế hoạch cho phép. Hãy bỏ bớt một ngày để lưu.",
+    pendingFrequencyChange:
+      "Số buổi tập mới sẽ áp dụng từ thứ 2 tuần sau ({{date}}). Tuần này vẫn giữ theo kế hoạch cũ ({{effective}} buổi/tuần). Nếu cần tập thêm, hãy thêm buổi tập trong thư viện.",
     library: "Buổi tập",
     libraryEmpty: "Chưa có buổi tập nào khớp bộ lọc.",
     noWorkoutsPlanned: "Ngày này chưa xếp buổi tập nào.",
@@ -192,6 +195,73 @@ export default {
     tipMoveToDay: "Kéo buổi tập sang ngày khác trong tuần để chuyển, hoặc thả vào ngày đã có buổi tập để hoán đổi.",
     tipDropToSchedule: "Thả buổi tập vào một ngày trong tuần này để xếp lịch.",
     tipDefault: "Mẹo: kéo buổi tập đã xếp để di chuyển, hoặc thả lại vào danh sách để xoá.",
+    // ---- pop-up danh sách bài tập của buổi tập ----
+    exercisesTitle: "Bài tập trong buổi tập",
+    exercisesSubtitle: "Bấm vào một bài để xem cây progression: bài dễ hơn để hạ độ khó, bài khó hơn để pick up (bài khó hơn đang khoá và cần bạn xác nhận cảnh báo).",
+    exercisesEmpty: "Buổi tập này chưa có bài nào.",
+    exercisesLoading: "Đang tải danh sách bài tập...",
+    exercisesLoadFailed: "Không tải được danh sách bài tập của buổi tập.",
+    viewTree: "Xem cây progression",
+    noProgressionVersion: "Bài này chưa có bản khác trong cây progression.",
+    easierVersions: "Bài dễ hơn",
+    harderVersions: "Bài khó hơn",
+    lockedBadge: "Đang khoá",
+    currentVersion: "Đang tập",
+    originalVersion: "Bài gốc",
+    treeDistance: "{count} bậc",
+    harderWarningTitle: "Cảnh báo bài tập khó hơn",
+    harderWarning: "Nếu tập khó hơn thì sẽ quá sức và có thể khiến người tập chấn thương, có thực sự muốn tập hay không?",
+    harderWarningCancel: "Không, để nguyên",
+    harderWarningConfirm: "Tôi hiểu rồi, vẫn tập",
+    swapExercise: "Đổi sang bài dễ hơn",
+    swapSucceeded: "Đã đổi sang bài dễ hơn.",
+    swapHarderSucceeded: "Đã đổi sang bài khó hơn.",
+    swapFailed: "Không đổi được bài tập.",
+    resetExercise: "Trả về bài gốc",
+    exerciseSets: "{sets} hiệp",
+    exerciseReps: "{count} lần",
+    exerciseHold: "{count} giây",
+    exerciseRest: "Nghỉ {count}s",
+    // ---- màn gợi ý xây dựng lịch tập ----
+    suggestionButton: "Gợi ý xây dựng lịch tập",
+    suggestionTitle: "Gợi ý xây dựng lịch tập phù hợp",
+    suggestionEyebrow: "KẾ HOẠCH GỢI Ý",
+    /**
+     * Cảnh báo khi số buổi/tuần ĐANG CHẠY khác số member đã khai ở profile
+     * (đổi giữa tuần -> giá trị mới chờ thứ 2 tuần sau).
+     */
+    suggestionPendingFrequency:
+      "Lịch này đang chạy {effective} buổi/tuần — số {declared} buổi/tuần bạn khai ở hồ sơ sẽ áp dụng từ {date}.",
+    suggestionLoading: "Đang tải gợi ý lịch tập...",
+    suggestionLoadFailed: "Không tải được gợi ý lịch tập.",
+    suggestionEmpty: "Bạn chưa có kế hoạch gợi ý. Hãy làm khảo sát trình độ để nhận kế hoạch phù hợp với bạn.",
+    suggestionWeeks: "{count} tuần",
+    suggestionSessions: "{count} buổi/tuần",
+    suggestionDuration: "{duration} mỗi buổi",
+    suggestionLevel: "Trình độ: {name}",
+    suggestionApply: "Đi tới màn lịch tập",
+    suggestionBackToSchedule: "Quay lại màn lịch tập",
+    // ---- nút tự động hoá lịch theo gợi ý ----
+    autoBuildButton: "Xây dựng theo gợi ý",
+    autoBuilding: "Đang xây dựng...",
+    autoBuildHint: "Điền các ngày chưa qua còn trống trong tuần này theo đúng kế hoạch gợi ý.",
+    autoBuildAdded: "Đã thêm {count} buổi tập theo gợi ý. Bấm \"Lưu lịch tập\" để ghi lại.",
+    autoBuildNothingToAdd:
+      "Lịch của bạn đã có đủ buổi tập theo gợi ý, không có gì để thêm vào.",
+    autoBuildNoPlan:
+      "Chưa có kế hoạch gợi ý cho bạn, nên chưa thể tự động xây dựng lịch. Hãy làm khảo sát trình độ trước.",
+    autoBuildPastMismatch:
+      "Ngày {dates} đã trôi qua và lịch tập của bạn đang lệch so với gợi ý, nên không thể tự động điền lại. Bạn cần tự kéo các bài tập còn lại vào những ngày còn trống trong tuần.",
+    autoBuildPastMismatchNotice:
+      "Ngày {dates} đã trôi qua và lịch của bạn lệch so với gợi ý, nên phần đó không thể tự động điền. Các buổi còn lại vẫn được dồn sang những ngày trống phía sau.",
+    autoBuildLimitReached:
+      "Tuần này đã đủ {max} ngày tập theo kế hoạch. Bạn có thể kéo lại các bài tập trong tuần để đổi chỗ.",
+    /**
+     * Thông báo khi member bấm "Xây dựng" mà chưa đủ dữ liệu để tạo lịch:
+     * chưa làm khảo sát và hồ sơ cũng chưa đủ thông tin.
+     */
+    needSurveyFirst:
+      "Hãy làm khảo sát trình độ (hoặc điền đủ thông tin ở hồ sơ) để hệ thống xây dựng lịch tập cho bạn.",
   },
 
   plan: {
@@ -259,6 +329,24 @@ export default {
     congratsBackDashboard: "Về bảng điều khiển",
     congratsGoLibrary: "Tập thêm trong thư viện",
     congratsPreviewPlan: "Xem trước kế hoạch hôm nay",
+    /** Bài đã được điều chỉnh vì member thiếu dụng cụ của bài gốc. */
+    equipmentAdapted: "Đã điều chỉnh cho dụng cụ",
+    /** Bài vẫn giữ nguyên vì không tìm được bài thay thế — member thiếu dụng cụ. */
+    equipmentBlocked: "Cần {equipment}",
+    /** Bài bị chặn vì thiếu dụng cụ — gợi ý member tự chọn bài khác. */
+    equipmentBlockedHint: "Bạn chưa có dụng cụ này. Chọn bài khác trong cây tiến trình.",
+    /** Thông báo trong pop-up chi tiết khi bài bị điều chỉnh. */
+    equipmentReplacedWith: "Thay bằng {name} — bạn không có {equipment}",
+    /** Nút mở cây tiến trình để member tự chọn bài khác. */
+    equipmentOpenTree: "Xem cây tiến trình để đổi bài →",
+    /** Chú thích dụng cụ ngắn ghi dưới tên bài tập. */
+    equipmentNote: "Dụng cụ: {equipment}",
+    /** Nhãn ngắn cho mã BODYWEIGHT_ONLY (tránh dài và tràn dòng). */
+    equipmentNone: "Không dụng cụ",
+    /** Chú thích rút gọn cho bài không cần dụng cụ. */
+    equipmentNoteNone: "Không cần dụng cụ",
+    /** Nhãn nút quay lại màn lịch tập ở màn "Buổi tập hôm nay". */
+    backToSchedule: "Về lịch tập",
   },
 
   tracking: {
@@ -289,6 +377,9 @@ export default {
     holdOverTime: "Bạn đã giữ quá lâu mà tư thế vẫn chưa đúng. Hãy điều chỉnh tư thế rồi giữ tiếp.",
     pause: "Tạm dừng",
     resume: "Tiếp tục",
+    /** Voice coach đọc khi member tạm dừng / tiếp tục. */
+    paused: "Đã tạm dừng.",
+    resumed: "Tiếp tục bài tập.",
     continue: "Tiếp tục bài",
     finishExercise: "Xong bài này",
     finishWorkout: "Hoàn thành buổi tập",
@@ -339,6 +430,11 @@ export default {
     restHintNextSet: "Nghỉ {{seconds}} giây, rồi bắt đầu hiệp {{set}}",
     anatomyTitle: "Giải phẫu cơ",
     anatomyAlt: "Giải phẫu cơ cho {{name}}",
+    /** Nhãn phần chú thích dụng cụ ở màn tập. */
+    equipmentTitle: "Dụng cụ",
+    watchDemo: "Xem video demo",
+    watchDemoHint: "Xem lại kỹ thuật ngay tại màn tập",
+    watchDemoAria: "Xem video demo của bài {{name}}",
   },
 
   healthTracking: {
@@ -464,6 +560,9 @@ export default {
     nextTargetReps: "{{count}} lần",
     nextTargetSeconds: "{{count}} giây",
     nextVolume: "{{sets}} hiệp × {{target}}",
+    /** Voice coach đếm ngược nghỉ (3, 2, 1) rồi báo "Bắt đầu". */
+    countdownFinal: "Bắt đầu!",
+    countdownTick: "{seconds} giây",
   },
 
   history: {
@@ -652,6 +751,11 @@ export default {
     poseModelLoadFailed:
       "Không thể tải mô hình tư thế AI. Kiểm tra kết nối rồi thử lại.",
     unreadableFile: "Không thể đọc tệp này như một video.",
+    /** Video đến từ origin khác mà server không cho phép CORS. */
+    crossOriginBlocked:
+      "Không đọc được video này: máy chủ video không cho phép truy cập chéo origin. Hãy dùng video tải lên từ hệ thống hoặc nhúng video trực tiếp trên cùng origin.",
+    noPersonDetected:
+      "Không nhận diện được người nào trong video. Hãy thử video khác hoặc quay rõ người thực hiện bài tập.",
   },
 
   videoScanPage: {
@@ -792,6 +896,8 @@ export default {
     stateCurrent: "Hiện tại",
     stateMastered: "Đã thành thạo",
     stateLocked: "Đang khóa",
+    /** Bài cần dụng cụ member chưa có — node trong cây bị làm mờ. */
+    equipmentMissing: "Cần {equipment}",
     detailMeta: "Cấp {{level}} · {{difficulty}} · {{muscles}}",
     noLevel: "Chưa có cấp độ",
     previousLabel: "Trước",
@@ -841,11 +947,23 @@ export default {
     age: "Tuổi",
     yearsOld: "{count} tuổi",
     ageHelper: "Lấy từ câu trả lời khảo sát ban đầu của bạn.",
-    daysHelper: "Bắt đầu từ câu trả lời khảo sát ban đầu. Kế hoạch tuần của bạn sẽ theo giá trị này.",
+    daysHelper: "Số ngày tập trong tuần. Kế hoạch tập hằng tuần của bạn sẽ theo giá trị này.",
+    daysPendingHelper:
+      "Thay đổi sẽ áp dụng từ thứ 2 tuần sau ({{date}}). Tuần này vẫn giữ theo kế hoạch cũ ({{effective}} buổi/tuần). Nếu cần tập thêm, hãy thêm buổi tập trong thư viện.",
+    daysAppliedHelper:
+      "Đã áp dụng ngay — tuần này bắt đầu từ hôm nay.",
     notSet: "Chưa đặt",
-    daysPerWeekValue: "{count} {dayPlural} mỗi tuần",
+    daysPerWeekValue: "{count} buổi mỗi tuần",
+    /** Nhắc số buổi/tuần đang ÁP DỤNG cho lịch khi đã khai số khác (chờ tuần sau). */
+    daysCurrentlyApplied:
+      "Lịch tập hiện tại vẫn chạy {effective} buổi/tuần — số {declared} buổi/tuần bạn vừa chọn sẽ áp dụng từ tuần sau.",
     goal: "Mục tiêu",
     goalHelper: "Chọn trọng tâm cho kế hoạch tập của bạn.",
+    availableEquipment: "Dụng cụ bạn đang sẵn có",
+    availableEquipmentHelper:
+      "Chọn tất cả dụng cụ bạn có thể tập. Thông tin này lấy từ khảo sát và có thể điều chỉnh tại đây.",
+    equipmentRequired: "Chọn ít nhất một dụng cụ.",
+    planReady: "Kế hoạch tập của bạn đã sẵn sàng. Xem tại màn Kế hoạch tập.",
     dateOfBirthHelper: "Dùng để giữ thông tin cá nhân của bạn luôn cập nhật.",
     bioNote: "Ghi chú / Tiểu sử",
     bioPlaceholder: "Một vài dòng về mục tiêu, thói quen hoặc lịch tập của bạn.",
@@ -1004,6 +1122,12 @@ export default {
     exerciseLockedBadge: "Đang khoá",
     exerciseLocked:
       "Bài tập này vẫn đang khoá. Hãy hoàn thành các bài tiền kiện trong Cây bài tập trước.",
+    lockFilter: {
+      label: "Trạng thái khoá",
+      all: "Tất cả trạng thái",
+      unlocked: "Đã mở khoá",
+      locked: "Đang khoá",
+    },
     invalidExerciseId: "Bài tập trong buổi tập này không có ID hợp lệ.",
     loadingExercises: "Đang tải bài tập...",
     loadFailed: "Không tải được danh sách bài tập của bạn. Vui lòng thử lại.",
@@ -1058,6 +1182,8 @@ export default {
     notAvailable: "Bài tập này không khả dụng.",
     loadFailed: "Không tải được bài tập này. Vui lòng thử lại.",
     exerciseOf: "Bài {{index}} / {{total}}",
+    /** Nhãn phần chú thích dụng cụ của bài tập. */
+    equipmentTitle: "Dụng cụ:",
     demoVideo: "Video hướng dẫn",
     noDemoVideoYet: "Chưa có video hướng dẫn",
     description: "Mô tả",
@@ -1281,6 +1407,8 @@ export default {
       scanning: "Đang quét… {{count}}% ({{frames}} frame)",
       noVideo: "Bài tập này chưa có video demo. Hãy tải video lên trước.",
       noRepsFound: "Không tìm thấy lần tập hoàn chỉnh nào trong video. Hãy quay lại ít nhất một lần tập trọn vẹn.",
+      corsBlocked:
+        "Máy chủ lưu video không cho phép truy cập chéo origin nên trình duyệt không đọc được khung hình. Hãy tải video lại vào hệ thống hoặc dùng video nhúng trực tiếp.",
       scanFailed: "Không quét được video. Vui lòng thử lại.",
       saveFailed: "Không lưu được kết quả phân tích. Vui lòng thử lại.",
       success: "Đã lưu kết quả phân tích. Bài tập này giờ có thể được đếm và chấm điểm.",
@@ -1511,6 +1639,20 @@ export default {
           MIN_60_PLUS: "60 phút trở lên",
         },
       },
+      AVAILABLE_EQUIPMENT: {
+        label: "Dụng cụ bạn đang sẵn có?",
+        description: "Chọn tất cả dụng cụ bạn có thể tập.",
+        options: {
+          BODYWEIGHT_ONLY: "Chỉ trọng lượng cơ thể (không dụng cụ)",
+          PULL_UP_BAR: "Xà kéo",
+          DIP_BARS: "Xà song song",
+          PULLUP_BARS: "Xà kéo song song",
+          RINGS: "Vòng tập",
+          RESISTANCE_BAND: "Dây kháng lực",
+          DUMBBELLS: "Tạ",
+          BENCH: "Băng ghế / bàn chắc chắn",
+        },
+      },
       PUSH_UP_MAX_REPS: {
         label: "Hít đất",
         hint: "Số lần tối đa liên tiếp",
@@ -1597,7 +1739,9 @@ export default {
       selectedDay: "Ngày đã chọn",
       dayAria: "Ngày {{day}}",
       trainingDayAria: ", ngày tập",
+      recoveryDayAria: ", ngày nghỉ",
       recoveryDay: "Ngày nghỉ",
+      thisWeek: "Tuần này",
       durationRange: "{{min}}–{{max}} phút",
       note: "Tập từ {{month}} 1–{{planLength}} ({{sessions}} buổi); {{recovery}}",
       noteScope: "Tập từ {{month}} 1–{{planLength}} ({{sessions}} buổi)",

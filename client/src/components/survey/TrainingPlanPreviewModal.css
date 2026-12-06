@@ -97,8 +97,44 @@
   gap: 8px;
 }
 
-/* Figma: ngày nghỉ có viền + số sáng hơn; ngày có buổi tập không viền + số tối; ngày đang chọn nền tím */
+/* Mỗi hàng của lịch là MỘT TUẦN. Tuần hiện tại được tách rõ khỏi tuần khác
+   bằng nền sáng hơn + viền trên/dưới + nhãn "Tuần này". */
+.plan-preview-week {
+  position: relative;
+  padding: 3px 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+
+.plan-preview-week.is-current-week {
+  background: #241a4d;
+  border-color: #5d4b9b;
+  box-shadow:
+    inset 0 2px 0 rgba(167, 139, 250, 0.4),
+    inset 0 -2px 0 rgba(167, 139, 250, 0.4);
+}
+
+/* Nhãn "Tuần này" nằm giữa hàng, đè lên ranh giới giữa 2 tuần. */
+.plan-preview-week__label {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: #6c4fd0;
+  color: #f3efff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Ngày nghỉ: viền + nền rất tối, chữ mờ — dễ thấy là KHÔNG có buổi tập. */
 .plan-preview-day {
+  position: relative;
   height: 39px;
   width: 100%;
   display: flex;
@@ -115,15 +151,55 @@
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
+/* Ngày CÓ buổi tập: nền đậm + chữ sáng + chấm nhỏ -> nổi bật hẳn so với
+   ngày nghỉ, tránh tình trạng hai loại ngày giống nhau. */
 .plan-preview-day.has-session {
-  border-color: transparent;
-  color: #3f3861;
+  border-color: #4b3d8f;
+  background: #2b2159;
+  color: #cfc4ff;
 }
 
+.plan-preview-day__dot {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #a493e6;
+}
+
+/* Ngày nằm ngoài chương trình (recovery) — mờ hơn ngày nghỉ thường. */
+.plan-preview-day.is-recovery {
+  border-color: #241e42;
+  background: transparent;
+  color: #453e6b;
+}
+
+/* Hôm nay: viền sáng + nền tím, nổi bật nhất trong tuần hiện tại. */
+.plan-preview-day.is-today {
+  border-color: #a78bfa;
+  background: #4b2f9e;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.plan-preview-day.is-today .plan-preview-day__dot {
+  background: #ffffff;
+}
+
+/* Ngày đang chọn (xem chi tiết bên phải). */
 .plan-preview-day.is-active {
-  border-color: #5d4b9b;
-  background: #2d2350;
-  color: #a493e6;
+  border-color: #a78bfa;
+  background: #4b2f9e;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 0 12px -3px rgba(167, 139, 250, 0.8);
+}
+
+.plan-preview-day.is-active .plan-preview-day__dot {
+  background: #ffffff;
 }
 
 .plan-preview-day--empty {
@@ -149,21 +225,53 @@
 .plan-preview-exercises {
   list-style: none;
   margin: 16px 0 0;
-  padding: 0;
+  padding: 0 4px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* Chỉ hiện 4 bài đầu, phần còn lại cuộn xuống để xem — tránh kéo giãn
+     chiều cao màn hình khi buổi tập có nhiều bài.
+     4 * 70px (chiều cao 1 bài) + 3 * 12px (khoảng cách) = 316px. */
+  max-height: 316px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Thanh cuộn mảnh cho nền tối. */
+  scrollbar-width: thin;
+  scrollbar-color: #3b3266 transparent;
+}
+
+.plan-preview-exercises::-webkit-scrollbar {
+  width: 6px;
+}
+
+.plan-preview-exercises::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.plan-preview-exercises::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #3b3266;
 }
 
 .plan-preview-exercises li {
+  /* KHÔNG cho phép co lại: container có max-height nên flex-shrink sẽ bóp item
+     về chiều cao tối thiểu (70px) trong khi nội dung bên trong cao hơn ->
+     nội dung tràn ra ngoài và các bài chồng lên nhau. */
+  flex: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   min-height: 70px;
   padding: 12px 16px;
   border-radius: 8px;
   border: 1px solid #292244;
   background: #181330;
+}
+
+/* Khối chữ trong mỗi bài: phải co lại được để tên bài dài không đẩy bài ra ngoài. */
+.plan-preview-exercises li > div {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .plan-preview-exercise-icon {
@@ -178,16 +286,39 @@
   color: #9d93cd;
 }
 
+/* Tên bài dài phải xuống dòng thay vì tràn ngang ra ngoài thẻ. */
 .plan-preview-exercise-name {
   font-size: 17px;
   font-weight: 600;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .plan-preview-exercise-detail {
   margin-top: 4px !important;
   font-size: 14px;
   color: #7a7399;
+}
+
+/* Badge dụng cụ: bài đã điều chỉnh, hoặc bài member còn thiếu dụng cụ */
+.plan-preview-exercise-badge {
+  display: inline-block;
+  margin-top: 6px !important;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.plan-preview-exercise-badge.is-adapted {
+  background: rgba(52, 211, 153, 0.14);
+  color: #34d399;
+}
+
+.plan-preview-exercise-badge.is-blocked {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
 }
 
 .plan-preview-note {

@@ -40,7 +40,12 @@ public final class ExerciseDtos {
              */
             boolean hasReference,
             /** Điểm chất lượng demo (0-100), null khi chưa phân tích. */
-            java.math.BigDecimal demoScore
+            java.math.BigDecimal demoScore,
+            /**
+             * Mã dụng cụ bài tập cần (vd {@code PULL_UP_BAR}). Null/rỗng = không cần
+             * dụng cụ nào. Mã lấy từ {@link com.calishealth.dtos.EquipmentCodes}.
+             */
+            String equipment
     ) {
         /** Constructor tương thích ngược — trước khi có cờ demo-based scoring. */
         public ExerciseResponse(
@@ -71,7 +76,41 @@ public final class ExerciseDtos {
             this(code, movementGroup, name, type, description, category, muscleGroup, level,
                     guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
                     duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
-                    selfActive, levelActive, physiology, false, null);
+                    selfActive, levelActive, physiology, false, null, null);
+        }
+
+        /** Constructor tương thích ngược — trước khi có trường equipment. */
+        public ExerciseResponse(
+                String code,
+                String movementGroup,
+                String name,
+                String type,
+                String description,
+                String category,
+                String muscleGroup,
+                String level,
+                String guide,
+                String demoVideoUrl,
+                String anatomyImageUrl,
+                String source,
+                String createdByName,
+                Integer defaultReps,
+                Integer duration,
+                boolean active,
+                LocalDateTime updatedAt,
+                LocalDateTime submittedAt,
+                String autoCheckStatus,
+                Integer defaultSets,
+                boolean selfActive,
+                boolean levelActive,
+                ExercisePhysiologyDTO physiology,
+                boolean hasReference,
+                java.math.BigDecimal demoScore
+        ) {
+            this(code, movementGroup, name, type, description, category, muscleGroup, level,
+                    guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
+                    duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
+                    selfActive, levelActive, physiology, hasReference, demoScore, null);
         }
     }
 
@@ -89,7 +128,12 @@ public final class ExerciseDtos {
             /** Hồ sơ sinh lý (chỉ dùng cho bài SYSTEM). Null = không tạo/cập nhật hồ sơ. */
             ExercisePhysiologyInputDTO physiology,
             /** Nhóm chuyển động: PUSH | PULL | LEGS | CORE (null = suy ra từ tên/nhóm cơ). */
-            String movementGroup
+            String movementGroup,
+            /**
+             * Mã dụng cụ bài tập cần (mã chuẩn trong {@link EquipmentCodes}).
+             * Null/rỗng = không cần dụng cụ nào.
+             */
+            String equipment
     ) {
         /**
          * Constructor tương thích ngược — bài tạo trước khi có nhóm chuyển động.
@@ -108,7 +152,26 @@ public final class ExerciseDtos {
                 ExercisePhysiologyInputDTO physiology
         ) {
             this(name, type, description, category, muscleGroup, level, guide, defaultSets,
-                    defaultReps, duration, physiology, null);
+                    defaultReps, duration, physiology, null, null);
+        }
+
+        /** Constructor tương thích ngược — bài tạo trước khi có trường equipment. */
+        public CreateExerciseRequest(
+                String name,
+                String type,
+                String description,
+                String category,
+                String muscleGroup,
+                String level,
+                String guide,
+                Integer defaultSets,
+                Integer defaultReps,
+                Integer duration,
+                ExercisePhysiologyInputDTO physiology,
+                String movementGroup
+        ) {
+            this(name, type, description, category, muscleGroup, level, guide, defaultSets,
+                    defaultReps, duration, physiology, movementGroup, null);
         }
     }
 
@@ -156,7 +219,14 @@ public final class ExerciseDtos {
              */
             boolean selfActive,
             /** False khi level của workout đang inactive trong Level & Benchmark Criteria. */
-            boolean levelActive
+            boolean levelActive,
+            /**
+             * Mã dụng cụ của workout — suy ra từ các bài tập bên trong.
+             *
+             * <p>Rỗng = workout không cần dụng cụ nào. Còn lại là mã dụng cụ đầu
+             * tiên tìm được (chuẩn trong {@link EquipmentCodes}).</p>
+             */
+            String equipment
     ) {
         /** Constructor tương thích ngược — trước khi tách selfActive khỏi active. */
         public WorkoutResponse(
@@ -176,7 +246,30 @@ public final class ExerciseDtos {
                 List<WorkoutPlanItemResponse> planItems
         ) {
             this(code, name, description, type, level, daysPerWeek, daySequence, templateStatus,
-                    active, updatedAt, source, createdByName, exercises, planItems, active, true);
+                    active, updatedAt, source, createdByName, exercises, planItems, active, true, null);
+        }
+
+        /** Constructor tương thích ngược — trước khi có trường equipment. */
+        public WorkoutResponse(
+                String code,
+                String name,
+                String description,
+                String type,
+                String level,
+                int daysPerWeek,
+                int daySequence,
+                String templateStatus,
+                boolean active,
+                LocalDateTime updatedAt,
+                String source,
+                String createdByName,
+                List<WorkoutExerciseResponse> exercises,
+                List<WorkoutPlanItemResponse> planItems,
+                boolean selfActive,
+                boolean levelActive
+        ) {
+            this(code, name, description, type, level, daysPerWeek, daySequence, templateStatus,
+                    active, updatedAt, source, createdByName, exercises, planItems, selfActive, levelActive, null);
         }
     }
 

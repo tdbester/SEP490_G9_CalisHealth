@@ -1,5 +1,6 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
 import com.calishealth.dtos.ProfileDtos;
 import com.calishealth.dtos.ProfileDtos.ChangeOwnPasswordRequest;
 import com.calishealth.dtos.ProfileDtos.MemberSummary;
@@ -17,6 +18,7 @@ import com.calishealth.repository.UserActivityRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.service.survey.SurveyJson;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +46,7 @@ import java.util.Locale;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProfileService {
     private final UserRepository users;
     private final MemberProfileRepository memberProfiles;
@@ -54,6 +57,8 @@ public class ProfileService {
     private final PasswordEncoder encoder;
     private final UserActivityRepository activity;
     private final MemberFitnessLevelService fitnessLevelsService;
+    private final MemberPlanBuilderService planBuilder;
+    private final MemberPlanSettingsService planSettings;
 
     private static final String AGE_QUESTION = "AGE";
 
@@ -156,7 +161,7 @@ public class ProfileService {
                 base.id(), base.userCode(), base.fullName(), base.username(), base.email(), base.phone(),
                 gender, base.dateOfBirth(), base.age(), base.bio(), base.avatarUrl(), base.role(),
                 base.roleLabel(), base.emailVerified(), base.active(), base.memberSince(), base.security(),
-                base.member(), base.genderOptions(), levels);
+                base.member(), base.genderOptions(), levels, EquipmentCodes.ALL);
     }
 
     /**
@@ -197,7 +202,8 @@ public class ProfileService {
         if (u.getRole() != UserRole.MEMBER) return null;
         MemberProfile profile = memberProfiles.findByUser_Id(u.getId()).orElse(null);
         if (profile == null) {
-            return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK);
+            return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK,
+                    List.of(), DEFAULT_DAYS_PER_WEEK, false, null, List.of());
         }
         MemberSummary base = MemberSummary.of(profile);
         Integer rank = null;
@@ -207,8 +213,15 @@ public class ProfileService {
             // Fitness level may not exist or be properly configured
             rank = null;
         }
+        // Ke hoach tap dang hieu luc: so buoi/tuan ap dung cho lich + trang thai
+        // cho thay doi (chi doi so buoi/tuan giua tuan -> cho sang tuan sau).
+        int effective = planSettings.effectiveDaysPerWeek(profile.getId());
+        boolean pending = planSettings.hasPendingChange(profile.getId());
+        java.time.LocalDate effectiveFrom = planSettings.effectiveFrom(profile.getId());
         return new MemberSummary(base.levelName(), rank, base.goal(), base.heightCm(),
-                base.weightKg(), base.streakDays(), base.longestStreak(), base.daysPerWeek());
+                base.weightKg(), base.streakDays(), base.longestStreak(), base.daysPerWeek(),
+                base.availableEquipment(), effective, pending, effectiveFrom,
+                base.effectiveEquipment());
     }
 
     /** 1-based position of the member's level in the ordered ladder; null when it has no level yet. */
@@ -239,7 +252,7 @@ public class ProfileService {
             return created;
         });
         if (r.gender() != null) profile.setGender(normaliseGender(r.gender()));
-        if (r.clearDateOfBirth()) profile.setDateOfBirth(null);
+        if (Boolean.TRUE.equals(r.clearDateOfBirth())) profile.setDateOfBirth(null);
         else if (r.dateOfBirth() != null) profile.setDateOfBirth(validateDateOfBirth(r.dateOfBirth()));
         if (r.bio() != null) profile.setBio(blankToNull(r.bio()));
         if (u.getRole() == UserRole.MEMBER) {
@@ -254,8 +267,30 @@ public class ProfileService {
             if (r.goal() != null && !r.goal().isBlank()) {
                 profile.setGoals(r.goal().trim().toUpperCase(Locale.ROOT));
             }
+            // Dụng cụ sẵn có: null = giữ nguyên, danh sách rỗng = bỏ hết.
+            if (r.availableEquipment() != null) {
+                profile.setAvailableEquipment(EquipmentCodes.toJson(r.availableEquipment()));
+            }
         }
         memberProfiles.save(profile);
+        // Đổi số buổi/tuần: chỉ áp dụng ngay khi hôm nay là thứ 2 (tuan mới bắt đầu).
+        // Nếu giữa tuần thì thay đổi chờ tuần sau, tuần này giữ theo kế hoạch cũ.
+        boolean appliedNow = true;
+        if (u.getRole() == UserRole.MEMBER && r.daysPerWeek() != null) {
+            appliedNow = planSettings.changeDaysPerWeek(profile, r.daysPerWeek());
+        }
+        // Member điền đủ level + số buổi/tuần + mục tiêu ở hồ sơ thì có kế hoạch tập
+        // ngay, không cần làm khảo sát: dựng lịch tuần theo đúng tiêu chí chọn template
+        // mà đường khảo sát dùng (level + số buổi/tuần + mục tiêu).
+        if (u.getRole() == UserRole.MEMBER && appliedNow) {
+            try {
+                planBuilder.buildFromProfile(u.getEmail());
+            } catch (RuntimeException exception) {
+                // Không có template phù hợp / lỗi dữ liệu -> member vẫn dùng được hệ
+                // thống, chỉ là chưa có lịch tự động. Không chặn việc lưu hồ sơ.
+                log.warn("Could not build the training plan for member {}: {}", u.getId(), exception.getMessage());
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------

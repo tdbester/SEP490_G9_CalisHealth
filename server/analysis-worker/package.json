@@ -1,0 +1,16 @@
+{
+  "name": "calishealth-demo-analysis-worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Worker MediaPipe headless: quet video demo -> luu quy dao tham chieu vao server",
+  "scripts": {
+    "scan": "node scan-videos.mjs",
+    "scan:watch": "node scan-videos.mjs --watch",
+    "scan:codes": "node scan-videos.mjs --codes=EX_239,EX_240"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.22-rc.20250304",
+    "puppeteer-core": "^25.19.0"
+  }
+}

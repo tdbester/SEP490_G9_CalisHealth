@@ -7,6 +7,7 @@ import com.calishealth.models.ProgressionRule;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberSkillProgressRepository;
 import com.calishealth.repository.ProgressionRuleRepository;
+import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +36,8 @@ class ExerciseUnlockServiceExtraCoverageTest {
         rules = mock(ProgressionRuleRepository.class);
         skillProgress = mock(MemberSkillProgressRepository.class);
         memberProfiles = mock(MemberProfileRepository.class);
-        service = new ExerciseUnlockService(rules, skillProgress, memberProfiles, mock(UserRepository.class));
+        service = new ExerciseUnlockService(rules, skillProgress, memberProfiles,
+                mock(UserRepository.class), mock(FitnessLevelRepository.class));
     }
 
     private static Exercise entry(Long id, String name) {

@@ -9,6 +9,15 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
 import { useSystemLevels } from "../useSystemLevels";
+import {
+  EQUIPMENT_CODES,
+  EQUIPMENT_FALLBACK_LABELS,
+  EQUIPMENT_LABEL_KEYS,
+} from "../utils/equipment";
+import {
+  EQUIPMENT_FILTER_ALL,
+  EQUIPMENT_FILTER_NONE,
+} from "../components/common/EquipmentFilter";
 
 const STORAGE_KEY = "custom_workouts";
 const PERSONAL_STORAGE_KEY = "my_custom_workouts";
@@ -203,6 +212,11 @@ function parseMinutes(duration) {
 function FilterDropdown({ value, onChange, options, widthClass }) {
   const { t } = useTranslation();
   const labelFor = (option) => {
+    // Bộ lọc dụng cụ dùng key i18n riêng (nhãn mã dụng cụ).
+    if (option.labelKey) {
+      const translated = t(option.labelKey, { defaultValue: "" });
+      return translated || EQUIPMENT_FALLBACK_LABELS[option.value] || option.value;
+    }
     if (option.label === "All levels") return t("member.catalog.allLevels");
     if (option.label === "Any length") return t("member.catalog.anyLength");
     if (option.label === "Under 10 min") return t("member.catalog.under10");
@@ -246,6 +260,21 @@ const SORT_OPTIONS = [
   { value: "saved", label: "Most saved" },
 ];
 
+/**
+ * Bộ lọc dụng cụ của workout: có dụng cụ / không dụng cụ / từng loại dụng cụ.
+ *
+ * <p>Giá trị lọc được gửi lên server (`equipment`) vì dụng cụ của workout suy ra
+ * từ các bài tập bên trong — server mới lọc + phân trang đúng.</p>
+ */
+const EQUIPMENT_OPTIONS = [
+  { value: EQUIPMENT_FILTER_ALL, labelKey: "common.equipment.all" },
+  { value: EQUIPMENT_FILTER_NONE, labelKey: "common.equipment.none" },
+  ...EQUIPMENT_CODES.filter((code) => code !== "BODYWEIGHT_ONLY").map((code) => ({
+    value: code,
+    labelKey: EQUIPMENT_LABEL_KEYS[code],
+  })),
+];
+
 export default function CustomWorkoutListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -255,6 +284,8 @@ export default function CustomWorkoutListPage() {
   const [level, setLevel] = useState("all");
   const [length, setLength] = useState("all");
   const [sort, setSort] = useState("newest");
+  /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — server lọc + phân trang luôn. */
+  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 5;
 
@@ -270,11 +301,12 @@ export default function CustomWorkoutListPage() {
 
   useEffect(() => {
     let active = true;
+    const equipmentParam = equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment;
     const loadWorkouts = async () => {
-      const firstPage = await getCommunityWorkouts({ page: 0, size: 5 });
+      const firstPage = await getCommunityWorkouts({ page: 0, size: 5, equipment: equipmentParam });
       const remainingPages = await Promise.all(
         Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-          getCommunityWorkouts({ page: index + 1, size: 5 }),
+          getCommunityWorkouts({ page: index + 1, size: 5, equipment: equipmentParam }),
         ),
       );
       if (active) {
@@ -290,7 +322,7 @@ export default function CustomWorkoutListPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [equipment]);
 
   const filteredWorkouts = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -365,7 +397,7 @@ export default function CustomWorkoutListPage() {
         {t("member.catalog.communityNotice")}
       </div>
 
-      <div className="mt-4 grid w-full grid-cols-1 items-center gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_5.25rem]">
+      <div className="mt-4 grid w-full grid-cols-1 items-center gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_5.25rem_7rem]">
         <div className="relative h-7 min-w-0 sm:col-span-2 lg:col-span-1">
           <SearchIcon className="absolute inset-y-0 left-2 my-auto h-3 w-3 text-slate-400" />
           <input
@@ -382,6 +414,7 @@ export default function CustomWorkoutListPage() {
         <FilterDropdown value={level} onChange={(value) => { setLevel(value); setCurrentPage(1); }} options={levelOptions} widthClass="w-full" />
         <FilterDropdown value={length} onChange={(value) => { setLength(value); setCurrentPage(1); }} options={LENGTH_OPTIONS} widthClass="w-full" />
         <FilterDropdown value={sort} onChange={(value) => { setSort(value); setCurrentPage(1); }} options={SORT_OPTIONS} widthClass="w-full" />
+        <FilterDropdown value={equipment} onChange={(value) => { setEquipment(value); setCurrentPage(1); }} options={EQUIPMENT_OPTIONS} widthClass="w-full" />
       </div>
 
       <p className="text-xs font-medium text-slate-400 my-3">

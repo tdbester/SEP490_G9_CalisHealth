@@ -92,7 +92,7 @@ class MediaCleanupServiceTest {
         when(media.findAllByIdIn(List.of(1L))).thenReturn(List.of(orphaned));
         when(storage.folderOf("https://cdn/a.mp4")).thenReturn(Optional.of("calishealth/exercises"));
         when(storage.trashFolderFor("calishealth/exercises")).thenReturn("calishealth/trash/exercises");
-        when(storage.moveToFolder(anyString(), anyString())).thenReturn(Optional.of("https://cdn/trash/a.mp4"));
+        when(storage.moveToFolderKeepingName(anyString(), anyString())).thenReturn(Optional.of("https://cdn/trash/a.mp4"));
 
         MediaCleanupService.TrashOutcome outcome = service.trash(List.of(1L), null);
 
@@ -388,7 +388,7 @@ class MediaCleanupServiceTest {
         when(media.findTrashDue(any(LocalDateTime.class))).thenReturn(List.of());
         when(storage.folderOf("https://cdn/a.mp4")).thenReturn(Optional.empty());
         when(storage.trashFolderForCategory(MediaFile.DEMO_VIDEO)).thenReturn("calishealth/trash/demo");
-        when(storage.moveToFolder(anyString(), anyString())).thenReturn(Optional.of("https://cdn/a.mp4"));
+        when(storage.moveToFolderKeepingName(anyString(), anyString())).thenReturn(Optional.of("https://cdn/a.mp4"));
         lenient().when(settingsRepository.save(any(StorageSettings.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -621,6 +621,36 @@ class MediaCleanupServiceTest {
         service.reconcile();
 
         verify(registry).register(anyString(), any(), anyLong(), anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.isNull(), any());
+    }
+
+    @Test
+    @DisplayName("reconcile: file da doi ten tren cloudinary -> gan lai link, khong xoa video")
+    void reconcileRelinksRenamedCloudinaryFile() {
+        MediaFile row = file(1L, "https://cdn/old/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+        row.setUploadedAt(LocalDateTime.now().minusDays(2));
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        CloudFile renamed = new CloudFile("calishealth/exercise-demos/a.mp4",
+                "https://cdn/new/a.mp4", 2048, "mp4", MediaFile.DEMO_VIDEO,
+                LocalDateTime.now().minusDays(1), null);
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key2", renamed)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
+        when(storage.cloudinaryKey("https://cdn/new/a.mp4")).thenReturn(Optional.of("key2"));
+        when(storage.findRenamedFile(eq("https://cdn/old/a.mp4"), anyLong(), any()))
+                .thenReturn(Optional.of(renamed));
+        when(registry.register(anyString(), any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(file(2L, "https://cdn/new/a.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO));
+
+        service.reconcile();
+
+        assertEquals(MediaFile.ACTIVE, row.getStatus());
+        assertEquals("https://cdn/new/a.mp4", row.getFileUrl());
+        verify(jdbc).update("UPDATE exercises SET video_url = ? WHERE video_url = ?",
+                "https://cdn/new/a.mp4", "https://cdn/old/a.mp4");
+        verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?",
+                "https://cdn/old/a.mp4");
     }
 
     @Test

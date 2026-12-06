@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -10,6 +10,11 @@ import {
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import useVideoSafetyScan from "../hooks/useVideoSafetyScan";
 import { getLevelLabel } from "../utils/levelLabel";
+import {
+  EQUIPMENT_CODES,
+  EQUIPMENT_FALLBACK_LABELS,
+  EQUIPMENT_LABEL_KEYS,
+} from "../utils/equipment";
 import { useSystemLevels } from "../useSystemLevels";
 import {
   getApiErrorMessage,
@@ -53,6 +58,8 @@ export default function CreatePersonalExercisePage() {
   const [videoFile, setVideoFile] = useState(null);
   /** Nhóm chuyển động — dùng để phân loại bài tập (rỗng = tự suy ra). */
   const [movementGroup, setMovementGroup] = useState('');
+  /** Mã dụng cụ bài cần (chuẩn trong `utils/equipment.js`). */
+  const [equipment, setEquipment] = useState('BODYWEIGHT_ONLY');
   const [videoUploadsUnderMaintenance, setVideoUploadsUnderMaintenance] = useState(false);
   const [maintenanceStatusLoading, setMaintenanceStatusLoading] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
@@ -64,6 +71,14 @@ export default function CreatePersonalExercisePage() {
     label: getLevelLabel(name),
     description: "",
   }));
+  // Danh sách dụng cụ — dùng chung bộ mã chuẩn với khảo sát và bộ lọc thư viện.
+  const equipmentChoices = useMemo(
+    () => EQUIPMENT_CODES.map((code) => ({
+      value: code,
+      label: t(EQUIPMENT_LABEL_KEYS[code], { defaultValue: EQUIPMENT_FALLBACK_LABELS[code] }),
+    })),
+    [t],
+  );
   // Mặc định chọn level dễ nhất đang active.
   useEffect(() => {
     setLevel((current) => {
@@ -347,6 +362,8 @@ export default function CreatePersonalExercisePage() {
         shareWithCommunity: true,
         // Chọn "Tự động suy ra" -> gửi null để server suy ra từ tên bài / nhóm cơ.
         movementGroup: movementGroup || null,
+        // Dụng cụ: `BODYWEIGHT_ONLY` = không dụng cụ, còn lại là mã dụng cụ chuẩn.
+        equipment: equipment || null,
       }, videoFile, anatomyImageFile);
       if (created.status === "REJECTED") {
         setTextCheckStatus("failed");
@@ -715,6 +732,24 @@ export default function CreatePersonalExercisePage() {
             ))}
             {showFieldError("level") && validationErrors.level && <p className="text-rose-400 text-[11px] mt-1">{validationErrors.level}</p>}
           </div>
+        </div>
+
+        {/* Dụng cụ cần dùng — dùng để lọc bài tập theo dụng cụ ở thư viện. */}
+        <div>
+          <label className="block text-xs text-slate-400 mb-2">
+            {t("common.equipment.label")}
+          </label>
+          <select
+            value={equipment}
+            onChange={(event) => setEquipment(event.target.value)}
+            className="w-full rounded-xl border border-[#44366f] bg-[#100b26] px-4 py-2.5 text-sm text-white outline-none focus:border-[#9b83ff]"
+          >
+            {equipmentChoices.map((choice) => (
+              <option key={choice.value} value={choice.value} className="bg-[#120d29] text-white">
+                {choice.label}
+              </option>
+            ))}
+          </select>
         </div>
       </section>
 

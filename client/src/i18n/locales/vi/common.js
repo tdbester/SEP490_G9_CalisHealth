@@ -132,6 +132,8 @@ export default {
     feedback: "Góp ý",
     tracking: "Sức khỏe & Tiến độ",
     dailyTrainingPlans: "Kế hoạch tập hằng ngày",
+    weeklyRhythmRules: "Nhịp tập trong tuần",
+    equipmentSubstitutions: "Ánh xạ dụng cụ",
     healthProgress: "Sức khỏe & Tiến độ",
     profile: "Hồ sơ",
     settings: "Cài đặt",
@@ -309,6 +311,16 @@ export default {
       "Bạn chưa đăng nhập. Vui lòng đăng nhập bằng tài khoản Quản lý nội dung rồi thử lại.",
     unreachable: "Không kết nối được máy chủ. Vui lòng kiểm tra kết nối mạng.",
     defaultMaintenance: "Dịch vụ này tạm thời đang bảo trì.",
+  },
+  /** Nhãn dụng cụ — dùng chung cho bộ lọc và form tạo/sửa bài tập. */
+  equipment: {
+    filterLabel: "Dụng cụ",
+    all: "Tất cả dụng cụ",
+    none: "Không dụng cụ",
+    withEquipment: "Có dụng cụ",
+    withoutEquipment: "Không dụng cụ",
+    label: "Dụng cụ cần dùng",
+    required: "Chọn dụng cụ cần dùng.",
   },
   /** Chuỗi dùng chung cho component dựng lại (layout, modal, popup). */
   ui: {

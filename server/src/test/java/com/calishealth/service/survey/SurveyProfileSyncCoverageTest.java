@@ -51,7 +51,8 @@ class SurveyProfileSyncCoverageTest {
         options = mock(AssessmentOptionRepository.class);
         questions = mock(AssessmentQuestionRepository.class);
         fitnessLevelsService = mock(MemberFitnessLevelService.class);
-        sync = new SurveyProfileSync(profiles, tracking, options, questions, fitnessLevelsService);
+        sync = new SurveyProfileSync(profiles, tracking, options, questions, fitnessLevelsService,
+                mock(com.calishealth.service.MemberPlanSettingsService.class));
         lenient().when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(questions.findByQuestionCodeIn(any())).thenReturn(List.of());
         lenient().when(options.findByQuestionIdInOrderBySortOrderAsc(any())).thenReturn(List.of());

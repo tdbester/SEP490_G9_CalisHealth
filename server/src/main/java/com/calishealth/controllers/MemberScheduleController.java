@@ -5,8 +5,14 @@ import com.calishealth.dtos.MemberScheduleDtos.MemberScheduleResponse;
 import com.calishealth.dtos.MemberScheduleDtos.PlanInfoResponse;
 import com.calishealth.dtos.MemberScheduleDtos.SaveScheduleRequest;
 import com.calishealth.dtos.MemberScheduleDtos.SaveWeekRequest;
+import com.calishealth.dtos.MemberScheduleDtos.ScheduleEntryRequest;
+import com.calishealth.dtos.MemberScheduleDtos.SuggestWeekRequest;
+import com.calishealth.dtos.MemberScheduleDtos.SuggestedWeekResponse;
+import com.calishealth.dtos.MemberScheduleDtos.SwapExerciseRequest;
 import com.calishealth.dtos.MemberScheduleDtos.TodayWorkoutResponse;
 import com.calishealth.dtos.MemberScheduleDtos.WeekRuleResponse;
+import com.calishealth.dtos.MemberScheduleDtos.WorkoutExerciseDetailResponse;
+import com.calishealth.dtos.SurveyDtos.PlanResponse;
 import com.calishealth.service.MemberScheduleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -47,12 +53,48 @@ public class MemberScheduleController {
     }
 
     /**
+     * Kế hoạch tuần động của member — nguồn cho màn "Gợi ý xây dựng lịch tập".
+     *
+     * <p>Suy ra từ hồ sơ + template + nhịp tuần hiện hành, nên luôn khớp với màn
+     * "Lịch tập" và phản ánh ngay khi member đổi hồ sơ.</p>
+     */
+    @GetMapping("/plan-preview")
+    public PlanResponse planPreview(Authentication authentication) {
+        return scheduleService.planPreview(authentication.getName()).orElse(null);
+    }
+
+    /**
      * Ràng buộc tuần hiện tại: chỉ được xếp trong tuần này, tối đa N ngày tập,
      * mỗi workout một lần. FE dùng để khoá ô và làm mờ workout đã dùng.
      */
     @GetMapping("/week-rule")
     public WeekRuleResponse weekRule(Authentication authentication) {
         return scheduleService.weekRule(authentication.getName());
+    }
+
+    /**
+     * Gợi ý xếp lịch cho tuần hiện tại: các ngày tập theo kế hoạch gợi ý,
+     * kèm cờ báo khoá khi lịch hiện tại đã lệch ở ngày đã trôi qua.
+     * Nguồn dữ liệu cho nút "Xây dựng tự động theo gợi ý".
+     */
+    @GetMapping("/suggested-week")
+    public SuggestedWeekResponse suggestedWeek(Authentication authentication) {
+        return scheduleService.suggestedWeek(authentication.getName());
+    }
+
+    /**
+     * Gợi ý xếp lịch tính trên lịch ĐANG HIỂN THỊ của member.
+     *
+     * <p>Frontend gửi kèm lịch tuần đang thấy (kể cả buổi chưa lưu) để gợi ý
+     * khớp chính xác với màn hình — tránh tình trạng member xoá một buổi rồi
+     * bấm nút mà bài bị dồn sang ngày khác so với lịch vừa xoá.</p>
+     */
+    @PostMapping("/suggested-week")
+    public SuggestedWeekResponse suggestedWeek(
+            @RequestBody(required = false) SuggestWeekRequest request,
+            Authentication authentication) {
+        List<ScheduleEntryRequest> entries = request == null ? null : request.entries();
+        return scheduleService.suggestedWeek(authentication.getName(), entries);
     }
 
     /** Lưu lịch của tuần hiện tại (các tuần khác giữ nguyên). */
@@ -93,6 +135,31 @@ public class MemberScheduleController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             Authentication authentication) {
         return scheduleService.todayWorkouts(authentication.getName(), date);
+    }
+
+    /**
+     * Chi tiết một buổi tập trong lịch: danh sách bài tập kèm các bài dễ hơn
+     * có thể thay (theo cây progression). Dùng cho pop-up "Bài tập hôm đó".
+     */
+    @GetMapping("/workout-detail")
+    public WorkoutExerciseDetailResponse workoutDetail(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam String workoutCode,
+            Authentication authentication) {
+        return scheduleService.workoutDetail(authentication.getName(), date, workoutCode);
+    }
+
+    /**
+     * Thay một bài trong buổi tập bằng bài dễ hơn theo cây progression.
+     * Bài thay phải là tiền kiện của bài gốc và phải đã mở khóa với member.
+     */
+    @PatchMapping("/workout-exercise")
+    public WorkoutExerciseDetailResponse swapExercise(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam String workoutCode,
+            @RequestBody SwapExerciseRequest request,
+            Authentication authentication) {
+        return scheduleService.swapExercise(authentication.getName(), date, workoutCode, request);
     }
 
     @GetMapping("/all")

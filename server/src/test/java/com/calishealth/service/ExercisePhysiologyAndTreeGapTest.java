@@ -94,6 +94,7 @@ class ExercisePhysiologyAndTreeGapTest {
         ExerciseTreeService service = new ExerciseTreeService(
                 mock(ProgressionRuleService.class),
                 mock(UserRepository.class),
+                mock(com.calishealth.repository.MemberProfileRepository.class),
                 mock(ExerciseUnlockService.class));
 
         assertThatThrownBy(() -> service.getTree(null, "member@calishealth.vn"))
@@ -107,7 +108,9 @@ class ExercisePhysiologyAndTreeGapTest {
         UserRepository users = mock(UserRepository.class);
         when(users.findByEmail(anyString())).thenReturn(java.util.Optional.empty());
         ExerciseTreeService service = new ExerciseTreeService(
-                mock(ProgressionRuleService.class), users, mock(ExerciseUnlockService.class));
+                mock(ProgressionRuleService.class), users,
+                mock(com.calishealth.repository.MemberProfileRepository.class),
+                mock(ExerciseUnlockService.class));
 
         assertThatThrownBy(() -> service.getTree(ExerciseTreeService.TreeOrder.EASY_TO_HARD, "ghost@x.vn"))
                 .isInstanceOf(ResponseStatusException.class)
@@ -126,6 +129,7 @@ class ExercisePhysiologyAndTreeGapTest {
         ProgressionRuleService progressionRules = mock(ProgressionRuleService.class);
         when(progressionRules.orderedTreeRules()).thenReturn(List.of());
         ExerciseTreeService service = new ExerciseTreeService(progressionRules, users,
+                mock(com.calishealth.repository.MemberProfileRepository.class),
                 mock(ExerciseUnlockService.class));
 
         var tree = service.getTree(ExerciseTreeService.TreeOrder.EASY_TO_HARD, "member@calishealth.vn");

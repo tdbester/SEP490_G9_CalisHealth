@@ -10,6 +10,7 @@ import UploadVideoModal from "../components/exercise/UploadVideoModal";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
 import { startWorkoutSession } from "../utils/workoutResults";
 import { normalizeExercisePayload, resolveExerciseCategory } from "../utils/libraryWorkout";
+import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import "./ExerciseDetailPreview.css";
 
 // Exercise has no rest field yet; the plan can pass one through route state.
@@ -130,6 +131,16 @@ export default function ExerciseDetailPreview() {
   ];
   const videoSrc = mediaUrl(exercise.demoVideoUrl);
 
+  /**
+   * Dụng cụ của bài đang xếp trong buổi tập.
+   *
+   * <p>Ưu tiên mã truyền kèm từ màn "Buổi tập hôm nay" (`state.equipment`) vì
+   * đó là bài member ĐANG tập — có thể đã bị thay theo thiết bị của họ. Không
+   * có thì lấy `equipment` của bài trong danh mục.</p>
+   */
+  const exerciseEquipment = state?.equipment || exercise.equipment;
+  const equipmentText = equipmentNote(exerciseEquipment, t);
+
   return (
     <div className="exd-page">
       <div className="exd-container">
@@ -185,6 +196,25 @@ export default function ExerciseDetailPreview() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {/* Chú thích dụng cụ — member cần biết phải chuẩn bị dụng cụ gì
+                  trước khi bắt đầu tập bài này. */}
+              {equipmentText && (
+                <p className="exd-equipment">
+                  <span className="exd-equipment-label">
+                    {t("member.preview.equipmentTitle")}
+                  </span>
+                  <span className="exd-equipment-value">
+                    {equipmentLabel(exerciseEquipment, t)}
+                  </span>
+                  {state?.requiredEquipment && state.requiredEquipment !== exerciseEquipment && (
+                    <span className="exd-equipment-note">
+                      {t("member.plan.equipmentBlocked", {
+                        equipment: equipmentLabel(state.requiredEquipment, t),
+                      })}
+                    </span>
+                  )}
+                </p>
               )}
             </section>
 
@@ -258,6 +288,8 @@ export default function ExerciseDetailPreview() {
                 // Mang theo thông tin bài tập để màn tracking hiển thị được
                 // ảnh giải phẫu và nhóm cơ mục tiêu.
                 exercise: normalizeExercisePayload(exercise),
+                // Mã dụng cụ của bài đang xếp — màn tập hiển thị chú thích.
+                equipment: exerciseEquipment,
                 category,
                 sets,
                 reps,

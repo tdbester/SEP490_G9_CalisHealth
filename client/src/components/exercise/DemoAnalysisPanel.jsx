@@ -20,6 +20,7 @@ import { contentManagerApi } from "../../api/contentManager";
 import { useApiQuery } from "../../hooks";
 import useVideoPoseScan from "../../hooks/useVideoPoseScan";
 import { analyzeDemoFrames } from "../../utils/demoAnalysis";
+import { attachScannableVideo } from "../../utils/scannableVideo";
 import { CM } from "../../theme-content";
 
 /**
@@ -61,10 +62,23 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
     useVideoPoseScan({ videoRef, onFrame: handleFrame });
 
   // Video demo: tải từ media server. Không có video -> không cho phân tích.
+  // Phải bật `crossorigin` để MediaPipe (GPU) đọc được frame của video
+  // nằm ở origin khác (Cloudinary / backend :8080).
+  const [corsBlocked, setCorsBlocked] = useState(false);
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !demoVideoUrl) return;
-    if (video.src !== demoVideoUrl) video.src = demoVideoUrl;
+    if (!video || !demoVideoUrl) return undefined;
+    let cancelled = false;
+    attachScannableVideo(video, demoVideoUrl)
+      .then((result) => {
+        if (!cancelled) setCorsBlocked(Boolean(result.corsBlocked));
+      })
+      .catch(() => {
+        if (!cancelled) setCorsBlocked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [demoVideoUrl]);
 
   /** Chạy MediaPipe quét video demo rồi lưu kết quả lên server. */
@@ -113,6 +127,8 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
     setError("");
     try {
       await contentManagerApi.applyDemoScoring(exerciseCode, {
+        // `?? 100` cuoi cung: server bat buoc `demoScore` khong null, nen
+        // phai dam bao luon gui con so (khong bao gio gui `undefined`).
         demoScore: analysis?.demoScore ?? reference?.demoScore ?? 100,
       });
       setPhase("applied");
@@ -141,6 +157,27 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
   const isScanning = phase === "scanning" || modelStatus === "scanning";
   const modelLoading = modelStatus === "loading";
   const canAnalyze = Boolean(demoVideoUrl) && !isScanning && !modelLoading;
+
+  /**
+   * "Áp dụng" chi bat duoc khi DA CO du lieu tham chieu de kich hoat.
+   *
+   * <p>KHONG dung `hasReference` lam dieu kien: co la thu "Ap dung" DUNG tao ra
+   * co do. Neu dung `hasReference` se tao vong lap khong loi thoat — bai chua
+   * bao gio bat -> "Ap dung" disable -> khong bao gio bat duoc. (Da gap o bai
+   * "Arm Circles & Shoulder Mobility Flow": quet xong -> ap dung -> tat ->
+   * khong ap dung lai duoc, quet lai cung khong vi no chi luu chu khong bat co.)
+   *
+   * <p>Server cung chan: {@code applyDemo} tra 400 neu chua co rep nao.
+   */
+  const canApply = repCount > 0 && !isScanning && !modelLoading;
+
+  /**
+   * "Tắt" chi bat duoc khi dang bat (co the tat).
+   *
+   * <p>Day la ngoaii lep cua quy tac tren: `hasReference` o day la DIEN TRA
+   * (dang bat hay khong), khong phai dieu kien kich hoat.
+   */
+  const canRevoke = hasReference && !isScanning;
 
   const analyzedReps = useMemo(() => {
     const reps = analysis?.reps;
@@ -172,6 +209,9 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
               {t("contentManager.detail.demoScoring.caption")}
             </Typography>
           </Box>
+          {/* Chip trạng thái — 3 trạng thái, phân biệt rõ "đã có dữ liệu để
+              áp dụng" với "chưa có". Trước đây chỉ có 2 chip (bật/tắt) nên
+              không biết bài đã sẵn sàng áp dụng hay chưa. */}
           {hasReference ? (
             <Chip
               size="small"
@@ -179,10 +219,31 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
               icon={<CheckCircleRoundedIcon />}
               label={t("contentManager.detail.demoScoring.active")}
             />
+          ) : canApply ? (
+            <Chip
+              size="small"
+              color="warning"
+              icon={<AutoAwesomeRoundedIcon />}
+              label={t("contentManager.detail.demoScoring.readyToApply")}
+            />
           ) : (
             <Chip size="small" variant="outlined" label={t("contentManager.detail.demoScoring.inactive")} />
           )}
         </Stack>
+
+        {/* Gợi ý điều kiện áp dụng — luôn nói rõ bài đang ở trạng thái nào
+            và cần làm gì tiếp theo. */}
+        <Alert
+          severity={hasReference ? "success" : canApply ? "warning" : "info"}
+          icon={hasReference ? <CheckCircleRoundedIcon /> : <AutoAwesomeRoundedIcon />}
+          sx={{ mb: 2 }}
+        >
+          {hasReference
+            ? t("contentManager.detail.demoScoring.activeHint", { reps: repCount })
+            : canApply
+              ? t("contentManager.detail.demoScoring.readyHint", { reps: repCount })
+              : t("contentManager.detail.demoScoring.notAnalyzedHint")}
+        </Alert>
 
         {!demoVideoUrl && (
           <Alert severity="info" sx={{ mb: 2 }}>
@@ -190,7 +251,18 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
           </Alert>
         )}
 
-        {/* Video demo — nguồn dữ liệu để quét. */}
+        {/* Video tu origin khac ma server khong cho phep CORS -> WebGL khong
+            doc duoc frame, MediaPipe khong nhan dien duoc gi. */}
+        {corsBlocked && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {t("contentManager.detail.demoScoring.corsBlocked")}
+          </Alert>
+        )}
+
+        {/* Video demo — nguồn dữ liệu để quét.
+            Không set `src` ở đây: `attachScannableVideo` gán `crossorigin`
+            TRƯỚC `src` (WebGL/WebKit chỉ nhận CORS khi attribute có trước
+            khi trình duyệt bắt đầu tải). */}
         <Box
           sx={{
             border: `1px solid ${CM.border}`,
@@ -200,7 +272,7 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             display: demoVideoUrl ? "block" : "none",
           }}
         >
-          <video ref={videoRef} src={demoVideoUrl || undefined} muted playsInline preload="auto" style={{ width: "100%", maxHeight: 320, display: "block" }} />
+          <video ref={videoRef} muted playsInline preload="auto" style={{ width: "100%", maxHeight: 320, display: "block" }} />
         </Box>
 
         {isScanning && (
@@ -283,7 +355,12 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             variant="outlined"
             color="success"
             startIcon={<CheckCircleRoundedIcon />}
-            disabled={!hasReference}
+            disabled={!canApply}
+            title={
+              canApply
+                ? t("contentManager.detail.demoScoring.apply")
+                : t("contentManager.detail.demoScoring.notAnalyzedHint")
+            }
             onClick={handleApply}
           >
             {t("contentManager.detail.demoScoring.apply")}
@@ -292,7 +369,12 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
             variant="text"
             color="warning"
             startIcon={<PowerSettingsNewRoundedIcon />}
-            disabled={!hasReference}
+            disabled={!canRevoke}
+            title={
+              canRevoke
+                ? t("contentManager.detail.demoScoring.revoke")
+                : t("contentManager.detail.demoScoring.notActiveHint")
+            }
             onClick={handleRevoke}
           >
             {t("contentManager.detail.demoScoring.revoke")}

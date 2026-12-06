@@ -90,11 +90,47 @@ export const memberScheduleApi = {
     api.get("/member/schedule/plan-info").then((res) => res.data),
 
   /**
+   * Kế hoạch tuần ĐỘNG của member (level + mục tiêu + số buổi/tuần đang áp dụng
+   * + template + nhịp tuần của Content Manager).
+   *
+   * <p>Đây là nguồn cho màn "Gợi ý xây dựng lịch tập" — luôn khớp với màn
+   * "Lịch tập" và phản ánh ngay khi member đổi hồ sơ.</p>
+   */
+  getPlanPreview: () =>
+    api.get("/member/schedule/plan-preview").then((res) => res.data),
+
+  /**
    * Ràng buộc tuần hiện tại: weekStart/weekEnd, số ngày tập tối đa, số ngày
    * đã dùng và cờ đã chạm giới hạn.
    */
   getWeekRule: () =>
     api.get("/member/schedule/week-rule").then((res) => res.data),
+
+  /**
+   * Gợi ý xếp lịch cho tuần hiện tại: các ngày tập theo kế hoạch gợi ý,
+   * kèm cờ báo khoá khi lịch hiện tại đã lệch ở ngày đã trôi qua.
+   */
+  getSuggestedWeek: () =>
+    api.get("/member/schedule/suggested-week").then((res) => res.data),
+
+  /**
+   * Gợi ý xếp lịch tính trên lịch ĐANG HIỂN THỊ của member.
+   *
+   * <p>Gửi kèm lịch tuần đang thấy (kể cả buổi chưa lưu) để backend tính
+   * ngày trên đúng trạng thái màn hình — nếu không, việc member vừa xoá một
+   * buổi sẽ không được phản ánh và bài bị dồn sang ngày khác so với lịch
+   * member vừa xoá.</p>
+   */
+  getSuggestedWeekFor: (entries = []) =>
+    api
+      .post("/member/schedule/suggested-week", {
+        entries: entries.map((entry) => ({
+          date: entry.date,
+          workoutCode: entry.workoutCode,
+          orderInDay: entry.orderInDay ?? 0,
+        })),
+      })
+      .then((res) => res.data),
 
   /** Lưu lịch của tuần hiện tại; các tuần khác trong tháng giữ nguyên. */
   saveWeek: ({ templateCode = null, entries }) =>
@@ -148,6 +184,33 @@ export const memberScheduleApi = {
   getTodayWorkouts: (date) =>
     api
       .get("/member/schedule/today", { params: date ? { date: toIsoDate(date) } : {} })
+      .then((res) => res.data),
+
+  /**
+   * Chi tiết buổi tập đã xếp: danh sách bài tập + các bài dễ hơn có thể thay
+   * cho từng bài (theo cây progression). Dùng cho pop-up "Bài tập hôm đó".
+   */
+  getWorkoutDetail: ({ date, workoutCode }) =>
+    api
+      .get("/member/schedule/workout-detail", {
+        params: { date: toIsoDate(date), workoutCode },
+      })
+      .then((res) => res.data),
+
+  /**
+   * Thay một bài trong buổi tập bằng bài khác trong cây progression.
+   *
+   * - Bài dễ hơn: bài thay là tiền kiện của bài gốc và phải đã mở khóa.
+   * - Bài khó hơn: bài thay là hậu kiện của bài gốc; member phải xác nhận
+   *   cảnh báo quá sức / chấn thương bằng `confirmHarder: true`.
+   */
+  swapExercise: ({ date, workoutCode, exerciseCode, replacementCode, confirmHarder = false }) =>
+    api
+      .patch(
+        "/member/schedule/workout-exercise",
+        { exerciseCode, replacementCode, confirmHarder },
+        { params: { date: toIsoDate(date), workoutCode } },
+      )
       .then((res) => res.data),
 };
 

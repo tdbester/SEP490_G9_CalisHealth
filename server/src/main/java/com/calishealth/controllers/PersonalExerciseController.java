@@ -49,12 +49,13 @@ public class PersonalExerciseController {
             @RequestParam(defaultValue = "PENDING") Exercise.EntryStatus status,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String level,
+            @RequestParam(required = false, defaultValue = "ALL") String equipment,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "6") int size,
             Authentication authentication
     ) {
         return ResponseEntity.ok(personalExercises.getMemberSubmissions(
-                authentication.getName(), status, search, level, page, size));
+                authentication.getName(), status, search, level, equipment, page, size));
     }
 
     @GetMapping("/counts")

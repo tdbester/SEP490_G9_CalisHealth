@@ -6,6 +6,7 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { GAP_X, GAP_Y, NODE_H, NODE_W, layoutChain, rootsOf } from "../exerciseTreeLayout";
 import { routeEdges } from "../exerciseTreeRouting";
+import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 
 function normalizeExerciseName(value) {
   return String(value || "")
@@ -248,6 +249,10 @@ export default function CalisthenicsExerciseTreePage() {
       || spots.get(selectedExercise?.code)
       || (rootCode ? spots.get(rootCode) : null);
 
+  /** Nhãn + chú thích dụng cụ của bài đang chọn trong cây. */
+  const selectedEquipmentLabel = equipmentLabel(selectedTreeItem?.node?.equipment, t);
+  const selectedEquipmentNote = equipmentNote(selectedTreeItem?.node?.equipment, t);
+
   const handleNodeClick = (node) => {
     setExerciseFilter(node.name);
     setContextExerciseId(String(node.id));
@@ -447,6 +452,9 @@ export default function CalisthenicsExerciseTreePage() {
 
               const isMastered = node.state === "mastered";
               const isCurrent = node.state === "current";
+              // Member chưa có dụng cụ của bài này -> làm mờ node nhưng vẫn bấm
+              // được để xem hướng dẫn và chọn bài khác trong nhánh.
+              const isEquipmentBlocked = node.equipmentBlocked === true;
 
               return (
                   <button
@@ -471,7 +479,7 @@ export default function CalisthenicsExerciseTreePage() {
                           isSelected
                               ? "ring-2 ring-purple-300 ring-offset-2 ring-offset-[#171133] z-10"
                               : "hover:scale-[1.01]"
-                      }`}
+                      } ${isEquipmentBlocked ? "opacity-55 grayscale-[0.35]" : ""}`}
                   >
                     {/* Status icon + Level badge */}
                     <div className="flex items-center justify-between">
@@ -521,6 +529,27 @@ export default function CalisthenicsExerciseTreePage() {
                     {getLevelLabel(node.difficulty)}
                   </span>
                     </div>
+
+                    {/* Cảnh báo thiếu dụng cụ */}
+                    {isEquipmentBlocked && (
+                      <div className="flex justify-center">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50">
+                          ⚠ {t("member.exerciseTree.equipmentMissing", {
+                            equipment: equipmentLabel(node.equipment, t),
+                          })}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Chú thích dụng cụ của bài trong cây — member cần biết bài
+                        này cần chuẩn bị dụng cụ gì trước khi tập. */}
+                    {equipmentNote(node.equipment, t) && (
+                      <div className="flex justify-center">
+                        <span className="text-[10px] leading-snug text-center text-[#8d84b8] px-1">
+                          {equipmentNote(node.equipment, t)}
+                        </span>
+                      </div>
+                    )}
                   </button>
               );
             })}
@@ -586,6 +615,16 @@ export default function CalisthenicsExerciseTreePage() {
                     muscles: (selectedTreeItem.node.muscleGroups || []).join(", "),
                   })}
                 </p>
+
+                {/* Chú thích dụng cụ của bài đang chọn trong cây — member cần biết
+                    bài này cần chuẩn bị dụng cụ gì. */}
+                {selectedEquipmentNote && (
+                  <p className="text-xs text-[#c4b5fd] mt-1.5 font-semibold">
+                    {t("member.plan.equipmentNote", {
+                      equipment: selectedEquipmentLabel,
+                    })}
+                  </p>
+                )}
 
                 <p className="text-xs text-slate-300 mt-1">
                   {t("member.exerciseTree.previousLabel")}:{" "}

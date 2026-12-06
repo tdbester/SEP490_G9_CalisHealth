@@ -19,6 +19,34 @@
   margin-bottom: 2rem;
 }
 
+/* Nút quay lại màn lịch tập — đặt trên góc trái phần tiêu đề */
+.plan-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.75rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.5rem;
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  border-radius: 999px;
+  background: rgba(124, 93, 250, 0.1);
+  color: #c4b5fd;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.plan-back:hover {
+  background: rgba(124, 93, 250, 0.2);
+  border-color: rgba(167, 139, 250, 0.5);
+  color: #ddd6fe;
+}
+
+.plan-back:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
 .plan-date {
   font-size: 0.875rem;
   font-weight: 500;
@@ -286,6 +314,46 @@
   line-height: 1.5;
   letter-spacing: 0.01em;
   color: #A79BD6;
+}
+
+/* Badge dụng cụ: bài đã được điều chỉnh, hoặc bài member còn thiếu dụng cụ */
+.equipment-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.375rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+.equipment-badge.is-adapted {
+  background: rgba(52, 211, 153, 0.14);
+  color: #6EE7B7;
+}
+
+.equipment-badge.is-blocked {
+  background: rgba(251, 191, 36, 0.16);
+  color: #FCD34D;
+}
+
+/* Chú thích dụng cụ ngắn ghi dưới tên bài tập */
+.equipment-note {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: #8D84B8;
+}
+
+/* Bài bị chặn vì thiếu dụng cụ — làm mờ nhưng vẫn bấm được để đổi bài */
+.exercise-card.is-blocked {
+  opacity: 0.82;
+  border-color: rgba(251, 191, 36, 0.32);
 }
 
 .exercise-complete-icon {

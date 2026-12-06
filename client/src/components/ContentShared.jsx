@@ -73,7 +73,13 @@ export function ContentPageHeader({ breadcrumb, title, description, action }) {
           </Typography>
         )}
       </Box>
-      {action}
+      {/* Nút thao tác KHONG được co lại: nếu bị co, Stack con se xuống hang
+          (wrap) -> nút cuối ("Quay lại danh sách") rơi xuống dong duoi, lech
+          so voi cac nut khac. Thay vao do TIEU de ten bai co xuong dong
+          (title Box co minWidth: 0 nen no se co lai + xuong dong). */}
+      {action && (
+        <Box sx={{ flexShrink: 0, maxWidth: "100%" }}>{action}</Box>
+      )}
     </Stack>
   );
 }
@@ -185,6 +191,8 @@ export function formatDateTime(value) {
 export const CONTENT_PATHS = {
   dashboard: "/content/dashboard",
   templates: "/content/daily-training-plans",
+  rhythmRules: "/content/weekly-rhythm-rules",
+  equipmentSubstitutions: "/content/equipment-substitutions",
   exercises: "/content/exercises",
   progressionRules: "/content/progression-rules",
   levelCriteria: "/content/benchmark-criteria",

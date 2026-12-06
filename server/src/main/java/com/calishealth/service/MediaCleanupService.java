@@ -244,13 +244,37 @@ public class MediaCleanupService {
             boolean recent = file.getUploadedAt() != null && file.getUploadedAt().isAfter(now.minusMinutes(10));
             boolean missingInCloud = cloudKey.isPresent() && cloudFiles.isPresent() && !recent
                     && !cloudFiles.get().containsKey(cloudKey.get());
-            if ((managedHere && !diskUrls.contains(file.getFileUrl())) || missingInCloud) {
+            if (missingInCloud) {
+                // The file may only have been moved to another folder of the account: the public id
+                // changes with the move, so the old URL is dead even though the file is still there.
+                // The file is looked up by its name and its size before it is called missing, so a
+                // rename never takes the video of a live exercise away.
+                String oldUrl = file.getFileUrl();
+                Optional<CloudFile> renamed = storage.findRenamedFile(oldUrl, file.getSizeBytes(), cloudFiles.get());
+                if (renamed.isPresent()) {
+                    String newUrl = renamed.get().url();
+                    log.info("Media file {} was moved to {}; the links are updated", oldUrl, newUrl);
+                    replaceReferences(oldUrl, newUrl);
+                    file.setFileUrl(newUrl);
+                    // The links of the file move with it, so the state of the file is still known.
+                    List<String> movedReferences = references.remove(oldUrl);
+                    if (movedReferences != null) {
+                        references.computeIfAbsent(newUrl, key -> new ArrayList<>()).addAll(movedReferences);
+                    }
+                } else {
+                    file.setStatus(MediaFile.PURGED);
+                    file.setReason("File missing from storage");
+                    file.setPurgedAt(now);
+                    // Drop the dead link so exercises show "no media" instead of a broken file.
+                    // Only for Cloudinary: its listing is trusted, while a missing disk file may just be a changed storage dir.
+                    clearReferences(file.getFileUrl());
+                }
+                continue;
+            }
+            if (managedHere && !diskUrls.contains(file.getFileUrl())) {
                 file.setStatus(MediaFile.PURGED);
                 file.setReason("File missing from storage");
                 file.setPurgedAt(now);
-                // Drop the dead link so exercises show "no media" instead of a broken file.
-                // Only for Cloudinary: its listing is trusted, while a missing disk file may just be a changed storage dir.
-                if (missingInCloud) clearReferences(file.getFileUrl());
                 continue;
             }
             String state = MediaRegistryService.referenceState(references.getOrDefault(file.getFileUrl(), List.of()));
@@ -282,6 +306,10 @@ public class MediaCleanupService {
      * Moves a file into the trash folder of the Cloudinary account, so the admin sees the deleted
      * files in one place and the file can be restored later. The URL changes with the move, so the
      * row and every link to it are updated too.
+     *
+     * <p>The name of the file is kept inside the trash folder: a random name would break the link
+     * between the row of the registry and the file on Cloudinary, and the file could not be found
+     * again after a restart of the server.
      */
     private void moveFileToTrash(MediaFile file) {
         String url = file.getFileUrl();
@@ -291,7 +319,7 @@ public class MediaCleanupService {
         String target = currentFolder != null
                 ? storage.trashFolderFor(currentFolder)
                 : storage.trashFolderForCategory(file.getCategory());
-        Optional<String> moved = storage.moveToFolder(url, target);
+        Optional<String> moved = storage.moveToFolderKeepingName(url, target);
         if (moved.isPresent() && !moved.get().equals(url)) {
             replaceReferences(url, moved.get());
             file.setFileUrl(moved.get());

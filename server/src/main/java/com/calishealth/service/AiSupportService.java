@@ -285,9 +285,12 @@ public class AiSupportService {
         List<PhysiologyAlertDTO> alerts = physiologyAlerts.evaluate(physiology, staticCount, user.getId());
 
         // Lớp bảo vệ 1: red flag y tế -> KHÔNG gọi AI, hướng member tới bác sĩ.
+        // Ngôn ngữ câu trả lời bám theo ngôn ngữ câu hỏi của member.
+        String questionLanguage = QuestionLanguageDetector.detect(question);
         String redFlag = safetyService.redFlagMessage(question);
         if (redFlag != null) {
-            AnswerResponse safe = redFlagAnswer(redFlag);
+            AnswerResponse safe = redFlagAnswer(redFlag, questionLanguage,
+                    safetyService.redFlagGroup(question));
             return finishAsk(user, exercise, sessionId, question, safe,
                     usage, sessionIndex, "safety-guard", 0, "MEDICAL_RED_FLAG", alerts);
         }
@@ -298,7 +301,7 @@ public class AiSupportService {
 
         String systemPrompt = buildSystemPrompt(
                 exercise, rules, request.formIssues(), request.accuracy(),
-                physiology, alerts, contraindicationHits);
+                physiology, alerts, contraindicationHits, questionLanguage);
 
         AnswerResponse answer;
         int tokens;
@@ -320,14 +323,16 @@ public class AiSupportService {
                     throw exception;
                 }
                 log.warn("AI provider unavailable, serving the local demo answer: {}", exception.getCode());
-                answer = fallbackAnswer(exercise, rules, request.formIssues(), question);
+                answer = fallbackAnswer(exercise, rules, request.formIssues(), question,
+                        questionLanguage);
                 tokens = 0;
                 provider = "local-rules";
                 notice = exception.getCode();
             }
         } else {
             // Chưa cấu hình API key -> trả lời bằng rule nội bộ kèm cờ báo rõ.
-            answer = fallbackAnswer(exercise, rules, request.formIssues(), question);
+            answer = fallbackAnswer(exercise, rules, request.formIssues(), question,
+                    questionLanguage);
             tokens = 0;
             provider = "local-rules";
             notice = "AI_NOT_CONFIGURED";
@@ -389,16 +394,63 @@ public class AiSupportService {
      *
      * <p>Không gọi AI và không đưa vào prompt — AI Support không được phép chẩn
      * đoán hay tư vấn y tế. Member được hướng dẫn tới chuyên gia.
+     *
+     * @param guidance  thông điệp hướng dẫn (tiếng Việt, do detector cung cấp)
+     * @param language  ngôn ngữ cần trả lời (vi / en)
+     * @param group     mã nhóm triệu chứng (cardiac / neuro / ...) hoặc null
      */
-    private AnswerResponse redFlagAnswer(String guidance) {
-        List<LikelyCause> causes = List.of(new LikelyCause(
-                "Cần bác sĩ đánh giá trực tiếp",
-                guidance));
-        return new AnswerResponse(
-                causes,
-                "Hãy dừng bài này và đi khám bác sĩ. AI Support chỉ hỗ trợ về kỹ thuật "
-                        + "tập, không thể chẩn đoán hay tư vấn y tế.",
-                List.of("Làm sao để tôi tập lại an toàn sau khi đã khám?"));
+    private AnswerResponse redFlagAnswer(String guidance, String language, String group) {
+        boolean vietnamese = QuestionLanguageDetector.VIETNAMESE.equals(language);
+        List<LikelyCause> causes;
+        String tip;
+        List<String> followUps;
+        if (vietnamese) {
+            causes = List.of(new LikelyCause(
+                    "Cần bác sĩ đánh giá trực tiếp",
+                    guidance));
+            tip = "Hãy dừng bài này và đi khám bác sĩ. AI Support chỉ hỗ trợ về kỹ thuật "
+                    + "tập, không thể chẩn đoán hay tư vấn y tế.";
+            followUps = List.of("Làm sao để tôi tập lại an toàn sau khi đã khám?");
+        } else {
+            causes = List.of(new LikelyCause(
+                    "A clinician should assess this directly",
+                    englishRedFlagGuidance(group)));
+            tip = "Stop this exercise and see a doctor. AI Support only covers technique "
+                    + "and form — it cannot diagnose or give medical advice.";
+            followUps = List.of("How can I train this safely after I've seen a doctor?");
+        }
+        return new AnswerResponse(causes, tip, followUps);
+    }
+
+    /**
+     * Thông điệp hướng dẫn red flag bằng tiếng Anh, theo nhóm triệu chứng.
+     *
+     * <p>Thông điệp gốc trong {@link MedicalRedFlagDetector} viết bằng tiếng Việt
+     * (ngôn ngữ mặc định của hệ thống). Khi member hỏi bằng tiếng Anh thì câu
+     * trả lời phải là tiếng Anh.
+     *
+     * @param group mã nhóm triệu chứng (null -> dùng thông điệp chung)
+     * @return thông điệp tiếng Anh
+     */
+    private String englishRedFlagGuidance(String group) {
+        if (group == null) {
+            return "These symptoms need to be assessed by a doctor. Stop training and "
+                    + "see a clinician.";
+        }
+        return switch (group) {
+            case "cardiac" -> "Chest or heart symptoms need to be assessed by a doctor "
+                    + "directly. Stop training and see a clinician.";
+            case "neuro" -> "Symptoms like dizziness, fainting, numbness or shooting pain "
+                    + "need to be assessed by a doctor directly. Stop training and see a clinician.";
+            case "breathing" -> "Shortness of breath or coughing up blood needs a doctor "
+                    + "right away. Stop training and see a clinician.";
+            case "joint_injury" -> "Swelling, a dislocated joint or a suspected fracture needs "
+                    + "a doctor directly before you train again. Stop this exercise and see a clinician.";
+            case "systemic" -> "Persistent pain with fever or weight loss needs a doctor "
+                    + "directly. Stop training and see a clinician.";
+            default -> "These symptoms need to be assessed by a doctor. Stop training and "
+                    + "see a clinician.";
+        };
     }
 
     /**
@@ -504,12 +556,15 @@ public class AiSupportService {
      * <p>Ngoài ra prompt được ground bằng hồ sơ sinh lý (V76) của bài tập và các
      * luật cảnh báo sinh lý đã được kiểm chứng, để AI giải thích đúng cơ chế
      * (VD: bài co tĩnh làm huyết áp tĩnh tăng) thay vì đoán mò.
+     *
+     * @param language ngôn ngữ cần trả lời (vi / en) — suy ra từ câu hỏi
      */
     private String buildSystemPrompt(Exercise exercise, List<FormRule> rules,
                                      List<String> formIssues, Double accuracy,
                                      ExercisePhysiologyDTO physiology,
                                      List<PhysiologyAlertDTO> alerts,
-                                     List<String> contraindicationHits) {
+                                     List<String> contraindicationHits,
+                                     String language) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("""
                 You are CalisHealth AI Support, a calisthenics form coach.
@@ -529,6 +584,7 @@ public class AiSupportService {
                    "followUps":["suggested follow-up question","another one"]}
                 - Provide exactly 3 causes and exactly 2 followUps.
                 """);
+        appendLanguageInstruction(prompt, language);
         prompt.append("\n\nExercise: ").append(exercise.getName());
         if (exercise.getCategory() != null) {
             prompt.append(" (").append(exercise.getCategory()).append(')');
@@ -571,6 +627,42 @@ public class AiSupportService {
                     .append("%");
         }
         return prompt.toString();
+    }
+
+    /**
+     * Thêm chỉ dẫn ngôn ngữ vào system prompt.
+     *
+     * <p>AI Support chỉ hỗ trợ <b>tiếng Anh và tiếng Việt</b>:
+     * <ul>
+     *   <li>Câu hỏi tiếng Việt -> trả lời tiếng Việt.</li>
+     *   <li>Câu hỏi tiếng Anh -> trả lời tiếng Anh.</li>
+     *   <li>Câu hỏi bằng ngôn ngữ khác -> nhắc member dùng tiếng Anh hoặc
+     *       tiếng Việt (và trả lời bằng tiếng Anh).</li>
+     * </ul>
+     *
+     * <p>Nội dung trả lời (title / detail / tip / followUps) đều phải theo đúng
+     * ngôn ngữ này, kể cả khi ngữ cảnh bài tập đang viết bằng ngôn ngữ khác.
+     *
+     * @param prompt  builder đang dựng system prompt
+     * @param language ngôn ngữ cần trả lời (vi / en)
+     */
+    private void appendLanguageInstruction(StringBuilder prompt, String language) {
+        boolean vietnamese = QuestionLanguageDetector.VIETNAMESE.equals(language);
+        prompt.append("\n\nLanguage rules:");
+        if (vietnamese) {
+            prompt.append("\n- The member asked in Vietnamese. Reply in Vietnamese.");
+            prompt.append("\n- Every text value in your JSON (cause titles, cause details,");
+            prompt.append(" the tip and the follow-up questions) must be written in Vietnamese.");
+        } else {
+            prompt.append("\n- The member asked in English. Reply in English.");
+            prompt.append("\n- Every text value in your JSON (cause titles, cause details,");
+            prompt.append(" the tip and the follow-up questions) must be written in English.");
+        }
+        prompt.append("\n- CalisHealth AI Support only supports English and Vietnamese.");
+        prompt.append(" If the member writes in any other language, reply in English and");
+        prompt.append(" politely ask them to continue in English or Vietnamese.");
+        prompt.append("\n- Keep the JSON keys exactly as shown (causes, title, detail, tip,");
+        prompt.append(" followUps) — only translate their values.");
     }
 
     /**
@@ -684,13 +776,24 @@ public class AiSupportService {
      *
      * Câu trả lời bám theo ý định câu hỏi (nhiệt, độ sâu, lỗi cụ thể...) và
      * ngữ cảnh thật của bài vừa tập, không phải một bộ cố định cho mọi câu.
+     *
+     * <p>Ngôn ngữ của câu trả lời bám theo ngôn ngữ câu hỏi: hỏi tiếng Việt thì
+     * trả lời tiếng Việt, hỏi tiếng Anh thì trả lời tiếng Anh.
+     *
+     * @param language ngôn ngữ cần trả lời (vi / en)
      */
     private AnswerResponse fallbackAnswer(Exercise exercise, List<FormRule> rules,
-                                          List<String> formIssues, String question) {
+                                          List<String> formIssues, String question,
+                                          String language) {
+        boolean vi = QuestionLanguageDetector.VIETNAMESE.equals(language);
         List<LikelyCause> causes = new ArrayList<>();
         String joint = rules.isEmpty() ? "BODY" : rules.get(0).getJoint();
         String name = exercise.getName();
         String lower = question == null ? "" : question.toLowerCase(Locale.ROOT);
+        /** Tên khớp đã dịch (tiếng Việt) để câu trả lời tự nhiên. */
+        String jointName = vi ? jointInVietnamese(joint) : joint.toLowerCase(Locale.ROOT);
+        /** Tên bài tập — giữ nguyên tên server (vi/en đều dùng tên tiếng Anh). */
+        String exerciseName = name;
 
         // Lỗi form đã phát hiện trong buổi tập — nguyên nhân đáng tin nhất.
         if (formIssues != null && !formIssues.isEmpty()) {
@@ -698,8 +801,11 @@ public class AiSupportService {
                 if (issue == null || issue.isBlank()) {
                     continue;
                 }
-                String detail = "The AI tracker flagged \"" + issue.trim()
-                        + "\" during your set, so this is the most likely cause.";
+                String detail = vi
+                        ? "AI theo dõi đã ghi nhận \"" + issue.trim()
+                                + "\" trong hiệp của bạn, nên đây là nguyên nhân có khả năng nhất."
+                        : "The AI tracker flagged \"" + issue.trim()
+                                + "\" during your set, so this is the most likely cause.";
                 causes.add(new LikelyCause(issue.trim(), detail));
             }
         }
@@ -708,95 +814,154 @@ public class AiSupportService {
         if (mentions(lower, "warm", "warmup", "warm-up", "prepare", "stretch",
                 "khởi động", "làm sắn", "giãn cơ")) {
             causes.add(new LikelyCause(
-                    "Warm-up not specific enough",
-                    "A general warm-up does not wake up the stabilisers that hold your " + joint.toLowerCase(Locale.ROOT)
-                            + " in line. Add 2-3 activation sets of " + name
-                            + " at a controlled tempo before your working sets."));
+                    vi ? "Khởi động chưa đủ đặc hiệu" : "Warm-up not specific enough",
+                    vi
+                            ? "Khởi động chung chưa kích hoạt các nhóm cơ giữ "
+                                    + jointName
+                                    + " thẳng hàng. Hãy làm thêm 2-3 hiệp kích hoạt "
+                                    + exerciseName
+                                    + " với nhịp chậm trước các hiệp chính."
+                            : "A general warm-up does not wake up the stabilisers that hold your "
+                                    + joint.toLowerCase(Locale.ROOT)
+                                    + " in line. Add 2-3 activation sets of " + name
+                                    + " at a controlled tempo before your working sets."));
         }
         if (mentions(lower, "rest", "recover", "sleep", "tired", "fatigue", "break",
                 "nghỉ", "nghi", "hồi phục", "mệt", "mỏi", "giữa các set")) {
             causes.add(new LikelyCause(
-                    "Recovery not long enough between sets",
-                    "Your stabiliser muscles need roughly 60-90 seconds on the same movement to recover fully. "
-                            + "Chaining " + name + " sets back to back is the usual reason your form drops "
-                            + "as the set gets harder."));
+                    vi ? "Thời gian nghỉ giữa các hiệp chưa đủ"
+                            : "Recovery not long enough between sets",
+                    vi
+                            ? "Nhóm cơ giữ cần khoảng 60-90 giây trên cùng một động tác "
+                                    + "để hồi phục hoàn toàn. Chạy liên tiếp các hiệp "
+                                    + exerciseName
+                                    + " là lý do thường gặp khiến tư thế xấu đi khi hiệp càng nặng."
+                            : "Your stabiliser muscles need roughly 60-90 seconds on the same movement to recover fully. "
+                                    + "Chaining " + name + " sets back to back is the usual reason your form drops "
+                                    + "as the set gets harder."));
         }
         if (mentions(lower, "depth", "range", "rom", "low", "higher", "shallow",
                 "độ sâu", "sâu", "thấp", "nông", "biên độ")) {
             causes.add(new LikelyCause(
-                    "Range of motion shorter than required",
-                    "The tracker scores a rep as clean only when your " + joint.toLowerCase(Locale.ROOT)
-                            + " reaches the required depth"
-                            + (rules.isEmpty() || rules.get(0).getRomDepth() == null
-                            ? " for " + name
-                            : " (" + rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°)")
-                            + ", so stopping short marks the whole set as inaccurate."));
+                    vi ? "Biên độ chuyển động chưa đủ" : "Range of motion shorter than required",
+                    vi
+                            ? "Bộ đếm chỉ tính một lần tập là chuẩn khi " + jointName
+                                    + " của bạn đạt độ sâu yêu cầu"
+                                    + (rules.isEmpty() || rules.get(0).getRomDepth() == null
+                                    ? " của " + exerciseName
+                                    : " (" + rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°)")
+                                    + ", nên dừng quá sớm sẽ khiến cả hiệp bị đánh dấu chưa chuẩn."
+                            : "The tracker scores a rep as clean only when your " + joint.toLowerCase(Locale.ROOT)
+                                    + " reaches the required depth"
+                                    + (rules.isEmpty() || rules.get(0).getRomDepth() == null
+                                    ? " for " + name
+                                    : " (" + rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°)")
+                                    + ", so stopping short marks the whole set as inaccurate."));
         }
         if (mentions(lower, "tempo", "fast", "slow", "speed", "pace", "bounce",
                 "nhịp", "tốc độ", "nhanh", "chậm", "nhảy")) {
             causes.add(new LikelyCause(
-                    "Tempo too fast to control the joint",
-                    "A fast rep passes through the correct position without staying there, so the tracker "
-                            + "never sees a stable joint angle and counts it as an inaccurate rep."));
+                    vi ? "Nhịp độ nhanh quá để kiểm soát khớp"
+                            : "Tempo too fast to control the joint",
+                    vi
+                            ? "Một lần tập nhanh đi qua vị trí đúng mà không dừng lại, nên bộ đếm "
+                                    + "không ghi nhận được góc khớp ổn định và tính là lần tập chưa chuẩn."
+                            : "A fast rep passes through the correct position without staying there, so the tracker "
+                                    + "never sees a stable joint angle and counts it as an inaccurate rep."));
         }
         if (mentions(lower, "weight", "heavier", "lighter", "difficulty", "easier", "harder", "load",
                 "tạ", "nặng", "nhẹ", "khó", "dễ", "tăng", "giảm")) {
             causes.add(new LikelyCause(
-                    "Load outpaces the current capacity",
-                    "When the load is too high, the muscles that stabilise the " + joint.toLowerCase(Locale.ROOT)
-                            + " give out before the target muscles fatigue. Drop to a lighter variation of "
-                            + name + " and rebuild from there."));
+                    vi ? "Tải trọng vượt quá thể lực hiện tại"
+                            : "Load outpaces the current capacity",
+                    vi
+                            ? "Khi tải quá nặng, các nhóm cơ giữ " + jointName
+                                    + " kiệt sức trước khi nhóm cơ mục tiêu mỏi. Hãy giảm tải "
+                                    + exerciseName + " rồi xây dựng lại từ từ."
+                            : "When the load is too high, the muscles that stabilise the " + joint.toLowerCase(Locale.ROOT)
+                                    + " give out before the target muscles fatigue. Drop to a lighter variation of "
+                                    + name + " and rebuild from there."));
         }
         if (mentions(lower, "shoulder", "elbow", "knee", "hip", "back", "wrist", "ankle", "neck",
                 "vai", "khuỷu", "gối", "hông", "lưng", "cổ tay", "cổ chân", "cổ")) {
-            String bodyPart = bodyPartIn(lower);
+            String bodyPart = bodyPartIn(lower, vi);
             causes.add(new LikelyCause(
-                    bodyPart + " alignment under load",
-                    "Your " + bodyPart + " drifts as the set gets harder, which means the muscles around it "
-                            + "are not keeping the joint stacked over the correct axis of movement."));
+                    vi ? bodyPart + " lệch trục khi chịu tải" : bodyPart + " alignment under load",
+                    vi
+                            ? bodyPart + " của bạn trôi ra khi hiệp càng nặng, nghĩa là các nhóm cơ quanh khớp "
+                                    + "chưa giữ được khớp nằm đúng trục chuyển động."
+                            : "Your " + bodyPart + " drifts as the set gets harder, which means the muscles around it "
+                                    + "are not keeping the joint stacked over the correct axis of movement."));
         }
         if (mentions(lower, "why", "cause", "reason", "wrong", "happen", "mean",
                 "vì sao", "tại sao", "là sao", "nguyên nhân", "sai", "lỗi")) {
             causes.add(new LikelyCause(
-                    joint + " position drifts under load",
-                    "Your " + joint.toLowerCase(Locale.ROOT)
-                            + " alignment changes as the set gets harder, which usually means the stabiliser "
-                            + "muscles fatigue before the target muscles do."));
+                    vi ? "Vị trí " + jointName + " trôi khi chịu tải"
+                            : joint + " position drifts under load",
+                    vi
+                            ? "Thế của " + jointName
+                                    + " thay đổi khi hiệp càng nặng, thường là do nhóm cơ giữ kiệt sức trước nhóm cơ mục tiêu."
+                            : "Your " + joint.toLowerCase(Locale.ROOT)
+                                    + " alignment changes as the set gets harder, which usually means the stabiliser "
+                                    + "muscles fatigue before the target muscles do."));
         }
         if (mentions(lower, "fix", "correct", "improve", "how", "solve", "avoid",
                 "sửa", "làm sao", "cải thiện", "tránh", "thực hiện")) {
             causes.add(new LikelyCause(
-                    "Muscle memory of the old pattern",
-                    "Repeating the same shape trains the pattern. Move slowly through the bottom position "
-                            + "and pause there for a beat so the corrected pattern gets the attention it needs."));
+                    vi ? "Thói quen của tư thế cũ" : "Muscle memory of the old pattern",
+                    vi
+                            ? "Lặp lại tư thế cũ là luyện luôn điều đó. Hãy đi chậm xuống đáy và giữ lại "
+                                    + "một nhịp để tư thế đúng được chú ý và ghi nhớ."
+                            : "Repeating the same shape trains the pattern. Move slowly through the bottom position "
+                                    + "and pause there for a beat so the corrected pattern gets the attention it needs."));
         }
 
         // Chưa khớp ý định nào -> nói thẳng là chưa đủ thông tin, kèm gợi ý hỏi.
         if (causes.isEmpty()) {
             causes.add(new LikelyCause(
-                    "Need more detail about the error",
-                    "The tracker data for " + name + " does not say which joint moved, so the likely cause "
-                            + "cannot be pinned down. Ask about the specific joint, the depth you reached, "
-                            + "or how fast you performed the reps."));
+                    vi ? "Cần thêm thông tin về lỗi" : "Need more detail about the error",
+                    vi
+                            ? "Dữ liệu theo dõi của " + exerciseName
+                                    + " không cho biết khớp nào bị lệch, nên chưa thể xác định chính xác nguyên nhân. "
+                                    + "Hãy hỏi cụ thể về khớp, độ sâu bạn đạt tới, hoặc tốc độ thực hiện."
+                            : "The tracker data for " + name + " does not say which joint moved, so the likely cause "
+                                    + "cannot be pinned down. Ask about the specific joint, the depth you reached, "
+                                    + "or how fast you performed the reps."));
         }
 
         // Bổ sung nguyên nhân theo ngữ cảnh thật cho tới khi đủ 3 nguyên nhân,
         // để member luôn nhận được gợi ý đủ thông tin.
-        List<String> contextCauses = List.of(
-                joint + " position drifts under load",
-                "Insufficient range of motion",
-                "Tempo not controlled");
-        List<String> contextDetails = List.of(
-                "Your " + joint.toLowerCase(Locale.ROOT)
-                        + " alignment changes as the set gets harder, which usually means the stabiliser "
-                        + "muscles fatigue before the target muscles do.",
-                "The rep stops before the joint reaches the depth the AI tracker requires ("
-                        + (rules.isEmpty() || rules.get(0).getRomDepth() == null
-                        ? "see the exercise's form rule"
-                        : rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°")
-                        + "), so the set is scored as inaccurate.",
-                "Moving too fast between positions means the joint passes through the correct range without "
-                        + "staying there long enough to be counted as a clean rep.");
+        List<String> contextCauses = vi
+                ? List.of(
+                        "Vị trí " + jointName + " trôi khi chịu tải",
+                        "Biên độ chuyển động chưa đủ",
+                        "Nhịp độ chưa được kiểm soát")
+                : List.of(
+                        joint + " position drifts under load",
+                        "Insufficient range of motion",
+                        "Tempo not controlled");
+        List<String> contextDetails = vi
+                ? List.of(
+                        "Thế của " + jointName
+                                + " thay đổi khi hiệp càng nặng, thường là do nhóm cơ giữ kiệt sức trước nhóm cơ mục tiêu.",
+                        "Lần tập dừng lại trước khi khớp đạt độ sâu mà bộ đếm yêu cầu ("
+                                + (rules.isEmpty() || rules.get(0).getRomDepth() == null
+                                ? "xem quy tắc tư thế của bài"
+                                : rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°")
+                                + "), nên hiệp bị chấm là chưa chuẩn.",
+                        "Di chuyển quá nhanh giữa các vị trí khiến khớp lướt qua vùng đúng mà không dừng đủ lâu "
+                                + "để được tính là một lần tập chuẩn.")
+                : List.of(
+                        "Your " + joint.toLowerCase(Locale.ROOT)
+                                + " alignment changes as the set gets harder, which usually means the stabiliser "
+                                + "muscles fatigue before the target muscles do.",
+                        "The rep stops before the joint reaches the depth the AI tracker requires ("
+                                + (rules.isEmpty() || rules.get(0).getRomDepth() == null
+                                ? "see the exercise's form rule"
+                                : rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°")
+                                + "), so the set is scored as inaccurate.",
+                        "Moving too fast between positions means the joint passes through the correct range without "
+                                + "staying there long enough to be counted as a clean rep.");
         for (int index = 0; index < contextCauses.size() && causes.size() < 3; index += 1) {
             causes.add(new LikelyCause(contextCauses.get(index), contextDetails.get(index)));
         }
@@ -806,13 +971,40 @@ public class AiSupportService {
             causes.remove(causes.size() - 1);
         }
 
-        String tip = "Tip: slow the set down and hold the correct position for a beat at the bottom.";
+        String tip = vi
+                ? "Mẹo: giảm tốc độ hiệp và giữ đúng tư thế ở đáy trong một nhịp."
+                : "Tip: slow the set down and hold the correct position for a beat at the bottom.";
 
-        List<String> followUps = List.of(
-                "How do I warm up for " + name + "?",
-                "What rest should I take between sets of " + name + "?");
+        List<String> followUps = vi
+                ? List.of(
+                        "Làm sao khởi động cho " + exerciseName + "?",
+                        "Nên nghỉ bao lâu giữa các hiệp của " + exerciseName + "?")
+                : List.of(
+                        "How do I warm up for " + name + "?",
+                        "What rest should I take between sets of " + name + "?");
 
         return new AnswerResponse(causes, tip, followUps);
+    }
+
+    /**
+     * Tên khớp bằng tiếng Việt.
+     *
+     * @param joint mã khớp (KNEE / HIP / ...)
+     * @return tên khớp tiếng Việt
+     */
+    private String jointInVietnamese(String joint) {
+        String code = joint == null ? "" : joint.trim().toUpperCase(Locale.ROOT);
+        return switch (code) {
+            case "KNEE" -> "đầu gối";
+            case "HIP" -> "hông";
+            case "ELBOW" -> "khuỷu tay";
+            case "SHOULDER" -> "vai";
+            case "WRIST" -> "cổ tay";
+            case "ANKLE" -> "cổ chân";
+            case "SPINE", "BACK" -> "cột sống";
+            case "BODY" -> "cơ thể";
+            default -> code.toLowerCase(Locale.ROOT);
+        };
     }
 
     /**
@@ -834,14 +1026,18 @@ public class AiSupportService {
      * Tìm khớp cơ thể được nhắc tới trong câu hỏi.
      *
      * @param lower câu hỏi đã chuyển chữ thường
+     * @param vietnamese trả về tên tiếng Việt hay tiếng Anh
      */
-    private String bodyPartIn(String lower) {
-        for (String part : List.of("shoulder", "elbow", "knee", "hip", "wrist", "ankle", "back", "neck")) {
-            if (lower.contains(part)) {
-                return Character.toUpperCase(part.charAt(0)) + part.substring(1);
+    private String bodyPartIn(String lower, boolean vietnamese) {
+        if (vietnamese) {
+            for (String part : List.of("vai", "khuỷu", "gối", "hông", "cổ tay", "cổ chân", "lưng", "cổ")) {
+                if (lower.contains(part)) {
+                    return Character.toUpperCase(part.charAt(0)) + part.substring(1);
+                }
             }
+            return "Khớp";
         }
-        for (String part : List.of("vai", "khuỷu", "gối", "hông", "cổ tay", "cổ chân", "lưng", "cổ")) {
+        for (String part : List.of("shoulder", "elbow", "knee", "hip", "wrist", "ankle", "back", "neck")) {
             if (lower.contains(part)) {
                 return Character.toUpperCase(part.charAt(0)) + part.substring(1);
             }

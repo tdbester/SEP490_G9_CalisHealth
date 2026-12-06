@@ -1,10 +1,13 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
 import com.calishealth.dtos.ExerciseTreeEdgeDTO;
 import com.calishealth.dtos.ExerciseTreeNodeDTO;
 import com.calishealth.dtos.ExerciseTreeResponseDTO;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.ProgressionRule;
+import com.calishealth.models.User;
+import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,16 +30,36 @@ public class ExerciseTreeService {
 
     private final ProgressionRuleService progressionRules;
     private final UserRepository users;
+    private final MemberProfileRepository profiles;
     private final ExerciseUnlockService unlockService;
 
     @Transactional(readOnly = true)
     public ExerciseTreeResponseDTO getTree(TreeOrder order, String memberEmail) {
+        return getTree(order, memberEmail, null);
+    }
+
+    /**
+     * Cây progression, lọc theo dụng cụ member đang có.
+     *
+     * <p>Bài cần dụng cụ mà member chưa có sẽ bị gắn cờ {@code equipmentBlocked} —
+     * frontend làm mờ và hiện lý do, nhưng KHÔNG bị gỡ khỏi cây: member vẫn xem
+     * được video hướng dẫn và tự chọn bài khác trong nhánh.</p>
+     *
+     * @param equipment mã dụng cụ member đang có (null = không lọc)
+     */
+    @Transactional(readOnly = true)
+    public ExerciseTreeResponseDTO getTree(TreeOrder order, String memberEmail, List<String> equipment) {
         if (order == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tree order is required");
         }
-        Long memberId = users.findByEmail(memberEmail)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated member not found"))
-                .getId();
+        User member = users.findByEmail(memberEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated member not found"));
+        Long memberId = member.getId();
+        // Dung cu member dang co: uu tien gia tri truyen vao, neu khong thi lay tu
+        // ho so — server la noi suy ra nguon su that, khong tin client tu khai.
+        List<String> owned = equipment != null && !equipment.isEmpty()
+                ? EquipmentCodes.sanitise(equipment)
+                : memberEquipment(memberId);
 
         List<ProgressionRule> allRules = progressionRules.orderedTreeRules();
         Map<Long, Exercise> exercises = new LinkedHashMap<>();
@@ -69,21 +92,32 @@ public class ExerciseTreeService {
                 .comparing((Exercise exercise) -> depthByExercise.getOrDefault(exercise.getId(), 0))
                 .thenComparing(Exercise::getId);
         if (order == TreeOrder.HARD_TO_EASY) comparator = comparator.reversed();
+        // Dung cu member dang co: bai thieu dung cu bi gan co "blocked" de
+        // frontend lam mo + hien ly do, nhung van xem duoc video huong dan.
+        List<String> ownedCodes = owned == null ? null : EquipmentCodes.sanitise(owned);
         List<ExerciseTreeNodeDTO> nodes = exercises.values().stream()
                 .sorted(comparator)
-                .map(exercise -> new ExerciseTreeNodeDTO(
-                        exercise.getId(),
-                        exercise.getCode(),
-                        exercise.getName(),
-                        exercise.getType(),
-                        exercise.getCategory(),
-                        depthByExercise.getOrDefault(exercise.getId(), 0),
-                        displayDifficulty(exercise.getDifficultyLevel()),
-                        exercise.getMovementGroup() == null ? null : exercise.getMovementGroup().name(),
-                        states.get(exercise.getId()),
-                        sortedIds(prerequisites.get(exercise.getId())),
-                        sortedIds(nextExercises.get(exercise.getId())),
-                        exercise.getMuscleGroup()))
+                .map(exercise -> {
+                    String code = EquipmentCodes.normalise(exercise.getEquipment());
+                    boolean blocked = ownedCodes != null
+                            && !EquipmentCodes.isSatisfied(exercise.getEquipment(), ownedCodes);
+                    return new ExerciseTreeNodeDTO(
+                            exercise.getId(),
+                            exercise.getCode(),
+                            exercise.getName(),
+                            exercise.getType(),
+                            exercise.getCategory(),
+                            depthByExercise.getOrDefault(exercise.getId(), 0),
+                            displayDifficulty(exercise.getDifficultyLevel()),
+                            exercise.getMovementGroup() == null ? null : exercise.getMovementGroup().name(),
+                            states.get(exercise.getId()),
+                            sortedIds(prerequisites.get(exercise.getId())),
+                            sortedIds(nextExercises.get(exercise.getId())),
+                            exercise.getMuscleGroup(),
+                            code,
+                            ownedCodes == null ? null : !blocked,
+                            blocked);
+                })
                 .toList();
         List<ExerciseTreeEdgeDTO> edges = allRules.stream()
                 .map(rule -> new ExerciseTreeEdgeDTO(
@@ -97,6 +131,18 @@ public class ExerciseTreeService {
 
     private List<Long> sortedIds(Set<Long> ids) {
         return ids == null ? List.of() : ids.stream().sorted().toList();
+    }
+
+    /**
+     * Dung cu member dang co, lay tu ho so.
+     *
+     * <p>Member chua chon dung cu nao -> rong, nghia la chi luyen duoc bai khong
+     * can dung cu.</p>
+     */
+    private List<String> memberEquipment(Long memberId) {
+        return profiles.findByUserId(memberId)
+                .map(profile -> EquipmentCodes.parse(profile.getAvailableEquipment()))
+                .orElseGet(List::of);
     }
 
     /**

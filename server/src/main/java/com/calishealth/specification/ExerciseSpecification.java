@@ -1,5 +1,7 @@
 package com.calishealth.specification;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentFilter;
 import com.calishealth.dtos.ExerciseFilterRequestDTO;
 import com.calishealth.models.Exercise;
 import jakarta.persistence.criteria.JoinType;
@@ -63,6 +65,17 @@ public final class ExerciseSpecification {
                 predicates.add(builder.equal(
                         root.get("targetSkill"),
                         Exercise.EntryTargetSkill.valueOf(filter.getTargetSkill().name())));
+            }
+
+            // Lọc theo dụng cụ: bài đã chuẩn hoá về mã (V102), nên so khớp trực
+            // tiếp. "NONE" = bài không cần dụng cụ nào.
+            String equipment = EquipmentFilter.normalise(filter.getEquipment());
+            if (EquipmentFilter.NONE.equals(equipment)) {
+                predicates.add(builder.or(
+                        builder.equal(root.get("equipment"), EquipmentCodes.BODYWEIGHT),
+                        builder.isNull(root.get("equipment"))));
+            } else if (!EquipmentFilter.ALL.equals(equipment)) {
+                predicates.add(builder.equal(root.get("equipment"), equipment));
             }
 
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));

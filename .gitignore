@@ -55,6 +55,10 @@ dist-ssr/
 .vite/
 *.local
 
+# ===== Analysis worker (MediaPipe headless) =====
+# Trang thai bai da quet that bai -> can thu lai thu cong, khong commit.
+server/analysis-worker/worker-state.json
+
 # Frontend env (giữ .env.example)
 .env.local
 .env.development.local
@@ -84,6 +88,10 @@ boot.out
 boot.err
 vite.out
 vite.err
+# Log stderr cua cac tien trinh chay nen (vite, spring-boot)
+client/vite-dev.log.err
+server/backend-run.err
+*.log.err
 
 # ===== Prototype local (khong commit) =====
 prototype/

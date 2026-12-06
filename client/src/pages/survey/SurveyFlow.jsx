@@ -38,7 +38,25 @@ export default function SurveyFlow() {
       if (inProgress) {
         session = await surveyApi.session(inProgress.sessionId);
       } else if (latest?.status === "SKIPPED") {
-        session = await surveyApi.resume(latest.sessionId);
+        // Phiên đã bỏ qua -> mở lại để member làm tiếp. Nếu server báo đã có
+        // phiên đang làm (do bấm nút nhiều lần / mở lại tab) thì lấy phiên
+        // đang làm về thay vì báo lỗi khó hiểu cho member.
+        session = await surveyApi.resume(latest.sessionId).catch((err) => {
+          if (err.response?.data?.code === "ACTIVE_SESSION_EXISTS") {
+            return surveyApi.sessions().then((items) => {
+              const active = items.find((item) => item.status === "IN_PROGRESS");
+              return active ? surveyApi.session(active.sessionId) : null;
+            });
+          }
+          throw err;
+        });
+        if (!session) {
+          // Vẫn không lấy được phiên nào -> tạo phiên mới.
+          session = await surveyApi.start().catch((err) => {
+            if (err.response?.data?.code === "ACTIVE_SESSION_EXISTS") return surveyApi.start();
+            throw err;
+          });
+        }
       } else {
         session = await surveyApi.start().catch((err) => {
           // 409: 1 request khác vừa tạo phiên -> gọi lại để nhận đúng phiên đó

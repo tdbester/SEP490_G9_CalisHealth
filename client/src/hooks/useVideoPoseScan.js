@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import i18n from "../i18n";
+import { isCrossOriginError } from "../utils/scannableVideo";
 
 /** Model heavy để đạt độ ổn định trên laptop tầm trung. */
 const MODEL_URL = "/models/pose_landmarker_heavy.task";
@@ -144,6 +145,10 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
     }
 
     let scanned = 0;
+    /** So frame doc duoc co nguoi (khong phai so frame da quet). */
+    let detected = 0;
+    /** Loi WebGL do video cross-origin -> MediaPipe khong doc duoc frame nao. */
+    let corsError = null;
 
     for (let time = 0; time <= duration; time += SAMPLE_STEP) {
       if (cancelRef.current) return;
@@ -158,16 +163,40 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
         const landmarks = result?.landmarks?.[0] || [];
         // Toa do 3D thuc (met) cho so sanh quy dao demo-based scoring.
         const worldLandmarks = result?.worldLandmarks?.[0] || [];
+        if (landmarks.length) detected += 1;
         scanned += 1;
         onFrameRef.current(landmarks, worldLandmarks, timestamp);
       } catch (err) {
-        console.error("Pose detection failed while scanning video:", err);
+        // `SecurityError` khi video den tu origin khac ma khong bat `crossorigin`:
+        // WebGL khong upload duoc texture -> khong frame nao nhan dien duoc.
+        if (!corsError && isCrossOriginError(err)) {
+          corsError = err;
+          console.error("Pose detection blocked by cross-origin video (CORS). "
+            + "Set crossorigin=\"anonymous\" on the <video> element.", err);
+        } else {
+          console.error("Pose detection failed while scanning video:", err);
+        }
       }
 
       setFramesScanned(scanned);
       setProgress(Math.min(100, Math.round((time / duration) * 100)));
       // Cho trình duyệt kịp render thanh tiến độ.
       await nextTick();
+    }
+
+    // Video cross-origin chua bat CORS -> nem loi o moi frame.
+    if (corsError) {
+      setError(i18n.t("member:videoScan.crossOriginBlocked"));
+      setStatus("error");
+      return;
+    }
+
+    // Quet xong nhung khong frame nao co nguoi -> video khong phai bai tap
+    // (hoac nguoi khong xuat hien trong khung hinh).
+    if (detected === 0) {
+      setError(i18n.t("member:videoScan.noPersonDetected"));
+      setStatus("error");
+      return;
     }
 
     setProgress(100);

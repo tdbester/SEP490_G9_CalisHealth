@@ -20,7 +20,8 @@ import PerformanceAnalytics from "./pages/PerformanceAnalytics";
 import DayStreak from "./pages/DayStreak";
 import DailyWorkoutPlan from "./pages/DailyWorkoutPlan";
 import MemberSchedulePage from "./pages/MemberSchedulePage";
-import PreviewTrainingPlanPage from "./pages/PreviewTrainingPlanPage";
+import ScheduleSuggestionPage from "./pages/ScheduleSuggestionPage";
+import ScheduleAccessGuard from "./components/schedule/ScheduleAccessGuard";
 import ExerciseDetailPreview from "./pages/ExerciseDetailPreview";
 import PoseTrackingPage from "./pages/PoseTrackingPage";
 import RestCountdownPage from "./pages/RestCountdownPage";
@@ -58,6 +59,9 @@ import ExerciseTreePage from "./pages/ExerciseTreePage";
 import DailyPlanTemplateListPage from "./pages/DailyPlanTemplateListPage";
 import DailyPlanTemplateBuilderPage from "./pages/DailyPlanTemplateBuilderPage";
 import DailyPlanTemplateDetailPage from "./pages/DailyPlanTemplateDetailPage";
+import WeeklyRhythmRuleListPage from "./pages/WeeklyRhythmRuleListPage";
+import WeeklyRhythmRuleBuilderPage from "./pages/WeeklyRhythmRuleBuilderPage";
+import EquipmentSubstitutionListPage from "./pages/EquipmentSubstitutionListPage";
 import ProgressionRulesPage, {
   ProgressionRuleDetailPage,
   ProgressionRuleFormPage,
@@ -169,6 +173,12 @@ export default function App() {
           <Route path="daily-training-plans/new" element={<DailyPlanTemplateBuilderPage />} />
           <Route path="daily-training-plans/:code" element={<DailyPlanTemplateDetailPage />} />
           <Route path="daily-training-plans/:code/edit" element={<DailyPlanTemplateBuilderPage />} />
+          {/* Nhịp tuần: các thứ trong tuần mà mỗi kế hoạch tập rơi vào. */}
+          <Route path="weekly-rhythm-rules" element={<WeeklyRhythmRuleListPage />} />
+          <Route path="weekly-rhythm-rules/new" element={<WeeklyRhythmRuleBuilderPage />} />
+          <Route path="weekly-rhythm-rules/:code/edit" element={<WeeklyRhythmRuleBuilderPage />} />
+          {/* Ánh xạ dụng cụ: bài thay thế cho bài cần dụng cụ member không có. */}
+          <Route path="equipment-substitutions" element={<EquipmentSubstitutionListPage />} />
           {/* Old Workout Templates URL */}
           <Route path="workout-templates" element={<Navigate to="/content/daily-training-plans" replace />} />
           {/* Survey Management moved to the Admin area */}
@@ -271,10 +281,25 @@ export default function App() {
           <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
         </Route>
 
-        {/* Member daily training flow: schedule → preview → daily plan → exercise detail */}
+        {/* Member daily training flow: schedule → daily plan → exercise detail */}
         <Route path="/plan" element={memberPage(<DailyWorkoutPlan />)} />
-        <Route path="/schedule" element={memberPage(<MemberSchedulePage />)} />
-        <Route path="/schedule/preview" element={memberPage(<PreviewTrainingPlanPage />)} />
+        <Route
+          path="/schedule"
+          element={memberPage(
+            <ScheduleAccessGuard>
+              <MemberSchedulePage />
+            </ScheduleAccessGuard>,
+          )}
+        />
+        {/* Màn "Gợi ý xây dựng lịch tập phù hợp" — lấy từ preview plan của survey. */}
+        <Route
+          path="/schedule/suggestion"
+          element={memberPage(
+            <ScheduleAccessGuard>
+              <ScheduleSuggestionPage />
+            </ScheduleAccessGuard>,
+          )}
+        />
         <Route path="/exercises/:code" element={memberPage(<ExerciseDetailPreview />)} />
         {/* Real-time AI Pose Tracking — mở sau khi member bấm "Ready · Start counting".
             Màn này fullscreen nên không dùng layout sidebar của member. */}

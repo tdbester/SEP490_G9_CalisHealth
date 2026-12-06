@@ -1,8 +1,7 @@
 package com.calishealth.service;
 
 import com.calishealth.dtos.*;
-import com.calishealth.exception.ResourceNotFoundException;
-import com.calishealth.exception.RequestValidationException;
+import com.calishealth.exception.ResourceNotFoundException;import com.calishealth.exception.RequestValidationException;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.User;
@@ -75,6 +74,27 @@ public class LibraryWorkoutService {
                     HttpStatus.BAD_REQUEST, "Workout type must be HEALTH or SKILL");
         };
 
+        String lockStatus = ExerciseService.normalizeLockStatus(filter.getLockStatus());
+        boolean filterByLock = !ExerciseService.LOCK_STATUS_ALL.equals(lockStatus);
+        boolean filterByEquipment = EquipmentFilter.isActive(filter.getEquipment());
+
+        // Lọc dụng cụ hoặc trạng thái khoá đều phải xét trong Java (dữ liệu nằm ở
+        // các bài tập của workout), nên lấy toàn bộ workout khớp bộ lọc SQL rồi
+        // lọc tiếp rồi mới phân trang.
+        if (filterByLock || filterByEquipment) {
+            List<WorkoutEntry> candidates = workouts.findAll(
+                    WorkoutSpecification.withSystemFilters(filter, types),
+                    Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+            Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
+            List<WorkoutListItemDTO> all = candidates.stream()
+                    .filter(workout -> !filterByLock || matchesLockStatus(
+                            toListItem(workout, lockedExerciseIds).locked(), lockStatus))
+                    .filter(workout -> !filterByEquipment || matchesEquipment(workout, filter.getEquipment()))
+                    .map(workout -> toListItem(workout, lockedExerciseIds))
+                    .toList();
+            return paginate(all, filter);
+        }
+
         Page<WorkoutEntry> result = workouts.findAll(
                 WorkoutSpecification.withSystemFilters(filter, types),
                 PageRequest.of(filter.getPage(), filter.getSize(),
@@ -91,6 +111,38 @@ public class LibraryWorkoutService {
                 result.getTotalPages(),
                 result.hasNext(),
                 result.hasPrevious());
+    }
+
+    /** Cắt trang theo kích thước trang yêu cầu. */
+    private PageResponseDTO<WorkoutListItemDTO> paginate(
+            List<WorkoutListItemDTO> all,
+            WorkoutFilterRequestDTO filter
+    ) {
+        int size = Math.max(1, filter.getSize());
+        int totalElements = all.size();
+        int totalPages = (int) Math.ceil((double) totalElements / size);
+        int page = Math.min(Math.max(0, filter.getPage()), Math.max(0, totalPages - 1));
+        int from = page * size;
+        int to = Math.min(totalElements, from + size);
+        List<WorkoutListItemDTO> content = from >= to ? List.of() : all.subList(from, to);
+        return new PageResponseDTO<>(
+                content,
+                page,
+                size,
+                totalElements,
+                totalPages,
+                page < totalPages - 1,
+                page > 0);
+    }
+
+    /**
+     * Workout có khớp trạng thái khoá đang lọc không.
+     *
+     * @param locked     workout đang khoá hay không
+     * @param lockStatus UNLOCKED hoặc LOCKED
+     */
+    private boolean matchesLockStatus(boolean locked, String lockStatus) {
+        return ExerciseService.LOCK_STATUS_LOCKED.equals(lockStatus) == locked;
     }
 
     /**
@@ -121,6 +173,80 @@ public class LibraryWorkoutService {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    /**
+     * Workout có khớp bộ lọc dụng cụ không.
+     *
+     * <p>Dụng cụ của workout được SUY RA từ các bài tập bên trong nó:
+     * <ul>
+     *   <li>{@code NONE} — mọi bài tập trong workout đều không cần dụng cụ;</li>
+     *   <li>mã dụng cụ cụ thể — workout có ít nhất một bài tập dùng dụng cụ đó.</li>
+     * </ul>
+     *
+     * @param workout workout cần kiểm tra
+     * @param filter  giá trị bộ lọc (ALL = không lọc)
+     */
+    private boolean matchesEquipment(WorkoutEntry workout, String filter) {
+        String normalised = EquipmentFilter.normalise(filter);
+        if (EquipmentFilter.ALL.equals(normalised)) {
+            return true;
+        }
+        List<String> codes = equipmentCodesOf(workout);
+        if (EquipmentFilter.NONE.equals(normalised)) {
+            return codes.isEmpty();
+        }
+        return codes.contains(normalised);
+    }
+
+    /**
+     * Tập mã dụng cụ mà workout dùng (mỗi bài tập góp nhiều nhất một mã).
+     *
+     * <p>Workout không có bài tập nào thì coi như không dùng dụng cụ.</p>
+     */
+    private List<String> equipmentCodesOf(WorkoutEntry workout) {
+        return workout.getExercises().stream()
+                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
+                .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * Lọc workout theo dụng cụ rồi mới phân trang.
+     *
+     * <p>Phải lọc trong Java vì dụng cụ nằm ở các bài tập của workout
+     * ({@code workout_exercises.exercise_id}) — không lọc được bằng một điều kiện
+     * SQL đơn giản mà vẫn giữ đúng phân trang.</p>
+     */
+    private PageResponseDTO<WorkoutListItemDTO> filterByEquipment(
+            List<WorkoutEntry> candidates,
+            String filter,
+            WorkoutFilterRequestDTO request,
+            Set<Long> lockedExerciseIds
+    ) {
+        List<WorkoutListItemDTO> all = candidates.stream()
+                .filter(workout -> matchesEquipment(workout, filter))
+                .map(workout -> toListItem(workout, lockedExerciseIds))
+                .toList();
+
+        int size = Math.max(1, request.getSize());
+        int totalElements = all.size();
+        int totalPages = (int) Math.ceil((double) totalElements / size);
+        int page = Math.min(Math.max(0, request.getPage()), Math.max(0, totalPages - 1));
+        int from = page * size;
+        int to = Math.min(totalElements, from + size);
+        List<WorkoutListItemDTO> content = from >= to ? List.of() : all.subList(from, to);
+        return new PageResponseDTO<>(
+                content,
+                page,
+                size,
+                totalElements,
+                totalPages,
+                page < totalPages - 1,
+                page > 0);
+    }
+
     @Transactional(readOnly = true)
     public WorkoutDetailResponseDTO getSystemWorkoutDetail(String memberEmail, Long workoutId) {
         requireMember(memberEmail);
@@ -144,6 +270,20 @@ public class LibraryWorkoutService {
         Sort sort = "MOST_SAVED".equalsIgnoreCase(filter.getSortBy())
                 ? Sort.by(Sort.Order.desc("saveCount"), Sort.Order.desc("createdAt"))
                 : Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+
+        // Lọc dụng cụ phải xét trong Java (dụng cụ nằm ở các bài tập của workout)
+        // nên phải lấy toàn bộ workout khớp bộ lọc SQL rồi lọc tiếp rồi phân trang.
+        if (EquipmentFilter.isActive(filter.getEquipment())) {
+            List<WorkoutEntry> candidates = workouts.findAll(
+                    WorkoutSpecification.withFilters(filter, member.getId(), community),
+                    sort);
+            List<WorkoutListItemDTO> all = candidates.stream()
+                    .filter(workout -> matchesEquipment(workout, filter.getEquipment()))
+                    .map(this::toListItem)
+                    .toList();
+            return paginate(all, filter);
+        }
+
         Page<WorkoutEntry> result = workouts.findAll(
                 WorkoutSpecification.withFilters(filter, member.getId(), community),
                 PageRequest.of(filter.getPage(), filter.getSize(), sort));
@@ -550,7 +690,8 @@ public class LibraryWorkoutService {
                         .distinct()
                         .collect(Collectors.joining(", ")),
                 workout.isSharedWithCommunity(),
-                locked);
+                locked,
+                equipmentCodesOf(workout).stream().findFirst().orElse(null));
     }
 
     private WorkoutEntry requireOwnedWorkout(Long memberId, Long workoutId) {

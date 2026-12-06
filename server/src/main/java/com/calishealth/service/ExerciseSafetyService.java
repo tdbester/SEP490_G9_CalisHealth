@@ -66,6 +66,21 @@ public class ExerciseSafetyService {
     }
 
     /**
+     * Mã nhóm triệu chứng red flag trong câu hỏi.
+     *
+     * <p>Dùng để dựng câu trả lời đúng ngôn ngữ (tiếng Việt / tiếng Anh)
+     * mà không phải dò lại nội dung thông điệp.
+     *
+     * @param question câu hỏi của member
+     * @return mã nhóm (cardiac / neuro / breathing / joint_injury / systemic),
+     *         hoặc null nếu không có red flag
+     */
+    public String redFlagGroup(String question) {
+        String[] detected = MedicalRedFlagDetector.detect(question);
+        return detected == null ? null : detected[0];
+    }
+
+    /**
      * Tìm các chống chỉ định của bài tập mà câu hỏi của member đã nhắc tới.
      *
      * @param profile  hồ sơ sinh lý của bài (null -> không có)

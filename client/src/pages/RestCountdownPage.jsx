@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import SessionTopbar from "../components/session/SessionTopbar";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import { removeSet } from "../utils/setResults";
+import { useVoiceMuted } from "../utils/voiceCoach";
+import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import "./RestCountdownPage.css";
 
 /** Key lưu cấu hình phiên để sống sót khi F5 (location.state mất khi reload). */
@@ -55,9 +57,12 @@ function formTone(score) {
  * kết quả mới ghi đè kết quả cũ (điểm tổng kết lấy lần tập CUỐI CÙNG).
  */
 export default function RestCountdownPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { state } = useLocation();
+  /** Member tắt giọng ở màn tracking -> màn nghỉ cũng im lặng. */
+  const [voiceMuted] = useVoiceMuted();
+  const speakEnabled = !voiceMuted;
 
   const config = useMemo(() => readSessionConfig(), []);
   const restSeconds = state?.restSeconds ?? config.restSeconds ?? 60;
@@ -103,6 +108,9 @@ export default function RestCountdownPage() {
   }, [completedSets]);
 
   const goBackToTracking = useCallback(() => {
+    // Dừng giọng đếm ngược trước khi sang màn tracking (màn kia sẽ tự đọc
+    // phản hồi mới theo đúng ngôn ngữ đang chọn).
+    stopSpeaking();
     navigate("/session/tracking", {
       replace: true,
       state: {
@@ -158,6 +166,28 @@ export default function RestCountdownPage() {
     return () => clearInterval(timer);
   }, [paused, finished]);
 
+  /**
+   * Voice coach đếm ngược 3-2-1 rồi báo "Bắt đầu".
+   *
+   * Giọng đọc theo ngôn ngữ đang chọn của hệ thống (vi/en) và tôn trọng nút
+   * bật/tắt giọng. Chỉ đọc 3 giây cuối để không làm phiền.
+   */
+  const lastSpokenCountdownRef = useRef(null);
+  useEffect(() => {
+    if (paused || !speakEnabled) return undefined;
+    if (remaining > 3) {
+      lastSpokenCountdownRef.current = null;
+      return undefined;
+    }
+    if (lastSpokenCountdownRef.current === remaining) return undefined;
+    lastSpokenCountdownRef.current = remaining;
+    const text = remaining <= 0
+      ? t("member.rest.countdownFinal")
+      : t("member.rest.countdownTick", { seconds: remaining });
+    speakText(text, { lang: currentSpeechLang(i18n.language) });
+    return undefined;
+  }, [remaining, paused, speakEnabled, t, i18n.language]);
+
   // Hết giờ -> tự động quay lại màn tracking để set tiếp theo bắt đầu.
   useEffect(() => {
     if (!finished) return undefined;
@@ -208,7 +238,7 @@ export default function RestCountdownPage() {
    * nghỉ, nên chỉ cần dọn session rồi rời đi.
    */
   const goToDashboard = useCallback(() => {
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     try {
       sessionStorage.removeItem(COMPLETED_SETS_KEY);
       sessionStorage.removeItem(LAST_SET_KEY);

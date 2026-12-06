@@ -132,6 +132,9 @@ export default {
     feedback: "Feedback",
     tracking: "Health & Progress",
     dailyTrainingPlans: "Daily Training Plans",
+    weeklyRhythmRules: "Weekly Rhythm Rules",
+    equipmentSubstitutions: "Equipment Substitutions",
+    equipmentSubstitutions: "Equipment Substitutions",
     healthProgress: "Health & Progress",
     profile: "Profile",
     settings: "Settings",
@@ -308,6 +311,16 @@ export default {
     notSignedIn: "You are not signed in. Sign in with a Content Manager account and retry.",
     unreachable: "Cannot reach the server. Please check your connection.",
     defaultMaintenance: "This service is temporarily under maintenance.",
+  },
+  /** Equipment labels — shared by the filters and the exercise forms. */
+  equipment: {
+    filterLabel: "Equipment",
+    all: "All equipment",
+    none: "No equipment",
+    withEquipment: "With equipment",
+    withoutEquipment: "No equipment",
+    label: "Required equipment",
+    required: "Choose the equipment this exercise needs.",
   },
   /** Chuỗi dùng chung cho component dựng lại (layout, modal, popup). */
   ui: {

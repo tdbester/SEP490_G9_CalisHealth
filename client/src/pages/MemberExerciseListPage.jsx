@@ -9,6 +9,7 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { useSystemLevels } from "../useSystemLevels";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
 import "./MemberExerciseListPage.css";
 
 // SVG Icons
@@ -102,6 +103,8 @@ export default function MemberExerciseListPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("All levels");
   const [selectedMuscles, setSelectedMuscles] = useState(["All"]);
+  /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — gửi lên server để lọc + phân trang. */
+  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
 
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 5;
@@ -152,6 +155,8 @@ export default function MemberExerciseListPage() {
         muscleGroup: isAll ? "all" : musclesQuery,
         muscles: musclesQuery,
         search: debouncedSearch.trim() || undefined,
+        // Bộ lọc dụng cụ: có dụng cụ / không dụng cụ / từng loại dụng cụ.
+        equipment: equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment,
         page: currentPage,
         size: pageSize,
       });
@@ -165,7 +170,7 @@ export default function MemberExerciseListPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedLevel, selectedMuscles, debouncedSearch, currentPage]);
+  }, [selectedLevel, selectedMuscles, debouncedSearch, currentPage, equipment]);
 
   useEffect(() => {
     fetchList();
@@ -201,6 +206,7 @@ export default function MemberExerciseListPage() {
     setDebouncedSearch("");
     setSelectedLevel("All levels");
     setSelectedMuscles(["All"]);
+    setEquipment(EQUIPMENT_FILTER_ALL);
     setCurrentPage(1);
   };
 
@@ -310,6 +316,15 @@ export default function MemberExerciseListPage() {
             </select>
             <ArrowDownIcon />
           </div>
+
+          {/* Bộ lọc dụng cụ: có dụng cụ / không dụng cụ / từng loại dụng cụ. */}
+          <EquipmentFilter
+            value={equipment}
+            onChange={(next) => {
+              setEquipment(next);
+              setCurrentPage(1);
+            }}
+          />
         </div>
 
         {/* Row 2: Multi-select Muscle Group Chips */}

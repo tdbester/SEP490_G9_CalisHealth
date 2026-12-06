@@ -11,6 +11,8 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { useSystemLevels } from "../useSystemLevels";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
+import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
+import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
 import "./ExerciseListPage.css";
 
 const MUSCLE_GROUPS = [
@@ -412,7 +414,18 @@ function FilterSidebar({ selectedMuscles, onToggleMuscle, isAllActive, getMuscle
   );
 }
 
-function SearchFilterBar({ searchInput, onSearchChange, selectedLevel, onLevelChange, levelOptions }) {
+function SearchFilterBar({
+  searchInput,
+  onSearchChange,
+  selectedLevel,
+  onLevelChange,
+  levelOptions,
+  lockStatus,
+  onLockStatusChange,
+  lockFilterDisabled,
+  equipment,
+  onEquipmentChange,
+}) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-4 mb-4 w-full">
@@ -444,6 +457,14 @@ function SearchFilterBar({ searchInput, onSearchChange, selectedLevel, onLevelCh
           <ChevronDownIcon className="w-4 h-4 text-[#8a82af]" />
         </div>
       </div>
+      {/* Bộ lọc trạng thái khoá (đã mở / đang khoá) — chỉ member đã đăng nhập mới có. */}
+      <LockStatusFilter
+        value={lockStatus}
+        onChange={onLockStatusChange}
+        disabled={lockFilterDisabled}
+      />
+      {/* Bộ lọc dụng cụ: có dụng cụ / không dụng cụ / từng loại dụng cụ. */}
+      <EquipmentFilter value={equipment} onChange={onEquipmentChange} />
     </div>
   );
 }
@@ -510,6 +531,21 @@ export default function WorkoutSystemListPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("All levels");
   const [selectedMuscles, setSelectedMuscles] = useState(["All"]);
+  /**
+   * Bộ lọc trạng thái khoá (ALL / UNLOCKED / LOCKED).
+   *
+   * GUEST chưa đăng nhập không có trạng thái khoá nên bộ lọc bị vô hiệu hoá.
+   */
+  const [lockStatus, setLockStatus] = useState(LOCK_STATUS_ALL);
+  const isGuest = isGuestSession();
+  const lockFilterDisabled = isGuest;
+  /**
+   * Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ).
+   *
+   * <p>Dụng cụ của workout suy ra từ các bài tập bên trong — server lọc + phân
+   * trang luôn nên client chỉ gửi giá trị lọc lên.</p>
+   */
+  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [workouts, setWorkouts] = useState([]);
@@ -533,17 +569,24 @@ export default function WorkoutSystemListPage() {
     setLoading(true);
     setErrorMessage("");
     try {
+      // Bộ lọc trạng thái khoá do server tính (từ Cây bài tập) rồi phân trang.
+      const lockParam = lockFilterDisabled ? undefined : lockStatus;
+      const equipmentParam = equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment;
       const firstPage = await getSystemWorkouts({
         type: activeTab === "skills" ? "SKILL" : "HEALTH",
+        lockStatus: lockParam,
+        equipment: equipmentParam,
         page: 0,
-        size: 5,
+        size: PAGE_SIZE,
       });
       const remainingPages = await Promise.all(
         Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
           getSystemWorkouts({
             type: activeTab === "skills" ? "SKILL" : "HEALTH",
+            lockStatus: lockParam,
+            equipment: equipmentParam,
             page: index + 1,
-            size: 5,
+            size: PAGE_SIZE,
           }),
         ),
       );
@@ -567,7 +610,7 @@ export default function WorkoutSystemListPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, lockStatus, lockFilterDisabled, equipment]);
 
   useEffect(() => {
     fetchWorkouts();
@@ -607,6 +650,7 @@ export default function WorkoutSystemListPage() {
   const handleTabSwitch = (tab) => {
     setSelectedMuscles(["All"]);
     setSelectedLevel("All levels");
+    setLockStatus(LOCK_STATUS_ALL);
     setCurrentPage(1);
     setSearchParams({ type: tab === "skills" ? "skills" : "health" });
   };
@@ -650,6 +694,7 @@ export default function WorkoutSystemListPage() {
     setDebouncedSearch("");
     setSelectedLevel("All levels");
     setSelectedMuscles(["All"]);
+    setLockStatus(LOCK_STATUS_ALL);
     setCurrentPage(1);
   };
 
@@ -701,6 +746,17 @@ export default function WorkoutSystemListPage() {
         levelOptions={levelOptions}
         onLevelChange={(event) => {
           setSelectedLevel(event.target.value);
+          setCurrentPage(1);
+        }}
+        lockStatus={lockStatus}
+        onLockStatusChange={(next) => {
+          setLockStatus(next);
+          setCurrentPage(1);
+        }}
+        lockFilterDisabled={lockFilterDisabled}
+        equipment={equipment}
+        onEquipmentChange={(next) => {
+          setEquipment(next);
           setCurrentPage(1);
         }}
       />

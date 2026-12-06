@@ -162,10 +162,12 @@ class LevelAssessmentServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("activatePlan: khong co level -> chi gan so buoi/tuan")
+    @DisplayName("activatePlan: khong co level -> giu so buoi/tuan cua ho so")
     void activatePlanWithoutLevel() {
         MemberProfile profile = new MemberProfile();
         profile.setId(9L);
+        // So buoi/tuan da duoc dong bo tu khao sat -> profile la nguon.
+        profile.setDaysPerWeek(5);
         when(profiles.findByUser_Id(3L)).thenReturn(Optional.of(profile));
         when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -404,8 +406,8 @@ class LevelAssessmentServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("assess: benchmark co ke hoach -> gan ke hoach goi y")
-    void assessBuildsRecommendedPlan() {
+    @DisplayName("assess: KHONG luu ke hoach goi y vao ket qua (ke hoach duoc dung dong)")
+    void assessDoesNotSnapshotPlan() {
         stubProfile(3);
         lenient().when(benchmarks.benchmarkSlots()).thenReturn(List.of());
         when(results.findBySessionId(20L)).thenReturn(Optional.empty());
@@ -416,12 +418,11 @@ class LevelAssessmentServiceCoverageTest {
                 List.of(new BenchmarkLevel(5L, "Intermediate", 2)),
                 List.of(new BenchmarkScoreItem("S", "Push-up", "reps", 25, 3, "20-40 reps")), false, false);
         when(benchmarks.assessFromOnboarding(any())).thenReturn(Optional.of(assessment));
-        PlanResponse plan = new PlanResponse("P", "d", "n", 4, 3, 30, List.of());
-        when(plans.build(any(), any(), any(), any())).thenReturn(plan);
 
         LevelAssessment result = service.assess(session(), null, Map.of());
 
-        assertThat(result.plan()).isEqualTo(plan);
+        // Ke hoach duoc tinh DONG khi tra ket qua -> khong cham chup luc cham.
+        assertThat(result.plan()).isNull();
     }
 
     @Test

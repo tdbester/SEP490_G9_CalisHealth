@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import { memberScheduleApi } from '../api/memberSchedule';
+import { equipmentLabel, equipmentNote } from '../utils/equipmentNote';
 import { startWorkoutSession, setWorkoutOrigin } from '../utils/workoutResults';
 import {
   isDailyPlanCompleted,
@@ -150,6 +152,10 @@ export default function DailyWorkoutPlan() {
         reps: exercise.reps,
         durationSeconds: exercise.durationSeconds,
         restSeconds: exercise.restSeconds,
+        // Mã dụng cụ của bài đang xếp — màn chi tiết hiển thị chú thích dụng cụ
+        // đúng với bài member đang tập (bài gốc có thể đã bị thay theo thiết bị).
+        equipment: exercise.equipment,
+        requiredEquipment: exercise.requiredEquipment,
         index: index + 1,
         total: workout.exercises.length,
         nextExercises: workout.exercises.slice(index + 1).map((item) => ({
@@ -174,6 +180,16 @@ export default function DailyWorkoutPlan() {
   };
   const header = (
     <div className="plan-header">
+      {/* Nút quay lại màn lịch tập — member thường vào màn này từ lịch. */}
+      <button
+        type="button"
+        className="plan-back"
+        onClick={() => navigate('/schedule')}
+        aria-label={t('member.plan.backToSchedule')}
+      >
+        <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+        <span>{t('member.plan.backToSchedule')}</span>
+      </button>
       <div className="plan-date">{formatDate(locale)}</div>
       <h1 className="plan-title">{t('member.plan.title')}</h1>
     </div>
@@ -417,7 +433,7 @@ export default function DailyWorkoutPlan() {
                   <button
                     type="button"
                     key={`${workout.workoutCode}-${exercise.exerciseCode}`}
-                    className="exercise-card"
+                    className={`exercise-card${exercise.equipmentMissing ? ' is-blocked' : ''}`}
                     onClick={() => openExercise(workout, exercise, index)}
                   >
                     <span className="exercise-icon">
@@ -428,6 +444,25 @@ export default function DailyWorkoutPlan() {
                     <span className="exercise-info">
                       <span className="exercise-name">{exercise.exerciseName}</span>
                       <span className="exercise-details">{exerciseSummary(exercise, t)}</span>
+                      {exercise.adapted && (
+                        <span className="equipment-badge is-adapted">
+                          {t('member.plan.equipmentAdapted')}
+                        </span>
+                      )}
+                      {exercise.equipmentMissing && (
+                        <span className="equipment-badge is-blocked">
+                          ⚠ {t('member.plan.equipmentBlocked', {
+                            equipment: equipmentLabel(exercise.requiredEquipment, t),
+                          })}
+                        </span>
+                      )}
+                      {/* Chú thích dụng cụ của bài — member cần biết phải chuẩn bị
+                          dụng cụ gì trước khi tập bài này. */}
+                      {equipmentNote(exercise.equipment, t) && (
+                        <span className="equipment-note">
+                          {equipmentNote(exercise.equipment, t)}
+                        </span>
+                      )}
                     </span>
                     <span className="exercise-chevron" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none">

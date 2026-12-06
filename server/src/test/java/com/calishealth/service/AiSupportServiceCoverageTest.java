@@ -625,14 +625,20 @@ class AiSupportServiceCoverageTest {
     @Test
     @DisplayName("bodyPartIn: nhan dien khop theo tieng Anh va Viet")
     void bodyPartDetection() throws Exception {
-        Method method = AiSupportService.class.getDeclaredMethod("bodyPartIn", String.class);
+        Method method = AiSupportService.class.getDeclaredMethod("bodyPartIn", String.class, boolean.class);
         method.setAccessible(true);
+        AiSupportService service = service("auto");
 
-        assertThat((String) method.invoke(service("auto"), "my knee hurts"))
+        // Tieng Anh -> ten khop tieng Anh.
+        assertThat((String) method.invoke(service, "my knee hurts", false))
                 .isEqualTo("Knee");
-        assertThat((String) method.invoke(service("auto"), "khuỷu tay"))
-                .isEqualTo("Khuỷu");
-        assertThat((String) method.invoke(service("auto"), "nothing here"))
+        assertThat((String) method.invoke(service, "nothing here", false))
                 .isEqualTo("Joint");
+
+        // Tieng Viet -> ten khop tieng Viet.
+        assertThat((String) method.invoke(service, "khuỷu tay", true))
+                .isEqualTo("Khuỷu");
+        assertThat((String) method.invoke(service, "nothing here", true))
+                .isEqualTo("Khớp");
     }
 }

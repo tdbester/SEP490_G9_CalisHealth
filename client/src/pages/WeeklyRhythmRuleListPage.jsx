@@ -1,0 +1,290 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
+import {
+  Alert, Box, Button, Card, CircularProgress, IconButton, InputAdornment, Menu, MenuItem, Stack,
+  Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
+  Tooltip, Typography,
+} from "@mui/material";
+import { keyframes } from "@mui/material/styles";
+import { useTranslation } from "react-i18next";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
+import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import { contentManagerApi } from "../api/contentManager";
+import { useApiMutation, useApiQuery } from "../hooks";
+import { useLevelNames } from "../useLevelNames";
+import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
+import { CM } from "../theme-content";
+import "./WorkoutListPage.css";
+
+const rise = keyframes`
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+`;
+const enter = (delay = 0) => ({
+  animation: `${rise} .45s ease-out ${delay}ms both`,
+  "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+});
+
+const BREADCRUMB = [
+  { labelKey: "nav.contentManagerRole", to: CONTENT_PATHS.dashboard },
+  { labelKey: "nav.weeklyRhythmRules" },
+];
+
+/** Thứ trong tuần theo thứ tự tự nhiên — bit 0..6 trong weekdayMask. */
+const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+
+const COLUMN_WIDTHS = ["13%", "11%", "11%", "26%", "9%", "11%", "12%", "12%"];
+
+function goalLabel(goal, t) {
+  const value = String(goal || "HEALTH").toUpperCase();
+  return value === "SKILLS"
+    ? t("contentManager.detail.goal_skills")
+    : t("contentManager.detail.goal_health");
+}
+
+export default function WeeklyRhythmRuleListPage() {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routedSuccess = location.state?.successMessage;
+  const [successMessage, setSuccessMessage] = useState(routedSuccess || null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [level, setLevel] = useState("all");
+  const [goal, setGoal] = useState("all");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [menu, setMenu] = useState({ anchor: null, rule: null });
+  const { levels: levelNames, levelTone } = useLevelNames();
+
+  const { data, isLoading, error, isFetching, refetch, setData } =
+    useApiQuery(() => contentManagerApi.weeklyRhythmRules());
+  const replace = (updated) => setData((current) => (Array.isArray(current)
+    ? current.map((item) => (item.code === updated.code ? updated : item)) : current));
+  const statusMutation = useApiMutation(
+    ({ code, active }) => contentManagerApi.updateWeeklyRhythmRuleStatus(code, active),
+    { onSuccess: replace },
+  );
+  const deleteMutation = useApiMutation(
+    (code) => contentManagerApi.deleteWeeklyRhythmRule(code),
+    {
+      onSuccess: (_, code) => setData((current) => (Array.isArray(current)
+        ? current.filter((item) => item.code !== code) : current)),
+    },
+  );
+
+  useEffect(() => {
+    if (!routedSuccess) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [routedSuccess, navigate, location.pathname, location.search]);
+
+  const rules = useMemo(() => (Array.isArray(data) ? data : []), [data]);
+  const activeCount = rules.filter((item) => item.active).length;
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return rules.filter((item) =>
+      (!term || item.code?.toLowerCase().includes(term))
+      && (status === "all" || (status === "active" ? item.active : !item.active))
+      && (level === "all" || String(item.level || "").toLowerCase() === level)
+      && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal));
+  }, [rules, search, status, level, goal]);
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1));
+  const rows = filtered.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage);
+  const closeMenu = () => setMenu({ anchor: null, rule: null });
+  const resetPage = (setter) => (event) => { setter(event.target.value); setPage(0); };
+  const headSx = {
+    bgcolor: "rgba(19,10,39,0.85)", color: CM.textMuted, fontWeight: 700, fontSize: 11,
+    textTransform: "uppercase", letterSpacing: 0.6, whiteSpace: "nowrap", py: 1.5,
+  };
+
+  return (
+    <Box className="workout-list-page" sx={{ maxWidth: 1280, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2.5, sm: 3 } }}>
+      {successMessage && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccessMessage(null)}>{successMessage}</Alert>
+      )}
+
+      <ContentPageHeader
+        breadcrumb={BREADCRUMB}
+        title={t("contentManager.rhythmRules.pageTitle")}
+        description={t("contentManager.rhythmRules.pageDescription")}
+        action={(
+          <Button component={RouterLink} to={`${CONTENT_PATHS.rhythmRules}/new`} variant="contained" startIcon={<AddRoundedIcon />}>
+            {t("contentManager.rhythmRules.createRule")}
+          </Button>
+        )}
+      />
+
+      <Box component="section" aria-label={t("contentManager.rhythmRules.summary")} sx={{ mt: 2.5, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(3, minmax(0, 1fr))" } }}>
+        <Box sx={enter(0)}><SummaryCard label={t("contentManager.rhythmRules.allRules")} count={rules.length} detail={t("contentManager.rhythmRules.rules")} /></Box>
+        <Box sx={enter(80)}><SummaryCard label={t("contentManager.rhythmRules.active")} tone="success" count={activeCount} detail={t("contentManager.rhythmRules.rules")} /></Box>
+        <Box sx={enter(160)}><SummaryCard label={t("contentManager.rhythmRules.inactive")} tone="error" count={rules.length - activeCount} detail={t("contentManager.rhythmRules.rules")} /></Box>
+      </Box>
+
+      <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
+          <TextField
+            size="small" fullWidth value={search} onChange={resetPage(setSearch)}
+            placeholder={t("contentManager.rhythmRules.searchPlaceholder")} inputProps={{ "aria-label": t("contentManager.rhythmRules.searchAria") }}
+            InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }}
+            sx={{ flex: 1, minWidth: { xs: 0, sm: 200 } }}
+          />
+          <TextField select size="small" value={status} onChange={resetPage(setStatus)} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByStatus") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.rhythmRules.allStatus")}</MenuItem>
+            <MenuItem value="active">{t("contentManager.rhythmRules.active")}</MenuItem>
+            <MenuItem value="inactive">{t("contentManager.rhythmRules.inactive")}</MenuItem>
+          </TextField>
+          <TextField select size="small" value={level} onChange={resetPage(setLevel)} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByLevel") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.rhythmRules.allLevels")}</MenuItem>
+            {levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" value={goal} onChange={resetPage(setGoal)} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByGoal") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.rhythmRules.allGoals")}</MenuItem>
+            <MenuItem value="HEALTH">{t("contentManager.detail.goal_health")}</MenuItem>
+            <MenuItem value="SKILLS">{t("contentManager.detail.goal_skills")}</MenuItem>
+          </TextField>
+          <Tooltip title={t("contentManager.rhythmRules.refresh")}>
+            <span>
+              <IconButton onClick={() => refetch()} disabled={isFetching} aria-label={t("contentManager.rhythmRules.refreshAria")} sx={{ border: 1, borderColor: "divider", borderRadius: 2 }}>
+                {isFetching ? <CircularProgress size={18} /> : <RefreshRoundedIcon fontSize="small" />}
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+
+        {(statusMutation.error || deleteMutation.error) && (
+          <Alert severity="error" sx={{ m: 2 }} onClose={() => { statusMutation.reset(); deleteMutation.reset(); }}>
+            {(deleteMutation.error || statusMutation.error).message}
+          </Alert>
+        )}
+
+        {isLoading ? (
+          <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
+            <Stack spacing={1.5} alignItems="center"><CircularProgress size={24} /><Typography variant="body2" color="text.secondary">{t("contentManager.rhythmRules.loading")}</Typography></Stack>
+          </Box>
+        ) : error ? (
+          <Box sx={{ py: 6, px: 2 }}>
+            <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => refetch()}>{t("contentManager.rhythmRules.tryAgain")}</Button>}>
+              {t("contentManager.rhythmRules.loadFailed", { message: error.message })}
+            </Alert>
+          </Box>
+        ) : (
+          <>
+            <TableContainer>
+              <Table size="small" sx={{
+                minWidth: 1080, tableLayout: "fixed",
+                "& th, & td": { textAlign: "center", verticalAlign: "middle", px: 1.5 },
+                "& th:first-of-type, & td:first-of-type": { textAlign: "left", pl: 3 },
+              }}>
+                <colgroup>
+                  {COLUMN_WIDTHS.map((width, index) => <col key={index} style={{ width }} />)}
+                </colgroup>
+                <TableHead>
+                  <TableRow sx={{ "& th": headSx }}>
+                    <TableCell>{t("contentManager.rhythmRules.colLevel")}</TableCell>
+                    <TableCell>{t("contentManager.rhythmRules.colGoal")}</TableCell>
+                    <TableCell>{t("contentManager.rhythmRules.colDaysPerWeek")}</TableCell>
+                    <TableCell>{t("contentManager.rhythmRules.colWeekdays")}</TableCell>
+                    <TableCell>{t("contentManager.rhythmRules.colDuration")}</TableCell>
+                    <TableCell>{t("contentManager.rhythmRules.colMinutes")}</TableCell>
+                    <TableCell>{t("contentManager.rhythmRules.colStatus")}</TableCell>
+                    <TableCell>{t("contentManager.rhythmRules.colAction")}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {rows.map((item, idx) => (
+                    <TableRow key={item.code} hover sx={{ "& td": { borderColor: CM.border, py: 1.5 }, "&:hover": { bgcolor: "rgba(139,92,246,0.06)" }, ...enter(240 + idx * 25) }}>
+                      <TableCell>
+                        <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+                          <Box className="workout-row-mark" aria-hidden="true"><CalendarMonthRoundedIcon /></Box>
+                          <Box sx={{ minWidth: 0, textAlign: "left" }}>
+                            <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere", color: "#fff" }}>{item.level}</Typography>
+                            <Typography variant="caption" sx={{ color: CM.textDim }}>{item.code}</Typography>
+                          </Box>
+                        </Stack>
+                      </TableCell>
+                      <TableCell><DarkPill tone={item.goal === "SKILLS" ? "teal" : "sky"}>{goalLabel(item.goal, t)}</DarkPill></TableCell>
+                      <TableCell><Typography sx={{ color: "#fff", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{item.daysPerWeek}</Typography></TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={0.5} justifyContent="center" flexWrap="wrap">
+                          {(item.weekdays || []).map((day) => (
+                            <DarkPill key={day} tone="primary">
+                              {t(`contentManager.rhythmRules.weekday${day.charAt(0)}${day.slice(1).toLowerCase()}`)}
+                            </DarkPill>
+                          ))}
+                        </Stack>
+                      </TableCell>
+                      <TableCell><Typography sx={{ color: "#fff", fontSize: 14, fontWeight: 600 }}>{item.planDurationWeeks}</Typography></TableCell>
+                      <TableCell><Typography sx={{ color: "#fff", fontSize: 14, fontWeight: 600 }}>{item.minutesPerSession}</Typography></TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center">
+                          <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: item.active ? CM.green : CM.pink }} />
+                          <Typography variant="caption" sx={{ color: item.active ? CM.green : CM.pink, fontWeight: 600 }}>
+                            {item.active ? t("contentManager.rhythmRules.active") : t("contentManager.rhythmRules.inactive")}
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center">
+                          <Button component={RouterLink} to={`${CONTENT_PATHS.rhythmRules}/${encodeURIComponent(item.code)}/edit`} size="small" variant="outlined" sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, borderRadius: "8px" }}>
+                            {t("contentManager.rhythmRules.edit")}
+                          </Button>
+                          <IconButton size="small" aria-label={t("contentManager.rhythmRules.moreActions", { name: item.level })} onClick={(event) => setMenu({ anchor: event.currentTarget, rule: item })}>
+                            <MoreVertRoundedIcon fontSize="small" />
+                          </IconButton>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {rows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={8} sx={{ py: 6 }}>
+                        <Stack alignItems="center" spacing={1}>
+                          <CalendarMonthRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} />
+                          <Typography variant="body2" color="text.secondary">
+                            {rules.length ? t("contentManager.rhythmRules.noMatch") : t("contentManager.rhythmRules.empty")}
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+            <TablePagination
+              component="div" count={filtered.length} page={safePage}
+              onPageChange={(_, next) => setPage(next)} rowsPerPage={rowsPerPage}
+              onRowsPerPageChange={(event) => { setRowsPerPage(parseInt(event.target.value, 10)); setPage(0); }}
+              rowsPerPageOptions={[10, 20, 50]}
+              labelDisplayedRows={({ from, to, count }) => t("contentManager.rhythmRules.showingRows", { from, to, count })}
+            />
+          </>
+        )}
+      </Card>
+
+      <Menu anchorEl={menu.anchor} open={Boolean(menu.anchor)} onClose={closeMenu}>
+        <MenuItem component={RouterLink} to={menu.rule ? `${CONTENT_PATHS.rhythmRules}/${encodeURIComponent(menu.rule.code)}/edit` : "#"} onClick={closeMenu}>
+          {t("contentManager.rhythmRules.viewDetails")}
+        </MenuItem>
+        <MenuItem
+          disabled={statusMutation.isPending}
+          onClick={() => { const item = menu.rule; closeMenu(); if (item) statusMutation.mutate({ code: item.code, active: !item.active }); }}
+        >
+          {menu.rule?.active ? t("contentManager.rhythmRules.setInactive") : t("contentManager.rhythmRules.setActive")}
+        </MenuItem>
+        <MenuItem
+          disabled={deleteMutation.isPending} sx={{ color: "error.main" }}
+          onClick={() => {
+            const item = menu.rule; closeMenu();
+            if (item && window.confirm(t("contentManager.rhythmRules.deleteConfirm"))) deleteMutation.mutate(item.code);
+          }}
+        >
+          <DeleteOutlineRoundedIcon fontSize="small" sx={{ mr: 1 }} />{t("contentManager.rhythmRules.delete")}
+        </MenuItem>
+      </Menu>
+    </Box>
+  );
+}

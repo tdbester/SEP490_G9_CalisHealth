@@ -1,5 +1,7 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentFilter;
 import com.calishealth.dtos.ExerciseDtos.CloneWorkoutRequest;
 import com.calishealth.dtos.ExerciseDtos.CreateWorkoutRequest;
 import com.calishealth.dtos.ExerciseDtos.QuickUpdateWorkoutRequest;
@@ -48,11 +50,47 @@ public class WorkoutService {
 
     @Transactional(readOnly = true)
     public List<WorkoutResponse> findAll() {
+        return findAll(EquipmentFilter.ALL);
+    }
+
+    /**
+     * Danh sách workout của Content Manager, lọc theo dụng cụ.
+     *
+     * @param equipmentFilter ALL = không lọc, NONE = chỉ workout không cần dụng cụ,
+     *                        còn lại là mã dụng cụ cụ thể
+     */
+    @Transactional(readOnly = true)
+    public List<WorkoutResponse> findAll(String equipmentFilter) {
+        String filter = EquipmentFilter.normalise(equipmentFilter);
         return workouts.findAll().stream()
                 .filter(workout -> !STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus()))
+                .filter(workout -> matchesEquipment(workout, filter))
                 .sorted(Comparator.comparing(WorkoutEntry::getUpdatedAt).reversed())
                 .map(this::toResponse)
                 .toList();
+    }
+
+    /**
+     * Workout có khớp bộ lọc dụng cụ không.
+     *
+     * <p>Dụng cụ của workout suy ra từ các bài tập bên trong: {@code NONE} = mọi
+     * bài đều không cần dụng cụ; mã cụ thể = có ít nhất một bài dùng dụng cụ đó.</p>
+     */
+    private boolean matchesEquipment(WorkoutEntry workout, String filter) {
+        if (EquipmentFilter.ALL.equals(filter)) {
+            return true;
+        }
+        List<String> codes = workout.getExercises().stream()
+                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
+                .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))
+                .distinct()
+                .toList();
+        if (EquipmentFilter.NONE.equals(filter)) {
+            return codes.isEmpty();
+        }
+        return codes.contains(filter);
     }
 
     @Transactional(readOnly = true)
@@ -478,7 +516,23 @@ public class WorkoutService {
                 // Tách trạng thái publish của riêng workout khỏi trạng thái level
                 // -> client toggle đúng kể cả khi level đang inactive.
                 workout.isActive(),
-                isLevelActive(workout.getLevel()));
+                isLevelActive(workout.getLevel()),
+                equipmentOf(workout));
+    }
+
+    /**
+     * Mã dụng cụ đầu tiên mà workout dùng — suy ra từ các bài tập bên trong.
+     *
+     * <p>Rỗng = workout không cần dụng cụ nào (chỉ trọng lượng cơ thể).</p>
+     */
+    private String equipmentOf(WorkoutEntry workout) {
+        return workout.getExercises().stream()
+                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
+                .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))
+                .findFirst()
+                .orElse(null);
     }
 
     private WorkoutExerciseResponse toExerciseResponse(WorkoutExerciseItem item) {

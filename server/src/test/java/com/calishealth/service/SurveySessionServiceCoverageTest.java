@@ -313,6 +313,7 @@ class SurveySessionServiceCoverageTest {
         when(levels.find(session)).thenReturn(Optional.of(new LevelAssessment(
                 "RULES", null, new LevelItem(1L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), null, LocalDateTime.now())));
+        when(levels.dynamicPlan(eq(1L), any())).thenReturn(null);
 
         SurveyException error = surveyError(() -> service().startPlan(EMAIL, 10L));
 
@@ -328,6 +329,7 @@ class SurveySessionServiceCoverageTest {
         when(levels.find(session)).thenReturn(Optional.of(new LevelAssessment(
                 "RULES", null, new LevelItem(1L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), plan, LocalDateTime.now())));
+        when(levels.dynamicPlan(eq(1L), any())).thenReturn(plan);
 
         var response = service().startPlan(EMAIL, 10L);
 
@@ -398,11 +400,14 @@ class SurveySessionServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("resume: phien dang chay -> conflict")
-    void resumeRejectsRunningSession() {
-        SurveyException error = surveyError(() -> service().resume(EMAIL, 10L));
+    @DisplayName("resume: phien dang chay -> tra ve chinh phien do (idempotent)")
+    void resumeIsIdempotentForRunningSession() {
+        // Member bam "Lam survey" o man Tracking nhieu lan (bam hai lan, mo lai tab,
+        // React StrictMode) -> lan gọi sau phai cho vao tiep duoc phien dang lam do
+        // thay vi bao loi ky thuat kho hieu.
+        var response = service().resume(EMAIL, 10L);
 
-        assertThat(error.getCode()).isEqualTo("INVALID_SESSION_STATE");
+        assertThat(response.status()).isEqualTo("IN_PROGRESS");
     }
 
     @Test

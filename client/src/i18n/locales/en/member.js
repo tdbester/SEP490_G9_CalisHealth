@@ -8,6 +8,7 @@ export default {
     greeting: "Welcome back",
     title: "Your dashboard",
     startWorkout: "Start Workout",
+    buildSchedule: "Build",
     viewSchedule: "View schedule",
     currentStreak: "Current streak",
     days: "days",
@@ -22,7 +23,7 @@ export default {
     nextSession: "Next session",
     planEyebrow: "DAILY WORKOUT PLAN",
     planHeading: "Your training, planned for today",
-    planDescription: "Build strength with a focused calisthenics routine.",
+    planDescription: "Build a training schedule tailored just for you.",
     exploreTitle: "Explore",
     exploreSubtitle: "Pick a muscle group to start training.",
     muscleFocusExercise: "Muscle Focus Exercise",
@@ -140,6 +141,8 @@ export default {
     trainingDaysLeft: "{used}/{max} training days",
     weekFull: "You've reached your training day limit for this week.",
     tooManyDays: "This week has {used} training days, more than the {max} allowed by your plan. Remove a day to save.",
+    pendingFrequencyChange:
+      "The new number of sessions applies from next Monday ({{date}}). This week keeps the old plan ({{effective}} sessions/week). If you want to train more, add extra sessions from the library.",
     library: "Workouts",
     libraryEmpty: "No workout matches this filter yet.",
     noWorkoutsPlanned: "No workout planned for this day.",
@@ -192,6 +195,75 @@ export default {
     tipMoveToDay: "Drag the workout to another day of this week to move it, or drop it on a day that already has a workout to swap them.",
     tipDropToSchedule: "Drop the workout on a day of this week to schedule it.",
     tipDefault: "Tip: drag a scheduled workout to move it, or drop it back on the list to remove it.",
+    // ---- popup with the exercise list of a scheduled workout ----
+    exercisesTitle: "Exercises in this workout",
+    exercisesSubtitle: "Tap an exercise to see its progression tree: easier versions to scale down, harder versions to pick up (harder ones are locked and need your confirmation).",
+    exercisesEmpty: "This workout has no exercises yet.",
+    exercisesLoading: "Loading the exercise list…",
+    exercisesLoadFailed: "Could not load the exercise list for this workout.",
+    viewTree: "View progression tree",
+    noProgressionVersion: "This exercise has no other version in the progression tree.",
+    easierVersions: "Easier versions",
+    harderVersions: "Harder versions",
+    lockedBadge: "Locked",
+    currentVersion: "In use",
+    originalVersion: "Original",
+    treeDistance: "{count} step(s)",
+    harderWarningTitle: "Harder exercise warning",
+    harderWarning: "Training a harder exercise may push you beyond your limits and cause injury. Are you sure you want to train it?",
+    harderWarningCancel: "No, keep the original",
+    harderWarningConfirm: "I understand, let's train",
+    swapExercise: "Swap for an easier exercise",
+    swapSucceeded: "Swapped to the easier exercise.",
+    swapHarderSucceeded: "Swapped to the harder exercise.",
+    swapFailed: "Could not swap the exercise.",
+    resetExercise: "Back to the original exercise",
+    exerciseSets: "{sets} sets",
+    exerciseReps: "{count} reps",
+    exerciseHold: "{count}s",
+    exerciseRest: "Rest {count}s",
+    // ---- suggested schedule screen ----
+    suggestionButton: "Schedule suggestion",
+    suggestionTitle: "Suggested schedule for you",
+    suggestionEyebrow: "RECOMMENDED PLAN",
+    /**
+     * Warning shown when the RUNNING sessions/week differs from the one declared
+     * in the profile (mid-week change -> new value waits for next Monday).
+     */
+    suggestionPendingFrequency:
+      "This schedule runs {effective} sessions/week — the {declared} sessions/week you set in your profile applies from next week{date}.",
+    suggestionLoading: "Loading your schedule suggestion…",
+    suggestionLoadFailed: "Could not load the schedule suggestion.",
+    suggestionEmpty: "You don't have a recommended plan yet. Take the fitness level survey to get a plan tailored to you.",
+    suggestionWeeks: "{count} weeks",
+    suggestionSessions: "{count} sessions/week",
+    suggestionDuration: "{duration} per session",
+    suggestionLevel: "Level: {name}",
+    suggestionApply: "Go to the schedule",
+    suggestionBackToSchedule: "Back to the schedule",
+    // ---- auto-build the schedule from the suggestion ----
+    autoBuildButton: "Build from suggestion",
+    autoBuilding: "Building...",
+    autoBuildHint:
+      "Fills the free days of this week with the workouts from your recommended plan.",
+    autoBuildAdded:
+      "Added {count} workouts from the suggestion. Click \"Save schedule\" to keep them.",
+    autoBuildNothingToAdd:
+      "Your schedule already matches the suggestion — there is nothing to add.",
+    autoBuildNoPlan:
+      "You don't have a recommended plan yet, so the schedule can't be built automatically. Take the fitness level survey first.",
+    autoBuildPastMismatch:
+      "{dates} have already passed and your schedule differs from the suggestion, so it can't be filled in automatically. Drag the remaining workouts into the free days of this week yourself.",
+    autoBuildPastMismatchNotice:
+      "{dates} have already passed and your schedule differs from the suggestion, so that part can't be filled in automatically. The remaining workouts are still moved to the free days that follow.",
+    autoBuildLimitReached:
+      "This week already has the {max} training days in the plan. You can drag the workouts within the week to swap them.",
+    /**
+     * Shown when the member taps "Build" without enough data to generate a schedule:
+     * no completed survey and the profile is still missing required fields.
+     */
+    needSurveyFirst:
+      "Take the fitness level survey (or fill in the required fields in your profile) so we can build a training schedule for you.",
   },
 
   plan: {
@@ -259,6 +331,24 @@ export default {
     congratsBackDashboard: "Back to dashboard",
     congratsGoLibrary: "Train more in the library",
     congratsPreviewPlan: "Preview today's plan",
+    /** Bài đã được điều chỉnh vì member thiếu dụng cụ của bài gốc. */
+    equipmentAdapted: "Adjusted for your equipment",
+    /** Bài vẫn giữ nguyên vì không tìm được bài thay thế — member thiếu dụng cụ. */
+    equipmentBlocked: "Needs {equipment}",
+    /** Bài bị chặn vì thiếu dụng cụ — gợi ý member tự chọn bài khác. */
+    equipmentBlockedHint: "You don't have this equipment yet. Pick another exercise in the progression tree.",
+    /** Thông báo trong pop-up chi tiết khi bài bị điều chỉnh. */
+    equipmentReplacedWith: "Replaced with {name} — you don't have {equipment}",
+    /** Nút mở cây tiến trình để member tự chọn bài khác. */
+    equipmentOpenTree: "Open the progression tree to swap it →",
+    /** Chú thích dụng cụ ngắn ghi dưới tên bài tập. */
+    equipmentNote: "Equipment: {equipment}",
+    /** Nhãn ngắn cho mã BODYWEIGHT_ONLY (tránh dài và tràn dòng). */
+    equipmentNone: "No equipment",
+    /** Chú thích rút gọn cho bài không cần dụng cụ. */
+    equipmentNoteNone: "No equipment needed",
+    /** Nhãn nút quay lại màn lịch tập ở màn "Today's workout". */
+    backToSchedule: "Back to schedule",
   },
 
   tracking: {
@@ -289,6 +379,9 @@ export default {
     holdOverTime: "You have held long enough but your form is still off. Fix your position and keep holding.",
     pause: "Pause",
     resume: "Resume",
+    /** Voice coach đọc khi member tạm dừng / tiếp tục. */
+    paused: "Paused.",
+    resumed: "Resumed.",
     continue: "Continue",
     finishExercise: "Finish exercise",
     finishWorkout: "Finish workout",
@@ -339,6 +432,11 @@ export default {
     restHintNextSet: "Rest {{seconds}}s, then start set {{set}}",
     anatomyTitle: "Muscle anatomy",
     anatomyAlt: "Muscle anatomy for {{name}}",
+    /** Nhãn phần chú thích dụng cụ ở màn tập. */
+    equipmentTitle: "Equipment",
+    watchDemo: "Watch demo video",
+    watchDemoHint: "Review the technique without leaving this screen",
+    watchDemoAria: "Watch the demo video for {{name}}",
   },
 
   healthTracking: {
@@ -462,6 +560,9 @@ export default {
     nextTargetReps: "{{count}} reps",
     nextTargetSeconds: "{{count}}s",
     nextVolume: "{{sets}} sets × {{target}}",
+    /** Voice coach đếm ngược nghỉ (3, 2, 1) rồi báo "Bắt đầu". */
+    countdownFinal: "Let's go!",
+    countdownTick: "{seconds} seconds",
   },
 
   history: {
@@ -649,6 +750,11 @@ export default {
     poseModelLoadFailed:
       "Couldn't load the AI pose model. Check your connection and retry.",
     unreadableFile: "This file could not be read as a video.",
+    /** Video served from another origin that does not allow CORS. */
+    crossOriginBlocked:
+      "This video cannot be read: the video host does not allow cross-origin access. Use a video uploaded to the system or embedded on the same origin.",
+    noPersonDetected:
+      "No person was detected in this video. Try another video or record the exercise clearly.",
   },
 
   videoScanPage: {
@@ -789,6 +895,8 @@ export default {
     stateCurrent: "Current",
     stateMastered: "Mastered",
     stateLocked: "Locked",
+    /** Bài cần dụng cụ member chưa có — node trong cây bị làm mờ. */
+    equipmentMissing: "Needs {equipment}",
     detailMeta: "Level {{level}} · {{difficulty}} · {{muscles}}",
     noLevel: "No level",
     previousLabel: "Previous",
@@ -838,11 +946,22 @@ export default {
     age: "Age",
     yearsOld: "{count} years old",
     ageHelper: "Taken from your onboarding survey answers.",
-    daysHelper: "Starts from your onboarding survey answer. Your weekly plan follows this.",
+    daysHelper: "How many days you train each week. Your weekly training plan follows this.",
+    daysPendingHelper:
+      "The change applies from next Monday ({{date}}). This week keeps the old plan ({{effective}} sessions/week). If you want to train more, add extra sessions from the library.",
+    daysAppliedHelper: "Applied right away — this week starts today.",
     notSet: "Not set",
-    daysPerWeekValue: "{count} {dayPlural} per week",
+    daysPerWeekValue: "{count} days per week",
+    /** Reminds which sessions/week actually drive the schedule when a new value waits for next week. */
+    daysCurrentlyApplied:
+      "Your current schedule still runs {effective} sessions/week — the {declared} sessions/week you just chose applies from next week.",
     goal: "Goal",
     goalHelper: "Choose the focus for your training plan.",
+    availableEquipment: "Equipment you currently have",
+    availableEquipmentHelper:
+      "Pick every piece of equipment you can train with. This comes from your onboarding survey and can be changed here.",
+    equipmentRequired: "Select at least one equipment.",
+    planReady: "Your training plan is ready. Check it on the Training Plan screen.",
     dateOfBirthHelper: "Used to keep your personal information up to date.",
     bioNote: "Bio / Note",
     bioPlaceholder: "A short line about your goals, habits or training routine.",
@@ -1002,6 +1121,12 @@ export default {
     exerciseLockedBadge: "Locked",
     exerciseLocked:
       "This exercise is still locked. Complete its prerequisites in the Exercise Tree first.",
+    lockFilter: {
+      label: "Lock status",
+      all: "All lock states",
+      unlocked: "Unlocked",
+      locked: "Locked",
+    },
     invalidExerciseId: "This workout exercise does not have a valid exercise ID.",
     loadingExercises: "Loading exercises...",
     loadFailed: "Unable to load your exercises. Please try again.",
@@ -1056,6 +1181,8 @@ export default {
     notAvailable: "This exercise is not available.",
     loadFailed: "Couldn't load this exercise. Please try again.",
     exerciseOf: "Exercise {{index}} of {{total}}",
+    /** Nhãn phần chú thích dụng cụ của bài tập. */
+    equipmentTitle: "Equipment:",
     demoVideo: "Demo video",
     noDemoVideoYet: "No demo video yet",
     description: "Description",
@@ -1278,6 +1405,8 @@ export default {
       scanning: "Scanning… {{count}}% ({{frames}} frames)",
       noVideo: "This exercise has no demo video yet. Upload one first.",
       noRepsFound: "No full reps were found in the video. Record at least one complete repetition.",
+      corsBlocked:
+        "The video host does not allow cross-origin access, so the browser cannot read the frames. Upload the video to the system or use a same-origin embed.",
       scanFailed: "Could not scan the video. Please try again.",
       saveFailed: "Could not save the analysis. Please try again.",
       success: "Analysis saved. This exercise can now be tracked and scored.",
@@ -1508,6 +1637,20 @@ export default {
           MIN_60_PLUS: "60 minutes or more",
         },
       },
+      AVAILABLE_EQUIPMENT: {
+        label: "What equipment do you currently have?",
+        description: "Pick every piece of equipment you can train with.",
+        options: {
+          BODYWEIGHT_ONLY: "Bodyweight only (no equipment)",
+          PULL_UP_BAR: "Pull-up bar",
+          DIP_BARS: "Dip bars / parallel bars",
+          PULLUP_BARS: "Pull-up bars (parallel bars)",
+          RINGS: "Gymnastic rings",
+          RESISTANCE_BAND: "Resistance band",
+          DUMBBELLS: "Dumbbells",
+          BENCH: "Bench / sturdy table",
+        },
+      },
       PUSH_UP_MAX_REPS: {
         label: "Push-up",
         hint: "Max reps in a row",
@@ -1594,7 +1737,9 @@ export default {
       selectedDay: "Selected day",
       dayAria: "Day {{day}}",
       trainingDayAria: ", training day",
+      recoveryDayAria: ", rest day",
       recoveryDay: "Recovery day",
+      thisWeek: "This week",
       durationRange: "{{min}}–{{max}} min",
       note: "Training runs {{month}} 1–{{planLength}} ({{sessions}} sessions); {{recovery}}",
       noteScope: "Training runs {{month}} 1–{{planLength}} ({{sessions}} sessions)",

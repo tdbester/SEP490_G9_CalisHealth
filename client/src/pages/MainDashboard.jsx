@@ -19,7 +19,9 @@ import api from "../api/client";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import { useFavorites } from "../context/FavoritesContext";
 import OnboardingRedirect from "../components/survey/OnboardingRedirect";
-import { surveyApi, isMemberSession } from "../api/survey";
+import { isMemberSession } from "../api/survey";
+import { checkScheduleAccess } from "../utils/scheduleAccess";
+import { toast } from "react-toastify";
 import "./MainDashboard.css";
 
 const MUSCLE_ICONS = {
@@ -144,29 +146,33 @@ export default function MainDashboard() {
     navigate({ pathname: "/library/exercises", search: params });
   };
 
-  /** Nút Start workout: member chưa từng hoàn thành survey (kể cả đã skip lúc
-   * đầu) thì đưa sang Health & Progress để thực hiện survey, thay vì vào
-   * thẳng lịch tập khi chưa có level/kế hoạch gợi ý.
+  /**
+   * Nút "Xây dựng" của thẻ Daily Training Plan: đưa member sang màn lịch tập
+   * để tự xếp lịch.
+   *
+   * <p>Member chỉ được vào màn lịch khi đã làm khảo sát onboarding, hoặc đã
+   * điền đủ thông tin trong hồ sơ để tạo lịch. Nếu chưa đủ thì đưa họ tới
+   * khảo sát để lấy trình độ và kế hoạch gợi ý.</p>
    */
   const [startingWorkout, setStartingWorkout] = useState(false);
-  const handleStartWorkout = useCallback(() => {
-    if (!isMemberSession() || startingWorkout) {
-      if (!isMemberSession()) navigate("/schedule");
+  const handleStartWorkout = useCallback(async () => {
+    if (!isMemberSession()) {
+      navigate("/login");
       return;
     }
     setStartingWorkout(true);
-    surveyApi
-      .sessions()
-      .then((sessions) => {
-        const done = (sessions ?? []).some((s) => s.status === "COMPLETED");
-        navigate(done ? "/schedule" : "/tracking");
-      })
-      .catch(() => {
-        // Lỗi API thì vẫn cho vào lịch tập, không chặn member.
-        navigate("/schedule");
-      })
-      .finally(() => setStartingWorkout(false));
-  }, [navigate, startingWorkout]);
+    try {
+      const access = await checkScheduleAccess();
+      if (!access.allowed) {
+        toast.info(t("member.schedule.needSurveyFirst"));
+        navigate("/survey");
+        return;
+      }
+      navigate("/schedule");
+    } finally {
+      setStartingWorkout(false);
+    }
+  }, [navigate, t]);
 
   // Đếm nhanh số bài tập / workout đã đánh dấu sao cho thẻ Favorites trên dashboard.
   const favoriteCounts = useMemo(
@@ -212,7 +218,7 @@ export default function MainDashboard() {
             onClick={handleStartWorkout}
             disabled={startingWorkout}
           >
-            {t("member.dashboard.startWorkout")}
+            {t("member.dashboard.buildSchedule")}
             <PlayArrowRoundedIcon />
           </button>
         )}

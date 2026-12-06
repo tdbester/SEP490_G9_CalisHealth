@@ -52,6 +52,8 @@ export function toWorkoutQueueItem(item) {
     // của bài đang tập.
     muscleGroup: item?.muscleGroup ?? item?.targetMuscle ?? null,
     anatomyImageUrl: item?.anatomyImageUrl ?? item?.anatomy_image_url ?? null,
+    // Link video demo — màn tracking dùng để mở popup "Xem video demo".
+    videoUrl: item?.videoUrl ?? item?.demoVideoUrl ?? item?.demo_video_url ?? null,
     category: isHold ? "HOLD" : "REPS",
     sets: Number(item?.sets) > 0 ? Number(item.sets) : DEFAULT_SETS,
     reps: isHold ? null : reps ?? DEFAULT_REPS,
@@ -159,6 +161,7 @@ export function normalizeExercisePayload(exercise) {
     code: source.code ?? source.exerciseCode ?? null,
     id: source.id ?? null,
     name: source.name ?? source.title ?? source.exerciseTitle ?? null,
+    description: source.description ?? null,
     muscleGroup: source.muscleGroup ?? source.targetMuscle ?? null,
     anatomyImageUrl: source.anatomyImageUrl ?? source.anatomy_image_url ?? null,
     videoUrl: source.videoUrl ?? source.demoVideoUrl ?? null,
@@ -166,6 +169,8 @@ export function normalizeExercisePayload(exercise) {
     defaultSets: source.defaultSets ?? source.sets ?? null,
     defaultReps: source.defaultReps ?? source.reps ?? null,
     defaultDuration: source.defaultDuration ?? source.duration ?? null,
+    // Mã dụng cụ — màn chi tiết và màn tập hiển thị chú thích dụng cụ.
+    equipment: source.equipment ?? null,
   };
   return payload;
 }

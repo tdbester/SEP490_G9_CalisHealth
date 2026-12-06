@@ -23,6 +23,14 @@ public class MemberExerciseFilterRequestDTO {
 
     private Exercise.EntryStatus status;
 
+    /**
+     * Lọc theo dụng cụ: ALL = không lọc, NONE = chỉ bài không cần dụng cụ, còn
+     * lại là mã dụng cụ cụ thể (mã lấy từ {@link com.calishealth.dtos.EquipmentCodes}).
+     */
+    @Pattern(regexp = "ALL|NONE|BODYWEIGHT_ONLY|PULL_UP_BAR|DIP_BARS|PULLUP_BARS|RINGS|RESISTANCE_BAND|DUMBBELLS|BENCH",
+            flags = Pattern.Flag.CASE_INSENSITIVE)
+    private String equipment = "ALL";
+
     @Pattern(regexp = "NEWEST|MOST_SAVED|OLDEST", message = "sortBy must be NEWEST, OLDEST or MOST_SAVED")
     private String sortBy = "NEWEST";
 

@@ -22,6 +22,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { contentManagerApi, mediaUrl } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { isDuplicateNameMessage } from "../utils/apiError";
+import { normaliseEquipment } from "../utils/equipment";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader } from "../components/ContentShared";
 import { CM } from "../theme-content";
@@ -222,6 +223,8 @@ function SystemExerciseDetailContent() {
   const [physiologyEnabled, setPhysiologyEnabled] = useState(false);
   /** Nhóm chuyển động (rỗng = tự suy ra từ tên/nhóm cơ). */
   const [movementGroup, setMovementGroup] = useState("");
+  /** Mã dụng cụ bài cần (chuẩn trong `utils/equipment.js`). */
+  const [equipment, setEquipment] = useState("BODYWEIGHT_ONLY");
   const demoVideoUrl = entry
     ? getUploadedDemoVideoUrl(entry.videoUrl || entry.demoVideoUrl || entry.video_url)
     : null;
@@ -249,6 +252,7 @@ function SystemExerciseDetailContent() {
       guide: entry.guide || "",
     });
     setMovementGroup(entry.movementGroup || "");
+    setEquipment(normaliseEquipment(entry.equipment));
     // Nạp hồ sơ sinh lý sẵn có của bài tập hệ thống để CM chỉnh sửa tiếp.
     const current = entry.physiology || null;
     setPhysiologyEnabled(Boolean(current));
@@ -447,6 +451,7 @@ function SystemExerciseDetailContent() {
         muscleGroup: form.muscleGroup.join(" · "),
         physiology: physiologyEnabled ? buildPhysiologyPayload(physiology) : null,
         movementGroup: movementGroup || null,
+        equipment: equipment || null,
               },
               demoVideo: video,
               anatomyImage: image,
@@ -492,6 +497,8 @@ function SystemExerciseDetailContent() {
             }}
             movementGroup={movementGroup}
             onMovementGroupChange={setMovementGroup}
+            equipment={equipment}
+            onEquipmentChange={setEquipment}
           />
           {saveError && <Alert severity="error" sx={{ mt: 2 }}>{saveError}</Alert>}
           <Divider sx={{ mt: 3 }} />

@@ -8,11 +8,14 @@ import trackingApi from "../api/tracking";
 import api from "../api/client";
 import SessionTopbar from "../components/session/SessionTopbar";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
+import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeSets } from "../utils/setResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
 import { useVoiceMuted } from "../utils/voiceCoach";
+import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { getAnatomyImage } from "../utils/anatomyImages";
+import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
 import "./PoseTrackingPage.css";
@@ -121,6 +124,11 @@ function useSessionConfig() {
     // HOLD = bài tính theo thời gian giữ (plank), REPS = bài tính theo số lần.
     category: state?.category || saved?.category || "REPS",
     durationSeconds: state?.durationSeconds ?? saved?.durationSeconds ?? DEFAULT_HOLD_SECONDS,
+    // Mã dụng cụ của bài đang tập — hiển thị chú thích dụng cụ trên màn tập.
+    equipment: state?.equipment || saved?.equipment || state?.exercise?.equipment || null,
+    // Mã dụng cụ bắt buộc của bài GỐC (khi bài đã bị thay theo thiết bị).
+    requiredEquipment:
+      state?.requiredEquipment || saved?.requiredEquipment || null,
     // Các bài còn lại trong buổi tập — dùng cho nút "Finish" sang bài tiếp theo.
     nextExercises: state?.nextExercises || saved?.nextExercises || [],
   };
@@ -176,7 +184,7 @@ function drawPose(canvas, landmarks, width, height) {
 export default function PoseTrackingPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const config = useSessionConfig();
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -202,6 +210,14 @@ export default function PoseTrackingPage() {
    */
   const [exerciseDetail, setExerciseDetail] = useState(config.exercise || null);
 
+  /**
+   * Mở popup xem lại video demo ngay trong màn tập.
+   *
+   * <p>Member không cần quay lại màn chi tiết bài tập để xem lại kỹ thuật —
+   * bấm nút trên camera là xem được ngay, phiên tập vẫn giữ nguyên.
+   */
+  const [showDemoModal, setShowDemoModal] = useState(false);
+
   /** Bài HOLD (plank) đếm theo thời gian giữ + set, không tính rep. */
   const isHold = config.category === "HOLD";
   const targetHoldSeconds = config.durationSeconds || DEFAULT_HOLD_SECONDS;
@@ -211,6 +227,9 @@ export default function PoseTrackingPage() {
     () => readMuscleGroups(exerciseDetail),
     [exerciseDetail],
   );
+
+  /** Chú thích dụng cụ của bài đang tập (rỗng khi bài không cần dụng cụ). */
+  const equipmentNoteText = equipmentNote(config.equipment, t);
   const uploadedAnatomyImageUrl = exerciseDetail?.anatomyImageUrl || "";
   const anatomyImageUrl = useMemo(() => {
     if (uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl) {
@@ -218,6 +237,17 @@ export default function PoseTrackingPage() {
     }
     return getAnatomyImage(muscleGroups);
   }, [uploadedAnatomyImageUrl, failedAnatomyImageUrl, muscleGroups]);
+
+  /**
+   * Link video demo của bài đang tập (đã resolve về URL tuyệt đối).
+   *
+   * <p>`normalizeExercisePayload` đưa video qua `videoUrl`, còn API công khai
+   * trả `demoVideoUrl` -> nhận cả hai để nút "Xem video demo" luôn có nguồn.
+   */
+  const demoVideoSrc = useMemo(() => {
+    const raw = exerciseDetail?.demoVideoUrl || exerciseDetail?.videoUrl || "";
+    return raw ? mediaUrl(raw) || raw : "";
+  }, [exerciseDetail]);
 
   /**
    * Quỹ đạo tham chiếu của video demo (giai đoạn demo-based scoring).
@@ -341,13 +371,49 @@ export default function PoseTrackingPage() {
         if (!cancelled && data) {
           setExerciseDetail({
             name: data.name,
+            description: data.description,
             muscleGroup: data.muscleGroup,
             anatomyImageUrl: data.anatomyImageUrl,
+            demoVideoUrl: data.demoVideoUrl,
           });
         }
       })
       .catch(() => {
         // Không lấy được thì dùng hình giải phẫu vẽ mặc định theo suy luận.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.exercise, config.exerciseCode]);
+
+  /**
+   * Lấy link video demo của bài đang tập.
+   *
+   * <p>Route state có thể đã mang `videoUrl` (bài mở từ màn chi tiết) — khi đó
+   * khỏi gọi API. Bài tiếp theo trong workout thì không có -> gọi API lấy.
+   *
+   * <p>Độc lập với effect trên vì effect đó dừng sớm khi đã có `config.exercise`
+   * (chỉ để lấy ảnh giải phẫu).
+   */
+  useEffect(() => {
+    const known = config.exercise?.videoUrl || config.exercise?.demoVideoUrl;
+    if (known) {
+      setExerciseDetail((prev) => ({ ...(prev || {}), videoUrl: known }));
+      return undefined;
+    }
+    // Bài mở từ màn chi tiết luôn có `config.exercise` -> effect bên trên đã lấy
+    // đủ video demo trong response, không cần gọi API lần nữa.
+    if (!config.exercise || !config.exerciseCode) return undefined;
+
+    let cancelled = false;
+    api
+      .get(`/public/library/exercises/${encodeURIComponent(config.exerciseCode)}`)
+      .then(({ data }) => {
+        if (cancelled || !data?.demoVideoUrl) return;
+        setExerciseDetail((prev) => ({ ...(prev || {}), demoVideoUrl: data.demoVideoUrl }));
+      })
+      .catch(() => {
+        // Không có video demo -> nút "Xem video demo" hiện thông báo chưa có video.
       });
     return () => {
       cancelled = true;
@@ -391,20 +457,36 @@ export default function PoseTrackingPage() {
   }, []);
 
   // ------------------------------------------------------------------ voice
+  /**
+   * Đọc câu bằng giọng nói của trình duyệt.
+   *
+   * Ngôn ngữ đọc BÁM THEO nút chuyển ngôn ngữ của hệ thống: đang ở "vi" thì
+   * đọc `vi-VN` (và ưu tiên giọng tiếng Việt nếu trình duyệt có), đang ở "en"
+   * thì đọc `en-US`. Nội dung đọc cũng đã được dịch theo đúng ngôn ngữ đó.
+   */
   const speak = useCallback(
     (text) => {
-      if (!speakEnabled || !text || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.05;
-      utterance.pitch = 1;
-      window.speechSynthesis.speak(utterance);
+      if (!speakEnabled || !text) return;
+      speakText(text, { lang: currentSpeechLang(i18n.language) });
     },
-    [speakEnabled],
+    [speakEnabled, i18n.language],
   );
 
   const lastSpokenRef = useRef("");
-  const activeFeedback = isHold ? hold.lastFeedback : reps.lastFeedback;
+  /**
+   * Phản hồi đang hiển thị + đọc ra.
+   *
+   * <p>Tracker trả về cả khoá i18n (`lastFeedbackKey`) lẫn chuỗi đã dịch
+   * (`lastFeedback`). Ta hiển thị/đọc theo khoá để khi member đổi ngôn ngữ
+   * giữa buổi tập, voice coach đọc lại đúng ngôn ngữ mới (chứ không phải
+   * chuỗi đã dịch sẵn từ lúc bắt đầu tập).
+   */
+  const activeFeedbackKey = isHold ? hold.lastFeedbackKey : reps.lastFeedbackKey;
+  const activeFeedback = activeFeedbackKey
+    ? t(activeFeedbackKey)
+    : isHold
+      ? hold.lastFeedback
+      : reps.lastFeedback;
   useEffect(() => {
     if (!activeFeedback) return;
     if (activeFeedback === lastSpokenRef.current) return;
@@ -444,7 +526,9 @@ export default function PoseTrackingPage() {
 
   const { status: modelStatus, error: modelError, fps } = usePoseDetection(
     videoRef,
-    running && cameraState === "on",
+    // Dừng nhận diện khi đang mở popup video demo — member đang xem hướng dẫn
+    // thì không nên cộng thêm frame (và bộ đếm không bị "đứng im" do bỏ khung).
+    running && cameraState === "on" && !showDemoModal,
     handleFrame,
   );
 
@@ -480,10 +564,10 @@ export default function PoseTrackingPage() {
   const togglePause = () => {
     setRunning((prev) => {
       if (prev) {
-        speak("Paused.");
+        speak(t("member.tracking.paused"));
         return false;
       }
-      speak("Resumed.");
+      speak(t("member.tracking.resumed"));
       return true;
     });
   };
@@ -521,6 +605,7 @@ export default function PoseTrackingPage() {
           name: next.exerciseName,
           muscleGroup: next.muscleGroup,
           anatomyImageUrl: next.anatomyImageUrl,
+          videoUrl: next.videoUrl,
         },
         category: next.category || "REPS",
         sets: next.sets ?? DEFAULT_SETS,
@@ -544,7 +629,7 @@ export default function PoseTrackingPage() {
    * (bài chưa có dữ liệu) — buổi tập vẫn tiếp tục được.
    */
   const finishExercise = async () => {
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     setRunning(false);
     await goToResult();
   };
@@ -690,7 +775,7 @@ export default function PoseTrackingPage() {
    * @param {string|number} [target] đích đến sau khi lưu (mặc định: màn trước)
    */
   const stopSession = async (target = -1) => {
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     setRunning(false);
 
     await submitResults();
@@ -1017,6 +1102,42 @@ export default function PoseTrackingPage() {
             )}
           </section>
 
+          {/* Chú thích dụng cụ của bài đang tập — member cần biết mình đang
+              dùng dụng cụ gì, và bài nào bị thay vì thiếu dụng cụ. */}
+          {equipmentNoteText && (
+            <section className="pt-card pt-card--equipment">
+              <p className="pt-card-label">{t("member.tracking.equipmentTitle")}</p>
+              <p className="pt-equipment-value">{equipmentLabel(config.equipment, t)}</p>
+              {config.requiredEquipment &&
+                config.requiredEquipment !== config.equipment && (
+                  <p className="pt-equipment-note">
+                    ⚠ {t("member.plan.equipmentBlocked", {
+                      equipment: equipmentLabel(config.requiredEquipment, t),
+                    })}
+                  </p>
+                )}
+            </section>
+          )}
+
+          {/* Nút "Xem video demo" — member xem lại kỹ thuật ngay trong màn tập,
+              không cần quay lại màn chi tiết bài tập. */}
+          <button
+            type="button"
+            className="pt-demo-btn"
+            onClick={() => setShowDemoModal(true)}
+            aria-label={t("member.tracking.watchDemoAria", { name: config.exerciseName || "" })}
+          >
+            <span className="pt-demo-btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </span>
+            <span className="pt-demo-btn__text">
+              <strong>{t("member.tracking.watchDemo")}</strong>
+              <small>{t("member.tracking.watchDemoHint")}</small>
+            </span>
+          </button>
+
           <section className="pt-card">
             <p className="pt-card-label">{primaryMetric.label}</p>
             <p className="pt-reps">{primaryMetric.value}</p>
@@ -1131,6 +1252,18 @@ export default function PoseTrackingPage() {
           </button>
         </aside>
       </div>
+
+      {/* Popup xem lại video demo — mở ngay trong màn tập, phiên tập giữ nguyên. */}
+      {showDemoModal && (
+        <VideoDemoModal
+          exercise={{
+            name: config.exerciseName || exerciseDetail?.name || "",
+            description: exerciseDetail?.description || "",
+          }}
+          videoSrc={demoVideoSrc}
+          onClose={() => setShowDemoModal(false)}
+        />
+      )}
     </div>
   );
 }

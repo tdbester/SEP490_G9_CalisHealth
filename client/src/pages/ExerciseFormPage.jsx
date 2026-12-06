@@ -42,6 +42,11 @@ import { useApiMutation, useApiQuery } from "../hooks";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { isDuplicateNameMessage } from "../utils/apiError";
+import {
+  EQUIPMENT_CODES,
+  EQUIPMENT_FALLBACK_LABELS,
+  EQUIPMENT_LABEL_KEYS,
+} from "../utils/equipment";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, TONE_STYLES } from "../components/ContentShared";
 import { CM } from "../theme-content";
 import ConfirmDialog from "../components/common/ConfirmDialog";
@@ -444,6 +449,9 @@ export function ExerciseFields({
   /** Nhóm chuyển động của bài (PUSH | PULL | LEGS | CORE) — null = tự suy ra. */
   movementGroup = "",
   onMovementGroupChange,
+  /** Mã dụng cụ bài cần (chuẩn trong `utils/equipment.js`) — rỗng = không cần dụng cụ. */
+  equipment = "",
+  onEquipmentChange,
 }) {
   const { t } = useTranslation();
   const { levels: LEVELS, activeLevels } = useLevelNames();
@@ -587,6 +595,40 @@ export function ExerciseFields({
                 {MOVEMENT_GROUP_OPTIONS.map((group) => (
                   <MenuItem key={group} value={group}>
                     {t(`contentManager.form.movementGroup.${group}`)}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                label={t("common.equipment.label")}
+                size="small"
+                fullWidth
+                value={equipment || "BODYWEIGHT_ONLY"}
+                onChange={(event) => onEquipmentChange?.(event.target.value)}
+                slotProps={{
+                  inputLabel: {
+                    sx: {
+                      position: "static",
+                      transform: "none",
+                      mb: 0.75,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                    },
+                  },
+                }}
+                SelectProps={{
+                  renderValue: (selected) => (
+                    <Box component="span" sx={{ color: selected ? CM.text : CM.textDim }}>
+                      {selected
+                        ? t(EQUIPMENT_LABEL_KEYS[selected], { defaultValue: selected })
+                        : "—"}
+                    </Box>
+                  ),
+                }}
+              >
+                {EQUIPMENT_CODES.map((code) => (
+                  <MenuItem key={code} value={code}>
+                    {t(EQUIPMENT_LABEL_KEYS[code], { defaultValue: EQUIPMENT_FALLBACK_LABELS[code] })}
                   </MenuItem>
                 ))}
               </TextField>
@@ -1658,6 +1700,8 @@ export default function ExerciseFormPage() {
   const [physiologyEnabled, setPhysiologyEnabled] = useState(false);
   /** Nhóm chuyển động của bài hệ thống (rỗng = tự suy ra từ tên/nhóm cơ). */
   const [movementGroup, setMovementGroup] = useState("");
+  /** Mã dụng cụ bài cần (chuẩn trong `utils/equipment.js`). */
+  const [equipment, setEquipment] = useState("BODYWEIGHT_ONLY");
   const [workout, setWorkout] = useState(EMPTY_WORKOUT);
   const [exerciseSearch, setExerciseSearch] = useState("");
   const [exerciseLevel, setExerciseLevel] = useState("all");
@@ -1831,6 +1875,7 @@ export default function ExerciseFormPage() {
           muscleGroup: selectedMuscles.join(" · "),
           physiology: physiologyEnabled ? buildPhysiologyPayload(physiology) : null,
           movementGroup: movementGroup || null,
+          equipment: equipment || null,
         },
         video: demoVideo,
         image: anatomyImage,
@@ -1997,6 +2042,8 @@ export default function ExerciseFormPage() {
             }}
             movementGroup={movementGroup}
             onMovementGroupChange={setMovementGroup}
+            equipment={equipment}
+            onEquipmentChange={setEquipment}
           />
         ) : (
           <WorkoutFields
