@@ -10,6 +10,7 @@ import com.calishealth.repository.AssessmentQuestionRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberTrackingRepository;
 import com.calishealth.service.MemberFitnessLevelService;
+import com.calishealth.service.MemberPlanSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,8 @@ class SurveyProfileSyncExtraCoverageTest {
         tracking = mock(MemberTrackingRepository.class);
         options = mock(AssessmentOptionRepository.class);
         questions = mock(AssessmentQuestionRepository.class);
-        sync = new SurveyProfileSync(profiles, tracking, options, questions, mock(MemberFitnessLevelService.class));
+        sync = new SurveyProfileSync(profiles, tracking, options, questions,
+                mock(MemberFitnessLevelService.class), mock(MemberPlanSettingsService.class));
         lenient().when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(options.findByQuestionIdInOrderBySortOrderAsc(any())).thenReturn(List.of());
     }
