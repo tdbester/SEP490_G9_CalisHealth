@@ -2,6 +2,8 @@ package com.calishealth.service;
 
 import com.calishealth.dtos.SurveyDtos.AnswerItem;
 import com.calishealth.dtos.SurveyDtos.LevelAssessment;
+import com.calishealth.dtos.SurveyDtos.PlanResponse;
+import com.calishealth.dtos.SurveyDtos.PlanStartResponse;
 import com.calishealth.dtos.SurveyDtos.SaveAnswersRequest;
 import com.calishealth.dtos.SurveyDtos.SessionQuestionResponse;
 import com.calishealth.dtos.SurveyDtos.SessionResponse;
@@ -278,7 +280,13 @@ public class SurveySessionService {
             JsonNode value = values.get(slot);
             if (value != null && value.canConvertToInt()) valuesBySlot.put(slot, value.intValue());
         }
-        levelBenchmarks.assignLevelFromOnboarding(session.getUser().getId(), valuesBySlot);
+        try {
+            levelBenchmarks.assignLevelFromOnboarding(session.getUser().getId(), valuesBySlot);
+        } catch (Exception e) {
+            // Benchmark level assignment failure should not fail the survey completion
+            // Log but continue - level will be assigned via rules or manually later
+            System.err.println("Warning: Failed to assign benchmark level for user " + session.getUser().getId() + ": " + e.getMessage());
+        }
     }
 
     /**
@@ -299,8 +307,92 @@ public class SurveySessionService {
             return levels.find(locked).orElseGet(() ->
                     levels.assess(locked, loader.load(locked.getSurvey()), values(storedAnswers(locked))));
         });
+        // Ke hoach goi y duoc dung DONG tu ho so + template + nhip tuan hien hanh,
+        // nen khong phai doc tu anh chup cua luc cham.
+        LevelAssessment withPlan = withDynamicPlan(user.getId(), assessment);
         return new SurveyResultResponse(session.getId(), session.getSurvey().getSurveyCode(),
-                session.getSurveyVersion(), session.getCompletedAt(), assessment);
+                session.getSurveyVersion(), session.getCompletedAt(), withPlan);
+    }
+
+    /** Gan ke hoach goi y hien tai vao ket qua cham da luu. */
+    private LevelAssessment withDynamicPlan(Long userId, LevelAssessment assessment) {
+        if (assessment == null || assessment.plan() != null) {
+            return assessment;
+        }
+        PlanResponse plan = levels.dynamicPlan(userId, assessment);
+        if (plan == null) {
+            return assessment;
+        }
+        return new LevelAssessment(
+                assessment.method(),
+                assessment.reason(),
+                assessment.level(),
+                assessment.levels(),
+                assessment.totalScore(),
+                assessment.summary(),
+                assessment.showLevelBreakdown(),
+                assessment.showPlanPreview(),
+                assessment.criteria(),
+                plan,
+                assessment.evaluatedAt());
+    }
+
+    /**
+     * "Start my training plan": chốt kế hoạch gợi ý của phiên đã hoàn thành và lưu vào hồ sơ member
+     * (level + số buổi/tuần). Level đã được chấm và lưu lúc hoàn thành khảo sát; hành động này chỉ xác nhận
+     * member bắt đầu theo kế hoạch đó.
+     */
+    @Transactional
+    public PlanStartResponse startPlan(String email, Long sessionId) {
+        User user = currentUser(email);
+        SurveySession session = owned(sessions.findWithSurveyById(sessionId), user);
+        if (session.getStatus() != SurveySession.Status.COMPLETED) {
+            throw SurveyException.conflict("SESSION_NOT_COMPLETED",
+                    "The plan can only be started after the survey is completed (current status: "
+                            + session.getStatus() + ")");
+        }
+        LevelAssessment assessment = levels.find(session).orElseThrow(() ->
+                SurveyException.conflict("RESULT_NOT_AVAILABLE",
+                        "The result of this session is not available yet; please take the survey again"));
+        // Ke hoach goi y lay DONG (khong phai anh chup luc cham) nen luon phan
+        // anh suy ra tu ho so + template + nhip tuan hien hanh.
+        PlanResponse plan = levels.dynamicPlan(user.getId(), assessment);
+        if (plan == null) {
+            throw SurveyException.conflict("PLAN_NOT_AVAILABLE",
+                    "There is no recommended training plan for this session yet");
+        }
+        levels.activatePlan(user.getId(), assessment);
+        return new PlanStartResponse(session.getId(),
+                assessment.level() == null ? null : assessment.level().name(),
+                plan.name(), plan.weeks(), plan.sessionsPerWeek(),
+                plan.minutesPerSession(), plan.rhythm(), LocalDateTime.now());
+    }
+
+    /**
+     * "Back to level test": mở lại phiên đã hoàn thành để member sửa/xem lại câu trả lời level test.
+     * Kết quả chấm cũ bị xoá để lần hoàn thành sau chấm lại từ đầu.
+     */
+    @Transactional
+    public SessionResponse reopen(String email, Long sessionId) {
+        User user = currentUser(email);
+        SurveySession session = owned(sessions.findByIdForUpdate(sessionId), user);
+        if (session.getStatus() != SurveySession.Status.COMPLETED) {
+            throw SurveyException.conflict("INVALID_SESSION_STATE",
+                    "Only a completed session can be reopened (current status: " + session.getStatus() + ")");
+        }
+        if (findInProgress(user, session.getSurvey().getSurveyCode())
+                .filter(other -> !other.getId().equals(session.getId()))
+                .isPresent()) {
+            throw SurveyException.conflict("ACTIVE_SESSION_EXISTS",
+                    "Another in-progress session exists for this survey; continue that one instead");
+        }
+        levels.clearResult(session);
+        LocalDateTime now = LocalDateTime.now();
+        session.setStatus(SurveySession.Status.IN_PROGRESS);
+        session.setCompletedAt(null);
+        session.setUpdatedAt(now);
+        sessions.saveAndFlush(session);
+        return view(session);
     }
 
     /** Bỏ qua: giữ nguyên câu trả lời đã lưu. */
@@ -315,11 +407,23 @@ public class SurveySessionService {
         return view(session);
     }
 
-    /** SKIPPED -> IN_PROGRESS, giữ version và câu trả lời cũ. */
+    /**
+     * SKIPPED -> IN_PROGRESS, giữ version và câu trả lời cũ.
+     *
+     * <p>Idempotent: nếu phiên đã ở trạng thái IN_PROGRESS thì trả về chính
+     * phiên đó thay vì báo lỗi. Lý do: member bấm "Làm survey" ở màn Tracking
+     * có thể gọi resume nhiều lần (bấm hai lần, React StrictMode, mở lại tab),
+     * và lần gọi sau bắt buộc phải cho vào được phiên đang làm dở thay vì chặn
+     * member bằng thông báo kỹ thuật khó hiểu.</p>
+     */
     @Transactional
     public SessionResponse resume(String email, Long sessionId) {
         User user = currentUser(email);
         SurveySession session = owned(sessions.findByIdForUpdate(sessionId), user);
+        if (session.getStatus() == SurveySession.Status.IN_PROGRESS) {
+            // Đã làm dở rồi -> trả về phiên đó, member vào tiếp được ngay.
+            return view(session);
+        }
         if (session.getStatus() != SurveySession.Status.SKIPPED) {
             throw SurveyException.conflict("INVALID_SESSION_STATE",
                     "Only a skipped session can be resumed (current status: " + session.getStatus() + ")");

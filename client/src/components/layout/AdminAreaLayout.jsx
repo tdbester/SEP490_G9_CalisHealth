@@ -1,57 +1,54 @@
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
+  Alert,
   Box,
-  Button,
   CircularProgress,
   CssBaseline,
-  Drawer,
-  IconButton,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Stack,
   ThemeProvider,
-  Tooltip,
   Typography,
-  useMediaQuery,
-  useTheme,
 } from "@mui/material";
+import { createTheme } from "@mui/material/styles";
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
 import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
+import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded";
 import NotificationsNoneRoundedIcon from "@mui/icons-material/NotificationsNoneRounded";
 import StorageRoundedIcon from "@mui/icons-material/StorageRounded";
-import EventAvailableRoundedIcon from "@mui/icons-material/EventAvailableRounded";
-import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
+import BuildRoundedIcon from "@mui/icons-material/BuildRounded";
+import SupportAgentRoundedIcon from "@mui/icons-material/SupportAgentRounded";
 import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
-import api from "../../api/client";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";import api from "../../api/client";
+import NotificationBell from "../notifications/NotificationBell";
+import StaffTopbar from "./StaffTopbar";
+import StaffSidebar from "./StaffSidebar";
 import contentTheme, { CM } from "../../theme-content";
-import {
-  AccountMenu,
-  DRAWER_WIDTH,
-  LogoutButton,
-  SidebarBrand,
-  drawerPaperSx,
-  navItemSx,
-  topbarSx,
-} from "./ContentManagerLayout";
+import "../../styles/notification.css";
+
+const adminTheme = createTheme(contentTheme, {
+  typography: { fontFamily: "var(--font-app)" },
+});
 
 export const ADMIN_PATHS = {
   dashboard: "/admin/dashboard",
   users: "/admin/users",
+  surveys: "/admin/surveys",
   notifications: "/admin/notifications",
   storage: "/admin/storage",
   maintenance: "/admin/maintenance",
+  profile: "/admin/profile",
+  feedback: "/admin/feedback",
 };
 
-/** Main navigation of the Admin area (same sidebar look as the Content Manager). */
+/** Main navigation of the Admin area. */
 export const ADMIN_LINKS = [
-  { to: ADMIN_PATHS.dashboard, label: "Dashboard", icon: DashboardRoundedIcon },
-  { to: ADMIN_PATHS.users, label: "Users", icon: PeopleAltRoundedIcon },
-  { to: ADMIN_PATHS.notifications, label: "Notifications", icon: NotificationsNoneRoundedIcon },
-  { to: ADMIN_PATHS.storage, label: "Media storage & infrastructure", icon: StorageRoundedIcon },
-  { to: ADMIN_PATHS.maintenance, label: "Create maintenance schedule", icon: EventAvailableRoundedIcon },
+  { to: ADMIN_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon },
+  { to: ADMIN_PATHS.users, label: "Users", labelKey: "nav.users", icon: PeopleAltRoundedIcon },
+  { to: ADMIN_PATHS.surveys, label: "Survey Management", labelKey: "nav.survey", icon: MenuBookRoundedIcon },
+  { to: ADMIN_PATHS.notifications, label: "Notifications", labelKey: "nav.notifications_admin", icon: NotificationsNoneRoundedIcon },
+  { to: ADMIN_PATHS.storage, label: "Storage", labelKey: "admin.maintenance.storage", icon: StorageRoundedIcon },
+  { to: ADMIN_PATHS.maintenance, label: "Maintenance schedules", labelKey: "nav.maintenance", icon: BuildRoundedIcon },
+  { to: ADMIN_PATHS.feedback, label: "Feedback", labelKey: "admin.feedback.navLabel", icon: SupportAgentRoundedIcon },
 ];
 
 /**
@@ -75,9 +72,20 @@ function useAdminGuard() {
       .then(({ data }) => {
         if (cancelled) return;
         setUser(data);
+        let cachedAvatar = null;
+        try {
+          cachedAvatar = JSON.parse(localStorage.getItem("user") || "null")?.avatarUrl || null;
+        } catch {
+          // Ignore malformed cached account data.
+        }
         localStorage.setItem(
           "user",
-          JSON.stringify({ email: data.email, fullName: data.fullName, role: data.role }),
+          JSON.stringify({
+            email: data.email,
+            fullName: data.fullName,
+            role: data.role,
+            avatarUrl: data.avatarUrl || cachedAvatar,
+          }),
         );
         setStatus(data?.role === "ADMIN" ? "allowed" : "forbidden");
       })
@@ -93,126 +101,94 @@ function useAdminGuard() {
   return { status, user };
 }
 
-function SidebarContent({ onNavigate }) {
-  const { pathname } = useLocation();
-
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <SidebarBrand />
-      <List sx={{ pt: 1.5, pb: 1 }} aria-label="Admin menu">
-        {ADMIN_LINKS.map(({ to, label, icon: Icon }) => {
-          const active = pathname === to || pathname.startsWith(`${to}/`);
-          return (
-            <ListItemButton
-              key={to}
-              component={NavLink}
-              to={to}
-              onClick={onNavigate}
-              selected={active}
-              aria-current={active ? "page" : undefined}
-              sx={navItemSx(active)}
-            >
-              <ListItemIcon>
-                <Icon sx={{ fontSize: 18 }} />
-              </ListItemIcon>
-              <ListItemText primary={label} />
-            </ListItemButton>
-          );
-        })}
-      </List>
-      <Box sx={{ flex: 1 }} />
-    </Box>
-  );
-}
-
-function AdminShell({ user, logout, children }) {
-  const theme = useTheme();
+function AdminShell({ user, children }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
-  const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [adminMaintenanceActive, setAdminMaintenanceActive] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
-    setOpen(false);
+    setMenuOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadMaintenanceStatus = async () => {
+      try {
+        const { data } = await api.get("/admin/maintenance-schedules/service-status", {
+          params: { serviceKey: "ADMIN_MANAGEMENT_PORTAL" },
+        });
+        if (!cancelled) {
+          setAdminMaintenanceActive(data?.ADMIN_MANAGEMENT_PORTAL === true);
+        }
+      } catch {
+        // The maintenance banner is optional; a status API failure must not interrupt Admin navigation.
+      }
+    };
+
+    loadMaintenanceStatus();
+    const intervalId = window.setInterval(loadMaintenanceStatus, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: CM.bg }}>
-      <Box
-        component="nav"
-        aria-label="Admin menu"
-        sx={{ width: { md: DRAWER_WIDTH }, flexShrink: 0 }}
-      >
-        {isDesktop ? (
-          <Drawer variant="permanent" open sx={{ "& .MuiDrawer-paper": drawerPaperSx }}>
-            <SidebarContent />
-          </Drawer>
-        ) : (
-          <Drawer
-            variant="temporary"
-            open={open}
-            onClose={() => setOpen(false)}
-            ModalProps={{ keepMounted: true }}
-            sx={{ "& .MuiDrawer-paper": drawerPaperSx }}
+    <div className="staff-layout">
+      <StaffTopbar
+        roleLabel={t("common.ui.adminLabel")}
+        roleIcon={<ShieldRoundedIcon sx={{ fontSize: "15px !important" }} />}
+        user={user}
+        showDate
+        onOpenMenu={() => setMenuOpen(true)}
+        profilePath={ADMIN_PATHS.profile}
+        bell={
+          <NotificationBell apiClient={api} ariaLabel={t("common.ui.openNotifications")} />
+        }
+      />
+
+      {menuOpen ? (
+        <button
+          type="button"
+          className="staff-scrim"
+          aria-label={t("common.ui.close")}
+          onClick={() => setMenuOpen(false)}
+        />
+      ) : null}
+
+      <StaffSidebar
+        links={ADMIN_LINKS}
+        open={menuOpen}
+        onNavigate={() => setMenuOpen(false)}
+      />
+
+      <main className="staff-content">
+        {adminMaintenanceActive ? (
+          <Alert
+            icon={<WarningAmberRoundedIcon fontSize="inherit" />}
+            severity="warning"
+            sx={{
+              mb: 2,
+              bgcolor: "rgba(245, 158, 11, 0.14)",
+              color: "#fde68a",
+              border: "1px solid rgba(245, 158, 11, 0.4)",
+              "& .MuiAlert-icon": { color: "#fbbf24" },
+            }}
           >
-            <SidebarContent onNavigate={() => setOpen(false)} />
-          </Drawer>
-        )}
-      </Box>
+            {t("admin.maintenance.adminPortalMaintenanceBanner")}
+          </Alert>
+        ) : null}
 
-      <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-        <Stack component="header" direction="row" alignItems="center" spacing={1.5} sx={topbarSx}>
-          {!isDesktop && (
-            <IconButton
-              size="small"
-              aria-label="Open admin menu"
-              onClick={() => setOpen(true)}
-              sx={{ border: `1px solid ${CM.border}` }}
-            >
-              <MenuRoundedIcon sx={{ fontSize: 19 }} />
-            </IconButton>
-          )}
-          <Box sx={{ flex: 1 }} />
-          <Tooltip title="Notifications">
-            <IconButton
-              aria-label="Open notifications"
-              onClick={() => navigate(ADMIN_PATHS.notifications)}
-              sx={{
-                position: "relative",
-                width: 34,
-                height: 34,
-                border: `1px solid ${CM.border}`,
-                color: CM.textMuted,
-                "&:hover": { color: CM.text, borderColor: CM.borderStrong },
-              }}
-            >
-              <NotificationsNoneRoundedIcon sx={{ fontSize: 19 }} />
-              <Box
-                sx={{
-                  position: "absolute",
-                  top: 7,
-                  right: 8,
-                  width: 6,
-                  height: 6,
-                  borderRadius: "50%",
-                  bgcolor: CM.pink,
-                }}
-              />
-            </IconButton>
-          </Tooltip>
-          <AccountMenu user={user} logout={logout} fallbackName="Admin" />
-          <LogoutButton logout={logout} />
-        </Stack>
-
-        <Box component="main" sx={{ flex: 1, pb: 5 }}>
-          {children}
-        </Box>
-      </Box>
-    </Box>
+        {children}
+      </main>
+    </div>
   );
 }
 
 export default function AdminAreaLayout() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { status, user } = useAdminGuard();
@@ -230,16 +206,16 @@ export default function AdminAreaLayout() {
   }, [status, navigate, location.pathname, location.search]);
 
   return (
-    <ThemeProvider theme={contentTheme}>
+    <ThemeProvider theme={adminTheme}>
       <CssBaseline />
       {status === "loading" || status === "guest" ? (
         <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", bgcolor: CM.bg }}>
-          <CircularProgress size={28} aria-label="Loading" />
+          <CircularProgress size={28} aria-label={t("common.ui.loadingAria")} />
         </Box>
       ) : status === "forbidden" ? (
         <ForbiddenState user={user} logout={logout} navigate={navigate} />
       ) : (
-        <AdminShell user={user} logout={logout}>
+        <AdminShell user={user}>
           <Outlet />
         </AdminShell>
       )}
@@ -250,12 +226,19 @@ export default function AdminAreaLayout() {
 function ForbiddenState({ user, logout, navigate }) {
   return (
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", px: 3, bgcolor: CM.bg }}>
-      <Stack
-        spacing={2}
-        alignItems="center"
-        textAlign="center"
-        maxWidth={440}
-        sx={{ p: 4, borderRadius: 3, bgcolor: CM.surface, border: `1px solid ${CM.border}` }}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+          alignItems: "center",
+          textAlign: "center",
+          maxWidth: 440,
+          p: 4,
+          borderRadius: 3,
+          bgcolor: CM.surface,
+          border: `1px solid ${CM.border}`,
+        }}
       >
         <ShieldRoundedIcon sx={{ color: CM.pink }} />
         <Typography variant="h5" fontWeight={700}>
@@ -265,15 +248,15 @@ function ForbiddenState({ user, logout, navigate }) {
           This area is limited to accounts with the ADMIN role.
           {user?.email ? ` Account ${user.email} is not allowed.` : ""}
         </Typography>
-        <Stack direction="row" spacing={1}>
-          <Button variant="contained" onClick={() => navigate("/")}>
+        <Box sx={{ display: "flex", gap: 1 }}>
+          <button type="button" className="staff-logout-btn" onClick={() => navigate("/")}>
             Back to home
-          </Button>
-          <Button variant="outlined" onClick={logout}>
+          </button>
+          <button type="button" className="staff-logout-btn" onClick={logout}>
             Logout
-          </Button>
-        </Stack>
-      </Stack>
+          </button>
+        </Box>
+      </Box>
     </Box>
   );
 }

@@ -35,6 +35,8 @@ application-local.properties
 
 # ===== Test / coverage =====
 jacoco/
+target/site/jacoco/
+target/jacoco.exec
 
 # ===== File cá nhân / debug =====
 verify-token.txt
@@ -53,6 +55,10 @@ dist-ssr/
 .vite/
 *.local
 
+# ===== Analysis worker (MediaPipe headless) =====
+# Trang thai bai da quet that bai -> can thu lai thu cong, khong commit.
+server/analysis-worker/worker-state.json
+
 # Frontend env (giữ .env.example)
 .env.local
 .env.development.local
@@ -65,3 +71,43 @@ coverage/
 # tsc -b emit ra JS từ file .ts cấu hình (vite.config.ts -> vite.config.js)
 vite.config.js
 vite.config.d.ts
+
+# ===== Backup / file tam khi sync git =====
+.git-local-backup-*/
+mockup-result.png
+calishealth@0.1.0
+/npm
+/cd
+# npm sinh file nay o goc repo khi chay nham `npm install` o goc (khong can)
+/package-lock.json
+
+# ===== Log chay server local (khong commit) =====
+server/server-run.out
+server/server-run.err
+boot.out
+boot.err
+vite.out
+vite.err
+
+# ===== Prototype local (khong commit) =====
+prototype/
+
+# ===== File sinh ra khi chay app / build (khong commit) =====
+# Log cua Spring Boot khi chay boi mvnw spring-boot:run
+server/*.log
+server/nohup.out
+# Bien moi truong cua Vite (client khong can file env nen bo qua)
+client/.env
+client/.env.local
+client/.env.*.local
+# File kiem tra tam sinh khi debug
+*.tmp
+*.bak
+
+# ===== Diagram kien truc (sinh tu .puml, khong commit) =====
+docs/architecture/designsets/**/*.puml
+docs/architecture/designsets/**/*.svg
+docs/architecture/designsets/**/*.png
+
+# ===== ERD / Database design =====
+# Da chuyen sang D:\doc-caps\ (tai lieu cho bao cao, khong nam trong repo).

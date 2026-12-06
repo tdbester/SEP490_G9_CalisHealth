@@ -1,4 +1,10 @@
 import axios from "axios";
+import i18n from "../i18n";
+import { handleMaintenanceError } from "../utils/maintenanceNotifications";
+import {
+  messageFromPayload as sharedMessageFromPayload,
+  statusMessage as sharedStatusMessage,
+} from "../utils/apiError";
 
 /**
  * API client riêng cho khu Content Manager. Không tự đăng xuất khi nhận 401
@@ -17,7 +23,13 @@ contentApi.interceptors.request.use((config) => {
   return config;
 });
 
-contentApi.interceptors.response.use((response) => response);
+contentApi.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    handleMaintenanceError(error);
+    return Promise.reject(error);
+  },
+);
 
 /** Media (video/anatomy) được backend phục vụ ở origin gốc, không kèm /api. */
 export function mediaUrl(value) {
@@ -38,32 +50,12 @@ export class ApiRequestError extends Error {
 }
 
 function messageFromPayload(payload) {
-  if (payload && typeof payload === "object" && typeof payload.message === "string") {
-    return payload.message.trim() || null;
-  }
-  if (payload && typeof payload === "object" && typeof payload.error === "string") {
-    return payload.error.trim() || null;
-  }
-  return typeof payload === "string" && payload.trim() ? payload.trim() : null;
+  return sharedMessageFromPayload(payload);
 }
 
 function statusMessage(status) {
-  if (status == null) {
-    return "Could not reach the server. Check that the backend is running and the API URL is correct.";
-  }
-  if (status === 401) {
-    return "The server rejected this sign-in token (HTTP 401). Your session is still open; check the backend log for the authentication reason.";
-  }
-  if (status === 403) {
-    return "This account does not have the Content Manager role. Sign in with a Content Manager account.";
-  }
-  if (status === 404) return "The requested data could not be found.";
-  if (status === 409) return "This data already exists or is still used elsewhere.";
-  if (status === 413) return "The uploaded file is too large. Choose a smaller file.";
-  if (status >= 500) return "Server error. Please try again later.";
-  return `The server rejected the request (HTTP ${status}).`;
+  return sharedStatusMessage(status);
 }
-
 export function requestError(error) {
   if (error instanceof ApiRequestError) return error;
   if (axios.isAxiosError(error)) {
@@ -72,12 +64,14 @@ export function requestError(error) {
     return new ApiRequestError(message, status);
   }
   return new ApiRequestError(
-    error instanceof Error ? error.message : "Could not send the request. Please try again.",
+    error instanceof Error ? error.message : i18n.t("common.apiError.sendFailed"),
   );
 }
 
 export const contentManagerApi = {
-  exercises: () => contentApi.get("/content/exercises").then((r) => r.data),
+  /** Danh sách bài tập của Content Manager. `equipment` lọc theo dụng cụ (ALL/NONE/mã). */
+  exercises: (params = {}) =>
+    contentApi.get("/content/exercises", { params: { equipment: params.equipment || "ALL" } }).then((r) => r.data),
 
   levelBenchmarkConfiguration: () =>
     contentApi.get("/content/level-benchmarks").then((r) => r.data).catch((error) => { throw requestError(error); }),
@@ -96,6 +90,9 @@ export const contentManagerApi = {
 
   progressionRules: () =>
     contentApi.get("/content/progression-rules").then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  progressionTree: () =>
+    contentApi.get("/content/progression-rules/tree").then((r) => r.data).catch((error) => { throw requestError(error); }),
 
   progressionRule: (id) =>
     contentApi.get(`/content/progression-rules/${encodeURIComponent(id)}`).then((r) => r.data).catch((error) => { throw requestError(error); }),
@@ -137,7 +134,7 @@ export const contentManagerApi = {
 
     if (!localStorage.getItem("token")) {
       return Promise.reject(
-        new ApiRequestError("You are not signed in. Sign in with a Content Manager account and retry.", 401),
+        new ApiRequestError(i18n.t("common.apiError.notSignedIn"), 401),
       );
     }
 
@@ -156,7 +153,7 @@ export const contentManagerApi = {
     if (anatomyImage) form.append("anatomyImage", anatomyImage);
     if (!localStorage.getItem("token")) {
       return Promise.reject(
-        new ApiRequestError("No sign-in token is stored in this browser. Sign in with a Content Manager account and retry.", 401),
+        new ApiRequestError(i18n.t("common.apiError.noToken"), 401),
       );
     }
     return contentApi
@@ -168,6 +165,38 @@ export const contentManagerApi = {
   updateExerciseStatus: (code, active, rejectionReason = null) =>
     contentApi
       .patch(`/content/exercises/${encodeURIComponent(code)}/status`, { active, rejectionReason })
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  // ------------------------------------------------------------------
+  // Demo-based scoring: phân tích video demo + kích hoạt chấm theo demo
+  // ------------------------------------------------------------------
+
+  /** Lưu kết quả phân tích video demo (chưa kích hoạt). */
+  saveDemoAnalysis: (code, payload) =>
+    contentApi
+      .post(`/content/exercises/${encodeURIComponent(code)}/demo-analysis`, payload)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Kích hoạt chấm điểm theo demo (quyết định D2 — CM bấm "Áp dụng"). */
+  applyDemoScoring: (code, payload) =>
+    contentApi
+      .post(`/content/exercises/${encodeURIComponent(code)}/demo-reference`, payload)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Tắt chấm điểm theo demo, quay lại chấm theo rule. */
+  revokeDemoScoring: (code) =>
+    contentApi
+      .delete(`/content/exercises/${encodeURIComponent(code)}/demo-reference`)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Đọc quỹ đạo tham chiếu của video demo. */
+  getDemoReference: (code) =>
+    contentApi
+      .get(`/content/exercises/${encodeURIComponent(code)}/demo-reference`)
       .then((r) => r.data)
       .catch((error) => { throw requestError(error); }),
 
@@ -184,7 +213,9 @@ export const contentManagerApi = {
 
   exerciseApprovalHistory: () => contentApi.get("/content/exercises/approval-history").then((r) => r.data),
 
-  workouts: () => contentApi.get("/content/workouts").then((r) => r.data),
+  /** Danh sách buổi tập của Content Manager. `equipment` lọc theo dụng cụ (ALL/NONE/mã). */
+  workouts: (params = {}) =>
+    contentApi.get("/content/workouts", { params: { equipment: params.equipment || "ALL" } }).then((r) => r.data),
 
   updateWorkoutStatus: (code, active) =>
     contentApi
@@ -211,6 +242,132 @@ export const contentManagerApi = {
   updateWorkout: (code, data) =>
     contentApi
       .put(`/content/workouts/${encodeURIComponent(code)}`, data)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  cloneWorkout: (code, data) =>
+    contentApi.post(`/content/workouts/${encodeURIComponent(code)}/clone`, data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  quickUpdateWorkout: (code, data) =>
+    contentApi.patch(`/content/workouts/${encodeURIComponent(code)}/quick-update`, data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  /** Daily Training Plan Templates: existing workouts scheduled on training days. */
+  dailyPlanTemplates: () =>
+    contentApi.get("/content/daily-plan-templates").then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  dailyPlanTemplate: (code) =>
+    contentApi.get(`/content/daily-plan-templates/${encodeURIComponent(code)}`).then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  createDailyPlanTemplate: (data) =>
+    contentApi.post("/content/daily-plan-templates", data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateDailyPlanTemplate: (code, data) =>
+    contentApi.put(`/content/daily-plan-templates/${encodeURIComponent(code)}`, data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateDailyPlanTemplateStatus: (code, active) =>
+    contentApi.patch(`/content/daily-plan-templates/${encodeURIComponent(code)}/status`, { active })
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  deleteDailyPlanTemplate: (code) =>
+    contentApi.delete(`/content/daily-plan-templates/${encodeURIComponent(code)}`)
+      .catch((error) => { throw requestError(error); }),
+
+  // ---- Nhịp tuần cho kế hoạch tập ----
+  /** Danh sách rule nhịp tuần (level + mục tiêu + số buổi/tuần -> các thứ tập). */
+  weeklyRhythmRules: () =>
+    contentApi.get("/content/weekly-rhythm-rules").then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  weeklyRhythmRule: (code) =>
+    contentApi.get(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}`).then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  createWeeklyRhythmRule: (data) =>
+    contentApi.post("/content/weekly-rhythm-rules", data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateWeeklyRhythmRule: (code, data) =>
+    contentApi.put(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}`, data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateWeeklyRhythmRuleStatus: (code, active) =>
+    contentApi.patch(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}/status`, { active })
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  deleteWeeklyRhythmRule: (code) =>
+    contentApi.delete(`/content/weekly-rhythm-rules/${encodeURIComponent(code)}`)
+      .catch((error) => { throw requestError(error); }),
+
+  // ---- Ánh xạ dụng cụ: bài thay thế cho bài cần dụng cụ ----
+  /** Toàn bộ ánh xạ dụng cụ do Content Manager khai báo. */
+  equipmentSubstitutions: () =>
+    contentApi.get("/content/equipment-substitutions").then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  createEquipmentSubstitution: (data) =>
+    contentApi.post("/content/equipment-substitutions", data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  updateEquipmentSubstitution: (id, data) =>
+    contentApi.put(`/content/equipment-substitutions/${id}`, data)
+      .then((r) => r.data).catch((error) => { throw requestError(error); }),
+
+  deleteEquipmentSubstitution: (id) =>
+    contentApi.delete(`/content/equipment-substitutions/${id}`)
+      .catch((error) => { throw requestError(error); }),
+
+  // ---- Góp ý & khiếu nại của Member ----
+  /**
+   * Danh sách đơn góp ý.
+   *
+   * @param {object} filters
+   * @param {string} [filters.status] lọc theo trạng thái
+   * @param {string} [filters.category] lọc theo nhóm nội dung
+   * @param {string} [filters.search] tìm theo tên/email thành viên hoặc tiêu đề/nội dung
+   * @param {string} [filters.fromDate] ngày gửi bắt đầu (yyyy-MM-dd)
+   * @param {string} [filters.toDate] ngày gửi kết thúc (yyyy-MM-dd)
+   */
+  feedback: (filters = {}) =>
+    contentApi
+      .get("/content/feedback", {
+        params: {
+          status: filters.status || undefined,
+          category: filters.category || undefined,
+          search: filters.search || undefined,
+          fromDate: filters.fromDate || undefined,
+          toDate: filters.toDate || undefined,
+        },
+      })
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Chi tiết một đơn góp ý. */
+  feedbackDetail: (id) =>
+    contentApi
+      .get(`/content/feedback/${encodeURIComponent(id)}`)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Content Manager nhận việc xử lý một đơn. */
+  takeFeedback: (id) =>
+    contentApi
+      .patch(`/content/feedback/${encodeURIComponent(id)}/take`)
+      .then((r) => r.data)
+      .catch((error) => { throw requestError(error); }),
+
+  /** Xử lý đơn: APPROVE (tự giải quyết) | ESCALATE (chuyển lên Admin) | REJECT. */
+  handleFeedback: (id, action, resolutionNote) =>
+    contentApi
+      .patch(`/content/feedback/${encodeURIComponent(id)}/handle`, {
+        action,
+        resolutionNote: resolutionNote || null,
+      })
       .then((r) => r.data)
       .catch((error) => { throw requestError(error); }),
 };

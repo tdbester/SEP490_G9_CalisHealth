@@ -1,5 +1,9 @@
 package com.calishealth.service.survey.level;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.LevelBenchmarkDtos.BenchmarkAssessment;
+import com.calishealth.dtos.LevelBenchmarkDtos.BenchmarkLevel;
+import com.calishealth.dtos.LevelBenchmarkDtos.BenchmarkScoreItem;
 import com.calishealth.dtos.SurveyDtos.CriterionResultItem;
 import com.calishealth.dtos.SurveyDtos.LevelAssessment;
 import com.calishealth.dtos.SurveyDtos.LevelItem;
@@ -11,28 +15,26 @@ import com.calishealth.dtos.SurveyDtos.ResultStepResponse;
 import com.calishealth.dtos.SurveyDtos.SessionTemplate;
 import com.calishealth.exception.SurveyException;
 import com.calishealth.models.FitnessLevel;
-import com.calishealth.models.LevelRuleSet;
 import com.calishealth.models.MemberProfile;
 import com.calishealth.models.SurveyLevelResult;
 import com.calishealth.models.SurveySession;
 import com.calishealth.repository.FitnessLevelRepository;
-import com.calishealth.repository.LevelRuleSetRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.SurveyLevelResultRepository;
+import com.calishealth.service.LevelBenchmarkService;
 import com.calishealth.service.SurveyService;
 import com.calishealth.service.survey.SurveyJson;
-import com.calishealth.service.survey.definition.QuestionDefinition;
 import com.calishealth.service.survey.definition.SurveyDefinition;
-import com.calishealth.service.survey.level.LevelRuleEvaluator.CriterionScore;
-import com.calishealth.service.survey.level.LevelRuleEvaluator.Evaluation;
-import com.calishealth.service.survey.level.LevelRuleSetDefinition.Outcome;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,18 +49,45 @@ import java.util.Optional;
 @RequiredArgsConstructor
 @Slf4j
 public class LevelAssessmentService {
-    public static final String NO_RULE_SET = "NO_RULE_SET";
-    public static final String RULES_INVALID = "RULES_INVALID";
+    /** Không chấm được theo benchmark (thiếu câu trả lời level test) -> dùng level dự phòng. */
+    public static final String NO_BENCHMARK_RESULT = "NO_BENCHMARK_RESULT";
 
     private static final String[] WEEK_DAYS = {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
 
-    private final LevelRuleSetRepository ruleSets;
-    private final LevelRuleSetLoader loader;
     private final SurveyLevelResultRepository results;
     private final FitnessLevelRepository fitnessLevels;
     private final MemberProfileRepository profiles;
     private final SurveyService surveys;
-    private final com.calishealth.repository.MemberTrackingRepository trackingRepository;
+    private final LevelBenchmarkService benchmarks;
+    private final RecommendedPlanService plans;
+    private final com.calishealth.service.MemberFitnessLevelService fitnessLevelsService;
+    private final com.calishealth.service.survey.SurveyProfileSync profileSync;
+
+    /** Câu hỏi "bạn muốn tập mấy buổi/tuần" -> member_profiles.days_per_week. */
+    private static final String DAYS_PER_WEEK_QUESTION = "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE";
+    private static final String CURRENT_DAYS_PER_WEEK_QUESTION = "TRAINING_DAYS_PER_WEEK";
+
+    /** Câu hỏi "mục tiêu chính của bạn" -> mục tiêu của Daily Training Plan. */
+    private static final String GOAL_TYPE_QUESTION = "GOAL_TYPE";
+
+    /** Ke hoach goi y hien tai — dung DONG tu ho so + template + nhip tuan. */
+    public PlanResponse dynamicPlan(Long userId, LevelAssessment assessment) {
+        if (assessment == null || assessment.level() == null) {
+            return null;
+        }
+        MemberProfile profile = profiles.findByUser_Id(userId).orElse(null);
+        if (profile == null) {
+            return null;
+        }
+        int days = profile.getDaysPerWeek();
+        if (days <= 0) {
+            days = 3;
+        }
+        String goal = profile.getGoals() == null ? null : profile.getGoals().trim();
+        // Bai tap duoc dieu chinh theo dung cu member dang co.
+        List<String> equipment = EquipmentCodes.parse(profile.getAvailableEquipment());
+        return plans.build(assessment.level().name(), days, goal, null, equipment);
+    }
 
     /** Kết quả đã chấm của phiên, nếu có. */
     public Optional<LevelAssessment> find(SurveySession session) {
@@ -66,46 +95,91 @@ public class LevelAssessmentService {
                 .map(result -> SurveyJson.read(result.getBreakdown(), LevelAssessment.class));
     }
 
+    /**
+     * "Start my training plan": ghi level và số buổi/tuần của kế hoạch vào hồ sơ member.
+     * Level đã được lưu lúc chấm; hành động này xác nhận kế hoạch được bắt đầu nên nhịp tập cũng được cập nhật.
+     *
+     * <p>Số buổi/tuần lấy từ hồ sơ (được đồng bộ từ câu trả lời khảo sát), không
+     * lấy từ ảnh chụp kế hoạch — vì kế hoạch giờ được tính động theo hồ sơ và
+     * template/nhịp tuần hiện hành.</p>
+     */
+    @Transactional
+    public void activatePlan(Long userId, LevelAssessment assessment) {
+        MemberProfile profile = profiles.findByUser_Id(userId).orElse(null);
+        if (profile == null) {
+            return;
+        }
+        if (assessment.level() != null && assessment.level().id() != null) {
+            fitnessLevels.findById(assessment.level().id())
+                    .ifPresent(level -> fitnessLevelsService.changeLevel(profile, level));
+        }
+        int days = profile.getDaysPerWeek();
+        if (days > 0) {
+            profile.setDaysPerWeek(days);
+            profiles.save(profile);
+        }
+    }
+
+    /** Xoá kết quả chấm của phiên (member mở lại level test để sửa). */
+    @Transactional
+    public void clearResult(SurveySession session) {
+        results.findBySessionId(session.getId()).ifPresent(results::delete);
+    }
+
     public LevelAssessment assess(SurveySession session, SurveyDefinition survey, Map<String, JsonNode> answers) {
         ResultConfig config = resultConfig(session);
-        Optional<LevelRuleSet> ruleSet = ruleSets.findBySurveyCodeAndStatus(survey.code(), LevelRuleSet.Status.ACTIVE);
-        LevelRuleSetDefinition rules = ruleSet.map(set -> validRules(set, survey)).orElse(null);
-        Evaluation evaluation = rules == null ? null : LevelRuleEvaluator.evaluate(rules, answers);
+        Integer daysPerWeek = persistAndReadDaysPerWeek(session, answers);
+        String goal = desiredGoal(answers);
+
+        // Cap do nghiem thu la `benchmark_criteria` (bang "Exercise point rules").
+        // V83 da bo 4 bang `level_rule_*` (deu rong, khong bao gio chay) nen khong con
+        // "bo luat" rieng cua survey - chi con 1 duong cham duy nhat.
+        Optional<BenchmarkAssessment> benchmark = benchmarks.assessFromOnboarding(benchmarkValues(answers));
 
         SurveyLevelResult.Method method;
         String reason = null;
         FitnessLevel level;
-        if (evaluation != null && evaluation.outcome() != null) {
+        LevelItem levelItem;
+        List<LevelItem> ladder;
+        BigDecimal totalScore = null;
+        String summary = null;
+        List<CriterionResultItem> criteria = List.of();
+        PlanResponse plan = null;
+
+        if (benchmark.isPresent()) {
             method = SurveyLevelResult.Method.RULES;
-            level = fitnessLevels.getReferenceById(evaluation.outcome().level().id());
+            BenchmarkAssessment assessed = benchmark.get();
+            level = assessed.level();
+            ladder = assessed.ladder().stream()
+                    .map(item -> new LevelItem(item.id(), item.name(), item.rank()))
+                    .toList();
+            levelItem = new LevelItem(level.getId(), level.getName(),
+                    ladder.stream().filter(item -> item.id().equals(level.getId()))
+                            .map(LevelItem::rank).findFirst().orElse(null));
+            totalScore = BigDecimal.valueOf(assessed.totalScore());
+            criteria = benchmarkCriteria(assessed);
+            summary = benchmarkSummary(assessed);
         } else {
-            reason = ruleSet.isEmpty() ? NO_RULE_SET : rules == null ? RULES_INVALID : evaluation.failureReason();
+            reason = NO_BENCHMARK_RESULT;
             level = config.fallbackFitnessLevelId() == null ? null
                     : fitnessLevels.findById(config.fallbackFitnessLevelId()).orElse(null);
             method = level == null ? SurveyLevelResult.Method.NONE : SurveyLevelResult.Method.FALLBACK;
+            levelItem = level == null ? null : new LevelItem(level.getId(), level.getName(), null);
+            ladder = List.of();
         }
 
-        Long levelId = level == null ? null : level.getId();
-        Optional<Outcome> outcome = rules == null || levelId == null ? Optional.empty() : rules.outcomeOf(levelId);
-        LevelItem levelItem = levelId == null ? null
-                : new LevelItem(levelId, outcome.map(o -> o.level().name()).orElseGet(level::getName),
-                        outcome.map(Outcome::rank).orElse(null));
-        List<LevelItem> ladder = rules == null ? List.of() : rules.outcomes().stream()
-                .map(o -> new LevelItem(o.level().id(), o.level().name(), o.rank()))
-                .toList();
-
+        // KHONG luu "ke hoach goi y" vao ket qua cham: ke hoach duoc dung DONG
+        // (template + nhip tuan cua Content Manager), nen khi member doi ho so
+        // hoac admin sua ke hoach thi man Result cung doi theo ngay.
         LocalDateTime now = LocalDateTime.now();
         LevelAssessment assessment = new LevelAssessment(method.name(), reason, levelItem, ladder,
-                evaluation == null ? null : evaluation.totalScore(),
-                outcome.map(Outcome::summary).orElse(null),
+                totalScore, summary,
                 config.showLevelBreakdown(), config.showPlanPreview(),
-                evaluation == null ? List.of() : criteriaItems(evaluation, survey),
-                outcome.map(o -> plan(o, config)).orElse(null),
-                now);
+                criteria, plan, now);
 
-        SurveyLevelResult result = new SurveyLevelResult();
+        // 1 phiên - 1 kết quả: chấm lại (sửa level test) thì cập nhật dòng cũ thay vì thêm dòng mới.
+        SurveyLevelResult result = results.findBySessionId(session.getId()).orElseGet(SurveyLevelResult::new);
         result.setSession(session);
-        result.setRuleSet(rules == null ? null : ruleSets.getReferenceById(rules.id()));
         result.setFitnessLevel(level);
         result.setTotalScore(assessment.totalScore());
         result.setMethod(method);
@@ -117,16 +191,84 @@ public class LevelAssessmentService {
         return assessment;
     }
 
-    /** Bộ luật đã kiểm tra với survey; null nếu cấu hình lỗi (đã log). */
-    private LevelRuleSetDefinition validRules(LevelRuleSet ruleSet, SurveyDefinition survey) {
-        List<String> problems = new ArrayList<>();
-        LevelRuleSetDefinition rules = loader.load(ruleSet, survey, problems);
-        if (!problems.isEmpty()) {
-            log.error("Level rule set {} v{} is invalid for survey {} v{}, using the fallback level:\n - {}",
-                    rules.code(), rules.version(), survey.code(), survey.version(), String.join("\n - ", problems));
+    /** Câu trả lời level test theo slot của benchmark (mã câu hỏi -> số rep / giây). */
+    private Map<String, Integer> benchmarkValues(Map<String, JsonNode> answers) {
+        Map<String, Integer> values = new HashMap<>();
+        if (answers == null) {
+            return values;
+        }
+        for (String slot : benchmarks.benchmarkSlots()) {
+            JsonNode node = answers.get(slot);
+            if (node != null && node.canConvertToInt()) {
+                values.put(slot, node.intValue());
+            }
+        }
+        return values;
+    }
+
+    /** Điểm từng bài của level test, hiển thị ở màn "Result and recommended plan". */
+    private static List<CriterionResultItem> benchmarkCriteria(BenchmarkAssessment assessed) {
+        List<CriterionResultItem> items = new ArrayList<>();
+        for (BenchmarkScoreItem score : assessed.scores()) {
+            items.add(new CriterionResultItem(
+                    score.slot(),
+                    score.exerciseName(),
+                    score.slot(),
+                    BigDecimal.valueOf(score.value()),
+                    score.unit(),
+                    BigDecimal.valueOf(score.points()),
+                    BigDecimal.ONE,
+                    null,
+                    score.bandLabel(),
+                    true));
+        }
+        return items;
+    }
+
+    private static String benchmarkSummary(BenchmarkAssessment assessed) {
+        int max = assessed.scores().size() * 3;
+        StringBuilder text = new StringBuilder();
+        text.append("You scored ").append(assessed.totalScore()).append(" of ").append(max)
+                .append(" points on the level test.");
+        if (assessed.zeroResult()) {
+            text.append(" One exercise was not completed, so you start at the lowest level.");
+        } else if (assessed.unbalanced()) {
+            text.append(" Your results were uneven, so we placed you one level lower.");
+        }
+        return text.toString();
+    }
+
+    /** Số buổi/tuần member muốn (ưu tiên câu "muốn tập mấy buổi", không có thì dùng câu "đang tập mấy buổi"). */
+    private static Integer desiredDaysPerWeek(Map<String, JsonNode> answers) {
+        if (answers == null) {
             return null;
         }
-        return rules;
+        for (String code : List.of(DAYS_PER_WEEK_QUESTION, CURRENT_DAYS_PER_WEEK_QUESTION)) {
+            JsonNode node = answers.get(code);
+            if (node != null && node.canConvertToInt()) {
+                int days = node.intValue();
+                if (days >= 1 && days <= 7) {
+                    return days;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Mục tiêu member chọn ở khảo sát ({@code GOAL_TYPE}): {@code HEALTH} hoặc {@code SKILLS}. */
+    private static String desiredGoal(Map<String, JsonNode> answers) {
+        if (answers == null) {
+            return null;
+        }
+        JsonNode node = answers.get(GOAL_TYPE_QUESTION);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        String value = node.isTextual() ? node.asText() : node.toString();
+        if (value.isBlank()) {
+            return null;
+        }
+        return value.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     /** Cấu hình bước Result; cấu hình hỏng không được chặn member hoàn thành khảo sát -> dùng mặc định. */
@@ -139,101 +281,30 @@ public class LevelAssessmentService {
         }
     }
 
-    private static List<CriterionResultItem> criteriaItems(Evaluation evaluation, SurveyDefinition survey) {
-        return evaluation.criteria().stream().map(score -> {
-            String unit = survey.allQuestions()
-                    .map(sq -> sq.question())
-                    .filter(q -> q.code().equals(score.criterion().questionCode()))
-                    .findFirst()
-                    .map(QuestionDefinition::unit)
-                    .orElse(null);
-            return toItem(score, unit);
-        }).toList();
-    }
-
-    private static CriterionResultItem toItem(CriterionScore score, String unit) {
-        return new CriterionResultItem(score.criterion().code(), score.criterion().label(),
-                score.criterion().questionCode(), score.value(), unit,
-                score.scored() ? score.band().score() : null,
-                score.criterion().weight(),
-                score.scored() && score.band().level() != null ? score.band().level().name() : null,
-                score.scored() ? score.band().displayLabel() : null,
-                score.scored());
-    }
-
-    /**
-     * Kế hoạch gợi ý: nội dung (tên, buổi tập, bài tập) theo level, nhịp độ (số tuần, buổi/tuần, phút/buổi)
-     * theo cấu hình bước Result. Các buổi trải đều trong tuần, lặp vòng theo danh sách sessions.
-     */
-    static PlanResponse plan(Outcome outcome, ResultConfig config) {
-        if (outcome.recommendation() == null) {
-            return null;
-        }
-        Recommendation recommendation = SurveyJson.read(SurveyJson.write(outcome.recommendation()), Recommendation.class);
-        List<SessionTemplate> sessions = recommendation.sessions() == null ? List.of() : recommendation.sessions();
-        int perWeek = config.sessionsPerWeek();
-        List<PlanDayItem> rhythm = new ArrayList<>();
-        for (int i = 0; i < perWeek && !sessions.isEmpty(); i++) {
-            SessionTemplate template = sessions.get(i % sessions.size());
-            rhythm.add(new PlanDayItem(WEEK_DAYS[i * WEEK_DAYS.length / perWeek], template.name(),
-                    template.exercises() == null ? List.of() : template.exercises()));
-        }
-        return new PlanResponse(recommendation.planName(), recommendation.description(), recommendation.note(),
-                config.planDurationWeeks(), perWeek, config.minutesPerSession(), rhythm);
-    }
-
-    private void updateProfileFromSurvey(SurveySession session, FitnessLevel level, Map<String, JsonNode> answers) {
+    private Integer persistAndReadDaysPerWeek(SurveySession session, Map<String, JsonNode> answers) {
         MemberProfile profile = profiles.findByUserId(session.getUser().getId()).orElseGet(() -> {
             MemberProfile created = new MemberProfile();
             created.setUser(session.getUser());
             return created;
         });
-
-        if (level != null) {
-            profile.setFitnessLevel(level);
+        Integer selected = desiredDaysPerWeek(answers);
+        if (selected != null) {
+            profile.setDaysPerWeek(selected);
+            profiles.save(profile);
         }
-
-        java.math.BigDecimal weight = null;
-        java.math.BigDecimal height = null;
-
-        if (answers != null) {
-            JsonNode weightNode = answers.get("WEIGHT");
-            if (weightNode != null && weightNode.isNumber()) {
-                weight = weightNode.decimalValue();
-                profile.setWeight(weight);
-            }
-
-            JsonNode heightNode = answers.get("HEIGHT");
-            if (heightNode != null && heightNode.isNumber()) {
-                height = heightNode.decimalValue();
-                profile.setHeight(height);
-            }
-
-            JsonNode genderNode = answers.get("GENDER");
-            if (genderNode != null && genderNode.isTextual()) {
-                profile.setGender(genderNode.asText());
-            }
-
-            JsonNode goalNode = answers.get("GOAL_TYPE");
-            if (goalNode != null) {
-                profile.setGoals(goalNode.isTextual() ? goalNode.asText() : goalNode.toString());
-            }
-        }
-
-        profiles.save(profile);
-
-        // Tự động ghi bản ghi đo đầu tiên vào member_body_metrics
-        if (weight != null && height != null && height.compareTo(java.math.BigDecimal.ZERO) > 0) {
-            java.math.BigDecimal bmi = com.calishealth.service.MemberTrackingService.calculateBmi(weight, height);
-            if (bmi != null) {
-                trackingRepository.saveBodyMetric(
-                        profile.getId(),
-                        weight,
-                        height,
-                        bmi,
-                        "Initial measurement from onboarding survey"
-                );
-            }
-        }
+        int stored = profile.getDaysPerWeek();
+        return stored >= 1 && stored <= 7 ? stored : null;
     }
+
+    /**
+     * Ghi câu trả lời khảo sát vào hồ sơ member.
+     * <p>
+     * Toàn bộ ánh xạ (cân nặng, chiều cao, giới tính, mục tiêu, số buổi/tuần) nằm trong
+     * {@link SurveyProfileSync}, và đó cũng là nơi duy nhất ghi vào {@code member_body_metrics}
+     * (bản ghi đo đầu tiên) để Health Tracking có dữ liệu ngay sau khi khảo sát.
+     */
+    private void updateProfileFromSurvey(SurveySession session, FitnessLevel level, Map<String, JsonNode> answers) {
+        profileSync.apply(session.getUser(), answers, level);
+    }
+
 }

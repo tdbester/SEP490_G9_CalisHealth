@@ -47,10 +47,68 @@ class ProgressionRuleEvaluationTest {
     }
 
     @Test
+    void holdSetQualifiesOnCleanSecondsNotTotalSeconds() {
+        // Giữ 40s nhưng chỉ 20s đúng tư thế (cleanSeconds = 20).
+        // Set KHÔNG đạt yêu cầu 30s dù tổng thời gian giữ là 40s.
+        List<SetResultInput> sets = List.of(hold(40, 20));
+
+        Outcome outcome = ProgressionRuleService.evaluate("HOLD", 1, null, 30, new BigDecimal("80"), sets);
+
+        assertThat(outcome.qualifyingSets()).isEqualTo(0);
+        assertThat(outcome.passed()).isFalse();
+    }
+
+    @Test
+    void holdSetQualifiesWhenCleanSecondsReachTheRequirement() {
+        // Giữ 40s, 32s đúng tư thế -> đạt yêu cầu 30s dù tổng thời gian là 40s.
+        List<SetResultInput> sets = List.of(hold(40, 32));
+
+        Outcome outcome = ProgressionRuleService.evaluate("HOLD", 1, null, 30, new BigDecimal("80"), sets);
+
+        assertThat(outcome.qualifyingSets()).isEqualTo(1);
+        assertThat(outcome.passed()).isTrue();
+    }
+
+    @Test
     void noSamplesMeansNotJudgedRatherThanPassOrFail() {
         assertThat(ProgressionRuleService.rate("REPS", List.of(reps(0, 0)))).isNull();
         Outcome outcome = ProgressionRuleService.evaluate("REPS", 1, 5, null, new BigDecimal("80"), List.of(reps(0, 0)));
         assertThat(outcome.passed()).isFalse();
         assertThat(outcome.cleanRate()).isNull();
+    }
+
+    // ------------------------------------------------------------- "làm lại set"
+
+    @Test
+    void averageFormScoreAveragesOnlyTheSetsThatCarryAScore() {
+        List<SetResultInput> sets = List.of(
+                new SetResultInput(1, 12, 10, 0, 0, new BigDecimal("80")),
+                new SetResultInput(2, 12, 12, 0, 0, new BigDecimal("100")),
+                new SetResultInput(3, 12, 12, 0, 0, null));
+
+        // (80 + 100) / 2 = 90 — set không gửi điểm thì bỏ qua, không tính 0.
+        assertThat(ProgressionRuleService.averageFormScore(sets)).isEqualByComparingTo("90");
+    }
+
+    @Test
+    void averageFormScoreIsNullWhenNoSetCarriesAScore() {
+        assertThat(ProgressionRuleService.averageFormScore(List.of(reps(12, 12), reps(12, 12)))).isNull();
+        assertThat(ProgressionRuleService.averageFormScore(List.of())).isNull();
+    }
+
+    @Test
+    void redoSetKeepsOnlyTheLatestAttemptBecauseTheClientOverwritesTheSameSetNumber() {
+        // Member làm lại set 2: client gửi set 2 với kết quả MỚI (ghi đè lần cũ).
+        // Server chỉ nhận danh sách set đã ghi đè -> số đếm và điểm đều của lần mới.
+        List<SetResultInput> sets = List.of(
+                new SetResultInput(1, 12, 10, 0, 0, new BigDecimal("80")),
+                new SetResultInput(2, 12, 12, 0, 0, new BigDecimal("95")));
+
+        // 22 rep sạch / 24 rep = 91.667% (làm tròn 3 chữ số).
+        assertThat(ProgressionRuleService.rate("REPS", sets)).isEqualByComparingTo("91.667");
+        assertThat(ProgressionRuleService.averageFormScore(sets)).isEqualByComparingTo("87.5");
+        // Chỉ set 2 đạt 12 rep sạch -> 1 set đạt yêu cầu.
+        assertThat(ProgressionRuleService.evaluate("REPS", 2, 12, null, new BigDecimal("80"), sets).qualifyingSets())
+                .isEqualTo(1);
     }
 }

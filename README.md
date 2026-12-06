@@ -2,8 +2,28 @@
 
 Ứng dụng sức khỏe & kỹ năng calisthenics.
 
-- **Backend**: Spring Boot 3 + JWT + MySQL (xem `src/main/java/com/calishealth/`)
-- **Frontend**: React 18 + Vite + TypeScript + Tailwind CSS
+- **Backend**: Spring Boot 4 + JWT + MySQL (xem `server/src/main/java/com/calishealth/`)
+- **Frontend**: React 18 + Vite + JavaScript + Tailwind CSS
+
+---
+
+## 🚀 Chạy local
+
+> **Mới pull code về? Đọc [SETUP.md](SETUP.md) trước** — hướng dẫn đầy đủ từ A→Z,
+> gồm các lỗi thường gặp và tài khoản demo có sẵn.
+
+Tóm tắt:
+
+```bash
+# Backend
+cp .env.example .env      # rồi sửa DB_PASSWORD / JWT_SECRET nếu cần
+cd server && ./mvnw spring-boot:run     # http://localhost:8080
+
+# Frontend (terminal khác)
+cd client && npm install && npm run dev # http://localhost:5173
+```
+
+Tài khoản demo: `admin@calishealth.com` / `Test@123`
 
 ---
 
@@ -32,19 +52,23 @@ CORS backend đã cho phép `http://localhost:5173` (xem `SecurityConfig.java`).
 
 ```
 src/
-├── components/       # UI shared (Button, Input, AuthLayout)
-├── contexts/         # AuthContext
+├── api/              # axios client + endpoint theo domain (auth, library, survey, tracking...)
+├── components/       # UI shared (layout, common, content, survey, session, tracking...)
+├── context/          # FavoritesContext
+├── data/             # seed/mock data cho dashboard, health tracking
 ├── features/
-│   ├── auth/         # Toàn bộ flow auth: api, hooks, schemas, forms, pages
-│   ├── content-manager/  # Quản trị bài tập & chương trình tập
-│   └── survey/       # Khảo sát 4 bước (context, schemas, components, pages)
-├── lib/              # axios, storage, error, utils
-├── pages/            # Trang global (HomePage...)
-├── routes/           # AppRoutes, ProtectedRoute, PublicRoute
-├── App.tsx
-├── main.tsx
+│   └── content-manager/  # Quản trị bài tập & chương trình tập
+├── hooks/            # usePoseDetection, useVideoPoseScan, useHoldTracker...
+├── i18n/             # locales vi/en + useTranslation
+├── pages/            # Trang global (Login, Library, Survey, Tracking, Admin...)
+├── styles/           # global.css, notification.css
+├── utils/            # helper thuần (bmi, levelLabel, exerciseMedia, planCalendar...)
+├── App.jsx
+├── main.jsx
 └── index.css
 ```
+
+> Toàn bộ source frontend là **JavaScript (JSX)** — không còn file `.ts`/`.tsx` nào trong `src/`.
 
 ### Routes
 
@@ -62,11 +86,12 @@ src/
 | `/survey/level-test` | `LevelTestPage` | ✅ UI + validation (bước 4/4) |
 | `/survey/result` | `SurveyResultPage` | ✅ UI + data mẫu (kết quả & plan) |
 | `/content/*` | Content manager | ✅ CRUD bài tập & chương trình |
+| `/admin/notifications` | Notification management (ADMIN) | ✅ Danh sách, lọc và xóa |
 | `/404` | `NotFoundPage` | — |
 
 > Survey flow: `/survey` → `body-information` → `goals-and-motivation` → `current-training-routine` → `level-test` → `result`.
 > Bước 4 (level test) điều hướng sang `result`, nơi hiển thị level + plan khuyến nghị.
-> Plan hiện là **data mẫu chạy client-side** trong `features/survey/data/recommendation.ts` — khi backend có API plan thật, chỉ cần thay `buildRecommendation` mà không đổi phần UI.
+> Kế hoạch gợi ý do backend tính (module `survey.level`) và trả về qua API — frontend chỉ render kết quả.
 
 ### Stack
 
@@ -77,7 +102,7 @@ src/
 
 ## API test nhanh
 
-Import collection `postman/CalisHealth-Auth-Pro.postman_collection.json` vào Postman — đã có sẵn các endpoint:
+Import collection `D:\doc-caps\api-docs\postman\CalisHealth-Auth-Pro.postman_collection.json` vào Postman — đã có sẵn các endpoint:
 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
@@ -87,26 +112,60 @@ Import collection `postman/CalisHealth-Auth-Pro.postman_collection.json` vào Po
 - `GET  /api/auth/me`
 - `GET  /api/auth/verify-email?token=…`
 
+### Admin notifications
+
+Các API quản lý thông báo yêu cầu tài khoản có role `ADMIN`:
+
+- `GET    /api/admin/notifications?type=ALL`
+- `GET    /api/admin/notifications/{id}`
+- `POST   /api/admin/notifications`
+- `PUT    /api/admin/notifications/{id}`
+- `DELETE /api/admin/notifications/batch`
+- `DELETE /api/admin/notifications/{id}`
+
+Request tạo thông báo gồm `title`, `message`, `type` (`ANNOUNCEMENT` hoặc `UPDATE`) và `status` (`PUBLISHED` hoặc `DRAFT`). Tài khoản đăng nhập phải có role `ADMIN`; `created_by` được gán theo tài khoản đang xác thực.
+
+Request cập nhật thông báo dùng cùng các trường; thông báo `MAINTENANCE` có thể cập nhật nội dung/trạng thái nhưng không thể đổi loại.
+
 ### Onboarding survey
 
-Collection `postman/CalisHealth-Survey.postman_collection.json` cùng environment `postman/CalisHealth-Local.postman_environment.json` chứa 63 request có assertion. Hướng dẫn chạy nằm ở [postman/README-Survey.md](postman/README-Survey.md), còn kiến trúc, cách thêm câu hỏi và cách thêm loại câu hỏi nằm ở [server/docs/survey-engine.md](server/docs/survey-engine.md).
+Collection `D:\doc-caps\api-docs\postman\CalisHealth-Survey.postman_collection.json` cùng environment `D:\doc-caps\api-docs\postman\CalisHealth-Local.postman_environment.json` chứa 63 request có assertion. Hướng dẫn chạy nằm ở [D:\doc-caps\api-docs\postman\README-Survey.md](D:/doc-caps/api-docs/postman/README-Survey.md), còn kiến trúc, cách thêm câu hỏi và cách thêm loại câu hỏi nằm ở [D:\doc-caps\api-docs\survey-engine\survey-engine.md](D:/doc-caps/api-docs/survey-engine/survey-engine.md).
 
 - `GET  /api/surveys/{surveyCode}`
 - `POST /api/survey-sessions` · `GET /api/survey-sessions?surveyCode=` · `GET /api/survey-sessions/{id}`
 - `PUT  /api/survey-sessions/{id}/steps/{stepCode}/answers`
 - `POST /api/survey-sessions/{id}/complete` · `/skip` · `/resume`
 
+## Chạy test & coverage
+
+```bash
+cd server
+.\mvnw.cmd test              # 2205 test, cần MySQL đang chạy
+```
+
+Backend dùng **JaCoCo** (`server/pom.xml`):
+
+| Lệnh | Kết quả |
+|---|---|
+| `.\mvnw.cmd test` | `target/jacoco.exec` + `target/site/jacoco/index.html` |
+| Mở `server/target/site/jacoco/index.html` | Báo cáo HTML (dòng/class/package) |
+| Chạy test trong IntelliJ | tab **Coverage** hiển thị % phủ ngay trong IDE |
+
+Frontend: `cd client && npm run test:tracker` (chưa có coverage).
+
 ## Roadmap
 
 - [x] Monorepo `client/` + `server/`
 - [x] Admin layout (Sidebar + Topbar + canvas)
 - [x] Dashboard UI (search / filter / bảng / pagination)
-- [x] Login UI (chưa nối API)
-- [x] Placeholder cho `/library` và `/tracking`
-- [ ] Nối frontend ↔ backend (auth + CRUD)
-- [ ] Hoàn thiện `/library` (CRUD bài tập, video)
-- [ ] `/tracking` (theo dõi sức khỏe & tiến trình)
-- [ ] Thêm sidebar items (Khảo sát, Quy tắc thăng tiến, Tiêu chí lên cấp)
+- [x] Auth end-to-end (register · verify email · login · reset password · đổi mật khẩu)
+- [x] Onboarding survey 4 bước + chấm level + plan khuyến nghị
+- [x] Library bài tập / workout (CRUD, video, duyệt nội dung)
+- [x] Tracking tập luyện (MediaPipe pose tracking, kết quả bài/set, phân tích hiệu năng)
+- [x] AI Support chat (Gemini) + quota
+- [x] Lịch tập theo tháng, quy tắc thăng tiến, leaderboard tuần
+- [x] Storage / media management (Cloudinary + quota)
+- [ ] Gợi ý kế hoạch tập cá nhân hoá theo hồ sơ sinh lý
 
 ## Conventions
 

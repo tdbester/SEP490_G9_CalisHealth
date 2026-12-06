@@ -23,6 +23,7 @@ import {
   Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
+import { useTranslation } from "react-i18next";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -33,6 +34,12 @@ import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
+import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
+import {
+  EQUIPMENT_ALL,
+  EQUIPMENT_NONE,
+  normaliseEquipment,
+} from "../utils/equipment";
 import {
   CONTENT_PATHS,
   ContentPageHeader,
@@ -53,9 +60,9 @@ const enter = (delay = 0) => ({
 });
 
 const BREADCRUMB = [
-  { label: "Content manager", to: CONTENT_PATHS.dashboard },
-  { label: "Exercise & Workout Management", to: CONTENT_PATHS.exercises },
-  { label: "Workout list" },
+  { labelKey: "nav.contentManagerRole", to: CONTENT_PATHS.dashboard },
+  { labelKey: "nav.exerciseAndWorkout", to: CONTENT_PATHS.exercises },
+  { labelKey: "nav.workoutList" },
 ];
 
 function LevelChip({ level, toneOf }) {
@@ -63,6 +70,7 @@ function LevelChip({ level, toneOf }) {
 }
 
 function StatusDot({ active }) {
+  const { t } = useTranslation();
   return (
     <Stack direction="row" spacing={0.75} alignItems="center">
       <Box
@@ -74,13 +82,16 @@ function StatusDot({ active }) {
         }}
       />
       <Typography variant="caption" sx={{ color: active ? CM.green : CM.pink, fontWeight: 600 }}>
-        {active ? "Active" : "Inactive"}
+        {active
+          ? t("contentManager.exercises.active")
+          : t("contentManager.exercises.inactive")}
       </Typography>
     </Stack>
   );
 }
 
 export default function WorkoutListPage() {
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const routedSuccess = location.state?.successMessage;
@@ -89,6 +100,7 @@ export default function WorkoutListPage() {
   const [status, setStatus] = useState("all");
   const [source, setSource] = useState("all");
   const [level, setLevel] = useState("all");
+  const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -126,7 +138,11 @@ export default function WorkoutListPage() {
   }, [routedSuccess, navigate, location.pathname, location.search]);
 
   const workouts = useMemo(() => (Array.isArray(data) ? data : []), [data]);
-  const activeCount = workouts.filter((workout) => workout.active).length;
+  // Trạng thái publish của RIÊNG workout (bỏ qua level). Nếu dùng `active`
+  // (đã nhân với levelActive) thì khi level inactive, `active` luôn false và
+  // nút toggle sẽ không bao giờ đổi trạng thái.
+  const isSelfActive = (workout) => (workout?.selfActive ?? workout?.active ?? false);
+  const activeCount = workouts.filter(isSelfActive).length;
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -136,15 +152,23 @@ export default function WorkoutListPage() {
         workout.name?.toLowerCase().includes(term) ||
         workout.code?.toLowerCase().includes(term);
       const matchesStatus =
-        status === "all" || (status === "active" ? workout.active : !workout.active);
+        status === "all" || (status === "active" ? isSelfActive(workout) : !isSelfActive(workout));
       const workoutSource = String(workout.source || "").toLowerCase();
       const matchesSource =
         source === "all" || workoutSource === source;
       const matchesLevel =
         level === "all" || String(workout.level || "").toLowerCase() === level;
-      return matchesSearch && matchesStatus && matchesSource && matchesLevel;
+      // Dụng cụ của workout suy ra từ các bài tập bên trong — lọc ở client vì
+      // danh sách CM đã tải hết.
+      const workoutEquipment = normaliseEquipment(workout.equipment);
+      const matchesEquipment =
+        equipment === EQUIPMENT_ALL ||
+        (equipment === EQUIPMENT_NONE
+          ? workoutEquipment === "BODYWEIGHT_ONLY"
+          : workoutEquipment === equipment);
+      return matchesSearch && matchesStatus && matchesSource && matchesLevel && matchesEquipment;
     });
-  }, [workouts, search, status, source, level]);
+  }, [workouts, search, status, source, level, equipment]);
 
   const rows = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
   const closeMenu = () => setMenu({ anchor: null, workout: null });
@@ -159,8 +183,8 @@ export default function WorkoutListPage() {
 
       <ContentPageHeader
         breadcrumb={BREADCRUMB}
-        title="Exercise & workout management"
-        description="Manage workouts members can follow and complete."
+        title={t("contentManager.exercises.workoutListTitle")}
+        description={t("contentManager.exercises.workoutListDescription")}
         action={
           <Button
             component={RouterLink}
@@ -168,33 +192,33 @@ export default function WorkoutListPage() {
             variant="contained"
             startIcon={<AddRoundedIcon />}
           >
-            Create content
+            {t("contentManager.exercises.createContent")}
           </Button>
         }
       />
 
       <Box
         component="section"
-        aria-label="Workout summary"
+        aria-label={t("contentManager.exercises.summary")}
         sx={{
           mt: 2.5,
           display: "grid",
           gap: 1.5,
-          gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" },
+          gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(3, minmax(0, 1fr))" },
         }}
       >
-        <Box sx={enter(0)}><SummaryCard label="All workouts" count={workouts.length} detail="workouts" /></Box>
+        <Box sx={enter(0)}><SummaryCard label={t("contentManager.exercises.allWorkouts")} count={workouts.length} detail={t("contentManager.exercises.workoutsUnit")} /></Box>
         <Box sx={enter(80)}><SummaryCard
-          label="Active"
+          label={t("contentManager.exercises.active")}
           tone="success"
           count={activeCount}
-          detail="workouts"
+          detail={t("contentManager.exercises.workoutsUnit")}
         /></Box>
         <Box sx={enter(160)}><SummaryCard
-          label="Inactive"
+          label={t("contentManager.exercises.inactive")}
           tone="error"
           count={workouts.length - activeCount}
-          detail="workouts"
+          detail={t("contentManager.exercises.workoutsUnit")}
         /></Box>
       </Box>
 
@@ -214,8 +238,8 @@ export default function WorkoutListPage() {
               setSearch(event.target.value);
               setPage(0);
             }}
-            placeholder="Search workout"
-            inputProps={{ "aria-label": "Search workout" }}
+            placeholder={t("contentManager.exercises.workoutSearchPlaceholder")}
+            inputProps={{ "aria-label": t("contentManager.exercises.workoutSearchAria") }}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -223,7 +247,7 @@ export default function WorkoutListPage() {
                 </InputAdornment>
               ),
             }}
-            sx={{ flex: 1, minWidth: 200 }}
+            sx={{ flex: 1, minWidth: { xs: 0, sm: 200 } }}
           />
           <TextField
             select
@@ -233,12 +257,12 @@ export default function WorkoutListPage() {
               setStatus(event.target.value);
               setPage(0);
             }}
-            SelectProps={{ SelectDisplayProps: { "aria-label": "Filter by status" } }}
-            sx={{ minWidth: 125 }}
+            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByStatus") } }}
+            sx={{ minWidth: { xs: 0, sm: 125 } }}
           >
-            <MenuItem value="all">All status</MenuItem>
-            <MenuItem value="active">Active</MenuItem>
-            <MenuItem value="inactive">Inactive</MenuItem>
+            <MenuItem value="all">{t("contentManager.exercises.allStatus")}</MenuItem>
+            <MenuItem value="active">{t("contentManager.exercises.active")}</MenuItem>
+            <MenuItem value="inactive">{t("contentManager.exercises.inactive")}</MenuItem>
           </TextField>
           <TextField
             select
@@ -248,10 +272,10 @@ export default function WorkoutListPage() {
               setLevel(event.target.value);
               setPage(0);
             }}
-            SelectProps={{ SelectDisplayProps: { "aria-label": "Filter by level" } }}
-            sx={{ minWidth: 125 }}
+            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByLevel") } }}
+            sx={{ minWidth: { xs: 0, sm: 125 } }}
           >
-            <MenuItem value="all">All levels</MenuItem>
+            <MenuItem value="all">{t("contentManager.exercises.allLevels")}</MenuItem>
             {levelNames.map((name) => (
               <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>
             ))}
@@ -264,19 +288,27 @@ export default function WorkoutListPage() {
               setSource(event.target.value);
               setPage(0);
             }}
-            SelectProps={{ SelectDisplayProps: { "aria-label": "Filter by type" } }}
-            sx={{ minWidth: 125 }}
+            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByType") } }}
+            sx={{ minWidth: { xs: 0, sm: 125 } }}
           >
-            <MenuItem value="all">All types</MenuItem>
-            <MenuItem value="system">System</MenuItem>
-            <MenuItem value="custom">Custom</MenuItem>
+            <MenuItem value="all">{t("contentManager.exercises.allTypes")}</MenuItem>
+            <MenuItem value="system">{t("contentManager.exercises.typeSystem")}</MenuItem>
+            <MenuItem value="custom">{t("contentManager.exercises.typeCustom")}</MenuItem>
           </TextField>
-          <Tooltip title="Refresh">
+          <EquipmentFilterSelect
+            value={equipment}
+            onChange={(event) => {
+              setEquipment(event.target.value);
+              setPage(0);
+            }}
+            label={t("contentManager.exercises.workoutFilterByEquipment")}
+          />
+          <Tooltip title={t("contentManager.exercises.refresh")}>
             <span>
               <IconButton
                 onClick={() => refetch()}
                 disabled={isFetching}
-                aria-label="Refresh workout list"
+                aria-label={t("contentManager.exercises.workoutRefreshAria")}
                 sx={{ border: 1, borderColor: "divider", borderRadius: 2, transition: "all .2s ease", "&:hover": { borderColor: CM.violetBright, bgcolor: "rgba(139,92,246,0.1)" } }}
               >
                 {isFetching ? <CircularProgress size={18} /> : <RefreshRoundedIcon fontSize="small" />}
@@ -288,8 +320,8 @@ export default function WorkoutListPage() {
         {(statusMutation.error || deleteMutation.error) && (
           <Alert severity="error" sx={{ m: 2 }} onClose={() => { statusMutation.reset(); deleteMutation.reset(); }}>
             {deleteMutation.error
-              ? `Could not delete the workout. ${deleteMutation.error.message}`
-              : `Could not update the status. ${statusMutation.error.message}`}
+              ? t("contentManager.exercises.workoutDeleteFailed", { message: deleteMutation.error.message })
+              : t("contentManager.exercises.statusUpdateFailed", { message: statusMutation.error.message })}
           </Alert>
         )}
 
@@ -298,7 +330,7 @@ export default function WorkoutListPage() {
             <Stack spacing={1.5} alignItems="center">
               <CircularProgress size={24} />
               <Typography variant="body2" color="text.secondary">
-                Loading workouts…
+                {t("contentManager.exercises.workoutLoading")}
               </Typography>
             </Stack>
           </Box>
@@ -308,11 +340,11 @@ export default function WorkoutListPage() {
               severity="error"
               action={
                 <Button color="inherit" size="small" onClick={() => refetch()}>
-                  Try again
+                  {t("contentManager.exercises.tryAgain")}
                 </Button>
               }
             >
-              Could not load the workout list. {error.message}
+              {t("contentManager.exercises.workoutLoadFailed", { message: error.message })}
             </Alert>
           </Box>
         ) : (
@@ -321,13 +353,13 @@ export default function WorkoutListPage() {
               <Table size="small" sx={{ minWidth: { xs: 760, md: 900 }, "& th, & td": { textAlign: "center" } }}>
                 <TableHead>
                   <TableRow sx={{ "& th": { bgcolor: "rgba(19,10,39,0.85)", color: CM.textMuted, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.6, whiteSpace: "nowrap", py: 1.5 } }}>
-                    <TableCell sx={{ textAlign: "left !important", pl: 3 }}>Workout</TableCell>
-                    <TableCell align="center">Source</TableCell>
-                    <TableCell align="center">Level</TableCell>
-                    <TableCell align="center">Exercises</TableCell>
-                    <TableCell align="center">Status</TableCell>
-                    <TableCell align="center">Updated</TableCell>
-                    <TableCell align="center">Action</TableCell>
+                    <TableCell sx={{ textAlign: "left !important", pl: 3 }}>{t("contentManager.exercises.colWorkout")}</TableCell>
+                    <TableCell align="center">{t("contentManager.exercises.colSource")}</TableCell>
+                    <TableCell align="center">{t("contentManager.exercises.colLevel")}</TableCell>
+                    <TableCell align="center">{t("contentManager.exercises.colExercises")}</TableCell>
+                    <TableCell align="center">{t("contentManager.exercises.colStatus")}</TableCell>
+                    <TableCell align="center">{t("contentManager.exercises.colUpdated")}</TableCell>
+                    <TableCell align="center">{t("contentManager.exercises.colAction")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -344,7 +376,7 @@ export default function WorkoutListPage() {
                             <FitnessCenterRoundedIcon />
                           </Box>
                           <Box sx={{ minWidth: 0, textAlign: "left" }}>
-                            <Typography variant="body2" fontWeight={600} noWrap sx={{ color: "#fff" }}>
+                            <Typography variant="body2" fontWeight={600}  sx={{ overflowWrap: "anywhere", color: "#fff" }}>
                               {workout.name}
                             </Typography>
                             <Typography variant="caption" sx={{ color: CM.textDim }}>
@@ -355,7 +387,11 @@ export default function WorkoutListPage() {
                       </TableCell>
                       <TableCell align="center">
                         <DarkPill tone={String(workout.source).toLowerCase() === "system" ? "info" : "warning"}>
-                          {String(workout.source || "unknown").toLowerCase() === "system" ? "System" : String(workout.source || "Unknown").toLowerCase() === "custom" ? "Custom" : "Unknown source"}
+                          {String(workout.source || "unknown").toLowerCase() === "system"
+                            ? t("contentManager.exercises.typeSystem")
+                            : String(workout.source || "Unknown").toLowerCase() === "custom"
+                              ? t("contentManager.exercises.typeCustom")
+                              : t("contentManager.exercises.typeUnknown")}
                         </DarkPill>
                       </TableCell>
                       <TableCell align="center">
@@ -368,7 +404,7 @@ export default function WorkoutListPage() {
                       </TableCell>
                       <TableCell align="center">
                         <Box sx={{ display: "flex", justifyContent: "center" }}>
-                          <StatusDot active={workout.active} />
+                          <StatusDot active={isSelfActive(workout)} />
                         </Box>
                       </TableCell>
                       <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
@@ -377,7 +413,7 @@ export default function WorkoutListPage() {
                         </Typography>
                       </TableCell>
                       <TableCell align="center">
-                        <Stack direction="row" spacing={0.5} justifyContent="center">
+                        <Stack direction="row" spacing={0.5} justifyContent="center" flexWrap="wrap">
                           <Button
                             component={RouterLink}
                             to={`${CONTENT_PATHS.workouts}/${encodeURIComponent(workout.code)}`}
@@ -385,11 +421,11 @@ export default function WorkoutListPage() {
                             variant="outlined"
                             sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, borderRadius: "8px" }}
                           >
-                            View
+                            {t("contentManager.exercises.view")}
                           </Button>
                           <IconButton
                             size="small"
-                            aria-label={`More actions for ${workout.name}`}
+                            aria-label={t("contentManager.exercises.moreActions", { name: workout.name })}
                             aria-expanded={Boolean(menu.anchor) && menu.workout?.code === workout.code}
                             onClick={(event) => setMenu({ anchor: event.currentTarget, workout })}
                           >
@@ -403,11 +439,11 @@ export default function WorkoutListPage() {
                     <TableRow>
                       <TableCell colSpan={7} sx={{ py: 6, textAlign: "center" }}>
                         <Stack alignItems="center" spacing={1}>
-                          <FitnessCenterRoundedIcon sx={{ fontSize: 44, color: CM.textDim, opacity: 0.4 }} />
+                          <FitnessCenterRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} />
                           <Typography variant="body2" color="text.secondary">
                             {workouts.length
-                              ? "No workouts match this search."
-                              : "No workouts yet. Create your first workout to get started."}
+                              ? t("contentManager.exercises.workoutNoMatch")
+                              : t("contentManager.exercises.workoutEmpty")}
                           </Typography>
                         </Stack>
                       </TableCell>
@@ -427,7 +463,7 @@ export default function WorkoutListPage() {
                 setPage(0);
               }}
               rowsPerPageOptions={[10, 20, 50]}
-              labelDisplayedRows={({ from, to, count }) => `Showing ${from}-${to} of ${count} workouts`}
+              labelDisplayedRows={({ from, to, count }) => t("contentManager.exercises.workoutShowingRows", { from, to, count })}
             />
           </>
         )}
@@ -439,17 +475,19 @@ export default function WorkoutListPage() {
           to={menu.workout ? `${CONTENT_PATHS.workouts}/${encodeURIComponent(menu.workout.code)}` : "#"}
           onClick={closeMenu}
         >
-          View details
+          {t("contentManager.exercises.viewDetails")}
         </MenuItem>
         <MenuItem
           disabled={statusMutation.isPending}
           onClick={() => {
             const workout = menu.workout;
             closeMenu();
-            if (workout) statusMutation.mutate({ code: workout.code, active: !workout.active });
+            if (workout) statusMutation.mutate({ code: workout.code, active: !isSelfActive(workout) });
           }}
         >
-          {menu.workout?.active ? "Set inactive" : "Set active"}
+          {isSelfActive(menu.workout)
+            ? t("contentManager.exercises.setInactive")
+            : t("contentManager.exercises.setActive")}
         </MenuItem>
         <MenuItem
           disabled={deleteMutation.isPending}
@@ -457,13 +495,13 @@ export default function WorkoutListPage() {
           onClick={() => {
             const workout = menu.workout;
             closeMenu();
-            if (workout && window.confirm(`Delete "${workout.name}"? This cannot be undone.`)) {
+            if (workout && window.confirm(t("contentManager.exercises.deleteConfirmWorkout", { name: workout.name }))) {
               deleteMutation.mutate(workout.code);
             }
           }}
         >
           <DeleteOutlineRoundedIcon fontSize="small" sx={{ mr: 1 }} />
-          Delete
+          {t("contentManager.exercises.delete")}
         </MenuItem>
       </Menu>
     </Box>

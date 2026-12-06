@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { surveyApi, surveyErrorMessage } from "../../api/survey";
+import { useTranslation } from "react-i18next";
 import { findStepBySlug, stepSlug, toFormValue } from "../../utils/survey";
 import "./Survey.css";
 
@@ -15,6 +16,7 @@ import "./Survey.css";
 export default function SurveyFlow() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useTranslation("member");
   const retake = Boolean(location.state?.retake);
   const [state, setState] = useState({ status: "loading" });
   const [formValues, setFormValues] = useState({});
@@ -36,7 +38,25 @@ export default function SurveyFlow() {
       if (inProgress) {
         session = await surveyApi.session(inProgress.sessionId);
       } else if (latest?.status === "SKIPPED") {
-        session = await surveyApi.resume(latest.sessionId);
+        // Phiên đã bỏ qua -> mở lại để member làm tiếp. Nếu server báo đã có
+        // phiên đang làm (do bấm nút nhiều lần / mở lại tab) thì lấy phiên
+        // đang làm về thay vì báo lỗi khó hiểu cho member.
+        session = await surveyApi.resume(latest.sessionId).catch((err) => {
+          if (err.response?.data?.code === "ACTIVE_SESSION_EXISTS") {
+            return surveyApi.sessions().then((items) => {
+              const active = items.find((item) => item.status === "IN_PROGRESS");
+              return active ? surveyApi.session(active.sessionId) : null;
+            });
+          }
+          throw err;
+        });
+        if (!session) {
+          // Vẫn không lấy được phiên nào -> tạo phiên mới.
+          session = await surveyApi.start().catch((err) => {
+            if (err.response?.data?.code === "ACTIVE_SESSION_EXISTS") return surveyApi.start();
+            throw err;
+          });
+        }
       } else {
         session = await surveyApi.start().catch((err) => {
           // 409: 1 request khác vừa tạo phiên -> gọi lại để nhận đúng phiên đó
@@ -57,7 +77,7 @@ export default function SurveyFlow() {
       setErrors({});
       setState({ status: "ready", session, definition });
     } catch (err) {
-      setState({ status: "error", message: surveyErrorMessage(err, "We could not load the survey.") });
+      setState({ status: "error", message: surveyErrorMessage(err, t("survey.loadFailed")) });
     }
   }, [navigate, retake]);
 
@@ -83,7 +103,7 @@ export default function SurveyFlow() {
   if (state.status === "loading") {
     return (
       <div className="survey-page survey-page--center">
-        <p className="survey-status">Loading your survey…</p>
+        <p className="survey-status">{t("survey.loading")}</p>
       </div>
     );
   }
@@ -94,10 +114,10 @@ export default function SurveyFlow() {
           <p className="survey-status">{state.message}</p>
           <div className="survey-status-actions">
             <button type="button" className="survey-btn survey-btn--primary" onClick={load}>
-              Try again
+              {t("survey.tryAgain")}
             </button>
             <button type="button" className="survey-link" onClick={() => navigate("/", { replace: true })}>
-              Go to dashboard
+              {t("survey.goToDashboard")}
             </button>
           </div>
         </div>

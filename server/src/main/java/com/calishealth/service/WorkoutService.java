@@ -1,7 +1,13 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentFilter;
+import com.calishealth.dtos.ExerciseDtos.CloneWorkoutRequest;
 import com.calishealth.dtos.ExerciseDtos.CreateWorkoutRequest;
+import com.calishealth.dtos.ExerciseDtos.QuickUpdateWorkoutRequest;
+import com.calishealth.dtos.ExerciseDtos.WorkoutExerciseItemRequest;
 import com.calishealth.dtos.ExerciseDtos.WorkoutExerciseResponse;
+import com.calishealth.models.WorkoutExerciseItem;
 import com.calishealth.dtos.ExerciseDtos.WorkoutPlanItemRequest;
 import com.calishealth.dtos.ExerciseDtos.WorkoutPlanItemResponse;
 import com.calishealth.dtos.ExerciseDtos.WorkoutResponse;
@@ -34,16 +40,57 @@ public class WorkoutService {
     private final ExerciseRepository exercises;
     private final UserRepository users;
     private final FitnessLevelRepository fitnessLevels;
+    private final ContentNameGuardService contentNameGuard;
     private static final String REGULAR_WORKOUT = "WORKOUT";
     private static final String DAILY_TRAINING_PLAN = "DAILY_TRAINING_PLAN";
-    private static final Set<String> ALLOWED_TYPES = Set.of(REGULAR_WORKOUT, DAILY_TRAINING_PLAN);
+    /** Bản ghi đã bị xoá mềm — vẫn còn trong DB để giữ lịch sử tập của member. */
+    private static final String STATUS_DELETED = "DELETED";
+    private static final Set<String> ALLOWED_TYPES = Set.of(REGULAR_WORKOUT, "HEALTH", "SKILL", "FLEX", DAILY_TRAINING_PLAN);
+    private static final int DEFAULT_REST_SECONDS = 60;
 
     @Transactional(readOnly = true)
     public List<WorkoutResponse> findAll() {
+        return findAll(EquipmentFilter.ALL);
+    }
+
+    /**
+     * Danh sách workout của Content Manager, lọc theo dụng cụ.
+     *
+     * @param equipmentFilter ALL = không lọc, NONE = chỉ workout không cần dụng cụ,
+     *                        còn lại là mã dụng cụ cụ thể
+     */
+    @Transactional(readOnly = true)
+    public List<WorkoutResponse> findAll(String equipmentFilter) {
+        String filter = EquipmentFilter.normalise(equipmentFilter);
         return workouts.findAll().stream()
+                .filter(workout -> !STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus()))
+                .filter(workout -> matchesEquipment(workout, filter))
                 .sorted(Comparator.comparing(WorkoutEntry::getUpdatedAt).reversed())
                 .map(this::toResponse)
                 .toList();
+    }
+
+    /**
+     * Workout có khớp bộ lọc dụng cụ không.
+     *
+     * <p>Dụng cụ của workout suy ra từ các bài tập bên trong: {@code NONE} = mọi
+     * bài đều không cần dụng cụ; mã cụ thể = có ít nhất một bài dùng dụng cụ đó.</p>
+     */
+    private boolean matchesEquipment(WorkoutEntry workout, String filter) {
+        if (EquipmentFilter.ALL.equals(filter)) {
+            return true;
+        }
+        List<String> codes = workout.getExercises().stream()
+                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
+                .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))
+                .distinct()
+                .toList();
+        if (EquipmentFilter.NONE.equals(filter)) {
+            return codes.isEmpty();
+        }
+        return codes.contains(filter);
     }
 
     @Transactional(readOnly = true)
@@ -57,77 +104,172 @@ public class WorkoutService {
     public WorkoutResponse updateStatus(String code, boolean active) {
         WorkoutEntry workout = workouts.findByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        // Workout đã xoá mềm không được bật/tắt lại.
+        if (STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found");
+        }
         if (active && !isLevelActive(workout.getLevel())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Level " + workout.getLevel() + " is inactive, so its workouts stay inactive. Activate the level first");
         }
-        workout.setActive(active);
+        // `active` is only the published/draft switch; the row keeps template_status as the source of truth.
+        workout.setTemplateStatus(active ? "PUBLISHED" : "DRAFT");
         return toResponse(workouts.saveAndFlush(workout));
     }
 
+    /**
+     * Xoá workout theo kiểu SOFT DELETE.
+     *
+     * <p>Workout đã được member gán vào lịch hoặc đã có session thì bị chặn bởi FK
+     * ({@code member_schedule_entries}, {@code daily_plan_template_days},
+     * {@code workout_sessions}) nên trước đây CM không xoá được. Giờ đánh dấu
+     * {@code moderationStatus = 'DELETED'} + {@code templateStatus = 'ARCHIVED'}:
+     * lịch sử tập của member vẫn còn (bản ghi workout không bị xoá vật lý).
+     */
     @Transactional
     public void deleteByCode(String code) {
         WorkoutEntry workout = workouts.findByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
-        try {
-            workouts.delete(workout);
-            workouts.flush();
-        } catch (org.springframework.dao.DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This workout is referenced by other records and cannot be deleted",
-                    exception
-            );
-        }
+        workout.setModerationStatus(STATUS_DELETED);
+        workout.setTemplateStatus("ARCHIVED");
+        workouts.saveAndFlush(workout);
     }
 
     @Transactional
     public WorkoutResponse update(String code, CreateWorkoutRequest request) {
         WorkoutEntry workout = workouts.findByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
-        if (!REGULAR_WORKOUT.equals(workout.getType())) {
+        if (DAILY_TRAINING_PLAN.equals(workout.getType())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only regular workouts can be edited here");
         }
         validateWorkoutRequest(request);
-        List<String> requestedCodes = request.exerciseCodes().stream().distinct().toList();
-        Map<String, Exercise> exercisesByCode = exercises.findAllByCodeIn(requestedCodes).stream()
-                .collect(Collectors.toMap(Exercise::getCode, exercise -> exercise));
-        if (exercisesByCode.size() != requestedCodes.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more selected exercises no longer exist");
+        // Đổi tên sang tên một bài tập đang dùng thì bị chặn (trùng tuyệt đối).
+        // Giữ nguyên tên cũ thì vẫn sửa được — dữ liệu cũ đã có workout trùng tên
+        // bài tập từ trước, không nên khoá người dùng khi chỉ muốn sửa nội dung.
+        String requestedName = request.name().trim();
+        boolean nameChanged = !requestedName.equalsIgnoreCase(workout.getName() == null ? "" : workout.getName().trim());
+        if (nameChanged) {
+            contentNameGuard.assertWorkoutNameNotUsedByExercise(requestedName, null);
+            // Tên workout hệ thống phải duy nhất trong nhóm workout hệ thống.
+            contentNameGuard.assertSystemWorkoutNameNotUsedByWorkout(requestedName, workout.getId());
         }
-        if (exercisesByCode.values().stream().anyMatch(exercise -> !exercise.isActive())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive exercises cannot be added to a workout");
-        }
-        assertSystemExercises(exercisesByCode.values());
+        List<WorkoutExerciseItemRequest> requestedItems = resolveItemRequests(request);
+        Map<String, Exercise> exercisesByCode = loadSystemExercises(requestedItems);
 
         workout.setName(request.name().trim());
         workout.setDescription(request.description().trim());
-        workout.setRestSeconds(request.restSeconds());
         String requestedLevel = resolveLevelName(request.level());
         // Keeping the current level is always allowed; moving a workout to an inactive level is not.
         if (!requestedLevel.equalsIgnoreCase(workout.getLevel())) {
             resolveActiveLevelName(requestedLevel);
         }
         workout.setLevel(requestedLevel);
+        workout.setType(resolveWorkoutType(request.type()));
+        applyTemplateMetadata(workout, request);
         workout.getExercises().clear();
-        workout.getExercises().addAll(request.exerciseCodes().stream().map(exercisesByCode::get).toList());
+        workout.getExercises().addAll(buildExerciseItems(requestedItems, exercisesByCode));
         return toResponse(workout);
+    }
+
+    /** Clone Template: same level, schedule and exercise settings, saved as a DRAFT copy. */
+    @Transactional
+    public WorkoutResponse cloneTemplate(String code, CloneWorkoutRequest request, String creatorEmail) {
+        WorkoutEntry source = workouts.findByCode(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        if (DAILY_TRAINING_PLAN.equals(source.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only workout templates can be cloned");
+        }
+        String name = request != null && request.name() != null && !request.name().isBlank()
+                ? request.name().trim()
+                : cloneName(source.getName());
+        if (name.length() > 60) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Workout title must be at most 60 characters");
+        }
+        // Chỉ chặn khi Content Manager TỰ đặt tên (tên tự sinh có thể trùng khi
+        // clone nhiều lần — đó là thao tác hợp lệ).
+        if (request != null && request.name() != null && !request.name().isBlank()) {
+            contentNameGuard.assertWorkoutNameNotUsedByExercise(name, null);
+            contentNameGuard.assertSystemWorkoutNameNotUsedByWorkout(name, null);
+        }
+
+        WorkoutEntry copy = new WorkoutEntry();
+        copy.setCode(newCode());
+        copy.setName(name);
+        copy.setDescription(source.getDescription());
+        copy.setType(source.getType());
+        copy.setSource("SYSTEM");
+        copy.setLevel(source.getLevel());
+        copy.setDaysPerWeek(source.getDaysPerWeek());
+        copy.setDaySequence(source.getDaySequence());
+        copy.setTemplateStatus("DRAFT");
+        copy.setCreatedBy(users.findByEmail(creatorEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Creator account not found")));
+        copy.setExercises(new java.util.ArrayList<>(source.getExercises().stream().map(item -> {
+            WorkoutExerciseItem entry = new WorkoutExerciseItem();
+            entry.setExercise(item.getExercise());
+            entry.setSets(item.getSets());
+            entry.setReps(item.getReps());
+            entry.setDurationSeconds(item.getDurationSeconds());
+            entry.setRestSeconds(item.getRestSeconds());
+            return entry;
+        }).toList()));
+        return toResponse(workouts.save(copy));
+    }
+
+    /** Quick Update Sets/Reps: applies the same increase/decrease to every exercise, clamped to the valid ranges. */
+    @Transactional
+    public WorkoutResponse quickUpdate(String code, QuickUpdateWorkoutRequest request) {
+        WorkoutEntry workout = workouts.findByCode(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        if (DAILY_TRAINING_PLAN.equals(workout.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only workout templates can be quick updated");
+        }
+        int setsDelta = request == null || request.setsDelta() == null ? 0 : request.setsDelta();
+        int repsDelta = request == null || request.repsDelta() == null ? 0 : request.repsDelta();
+        int durationDelta = request == null || request.durationDelta() == null ? 0 : request.durationDelta();
+        if (setsDelta == 0 && repsDelta == 0 && durationDelta == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter at least one change for sets, reps, or duration");
+        }
+        if (Math.abs(setsDelta) > 20 || Math.abs(repsDelta) > 100 || Math.abs(durationDelta) > 3600) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The change is outside the allowed range");
+        }
+        for (WorkoutExerciseItem item : workout.getExercises()) {
+            item.setSets(clamp(item.getSets() + setsDelta, 1, 20));
+            if (item.getReps() != null) item.setReps(clamp(item.getReps() + repsDelta, 1, 100));
+            if (item.getDurationSeconds() != null) {
+                item.setDurationSeconds(clamp(item.getDurationSeconds() + durationDelta, 1, 3600));
+            }
+        }
+        workout.setUpdatedAt(java.time.LocalDateTime.now());
+        return toResponse(workouts.saveAndFlush(workout));
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    /** "Full Body A - Month 1" -> "Full Body A - Copy"; bỏ hậu tố "Month N" cũ nếu có. */
+    private static String cloneName(String name) {
+        String base = name == null ? "Workout"
+                : name.replaceFirst("(?i)\\s*-?\\s*month\\s*\\d+\\s*$", "").trim();
+        String result = base + " - Copy";
+        return result.length() > 60 ? result.substring(0, 60).trim() : result;
+    }
+
+    private static String newCode() {
+        return "WO-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     }
 
     @Transactional
     public WorkoutResponse create(CreateWorkoutRequest request, String creatorEmail) {
         validateWorkoutRequest(request);
-        String type = REGULAR_WORKOUT;
-        List<String> requestedCodes = request.exerciseCodes().stream().distinct().toList();
-        Map<String, Exercise> exercisesByCode = exercises.findAllByCodeIn(requestedCodes).stream()
-                .collect(Collectors.toMap(Exercise::getCode, exercise -> exercise));
-        if (exercisesByCode.size() != requestedCodes.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more selected exercises no longer exist");
-        }
-        if (exercisesByCode.values().stream().anyMatch(exercise -> !exercise.isActive())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive exercises cannot be added to a workout");
-        }
-        assertSystemExercises(exercisesByCode.values());
+        // Tên workout không được trùng tuyệt đối với tên của một bài tập nào.
+        contentNameGuard.assertWorkoutNameNotUsedByExercise(request.name(), null);
+        // Tên workout hệ thống phải duy nhất trong nhóm workout hệ thống.
+        contentNameGuard.assertSystemWorkoutNameNotUsedByWorkout(request.name(), null);
+        String type = resolveWorkoutType(request.type());
+        List<WorkoutExerciseItemRequest> requestedItems = resolveItemRequests(request);
+        Map<String, Exercise> exercisesByCode = loadSystemExercises(requestedItems);
 
         WorkoutEntry workout = new WorkoutEntry();
         workout.setCode("WO-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
@@ -135,18 +277,97 @@ public class WorkoutService {
         workout.setDescription(request.description().trim());
         workout.setType(type);
         workout.setSource("SYSTEM");
-        workout.setRestSeconds(request.restSeconds());
         workout.setLevel(resolveActiveLevelName(request.level()));
-        workout.setActive(true);
+        applyTemplateMetadata(workout, request);
         workout.setCreatedBy(users.findByEmail(creatorEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Creator account not found")));
-        workout.setExercises(request.exerciseCodes().stream().map(exercisesByCode::get).toList());
+        workout.setExercises(new java.util.ArrayList<>(buildExerciseItems(requestedItems, exercisesByCode)));
         return toResponse(workouts.save(workout));
+    }
+
+    /**
+     * Danh sách bài cần lưu. Ưu tiên {@code items} (có cấu hình riêng); nếu không có thì dùng
+     * {@code exerciseCodes} và để cấu hình rỗng, sẽ lấy mặc định của bài tập khi dựng item.
+     */
+    private List<WorkoutExerciseItemRequest> resolveItemRequests(CreateWorkoutRequest request) {
+        if (request.items() != null && !request.items().isEmpty()) {
+            return request.items();
+        }
+        return request.exerciseCodes().stream()
+                .map(code -> new WorkoutExerciseItemRequest(code, null, null, null, null))
+                .toList();
+    }
+
+    private Map<String, Exercise> loadSystemExercises(List<WorkoutExerciseItemRequest> items) {
+        List<String> requestedCodes = items.stream().map(WorkoutExerciseItemRequest::exerciseCode).distinct().toList();
+        Map<String, Exercise> exercisesByCode = exercises.findAllByCodeIn(requestedCodes).stream()
+                .collect(Collectors.toMap(Exercise::getCode, exercise -> exercise));
+        if (exercisesByCode.size() != requestedCodes.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more selected exercises no longer exist");
+        }
+        if (exercisesByCode.values().stream().anyMatch(exercise -> !exercise.isActive())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inactive exercises cannot be added to a workout");
+        }
+        assertSystemExercises(exercisesByCode.values());
+        return exercisesByCode;
+    }
+
+    private List<WorkoutExerciseItem> buildExerciseItems(
+            List<WorkoutExerciseItemRequest> requests,
+            Map<String, Exercise> exercisesByCode
+    ) {
+        return requests.stream().map(item -> {
+            Exercise exercise = exercisesByCode.get(item.exerciseCode());
+            boolean hold = "HOLD".equalsIgnoreCase(exercise.getCategory());
+
+            WorkoutExerciseItem entry = new WorkoutExerciseItem();
+            entry.setExercise(exercise);
+            entry.setSets(item.sets() != null ? item.sets()
+                    : exercise.getDefaultSets() != null ? exercise.getDefaultSets() : 3);
+            entry.setRestSeconds(item.restSeconds() != null ? item.restSeconds() : DEFAULT_REST_SECONDS);
+            if (hold) {
+                entry.setReps(null);
+                entry.setDurationSeconds(item.durationSeconds() != null ? item.durationSeconds()
+                        : exercise.getDuration() != null ? exercise.getDuration() : 30);
+            } else {
+                entry.setDurationSeconds(null);
+                entry.setReps(item.reps() != null ? item.reps()
+                        : exercise.getDefaultReps() != null ? exercise.getDefaultReps() : 10);
+            }
+            return entry;
+        }).toList();
+    }
+
+    /** Chỉ kiểm tra các giá trị client gửi lên; giá trị mặc định lấy từ bài tập luôn nằm trong khoảng hợp lệ. */
+    private void validateExerciseItems(List<WorkoutExerciseItemRequest> items) {
+        for (WorkoutExerciseItemRequest item : items) {
+            if (item == null || item.exerciseCode() == null || item.exerciseCode().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected exercise codes must be valid");
+            }
+            if (item.sets() != null && (item.sets() < 1 || item.sets() > 20)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sets must be between 1 and 20");
+            }
+            if (item.reps() != null && (item.reps() < 1 || item.reps() > 100)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reps must be between 1 and 100");
+            }
+            if (item.durationSeconds() != null
+                    && (item.durationSeconds() < 1 || item.durationSeconds() > 3600)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration must be between 1 and 3600 seconds");
+            }
+            if (item.restSeconds() != null && (item.restSeconds() < 0 || item.restSeconds() > 3600)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rest must be between 0 and 3600 seconds");
+            }
+        }
     }
 
     private void validateWorkoutRequest(CreateWorkoutRequest request) {
         if (request == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Workout data is required");
+        }
+        int days = request.daysPerWeek() == null ? 3 : request.daysPerWeek();
+        int sequence = request.daySequence() == null ? 1 : request.daySequence();
+        if (days < 1 || days > 7 || sequence < 1 || sequence > days) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Training days and day sequence are invalid");
         }
         if (request.name() == null || request.name().isBlank() || request.name().length() > 60) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Workout title is required and must be at most 60 characters");
@@ -154,14 +375,14 @@ public class WorkoutService {
         if (request.description() == null || request.description().isBlank() || request.description().length() > 300) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Workout description is required and must be at most 300 characters");
         }
-        if (request.restSeconds() < 0 || request.restSeconds() > 3600) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rest between sets must be between 0 and 3600 seconds");
-        }
         resolveLevelName(request.level());
-        if (request.exerciseCodes() == null || request.exerciseCodes().isEmpty()) {
+        boolean hasItems = request.items() != null && !request.items().isEmpty();
+        if (!hasItems && (request.exerciseCodes() == null || request.exerciseCodes().isEmpty())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add at least one system exercise");
         }
-        if (request.exerciseCodes().stream().anyMatch(code -> code == null || code.isBlank())) {
+        if (hasItems) {
+            validateExerciseItems(request.items());
+        } else if (request.exerciseCodes().stream().anyMatch(code -> code == null || code.isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected exercise codes must be valid");
         }
     }
@@ -247,6 +468,27 @@ public class WorkoutService {
         return item;
     }
 
+    private void applyTemplateMetadata(WorkoutEntry workout, CreateWorkoutRequest request) {
+        workout.setDaysPerWeek(request.daysPerWeek() == null ? 3 : request.daysPerWeek());
+        workout.setDaySequence(request.daySequence() == null ? 1 : request.daySequence());
+        String status = request.templateStatus() == null || request.templateStatus().isBlank()
+                ? "PUBLISHED" : request.templateStatus().trim().toUpperCase(Locale.ROOT);
+        if (!Set.of("DRAFT", "PUBLISHED", "ARCHIVED").contains(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Template status must be DRAFT, PUBLISHED, or ARCHIVED");
+        }
+        workout.setTemplateStatus(status);
+    }
+
+    private String resolveWorkoutType(String type) {
+        String normalized = type == null || type.isBlank()
+                ? REGULAR_WORKOUT
+                : type.trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_TYPES.contains(normalized) || DAILY_TRAINING_PLAN.equals(normalized)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Workout type must be HEALTH, SKILL, or FLEX");
+        }
+        return normalized;
+    }
+
     private WorkoutResponse toResponse(WorkoutEntry workout) {
         List<WorkoutExerciseResponse> workoutExercises = workout.getExercises().stream()
                 .map(this::toExerciseResponse)
@@ -255,7 +497,7 @@ public class WorkoutService {
             workoutExercises = workout.getPlanItems().stream()
                     .map(WorkoutPlanItem::getExercise)
                     .distinct()
-                    .map(this::toExerciseResponse)
+                    .map(exercise -> toExerciseResponse(exercise, null))
                     .toList();
         }
         List<WorkoutPlanItemResponse> planItems = workout.getPlanItems().stream()
@@ -266,20 +508,52 @@ public class WorkoutService {
                 )).toList();
         return new WorkoutResponse(workout.getCode(), workout.getName(), workout.getDescription(),
                 workout.getType() == null ? REGULAR_WORKOUT : workout.getType(),
-                workout.getLevel(), workout.getRestSeconds(), workout.isActive() && isLevelActive(workout.getLevel()),
+                workout.getLevel(), workout.getDaysPerWeek(), workout.getDaySequence(),
+                workout.getTemplateStatus(), workout.isActive() && isLevelActive(workout.getLevel()),
                 workout.getUpdatedAt(), workout.getSource(),
                 workout.getCreatedBy() == null ? null : workout.getCreatedBy().getFullName(),
-                workoutExercises, planItems);
+                workoutExercises, planItems,
+                // Tách trạng thái publish của riêng workout khỏi trạng thái level
+                // -> client toggle đúng kể cả khi level đang inactive.
+                workout.isActive(),
+                isLevelActive(workout.getLevel()),
+                equipmentOf(workout));
     }
 
-    private WorkoutExerciseResponse toExerciseResponse(Exercise exercise) {
+    /**
+     * Mã dụng cụ đầu tiên mà workout dùng — suy ra từ các bài tập bên trong.
+     *
+     * <p>Rỗng = workout không cần dụng cụ nào (chỉ trọng lượng cơ thể).</p>
+     */
+    private String equipmentOf(WorkoutEntry workout) {
+        return workout.getExercises().stream()
+                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
+                .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private WorkoutExerciseResponse toExerciseResponse(WorkoutExerciseItem item) {
+        return toExerciseResponse(item.getExercise(), item);
+    }
+
+    /** {@code item} null = bài trong lịch tập 7 ngày, chưa có cấu hình riêng nên các field cấu hình để null. */
+    private WorkoutExerciseResponse toExerciseResponse(Exercise exercise, WorkoutExerciseItem item) {
+        boolean hold = "HOLD".equalsIgnoreCase(exercise.getCategory());
         return new WorkoutExerciseResponse(
                 exercise.getCode(), exercise.getName(), exercise.getDifficultyLevel(), muscleGroupLabel(exercise),
-                exercise.getCategory(), exercise.getDefaultSets(), exercise.getDefaultReps(), exercise.getDuration()
+                exercise.getCategory(), exercise.getDefaultSets(), exercise.getDefaultReps(), exercise.getDuration(),
+                item == null ? null : (hold ? "DURATION" : "REPS"),
+                item == null ? null : item.getSets(),
+                item == null ? null : item.getReps(),
+                item == null ? null : item.getDurationSeconds(),
+                item == null ? null : item.getRestSeconds()
         );
     }
 
-    /** Ghép tên các muscle group của bài thành nhãn "Chest · Arms" (fallback: category). */
+    /** Ghép tên các muscle group của bài thành nhãn "Chest · Arms"; không có dữ liệu thì trả null (để trống). */
     private String muscleGroupLabel(Exercise exercise) {
         String joined = exercise.getMuscleGroups().stream()
                 .map(link -> link.getMuscleGroup().getName())
@@ -287,6 +561,6 @@ public class WorkoutService {
                 .distinct()
                 .reduce((first, second) -> first + " · " + second)
                 .orElse(null);
-        return joined != null ? joined : exercise.getCategory();
+        return joined;
     }
 }

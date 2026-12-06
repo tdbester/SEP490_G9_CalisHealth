@@ -51,6 +51,26 @@ public final class ProgressionRuleDtos {
             List<RuleSummary> nextRules
     ) {}
 
+    /** Một bài tập xuất hiện trong ít nhất một rule; là node của Exercise Tree. */
+    public record TreeNode(String code, String name, String type, String category, String difficultyLevel,
+                           List<String> muscleGroups) {}
+
+    /** Một rule dưới dạng cạnh có hướng prerequisite -> exercise (bài được mở khóa). */
+    public record TreeEdge(
+            Long ruleId,
+            String status,
+            String measureType,
+            int requiredSets,
+            Integer requiredReps,
+            Integer requiredSeconds,
+            BigDecimal minAccuracy,
+            String prerequisiteCode,
+            String exerciseCode
+    ) {}
+
+    /** Toàn bộ đồ thị thăng tiến (cả rule ACTIVE và INACTIVE); client tự chia nhóm và xếp bố cục. */
+    public record RuleTree(List<TreeNode> nodes, List<TreeEdge> edges) {}
+
     public record SaveRuleRequest(
             @NotBlank String exerciseCode,
             @NotBlank String prerequisiteCode,
@@ -58,7 +78,7 @@ public final class ProgressionRuleDtos {
             Integer requiredReps,
             Integer requiredSeconds,
             @NotNull @DecimalMin("1") @DecimalMax("100") BigDecimal minAccuracy,
-            String status
+            @NotBlank String status
     ) {}
 
     /** Sửa ngưỡng của rule có sẵn. Cặp bài không đổi được, muốn đổi thì tạo rule mới. */
@@ -67,20 +87,52 @@ public final class ProgressionRuleDtos {
             Integer requiredReps,
             Integer requiredSeconds,
             @NotNull @DecimalMin("1") @DecimalMax("100") BigDecimal minAccuracy,
-            String status
+            @NotBlank String status
     ) {}
 
-    /** Kết quả một set do client (MediaPipe) đếm; backend tự tính lại % từ các số này. */
+    /**
+     * Kết quả một set do client (MediaPipe) đếm; backend tự tính lại % từ các số này.
+     *
+     * @param setNumber số thứ tự set trong bài (1-based). Client gửi kèm để
+     *                 backend biết set nào thuộc lần tập nào — khi member tập
+     *                 lại một set ("làm lại set") thì set cùng số thứ tự được
+     *                 ghi đè, điểm tổng kết lấy lần tập cuối cùng.
+     * @param formScore điểm tư thế của set (0-100). Optional: client cũ không
+     *                 gửi thì backend để null và tự suy ra nếu có thể.
+     */
     public record SetResultInput(
+            @Min(1) Integer setNumber,
             @Min(0) int totalReps,
             @Min(0) int cleanReps,
             @Min(0) int totalSeconds,
-            @Min(0) int cleanSeconds
-    ) {}
+            @Min(0) int cleanSeconds,
+            @DecimalMin("0") @DecimalMax("100") BigDecimal formScore
+    ) {
+        /**
+         * Constructor rút gọn cho client cũ / test: không gửi số thứ tự set và
+         * điểm tư thế.
+         */
+        public SetResultInput(int totalReps, int cleanReps, int totalSeconds, int cleanSeconds) {
+            this(null, totalReps, cleanReps, totalSeconds, cleanSeconds, null);
+        }
+
+        /**
+         * Constructor rút gọn có số thứ tự set (dùng khi kiểm thử "làm lại set").
+         */
+        public SetResultInput(Integer setNumber, int totalReps, int cleanReps, int totalSeconds, int cleanSeconds) {
+            this(setNumber, totalReps, cleanReps, totalSeconds, cleanSeconds, null);
+        }
+    }
 
     public record SubmitExerciseResultRequest(
             @NotBlank String exerciseCode,
-            @NotEmpty @Size(max = 30) List<@Valid SetResultInput> sets
+            @NotEmpty @Size(max = 30) List<@Valid SetResultInput> sets,
+            /**
+             * Nguồn buổi tập: {@code DAILY_PLAN} khi member tập theo kế hoạch ngày,
+             * {@code LIBRARY} (hoặc bỏ trống) khi tập bài lẻ / workout trong thư viện.
+             * V83 thêm cột `workout_sessions.source` để phân biệt 2 luồng tập.
+             */
+            @Size(max = 20) String source
     ) {}
 
     public record RuleEvaluation(

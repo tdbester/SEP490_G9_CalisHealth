@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useLevelNames } from "../useLevelNames";
-import { Link as RouterLink, useParams } from "react-router-dom";
+import { levelColumnLabels, useLevelNames } from "../useLevelNames";
+import { Link as RouterLink, useLocation, useParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -17,12 +17,12 @@ import {
   Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
+import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
 import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import LayersRoundedIcon from "@mui/icons-material/LayersRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
@@ -32,7 +32,13 @@ import {
   DarkPill,
 } from "../components/ContentShared";
 import { CM } from "../theme-content";
-import { WorkoutFields } from "./ExerciseFormPage";
+import ConfirmDialog from "../components/common/ConfirmDialog";
+import {
+  WorkoutFields,
+  defaultWorkoutItem,
+  toWorkoutItemRequests,
+  workoutItemErrors,
+} from "./ExerciseFormPage";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -79,15 +85,23 @@ function Detail({ label, value, full, icon: Icon }) {
 }
 
 export default function WorkoutDetailPage() {
+  const { t } = useTranslation();
   const { code = "" } = useParams();
+  const location = useLocation();
+  const returnTo = location.state?.returnTo || CONTENT_PATHS.workouts;
+  const returnLabel = location.state?.returnLabel || t("contentManager.detail.backToList");
   const { levels: levelNames } = useLevelNames();
+  // Nhãn 3 cột sets/reps của daily plan lấy theo level đang cấu hình (thứ tự score).
+  const planLevelColumns = levelColumnLabels(levelNames);
   const { data: workout, isLoading, error, refetch } = useApiQuery(
     () => contentManagerApi.workout(code),
     { enabled: Boolean(code), deps: [code] },
   );
   const [editing, setEditing] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [form, setForm] = useState(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [exerciseSearch, setExerciseSearch] = useState("");
   const [exerciseLevel, setExerciseLevel] = useState("all");
   const { data: availableExercises = [], isLoading: isLoadingExercises, error: exerciseLoadError } = useApiQuery(
@@ -96,7 +110,20 @@ export default function WorkoutDetailPage() {
   );
   const saveMutation = useApiMutation(
     (data) => contentManagerApi.updateWorkout(code, data),
-    { onSuccess: () => { setEditing(false); setHasSubmitted(false); refetch(); } },
+    {
+      onSuccess: () => { setEditing(false); setHasSubmitted(false); refetch(); },
+      // Server trả 409 khi tên workout trùng với bài tập/workout khác -> hiện thông báo
+      // đã bản dịch thay vì để lộ message kỹ thuật của backend.
+      onError: (requestError) => {
+        const status = requestError?.response?.status;
+        const message = requestError?.response?.data?.message || requestError?.message || "";
+        if (status === 409 || /already exists|already used|duplicate/i.test(message)) {
+          setSaveError(t("contentManager.form.errDuplicateName"));
+          return;
+        }
+        setSaveError(message || t("contentManager.detail.saveFailed"));
+      },
+    },
   );
   const exerciseCodes = Array.isArray(workout?.exercises)
     ? workout.exercises.map((exercise) => exercise.code).filter(Boolean).sort().join(",")
@@ -107,15 +134,15 @@ export default function WorkoutDetailPage() {
   );
 
   const crumb = [
-    { label: "Content manager", to: CONTENT_PATHS.dashboard },
-    { label: "Exercise & Workout Management", to: CONTENT_PATHS.exercises },
-    { label: "Workout details" },
+    { labelKey: "nav.contentManagerRole", to: CONTENT_PATHS.dashboard },
+    { labelKey: "nav.exerciseAndWorkout", to: CONTENT_PATHS.exercises },
+    { labelKey: "nav.workoutDetails" },
   ];
 
   if (isLoading) {
     return (
       <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: 4 }}>
-        <ContentPageHeader breadcrumb={crumb} title="Loading workout…" />
+        <ContentPageHeader breadcrumb={crumb} title={t("contentManager.detail.loadingWorkout")} />
         <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
           <CircularProgress size={24} />
         </Box>
@@ -126,25 +153,25 @@ export default function WorkoutDetailPage() {
   if (error || !workout) {
     return (
       <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: 4 }}>
-        <ContentPageHeader breadcrumb={crumb} title="Workout not found" />
+        <ContentPageHeader breadcrumb={crumb} title={t("contentManager.detail.workoutNotFound")} />
         <Alert
           severity="warning"
           sx={{ mt: 2 }}
           action={
             <Button color="inherit" size="small" onClick={() => refetch()}>
-              Try again
+              {t("contentManager.detail.tryAgain")}
             </Button>
           }
         >
-          {error?.message || "This workout may have been deleted or the link is invalid."}
+          {error?.message || t("contentManager.detail.workoutDeleted")}
         </Alert>
         <Button
           component={RouterLink}
-          to={CONTENT_PATHS.workouts}
+          to={returnTo}
           sx={{ mt: 2 }}
           startIcon={<ArrowBackRoundedIcon />}
         >
-          Back to workout list
+          {returnLabel}
         </Button>
       </Box>
     );
@@ -165,10 +192,20 @@ export default function WorkoutDetailPage() {
     setForm({
       name: workout.name || "",
       description: workout.description || "",
-      restSeconds: workout.restSeconds ?? 60,
-      type: "WORKOUT",
+      type: ["HEALTH", "SKILL", "FLEX"].includes(workout.type) ? workout.type : "FLEX",
       level: workout.level || "",
-      exerciseCodes: exercises.map((exercise) => exercise.code),
+      items: exercises.map((exercise) => ({
+        ...defaultWorkoutItem(exercise),
+        // Giữ cấu hình đã lưu; bài chưa có cấu hình thì dùng mặc định ở trên.
+        ...(exercise.countBy
+          ? {
+              sets: exercise.sets ?? 3,
+              reps: exercise.reps ?? 10,
+              durationSeconds: exercise.durationSeconds ?? 30,
+              restSeconds: exercise.restSeconds ?? 60,
+            }
+          : {}),
+      })),
       planItems: [],
     });
     setHasSubmitted(false);
@@ -179,21 +216,25 @@ export default function WorkoutDetailPage() {
     setHasSubmitted(false);
     setExerciseSearch("");
     setExerciseLevel("all");
+    setSaveError("");
     saveMutation.reset();
   };
   const submitEdit = () => {
     setHasSubmitted(true);
+    setSaveError("");
     if (!form?.name.trim() || form.name.length > 60 || !form.description.trim()
-      || form.description.length > 300 || !Number.isInteger(form.restSeconds)
-      || form.restSeconds < 0 || form.restSeconds > 3600
+      || form.description.length > 300
+      || !["HEALTH", "SKILL", "FLEX"].includes(form.type)
       || !levelNames.includes(form.level)
-      || form.exerciseCodes.length === 0) return;
+      || form.items.length === 0
+      || form.items.some((item) => Object.keys(workoutItemErrors(item)).length > 0)) return;
     saveMutation.mutate({
       name: form.name.trim(),
       description: form.description.trim(),
-      restSeconds: form.restSeconds,
+      type: form.type,
       level: form.level,
-      exerciseCodes: form.exerciseCodes,
+      exerciseCodes: form.items.map((item) => item.exerciseCode),
+      items: toWorkoutItemRequests(form.items),
     });
   };
 
@@ -202,21 +243,21 @@ export default function WorkoutDetailPage() {
       <ContentPageHeader
         breadcrumb={crumb}
         title={workout.name}
-        description={`Workout details · ${workout.code}`}
+        description={t("contentManager.detail.workoutDetailsMeta", { code: workout.code })}
         action={
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} flexWrap="wrap">
             {!isDailyPlan && !editing && (
               <Button variant="contained" startIcon={<EditRoundedIcon />} onClick={startEditing}>
-                Edit
+                {t("contentManager.detail.edit")}
               </Button>
             )}
             <Button
               component={RouterLink}
-              to={CONTENT_PATHS.workouts}
+              to={returnTo}
               variant="outlined"
               startIcon={<ArrowBackRoundedIcon />}
             >
-              Back to list
+              {returnLabel}
             </Button>
           </Stack>
         }
@@ -226,7 +267,7 @@ export default function WorkoutDetailPage() {
         <CardContent sx={{ p: { xs: 2.25, sm: 3 } }}>
           {editing && form ? (
             <Stack spacing={2}>
-              {exerciseLoadError && <Alert severity="error">Could not load exercises: {exerciseLoadError.message}</Alert>}
+              {exerciseLoadError && <Alert severity="error">{t("contentManager.detail.couldNotLoadExercises", { message: exerciseLoadError.message })}</Alert>}
               <WorkoutFields
                 value={form}
                 onChange={setForm}
@@ -243,10 +284,21 @@ export default function WorkoutDetailPage() {
                 selectedDay={1}
                 onSelectedDayChange={() => {}}
               />
-              {saveMutation.error && <Alert severity="error">{saveMutation.error.message}</Alert>}
-              <Stack direction="row" spacing={1} justifyContent="flex-end">
-                <Button startIcon={<CloseRoundedIcon />} onClick={cancelEditing} disabled={saveMutation.isPending}>
-                  Cancel
+              {saveError && <Alert severity="error">{saveError}</Alert>}
+              <Divider sx={{ mt: 1, borderColor: CM.border }} />
+              <Stack
+                direction="row"
+                spacing={1.5}
+                justifyContent="flex-end"
+                sx={{
+                  position: "sticky",
+                  bottom: 0,
+                  py: 1.5,
+                  bgcolor: "background.default",
+                  zIndex: 5,
+                }} flexWrap="wrap">
+                <Button startIcon={<CloseRoundedIcon />} onClick={() => setConfirmCancel(true)} disabled={saveMutation.isPending}>
+                  {t("contentManager.form.cancel")}
                 </Button>
                 <Button
                   variant="contained"
@@ -254,20 +306,20 @@ export default function WorkoutDetailPage() {
                   onClick={submitEdit}
                   disabled={saveMutation.isPending || isLoadingExercises || Boolean(exerciseLoadError)}
                 >
-                  {saveMutation.isPending ? "Saving…" : "Save changes"}
+                  {saveMutation.isPending ? t("contentManager.detail.saving") : t("contentManager.detail.saveChanges")}
                 </Button>
               </Stack>
             </Stack>
           ) : (
             <>
-              <Detail label="Description" value={workout.description} full />
+              <Detail label={t("contentManager.detail.description")} value={workout.description} full />
 
               <Divider sx={{ my: 2.5 }} />
 
               {isDailyPlan ? (
             <>
               <Typography variant="subtitle2" fontWeight={700} sx={{ color: "#fff" }}>
-                7-day training schedule
+                {t("contentManager.detail.sevenDaySchedule")}
               </Typography>
               <Grid container spacing={1.5} sx={{ mt: 0.5 }}>
                 {WEEK_DAYS.map((day, index) => {
@@ -288,7 +340,7 @@ export default function WorkoutDetailPage() {
                         </Typography>
                         {dayItems.length === 0 ? (
                           <Typography variant="caption" sx={{ display: "block", mt: 1, color: CM.textDim }}>
-                            Rest day
+                            {t("contentManager.detail.restDay")}
                           </Typography>
                         ) : (
                           <Stack spacing={1} sx={{ mt: 1 }}>
@@ -315,17 +367,13 @@ export default function WorkoutDetailPage() {
                                   useFlexGap
                                   sx={{ mt: 0.75 }}
                                 >
-                                  {[
-                                    ["Beginner", item.beginnerSets, item.beginnerReps],
-                                    ["Intermediate", item.intermediateSets, item.intermediateReps],
-                                    ["Advanced", item.advancedSets, item.advancedReps],
-                                  ].map(([label, sets, reps]) => (
+                                  {planLevelColumns.map((column) => (
                                     <Typography
-                                      key={label}
+                                      key={column.key}
                                       variant="caption"
                                       sx={{ fontSize: 10.5, color: CM.textMuted }}
                                     >
-                                      {label}: {sets} × {reps}
+                                      {column.label}: {item[`${column.key}Sets`]} × {item[`${column.key}Reps`]}
                                     </Typography>
                                   ))}
                                 </Stack>
@@ -342,11 +390,11 @@ export default function WorkoutDetailPage() {
           ) : (
             <>
               <Typography variant="subtitle2" fontWeight={700} sx={{ color: "#fff" }}>
-                Workout exercises
+                {t("contentManager.detail.workoutExercises")}
               </Typography>
               {exercises.length === 0 ? (
                 <Typography variant="body2" sx={{ mt: 1, color: CM.textMuted }}>
-                  No exercises are linked to this workout.
+                  {t("contentManager.detail.noExercisesLinked")}
                 </Typography>
               ) : (
                 <Stack component="ol" spacing={1} sx={{ mt: 1.5, p: 0, m: 0, listStyle: "none" }}>
@@ -398,16 +446,41 @@ export default function WorkoutDetailPage() {
                           },
                         }}
                       >
-                        <Typography className="exercise-name" variant="body2" fontWeight={600} noWrap sx={{ color: "#fff" }}>
+                        <Typography
+                          className="exercise-name"
+                          variant="body2"
+                          fontWeight={600}
+                          sx={{ color: "#fff", overflowWrap: "anywhere" }}
+                        >
                           {exercise.name}
                         </Typography>
-                        <Typography variant="caption" noWrap display="block" sx={{ color: CM.textDim }}>
+                        <Typography
+                          variant="caption"
+                          display="block"
+                          sx={{ color: CM.textDim, overflowWrap: "anywhere" }}
+                        >
                           {exercise.muscleGroup || "—"}
                         </Typography>
                         <Typography variant="caption" display="block" sx={{ mt: 0.5, color: CM.textMuted }}>
-                          {String(exercise.category || "").toUpperCase() === "HOLD"
-                            ? `${exercise.defaultSets ?? "Not set"} sets · ${exercise.duration == null ? "Not set" : `${exercise.duration} sec`}`
-                            : `${exercise.defaultSets ?? "Not set"} sets · ${exercise.defaultReps ?? "Not set"} reps`}
+                          {exercise.countBy
+                            ? t("contentManager.detail.setsRepsRest", {
+                                sets: exercise.sets,
+                                dosage: exercise.countBy === "DURATION"
+                                  ? `${exercise.durationSeconds} sec`
+                                  : `${exercise.reps} reps`,
+                                rest: exercise.restSeconds,
+                              })
+                            : String(exercise.category || "").toUpperCase() === "HOLD"
+                              ? t("contentManager.detail.setsNotSet", {
+                                  sets: exercise.defaultSets ?? t("contentManager.detail.notSet"),
+                                  value: exercise.duration == null
+                                    ? t("contentManager.detail.notSet")
+                                    : `${exercise.duration} sec`,
+                                })
+                              : t("contentManager.detail.setsNotSet", {
+                                  sets: exercise.defaultSets ?? t("contentManager.detail.notSet"),
+                                  value: exercise.defaultReps ?? t("contentManager.detail.notSet"),
+                                })}
                         </Typography>
                       </Box>
                     </Stack>
@@ -416,8 +489,8 @@ export default function WorkoutDetailPage() {
               )}
               <Divider sx={{ my: 2.5 }} />
               <Grid container spacing={1.5}>
-                <Detail icon={LayersRoundedIcon} label="Level" value={workout.level} />
-                <Detail icon={TimerRoundedIcon} label="Rest" value={`${workout.restSeconds ?? 60} seconds`} />
+                <Detail icon={LayersRoundedIcon} label={t("contentManager.detail.level")} value={workout.level} />
+                <Detail icon={FitnessCenterRoundedIcon} label={t("contentManager.detail.type")} value={workout.type} />
               </Grid>
             </>
           )}
@@ -425,6 +498,17 @@ export default function WorkoutDetailPage() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={confirmCancel}
+        title={t("contentManager.detail.discardWorkoutTitle")}
+        message={t("contentManager.detail.discardWorkoutMessage")}
+        confirmLabel={t("contentManager.detail.discard")}
+        onCancel={() => setConfirmCancel(false)}
+        onConfirm={() => {
+          setConfirmCancel(false);
+          cancelEditing();
+        }}
+      />
     </Box>
   );
 }

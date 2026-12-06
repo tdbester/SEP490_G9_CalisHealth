@@ -1,3 +1,38 @@
+import i18n from "../i18n";
+
+/**
+ * Dịch 1 key của namespace member.
+ *
+ * @param {string} key
+ * @param {object} [options]
+ * @returns {string}
+ */
+const t = (key, options) => i18n.t(key, options);
+
+/**
+ * Dịch chuỗi của khảo sát theo ngôn ngữ đang chọn, có fallback về giá trị
+ * gốc do backend trả về.
+ *
+ * Backend lưu câu hỏi / lựa chọn bằng tiếng Anh (nội dung do Content Manager
+ * soạn), nên bản dịch tiếng Việt nằm ở file locale của client. Key dịch theo
+ * mã câu hỏi / mã lựa chọn nên ổn định kể cả khi CM sửa nội dung gốc.
+ *
+ * @param {string} key key trong namespace `member`
+ * @param {string} [fallback] giá trị gốc khi chưa có bản dịch
+ * @returns {string}
+ */
+function translate(key, fallback) {
+  // Sentinel: i18next trả về chính key khi không tìm thấy, nên cần một giá trị
+  // đặc biệt để phân biệt "chưa có bản dịch" với "bản dịch rỗng".
+  const MISSING = "\u0000missing";
+  const value = i18n.t(key, { defaultValue: MISSING });
+  if (typeof value === "string" && value !== MISSING && value.trim()) return value;
+  return fallback;
+}
+
+/** Key dịch của 1 câu hỏi. */
+const questionKey = (question) => `member:survey.questions.${question.questionCode}`;
+
 /*
  * Logic khảo sát dùng chung cho các màn onboarding. Mọi câu hỏi, lựa chọn, ràng buộc và điều kiện
  * hiển thị đều đến từ GET /api/surveys/{code}; file này chỉ diễn giải chúng giống hệt backend
@@ -6,32 +41,38 @@
  */
 
 /** Tiêu đề lớn / mô tả của từng bước theo Figma; bước khác dùng tên + mô tả từ backend. */
-const STEP_COPY = {
-  BODY_INFORMATION: {
-    title: "Your body stats",
-    subtitle: "We'll use this to tailor your workout plan.",
-  },
-  GOALS_AND_MOTIVATION: {
-    title: "Why do you train?",
-    subtitle: "Pick the path that fits you best.",
-  },
-  CURRENT_TRAINING_ROUTINE: {
-    title: "How do you train now?",
-    subtitle: "This helps us pick the right intensity.",
-  },
-  LEVEL_TEST: {
-    title: "Test your level",
-    subtitle: "Do each move with good form and stop when it breaks.",
-  },
+const STEP_COPY_KEYS = {
+  BODY_INFORMATION: "BODY_INFORMATION",
+  GOALS_AND_MOTIVATION: "GOALS_AND_MOTIVATION",
+  CURRENT_TRAINING_ROUTINE: "CURRENT_TRAINING_ROUTINE",
+  LEVEL_TEST: "LEVEL_TEST",
 };
 
 export function stepCopy(step) {
-  const copy = STEP_COPY[step.stepCode];
+  const key = STEP_COPY_KEYS[step.stepCode];
+  const copy = key ? t(`member:survey.stepTitles.${key}`) : null;
   return {
-    label: step.stepName,
+    label: translate(`member:survey.steps.${step.stepCode}.label`, step.stepName),
     title: copy?.title ?? step.stepName,
     subtitle: copy?.subtitle ?? step.description ?? "",
   };
+}
+
+/**
+ * Đơn vị của câu hỏi (kg, cm, reps…) — ưu tiên bản dịch.
+ */
+export function unitLabel(question) {
+  if (!question.unit) return "";
+  return translate(`member:survey.units.${question.unit}`, question.unit);
+}
+
+/**
+ * Đơn vị hiển thị ở màn kết quả (unit do backend gửi kèm tiêu chí) — ưu tiên
+ * bản dịch.
+ */
+export function unitText(unit) {
+  if (!unit) return "";
+  return translate(`member:survey.units.${unit}`, unit);
 }
 
 /** BODY_INFORMATION <-> body-information (URL giống Figma: /survey/body-information). */
@@ -41,8 +82,50 @@ export const findStepBySlug = (steps, slug) => steps.find((s) => stepSlug(s.step
 /** display_config của câu hỏi (JSON tùy ý do content manager cấu hình). */
 export const displayOf = (question) => question.displayConfig ?? {};
 
-/** Tiêu đề ngắn hiển thị trên màn hình. */
-export const questionLabel = (question) => displayOf(question).label ?? question.questionText;
+/**
+ * Tiêu đề ngắn hiển thị trên màn hình — ưu tiên bản dịch theo ngôn ngữ đang chọn.
+ */
+export function questionLabel(question) {
+  const translated = translate(`${questionKey(question)}.label`, "");
+  if (translated) return translated;
+  return displayOf(question).label ?? question.questionText;
+}
+
+/**
+ * Nội dung mô tả của câu hỏi (dòng phụ) — ưu tiên bản dịch.
+ */
+export function questionDescription(question) {
+  const translated = translate(`${questionKey(question)}.description`, "");
+  if (translated) return translated;
+  return question.description ?? "";
+}
+
+/**
+ * Nhãn của 1 lựa chọn — ưu tiên bản dịch theo mã lựa chọn.
+ */
+export function optionLabel(question, option) {
+  const translated = translate(`${questionKey(question)}.options.${option.optionCode}`, "");
+  if (translated) return translated;
+  return option.label;
+}
+
+/**
+ * Dòng phụ (hint) hiển thị dưới tiêu đề của câu hỏi — ưu tiên bản dịch.
+ */
+export function questionHint(question) {
+  const translated = translate(`${questionKey(question)}.hint`, "");
+  if (translated) return translated;
+  return displayOf(question).hint ?? "";
+}
+
+/**
+ * Chữ mờ trong ô nhập / dropdown — ưu tiên bản dịch.
+ */
+export function questionPlaceholder(question) {
+  const translated = translate(`${questionKey(question)}.placeholder`, "");
+  if (translated) return translated;
+  return displayOf(question).placeholder ?? "";
+}
 
 /** Kiểu hiển thị: theo display_config.widget, mặc định theo loại câu hỏi. */
 export function widgetOf(question) {
@@ -153,8 +236,11 @@ function decimals(number) {
 
 function rangeMessage(min, max, unit) {
   const suffix = unit ? ` ${unit}` : "";
-  if (min !== undefined && max !== undefined) return `Please enter a value between ${min} and ${max}${suffix}`;
-  return min !== undefined ? `Please enter at least ${min}${suffix}` : `Please enter at most ${max}${suffix}`;
+  if (min !== undefined && max !== undefined) {
+    return t("member:survey.validation.rangeBetween", { min, max, unit: suffix });
+  }
+  if (min !== undefined) return t("member:survey.validation.rangeAtLeast", { min, unit: suffix });
+  return t("member:survey.validation.rangeAtMost", { max, unit: suffix });
 }
 
 /** Thông báo lỗi, hoặc null nếu hợp lệ. Chỉ gọi cho câu đang áp dụng. */
@@ -165,38 +251,46 @@ export function validateAnswer(question, formValue) {
 
   if (value === null) {
     if (!question.required) return null;
-    return isSelect ? "Please choose an option" : "This field is required";
+    return isSelect
+      ? t("member:survey.validation.chooseOption")
+      : t("member:survey.validation.required");
   }
 
   switch (question.questionType) {
     case "NUMBER": {
-      if (typeof value !== "number" || !Number.isFinite(value)) return "Please enter a valid number";
-      if (rules.integerOnly && !Number.isInteger(value)) return "Please use whole numbers only";
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        return t("member:survey.validation.validNumber");
+      }
+      if (rules.integerOnly && !Number.isInteger(value)) {
+        return t("member:survey.validation.wholeNumbersOnly");
+      }
       if (rules.maxDecimals !== undefined && decimals(value) > rules.maxDecimals) {
-        return `Use at most ${rules.maxDecimals} decimal place(s)`;
+        return t("member:survey.validation.decimalPlaces", { count: rules.maxDecimals });
       }
       if ((rules.min !== undefined && value < rules.min) || (rules.max !== undefined && value > rules.max)) {
-        return rangeMessage(rules.min, rules.max, question.unit);
+        return rangeMessage(rules.min, rules.max, unitLabel(question));
       }
       return null;
     }
     case "MULTIPLE_SELECT": {
       const min = rules.minSelections ?? 1;
-      if (value.length < min) return `Select at least ${min} option${min > 1 ? "s" : ""}`;
+      if (value.length < min) return t("member:survey.validation.minSelections", { count: min });
       if (rules.maxSelections !== undefined && value.length > rules.maxSelections) {
-        return `Select at most ${rules.maxSelections} options`;
+        return t("member:survey.validation.maxSelections", { count: rules.maxSelections });
       }
       return null;
     }
     case "TEXT":
     case "TEXTAREA": {
       if (rules.minLength !== undefined && value.length < rules.minLength) {
-        return `Enter at least ${rules.minLength} characters`;
+        return t("member:survey.validation.minLength", { count: rules.minLength });
       }
       if (rules.maxLength !== undefined && value.length > rules.maxLength) {
-        return `Enter at most ${rules.maxLength} characters`;
+        return t("member:survey.validation.maxLength", { count: rules.maxLength });
       }
-      if (rules.pattern && !new RegExp(`^(?:${rules.pattern})$`).test(value)) return "Invalid format";
+      if (rules.pattern && !new RegExp(`^(?:${rules.pattern})$`).test(value)) {
+        return t("member:survey.validation.invalidFormat");
+      }
       return null;
     }
     default:

@@ -57,6 +57,13 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
+        <!-- Cloudinary: lưu video demo và ảnh anatomy -->
+        <dependency>
+            <groupId>com.cloudinary</groupId>
+            <artifactId>cloudinary-http5</artifactId>
+            <version>2.6.0</version>
+        </dependency>
+
         <!-- Flyway: nguồn sự thật duy nhất cho schema (db/migration) -->
         <dependency>
             <groupId>org.flywaydb</groupId>
@@ -110,10 +117,70 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Testcontainers: chay MySQL that cho integration test (@SpringBootTest).
+             Version do spring-boot-dependencies BOM quan ly (testcontainers.version). -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <!--
+              JaCoCo: do phu truy cover cho test backend.
+              - `mvnw test` -> sinh target/jacoco.exec
+              - `mvnw jacoco:report` -> sinh target/site/jacoco/index.html
+              IntelliJ IDEA tu doc file .exec nay va hien thi % cover o khung Coverage.
+            -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.13</version>
+                <!--
+                  Chi do phu truy class trong package service, bo qua
+                  config / controllers / dtos / models / repository...
+                  Dat o cap <plugin> de ap dung cho ca khi goi `mvnw jacoco:report`
+                  truc tiep tu CLI (execution config bi bo qua khi goi goal truc tiep).
+                -->
+                <configuration>
+                    <includes>
+                        <include>com/calishealth/service/**</include>
+                    </includes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

@@ -13,9 +13,12 @@
       #100923 58%,
       #090518 100%
     );
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-app);
   padding: 32px 24px;
   box-sizing: border-box;
+  font-feature-settings: "liga" 1, "calt" 1, "tnum" 1;
+  font-variant-ligatures: common-ligatures contextual;
+  font-synthesis: none;
 }
 
 .login-card {
@@ -32,6 +35,34 @@
   display: flex;
   align-items: center;
   margin-bottom: 40px;
+}
+
+/*
+ * Hàng header: logo căn giữa + nút đổi ngôn ngữ canh phải.
+ *
+ * Dùng grid 3 cột (logo | khoảng trống | nút) để logo luôn nằm chính giữa
+ * theo trục ngang của thẻ, độc lập với độ rộng của nút đổi ngôn ngữ.
+ */
+.login-header {
+  width: 100%;
+  max-width: 440px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.login-header .login-logo {
+  grid-column: 2;
+  justify-self: center;
+  margin-bottom: 0;
+}
+
+/* Nút đổi ngôn ngữ đẩy sang cột cuối để luôn bám mép phải của form. */
+.login-header .login-lang {
+  grid-column: 3;
+  justify-self: end;
 }
 
 .login-logo-icon {
@@ -83,6 +114,9 @@
 /* Title */
 .login-back {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   max-width: 440px;
   text-decoration: underline;
@@ -101,6 +135,11 @@
 
 .login-back:hover {
   color: #FFFFFF;
+}
+
+/* Nút đổi ngôn ngữ — nằm trong .login-header, canh phải với form. */
+.login-lang {
+  flex-shrink: 0;
 }
 
 .login-title {
@@ -163,6 +202,7 @@
 
 .login-input {
   flex: 1;
+  min-width: 0;
   height: 100%;
   position: relative;
   top: -0.5px;
@@ -350,7 +390,7 @@
   .login-back {
     margin-bottom: 18px;
   }
-  .login-logo {
+  .login-header {
     margin-bottom: 24px;
   }
   .login-title {
@@ -378,6 +418,10 @@
   .login-back {
     max-width: 440px;
   }
+  /* Logo vẫn căn giữa; nút đổi ngôn ngữ bám mép phải của form. */
+  .login-header {
+    gap: 10px;
+  }
   .login-title {
     font-size: 24px;
   }
@@ -393,5 +437,75 @@
   .login-links {
     flex-direction: column;
     gap: 12px;
+  }
+}
+
+/* Man hinh rat hep: chu "CalisHealth" 36px + nut doi ngon ngu khong vua khung
+   320px -> thu nho chu logo va giam khoang cach de khong tran ngang. */
+@media (max-width: 400px) {
+  .login {
+    padding: 12px;
+  }
+
+  .login-card {
+    padding-top: 12px;
+  }
+
+  .login-header {
+    gap: 6px;
+    margin-bottom: 28px;
+  }
+
+  .login-logo {
+    gap: 6px;
+  }
+
+  .login-logo-text,
+  .logo-gradient-text {
+    font-size: 26px;
+  }
+
+  .login-logo-icon svg {
+    width: 20px;
+    height: 30px;
+  }
+
+  .login-title {
+    font-size: 20px;
+    margin-bottom: 24px;
+  }
+
+  .login-label {
+    font-size: 16px;
+  }
+
+  .login-input-wrap,
+  .login-submit {
+    height: 52px;
+  }
+
+  .login-input-wrap {
+    padding: 0 14px;
+  }
+
+  .login-input-icon {
+    margin-right: 14px;
+  }
+
+  .login-form {
+    gap: 16px;
+  }
+
+  .login-brand {
+    margin-bottom: 48px;
+  }
+
+  .login-brand-text {
+    font-size: 26px;
+  }
+
+  .login-brand-logo {
+    width: 34px;
+    height: 34px;
   }
 }

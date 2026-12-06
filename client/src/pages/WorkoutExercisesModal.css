@@ -1,0 +1,551 @@
+/* Pop-up danh sách bài tập của buổi tập (màn lịch tập). */
+
+.exercises-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 6, 24, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.exercises-modal {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(84vh, 720px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(150, 130, 255, 0.24);
+  background: #150f36;
+  color: #efeaff;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.exercises-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 10px;
+}
+
+.exercises-modal__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.exercises-modal__subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #b0a4dd;
+}
+
+.exercises-modal__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbbff2;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.exercises-modal__close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.exercises-modal__hint {
+  margin: 0;
+  padding: 0 20px 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #9d92ce;
+}
+
+.exercises-modal__alert,
+.exercises-modal__success {
+  margin: 0 20px 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.exercises-modal__alert {
+  background: rgba(248, 113, 113, 0.14);
+  color: #fca5a5;
+}
+
+.exercises-modal__success {
+  background: rgba(74, 222, 128, 0.12);
+  color: #86efac;
+}
+
+.exercises-modal__empty {
+  margin: 0;
+  padding: 28px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: #9d92ce;
+}
+
+.exercises-modal__list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 20px 8px;
+  list-style: none;
+}
+
+.exercises-modal__item {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.exercises-modal__item:first-child {
+  border-top: none;
+}
+
+.exercises-modal__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.exercises-modal__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.exercises-modal__name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #f4f1ff;
+}
+
+.exercises-modal__meta {
+  font-size: 11px;
+  color: #9d92ce;
+}
+
+.exercises-modal__swap {
+  flex: none;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 140, 255, 0.4);
+  background: rgba(120, 100, 255, 0.16);
+  color: #cfc4ff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.exercises-modal__swap:hover,
+.exercises-modal__swap.is-open {
+  background: rgba(120, 100, 255, 0.32);
+}
+
+.exercises-modal__swap:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.exercises-modal__locked {
+  flex: none;
+  max-width: 46%;
+  font-size: 10.5px;
+  text-align: right;
+  color: #6f6599;
+}
+
+/* ---- Cây progression: node cha -> node con, thụt theo độ sâu ---- */
+
+.exercises-modal__tree {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(10, 8, 26, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.exercises-modal__branch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exercises-modal__branch-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9d92ce;
+}
+
+.exercises-modal__branch.is-harder .exercises-modal__branch-title {
+  color: #f0b6a0;
+}
+
+.exercises-modal__branch.is-easier .exercises-modal__branch-title {
+  color: #9fd6b4;
+}
+
+/* Mỗi node kèm các con của nó — con nằm ngay dưới cha, thụt sâu hơn. */
+.exercises-modal__tree-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exercises-modal__tree-level {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Các con của một node: thụt vào và có đường nối bên trái. */
+.exercises-modal__tree-children {
+  position: relative;
+  margin-left: 16px;
+  padding-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-left: 1px solid rgba(160, 140, 255, 0.3);
+}
+
+.exercises-modal__tree-children > .exercises-modal__tree-level > .exercises-modal__option::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 13px;
+  height: 1px;
+  background: rgba(160, 140, 255, 0.35);
+}
+
+.exercises-modal__tree-root {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Chú thích dụng cụ có thể dài -> cho phép xuống dòng thay vì tràn ra ngoài. */
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(160, 140, 255, 0.45);
+  background: rgba(120, 100, 255, 0.16);
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.exercises-modal__tree-root .exercises-modal__option-name {
+  font-weight: 600;
+  min-width: 0;
+}
+
+.exercises-modal__option {
+  position: relative;
+}
+
+.exercises-modal__option.is-current {
+  border-color: rgba(120, 200, 255, 0.5);
+  background: rgba(90, 160, 255, 0.16);
+  cursor: default;
+}
+
+.exercises-modal__option-current {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(120, 200, 255, 0.18);
+  color: #9dd4ff;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.exercises-modal__option.is-harder {
+  border-color: rgba(240, 182, 160, 0.24);
+}
+
+.exercises-modal__option.is-locked {
+  opacity: 0.85;
+}
+
+.exercises-modal__option-lock {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.exercises-modal__option-lock.is-equipment {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+}
+
+/* Bài trong cây tiến trình mà member thiếu dụng cụ — làm mờ nhưng vẫn bấm được */
+.exercises-modal__option.is-equipment-blocked {
+  opacity: 0.62;
+}
+
+/* Badge dụng cụ ở dòng bài tập chính của pop-up */
+.exercises-modal__equipment-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.exercises-modal__equipment-badge.is-adapted {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+
+.exercises-modal__equipment-badge.is-blocked {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+}
+
+.exercises-modal__equipment-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #a79bd6;
+}
+
+/* Chú thích dụng cụ ngắn ghi dưới tên bài tập (dòng chính của pop-up) */
+.exercises-modal__equipment-note {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #8d84b8;
+}
+
+/* Chú thích dụng cụ của một bài trong cây tiến trình.
+   Không dùng `white-space: nowrap` vì chú thích dài sẽ tràn ra ngoài hộp;
+   thay vào đó chú thích nằm riêng một dòng (basis 100%) và được phép xuống
+   dòng tiếp nếu vẫn dài, nên không bao giờ tràn ra ngoài node. */
+.exercises-modal__option-equipment {
+  order: 10;
+  flex: 1 0 100%;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #8d84b8;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.exercises-modal__equipment-link {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #a78bfa;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.exercises-modal__equipment-link:hover {
+  color: #c4b5fd;
+}
+
+/* ---- Hộp thoại cảnh báo bài khó hơn ---- */
+
+.exercises-modal__confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 6, 24, 0.7);
+  backdrop-filter: blur(2px);
+}
+
+.exercises-modal__confirm-box {
+  width: min(400px, 100%);
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: #1b1136;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+
+.exercises-modal__confirm-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffd7d7;
+}
+
+.exercises-modal__confirm-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #f3c7c7;
+}
+
+.exercises-modal__confirm-target {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+  color: #e6e0ff;
+}
+
+.exercises-modal__confirm-actions {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.exercises-modal__confirm-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s ease, background 0.15s ease;
+}
+
+.exercises-modal__confirm-btn.is-ghost {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #cfc4ff;
+}
+
+.exercises-modal__confirm-btn.is-danger {
+  border: none;
+  background: #e05a5a;
+  color: #ffffff;
+}
+
+.exercises-modal__confirm-btn:hover {
+  filter: brightness(1.08);
+}
+
+.exercises-modal__confirm-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.exercises-modal__options {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exercises-modal__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  /* Chú thích dụng cụ nằm riêng dòng nên node phải cho phép xuống dòng. */
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e6e0ff;
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.exercises-modal__option:hover {
+  background: rgba(120, 100, 255, 0.2);
+  border-color: rgba(160, 140, 255, 0.45);
+}
+
+.exercises-modal__option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.exercises-modal__option-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.exercises-modal__option-meta {
+  flex: none;
+  font-size: 10.5px;
+  color: #9d92ce;
+}
+
+.exercises-modal__foot {
+  padding: 12px 20px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.exercises-modal__done {
+  width: 100%;
+  height: 38px;
+  border: none;
+  border-radius: 11px;
+  background: var(--accent, #6c5ce7);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.exercises-modal__done:hover {
+  filter: brightness(1.08);
+}

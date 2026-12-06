@@ -3,7 +3,9 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { surveyApi, surveyErrorMessage } from "../../api/survey";
 import QuestionField from "../../components/survey/QuestionField";
 import SurveyProgress from "../../components/survey/SurveyProgress";
+import SurveyTopBar from "../../components/survey/SurveyTopBar";
 import { ArrowLeft, ArrowRight, ArrowRightLarge } from "../../components/survey/SurveyIcons";
+import { useTranslation } from "react-i18next";
 import { answerValues, isApplicable, prepareStep, serverFieldErrors, stepCopy, stepSlug } from "../../utils/survey";
 import { useCurrentStep, useSurveyFlow } from "./SurveyFlow";
 
@@ -16,15 +18,21 @@ import { useCurrentStep, useSurveyFlow } from "./SurveyFlow";
  */
 export default function SurveyStepPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation("member");
   const { step, index, steps } = useCurrentStep();
   const { definition, session, setSession, formValues, setValue, errors, setErrors } = useSurveyFlow();
   const [busy, setBusy] = useState(null); // null | "save" | "skip"
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    if (step) document.title = `CalisHealth · Survey – ${step.stepName}`;
+    const stepTitle = step ? t(`survey.stepTitles.${step.stepCode}.title`) : "";
+    if (step) {
+      document.title = stepTitle
+        ? `${t("survey.documentTitlePrefix")} ${stepTitle}`
+        : t("survey.documentTitlePrefix");
+    }
     setFormError("");
-  }, [step]);
+  }, [step, t]);
 
   const values = useMemo(() => answerValues(definition, formValues), [definition, formValues]);
 
@@ -73,7 +81,7 @@ export default function SurveyStepPage() {
       if (otherStep) {
         navigate(`/survey/${stepSlug(otherStep)}`);
       } else {
-        setFormError(surveyErrorMessage(err, "We could not save your answers. Please try again."));
+        setFormError(surveyErrorMessage(err, t("survey.saveFailed")));
         requestAnimationFrame(() => focusFirstError(serverErrors));
       }
     } finally {
@@ -88,15 +96,24 @@ export default function SurveyStepPage() {
       await surveyApi.skip(session.sessionId);
       navigate("/", { replace: true });
     } catch (err) {
-      setFormError(surveyErrorMessage(err, "We could not skip the survey. Please try again."));
+      setFormError(surveyErrorMessage(err, t("survey.skipFailed")));
       setBusy(null);
     }
   };
 
-  const continueLabel = busy === "save" ? "Saving…" : isLast ? "See my result" : "Continue";
+  // Bước Level test là bước cuối trước màn Result -> nút là "Finish" (không phải "See my result").
+  const continueLabel =
+    busy === "save"
+      ? t("survey.saving")
+      : step.stepCode === "LEVEL_TEST"
+        ? t("survey.finish")
+        : isLast
+          ? t("survey.seeResult")
+          : t("survey.continue");
 
   return (
-    <div className={`survey-page${isFirst ? " survey-page--intro" : ""}`}>
+    <div className="survey-page">
+      <SurveyTopBar />
       <form className="survey-column" onSubmit={handleContinue} noValidate>
         <SurveyProgress current={index + 1} total={steps.length} />
 
@@ -124,17 +141,10 @@ export default function SurveyStepPage() {
           </p>
         )}
 
-        {/* key riêng cho 2 nhánh: nếu không React dùng lại thẻ <button> Back (type="button") làm nút Continue
-            (type="submit") khi lùi về bước 1, trình duyệt submit form ngay trong cú click đó -> nhảy lại bước 2 */}
-        {isFirst ? (
-          <div key="intro-actions" className="survey-intro-actions">
-            <button type="submit" className="survey-btn survey-btn--gradient" disabled={Boolean(busy)}>
-              <span>{continueLabel}</span>
-              <ArrowRightLarge />
-            </button>
-          </div>
-        ) : (
-          <div key="step-actions" className="survey-actions">
+        {/* Mọi bước dùng chung một bố cục: hàng nút Back (nếu có) + Continue.
+            Bước đầu không có Back nên nút Continue chiếm hết bề rộng. */}
+        <div key="step-actions" className={`survey-actions${isFirst ? " survey-actions--first" : ""}`}>
+          {!isFirst && (
             <button
               type="button"
               className="survey-btn survey-btn--ghost"
@@ -142,17 +152,21 @@ export default function SurveyStepPage() {
               disabled={Boolean(busy)}
             >
               <ArrowLeft />
-              <span>Back</span>
+              <span>{t("survey.back")}</span>
             </button>
-            <button type="submit" className="survey-btn survey-btn--primary" disabled={Boolean(busy)}>
-              <span>{continueLabel}</span>
-              <ArrowRight />
-            </button>
-          </div>
-        )}
+          )}
+          <button
+            type="submit"
+            className={`survey-btn ${isFirst ? "survey-btn--gradient" : "survey-btn--primary"}`}
+            disabled={Boolean(busy)}
+          >
+            <span>{continueLabel}</span>
+            {isFirst ? <ArrowRightLarge /> : <ArrowRight />}
+          </button>
+        </div>
 
         <button type="button" className="survey-skip" onClick={handleSkip} disabled={Boolean(busy)}>
-          {busy === "skip" ? "Skipping…" : isFirst ? "Skip survey" : "Skip for now"}
+          {busy === "skip" ? t("survey.skipping") : isFirst ? t("survey.skipSurvey") : t("survey.skipForNow")}
         </button>
       </form>
     </div>

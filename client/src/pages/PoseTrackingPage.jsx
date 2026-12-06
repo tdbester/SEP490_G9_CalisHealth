@@ -1,0 +1,1269 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import usePoseDetection, { POSE_CONNECTIONS, POSE_LANDMARKS } from "../hooks/usePoseDetection";
+import useRepsTracker from "../hooks/useRepsTracker";
+import useHoldTracker from "../hooks/useHoldTracker";
+import trackingApi from "../api/tracking";
+import api from "../api/client";
+import SessionTopbar from "../components/session/SessionTopbar";
+import VoiceToggleButton from "../components/session/VoiceToggleButton";
+import VideoDemoModal from "../components/exercise/VideoDemoModal";
+import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
+import { normalizeSets } from "../utils/setResults";
+import { createDemoScoringSession } from "../utils/demoScoringSession";
+import { useVoiceMuted } from "../utils/voiceCoach";
+import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
+import { getAnatomyImage } from "../utils/anatomyImages";
+import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
+import { mediaUrl } from "../api/contentManager";
+import { toast } from "react-toastify";
+import "./PoseTrackingPage.css";
+
+const DEFAULT_REPS = 12;
+const DEFAULT_SETS = 3;
+/** Thời lượng giữ mặc định cho bài HOLD (plank) khi bài không khai báo. */
+const DEFAULT_HOLD_SECONDS = 30;
+/**
+ * Chờ (ms) trước khi tự chuyển sang màn nghỉ khi set đã đạt mục tiêu.
+ *
+ * Khoảng trễ ngắn để member kịp thấy bộ đếm dừng ở đúng mốc trước khi
+ * màn hình chuyển sang màn đếm ngược nghỉ.
+ */
+const AUTO_REST_DELAY_MS = 1200;
+
+/** Bảng màu lấy từ Figma (frame 549:683). */
+const COLORS = {
+  bg: "#0d0b1a",
+  panel: "#111024",
+  panelBorder: "#241d45",
+  accent: "#c084fc",
+  accentSoft: "#a855f7",
+  mint: "#34d399",
+  rose: "#fb7185",
+  amber: "#fbbf24",
+  text: "#ffffff",
+  muted: "#b4aedb",
+  dim: "#8b85b8",
+};
+
+function formatClock(totalSeconds) {
+  const m = Math.floor(totalSeconds / 60);
+  const s = Math.floor(totalSeconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/**
+ * Tách nhóm cơ từ dữ liệu bài tập (nhiều shape khác nhau giữa các nguồn dữ liệu).
+ *
+ * @param {object} exercise
+ * @returns {string[]}
+ */
+function readMuscleGroups(exercise) {
+  const raw = exercise?.muscleGroup
+    ?? exercise?.targetMuscle
+    ?? exercise?.muscleGroups
+    ?? exercise?.targetMuscles
+    ?? "";
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item).trim()).filter(Boolean);
+  }
+  return String(raw || "")
+    .split(/[,·;|&]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+/** Key lưu cấu hình phiên để sống sót khi F5 (location.state mất khi reload). */
+const SESSION_CONFIG_KEY = "calishealth.tracking.session";
+/** Key lưu các set đã hoàn thành khi quay lại từ màn nghỉ ngơi. */
+const COMPLETED_SETS_KEY = "calishealth.tracking.completedSets";
+/** Key lưu số liệu set vừa xong để màn nghỉ hiển thị "Last set summary". */
+const LAST_SET_KEY = "calishealth.tracking.lastSet";
+/** Key lưu các lỗi form đã phát hiện — sống sót qua màn nghỉ để màn kết quả có đủ. */
+const FORM_ISSUES_KEY = "calishealth.tracking.formIssues";
+
+/** Đọc danh sách lỗi form đã lưu trong phiên. */
+function readFormIssues() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(FORM_ISSUES_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Đọc cấu hình bài tập được truyền từ màn Exercise detail.
+ *
+ * `location.state` mất khi người dùng F5 -> fallback sang sessionStorage để
+ * màn tracking vẫn biết exerciseCode (cần cho bước submit kết quả).
+ */
+function useSessionConfig() {
+  const { state } = useLocation();
+
+  const [saved] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(SESSION_CONFIG_KEY) || "null");
+    } catch {
+      return null;
+    }
+  });
+
+  const config = {
+    exerciseCode: state?.exerciseCode || saved?.exerciseCode || "",
+    exerciseName: state?.exerciseName || saved?.exerciseName || "Squat",
+    // Thông tin bài tập đầy đủ (nhóm cơ, ảnh giải phẫu) — dùng để vẽ ảnh
+    // anatomy ở màn tracking.
+    exercise: state?.exercise || saved?.exercise || null,
+    reps: state?.reps || saved?.reps || DEFAULT_REPS,
+    sets: state?.sets || saved?.sets || DEFAULT_SETS,
+    index: state?.index || saved?.index || 1,
+    total: state?.total || saved?.total || 1,
+    restSeconds: state?.restSeconds ?? saved?.restSeconds ?? 60,
+    // HOLD = bài tính theo thời gian giữ (plank), REPS = bài tính theo số lần.
+    category: state?.category || saved?.category || "REPS",
+    durationSeconds: state?.durationSeconds ?? saved?.durationSeconds ?? DEFAULT_HOLD_SECONDS,
+    // Mã dụng cụ của bài đang tập — hiển thị chú thích dụng cụ trên màn tập.
+    equipment: state?.equipment || saved?.equipment || state?.exercise?.equipment || null,
+    // Mã dụng cụ bắt buộc của bài GỐC (khi bài đã bị thay theo thiết bị).
+    requiredEquipment:
+      state?.requiredEquipment || saved?.requiredEquipment || null,
+    // Các bài còn lại trong buổi tập — dùng cho nút "Finish" sang bài tiếp theo.
+    nextExercises: state?.nextExercises || saved?.nextExercises || [],
+  };
+
+  // Lưu lại mỗi khi có config mới (đi qua màn Exercise detail).
+  useEffect(() => {
+    if (!state?.exerciseCode) return;
+    try {
+      sessionStorage.setItem(SESSION_CONFIG_KEY, JSON.stringify(state));
+    } catch {
+      // Bộ nhớ đầy / private mode -> bỏ qua, vẫn chạy được.
+    }
+  }, [state]);
+
+  return config;
+}
+
+/**
+ * Đọc 1 frame landmark và vẽ skeleton lên canvas.
+ * Canvas đặt đúng tỉ lệ với video nên không bị méo.
+ */
+function drawPose(canvas, landmarks, width, height) {
+  if (!canvas || !width || !height) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, width, height);
+
+  if (!landmarks || landmarks.length < 29) return;
+
+  // Đường nối xương.
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = COLORS.accent;
+  ctx.lineCap = "round";
+  POSE_CONNECTIONS.forEach(([a, b]) => {
+    const p1 = landmarks[a];
+    const p2 = landmarks[b];
+    if (!p1 || !p2) return;
+    ctx.beginPath();
+    ctx.moveTo(p1.x * width, p1.y * height);
+    ctx.lineTo(p2.x * width, p2.y * height);
+    ctx.stroke();
+  });
+
+  // Điểm khớp: xanh lá = chân, hồng = đầu/vai.
+  landmarks.forEach((point, index) => {
+    const isLowerBody = index >= POSE_CONNECTIONS.length; // giữ đơn giản, tô đều
+    ctx.beginPath();
+    ctx.arc(point.x * width, point.y * height, isLowerBody ? 4 : 5, 0, Math.PI * 2);
+    ctx.fillStyle = index <= 10 ? COLORS.rose : COLORS.mint;
+    ctx.fill();
+  });
+}
+
+export default function PoseTrackingPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { t, i18n } = useTranslation();
+  const config = useSessionConfig();
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const landmarksRef = useRef([]);
+  /** Cờ đánh dấu "vừa quay lại từ màn nghỉ" — dùng bởi effect khôi phục set. */
+  const restReturnRef = useRef(Boolean(location.state?.fromRest));
+
+  const [cameraState, setCameraState] = useState("loading"); // loading | on | denied | error
+  const [running, setRunning] = useState(true);
+  const [elapsed, setElapsed] = useState(0);
+  // Trạng thái tắt giọng được nhớ trong sessionStorage nên khi chuyển sang màn
+  // nghỉ / bài tiếp theo / màn kết quả thì giọng vẫn tắt cho tới khi member
+  // bấm nút bật lại.
+  const [voiceMuted] = useVoiceMuted();
+  const speakEnabled = !voiceMuted;
+  const [landmarkCount, setLandmarkCount] = useState(0);
+  const jointTipRef = useRef(null);
+  /** Ảnh anatomy do Content Manager tải lên — nếu lỗi thì fallback sang hình vẽ mặc định. */
+  const [failedAnatomyImageUrl, setFailedAnatomyImageUrl] = useState("");
+  /**
+   * Thông tin bài tập đầy đủ (nhóm cơ, ảnh giải phẫu). Ưu tiên dữ liệu đi kèm
+   * route state; nếu không có (bài tiếp theo trong workout) thì gọi API lấy.
+   */
+  const [exerciseDetail, setExerciseDetail] = useState(config.exercise || null);
+
+  /**
+   * Mở popup xem lại video demo ngay trong màn tập.
+   *
+   * <p>Member không cần quay lại màn chi tiết bài tập để xem lại kỹ thuật —
+   * bấm nút trên camera là xem được ngay, phiên tập vẫn giữ nguyên.
+   */
+  const [showDemoModal, setShowDemoModal] = useState(false);
+
+  /** Bài HOLD (plank) đếm theo thời gian giữ + set, không tính rep. */
+  const isHold = config.category === "HOLD";
+  const targetHoldSeconds = config.durationSeconds || DEFAULT_HOLD_SECONDS;
+
+  /** Nhóm cơ của bài đang tập — dùng để vẽ ảnh giải phẫu. */
+  const muscleGroups = useMemo(
+    () => readMuscleGroups(exerciseDetail),
+    [exerciseDetail],
+  );
+
+  /** Chú thích dụng cụ của bài đang tập (rỗng khi bài không cần dụng cụ). */
+  const equipmentNoteText = equipmentNote(config.equipment, t);
+  const uploadedAnatomyImageUrl = exerciseDetail?.anatomyImageUrl || "";
+  const anatomyImageUrl = useMemo(() => {
+    if (uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl) {
+      return mediaUrl(uploadedAnatomyImageUrl) || uploadedAnatomyImageUrl;
+    }
+    return getAnatomyImage(muscleGroups);
+  }, [uploadedAnatomyImageUrl, failedAnatomyImageUrl, muscleGroups]);
+
+  /**
+   * Link video demo của bài đang tập (đã resolve về URL tuyệt đối).
+   *
+   * <p>`normalizeExercisePayload` đưa video qua `videoUrl`, còn API công khai
+   * trả `demoVideoUrl` -> nhận cả hai để nút "Xem video demo" luôn có nguồn.
+   */
+  const demoVideoSrc = useMemo(() => {
+    const raw = exerciseDetail?.demoVideoUrl || exerciseDetail?.videoUrl || "";
+    return raw ? mediaUrl(raw) || raw : "";
+  }, [exerciseDetail]);
+
+  /**
+   * Quỹ đạo tham chiếu của video demo (giai đoạn demo-based scoring).
+   *
+   * Chỉ được dùng khi Content Manager đã bấm "Áp dụng" (`hasReference = true`).
+   * Nếu không, `demoReference` = null -> KHÔNG đếm rep được (bài chưa có demo).
+   */
+  const [demoReference, setDemoReference] = useState(null);
+
+  useEffect(() => {
+    if (!config.exerciseCode) return undefined;
+    let cancelled = false;
+    api
+      .get("/member/demo-reference", { params: { exerciseCode: config.exerciseCode } })
+      .then(({ data }) => {
+        if (cancelled) return;
+        // Chỉ dùng khi server xác nhận bài đã được duyệt dùng demo.
+        if (data?.hasReference) setDemoReference(data);
+        else setDemoReference(null);
+      })
+      .catch(() => {
+        // Không có demo hoặc lỗi mạng -> không đếm rep được.
+        setDemoReference(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.exerciseCode]);
+
+  /**
+   * Phiên chấm điểm theo demo cho bài đang tập.
+   *
+   * Dùng chung cho cả 2 loại bài (REPS / HOLD) vì dữ liệu quỹ đạo và cách gộp
+   * điểm như nhau.
+   *
+   * Không truyền `rules`: hệ thống đã bỏ `form_rules`, mọi khớp có mặt trong
+   * rep đều được so sánh với demo với trọng số bằng nhau.
+   */
+  const demoSession = useMemo(
+    () => createDemoScoringSession({ reference: demoReference }),
+    [demoReference],
+  );
+
+  const {
+    state: reps,
+    onFrame: onRepsFrame,
+    restore,
+    getSetResults,
+    getFormIssues: getRepsFormIssues,
+    getIssueStats: getRepsIssueStats,
+    canTrack: canTrackReps,
+  } = useRepsTracker({
+    targetReps: config.reps,
+    maxSets: config.sets,
+    // Member làm đủ số rep của set -> hệ thống tự chuyển sang màn nghỉ.
+    capAtTarget: true,
+    // Quỹ đạo demo: nguồn duy nhất để suy ra khớp chính + biên độ ROM.
+    demoReference,
+    // Chấm điểm theo quỹ đạo demo (giai đoạn 7) — null khi bài chưa duyệt demo.
+    demoSession,
+  });
+  const {
+    state: hold,
+    onFrame: onHoldFrame,
+    restore: restoreHold,
+    getSetResults: getHoldSetResults,
+    getFormIssues: getHoldFormIssues,
+    getIssueStats: getHoldIssueStats,
+  } = useHoldTracker({
+    targetSeconds: targetHoldSeconds,
+    maxSets: config.sets,
+    demoSession,
+  });
+
+  /** Tracker đang dùng — chỉ còn 2 loại: HOLD (giữ) và REPS (đếm rep). */
+  const tracker = isHold ? "hold" : "reps";
+
+  /** Số set đã xong (hiển thị "Set 2 / 3"). */
+  const currentSetNumber = isHold ? hold.setNumber : reps.setNumber;
+
+  /**
+   * Khi chuyển sang bài tiếp theo (cùng route `/session/tracking`) component
+   * không remount -> phải tự reset tracker, nếu không số set của bài trước
+   * sẽ "mang theo" sang bài mới.
+   */
+  const lastExerciseRef = useRef(config.exerciseCode);
+  useEffect(() => {
+    if (lastExerciseRef.current === config.exerciseCode) return;
+    lastExerciseRef.current = config.exerciseCode;
+    if (isHold) {
+      restoreHold([], 1);
+    } else {
+      restore([], config.reps, 1);
+    }
+    // Lỗi form của bài trước không áp dụng cho bài mới.
+    try {
+      sessionStorage.removeItem(FORM_ISSUES_KEY);
+    } catch {
+      // Không quan trọng.
+    }
+    setRunning(true);
+  }, [config.exerciseCode, config.reps, isHold, restoreHold, restore]);
+
+  /**
+   * Bài đang tập có sẵn trong route state không (bài đầu tiên mở từ màn chi tiết
+   * bài tập) — nếu không thì gọi API lấy để có nhóm cơ + ảnh giải phẫu.
+   */
+  useEffect(() => {
+    if (config.exercise) {
+      setExerciseDetail(config.exercise);
+      return undefined;
+    }
+    if (!config.exerciseCode) return undefined;
+
+    let cancelled = false;
+    // Bỏ dữ liệu của bài trước trước khi lấy bài mới để không hiển thị nhầm.
+    setExerciseDetail(null);
+    api
+      .get(`/public/library/exercises/${encodeURIComponent(config.exerciseCode)}`)
+      .then(({ data }) => {
+        if (!cancelled && data) {
+          setExerciseDetail({
+            name: data.name,
+            description: data.description,
+            muscleGroup: data.muscleGroup,
+            anatomyImageUrl: data.anatomyImageUrl,
+            demoVideoUrl: data.demoVideoUrl,
+          });
+        }
+      })
+      .catch(() => {
+        // Không lấy được thì dùng hình giải phẫu vẽ mặc định theo suy luận.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.exercise, config.exerciseCode]);
+
+  /**
+   * Lấy link video demo của bài đang tập.
+   *
+   * <p>Route state có thể đã mang `videoUrl` (bài mở từ màn chi tiết) — khi đó
+   * khỏi gọi API. Bài tiếp theo trong workout thì không có -> gọi API lấy.
+   *
+   * <p>Độc lập với effect trên vì effect đó dừng sớm khi đã có `config.exercise`
+   * (chỉ để lấy ảnh giải phẫu).
+   */
+  useEffect(() => {
+    const known = config.exercise?.videoUrl || config.exercise?.demoVideoUrl;
+    if (known) {
+      setExerciseDetail((prev) => ({ ...(prev || {}), videoUrl: known }));
+      return undefined;
+    }
+    // Bài mở từ màn chi tiết luôn có `config.exercise` -> effect bên trên đã lấy
+    // đủ video demo trong response, không cần gọi API lần nữa.
+    if (!config.exercise || !config.exerciseCode) return undefined;
+
+    let cancelled = false;
+    api
+      .get(`/public/library/exercises/${encodeURIComponent(config.exerciseCode)}`)
+      .then(({ data }) => {
+        if (cancelled || !data?.demoVideoUrl) return;
+        setExerciseDetail((prev) => ({ ...(prev || {}), demoVideoUrl: data.demoVideoUrl }));
+      })
+      .catch(() => {
+        // Không có video demo -> nút "Xem video demo" hiện thông báo chưa có video.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.exercise, config.exerciseCode]);
+
+  // ------------------------------------------------------------------ camera
+  useEffect(() => {
+    let stream;
+    let cancelled = false;
+
+    async function start() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraState("error");
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: 1280, height: 720 },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        setCameraState("on");
+      } catch (err) {
+        setCameraState(err?.name === "NotAllowedError" ? "denied" : "error");
+      }
+    }
+
+    start();
+    return () => {
+      cancelled = true;
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  // ------------------------------------------------------------------ voice
+  /**
+   * Đọc câu bằng giọng nói của trình duyệt.
+   *
+   * Ngôn ngữ đọc BÁM THEO nút chuyển ngôn ngữ của hệ thống: đang ở "vi" thì
+   * đọc `vi-VN` (và ưu tiên giọng tiếng Việt nếu trình duyệt có), đang ở "en"
+   * thì đọc `en-US`. Nội dung đọc cũng đã được dịch theo đúng ngôn ngữ đó.
+   */
+  const speak = useCallback(
+    (text) => {
+      if (!speakEnabled || !text) return;
+      speakText(text, { lang: currentSpeechLang(i18n.language) });
+    },
+    [speakEnabled, i18n.language],
+  );
+
+  const lastSpokenRef = useRef("");
+  /**
+   * Phản hồi đang hiển thị + đọc ra.
+   *
+   * <p>Tracker trả về cả khoá i18n (`lastFeedbackKey`) lẫn chuỗi đã dịch
+   * (`lastFeedback`). Ta hiển thị/đọc theo khoá để khi member đổi ngôn ngữ
+   * giữa buổi tập, voice coach đọc lại đúng ngôn ngữ mới (chứ không phải
+   * chuỗi đã dịch sẵn từ lúc bắt đầu tập).
+   */
+  const activeFeedbackKey = isHold ? hold.lastFeedbackKey : reps.lastFeedbackKey;
+  const activeFeedback = activeFeedbackKey
+    ? t(activeFeedbackKey)
+    : isHold
+      ? hold.lastFeedback
+      : reps.lastFeedback;
+  useEffect(() => {
+    if (!activeFeedback) return;
+    if (activeFeedback === lastSpokenRef.current) return;
+    lastSpokenRef.current = activeFeedback;
+    speak(activeFeedback);
+  }, [activeFeedback, speak]);
+
+  // ------------------------------------------------------------------ detect
+  const handleFrame = useCallback(
+    (landmarks, worldLandmarks, timestamp) => {
+      landmarksRef.current = landmarks;
+      setLandmarkCount(landmarks?.length || 0);
+
+      // Tooltip góc khớp bám theo vị trí khớp chính trên khung hình.
+      const video = videoRef.current;
+      const tipEl = jointTipRef.current;
+      if (tipEl && landmarks?.length >= 29) {
+        const leftKnee = landmarks[POSE_LANDMARKS.LEFT_KNEE];
+        const rightKnee = landmarks[POSE_LANDMARKS.RIGHT_KNEE];
+        const useLeft = (leftKnee?.visibility ?? 0) >= (rightKnee?.visibility ?? 0);
+        const knee = useLeft ? leftKnee : rightKnee;
+        if (knee) {
+          // Khung hình được lật ngược (scaleX(-1)) nên đảo lại toạ độ X.
+          tipEl.style.left = `${(1 - knee.x) * 100}%`;
+          tipEl.style.top = `${knee.y * 100}%`;
+        }
+      }
+
+      if (isHold) {
+        onHoldFrame(landmarks, timestamp, worldLandmarks);
+      } else {
+        onRepsFrame(landmarks, worldLandmarks);
+      }
+    },
+    [onRepsFrame, onHoldFrame, isHold],
+  );
+
+  const { status: modelStatus, error: modelError, fps } = usePoseDetection(
+    videoRef,
+    // Dừng nhận diện khi đang mở popup video demo — member đang xem hướng dẫn
+    // thì không nên cộng thêm frame (và bộ đếm không bị "đứng im" do bỏ khung).
+    running && cameraState === "on" && !showDemoModal,
+    handleFrame,
+  );
+
+  // Vẽ skeleton lên canvas mỗi frame.
+  useEffect(() => {
+    let raf;
+    const draw = () => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (video && canvas) {
+        const width = video.videoWidth || 1280;
+        const height = video.videoHeight || 720;
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        drawPose(canvas, landmarksRef.current, width, height);
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // ------------------------------------------------------------------ timer
+  useEffect(() => {
+    if (!running) return undefined;
+    const timer = setInterval(() => setElapsed((prev) => prev + 1), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  // ------------------------------------------------------------------ actions
+  const togglePause = () => {
+    setRunning((prev) => {
+      if (prev) {
+        speak(t("member.tracking.paused"));
+        return false;
+      }
+      speak(t("member.tracking.resumed"));
+      return true;
+    });
+  };
+
+  /**
+   * Chuyển sang bài tiếp theo trong buổi tập.
+   *
+   * Xoá cấu hình phiên của bài vừa xong để bài mới bắt đầu từ set 1.
+   * Nếu không còn bài nào -> mở màn kết quả tổng hợp của cả buổi tập.
+   */
+  const goToNextExercise = useCallback(() => {
+    const next = config.nextExercises?.[0];
+    try {
+      sessionStorage.removeItem(SESSION_CONFIG_KEY);
+      sessionStorage.removeItem(COMPLETED_SETS_KEY);
+      sessionStorage.removeItem(LAST_SET_KEY);
+      sessionStorage.removeItem(FORM_ISSUES_KEY);
+    } catch {
+      // Không quan trọng.
+    }
+
+    if (!next) {
+      // Hết bài trong buổi tập -> màn kết quả tổng hợp (chỉ mở 1 lần cuối buổi).
+      navigate("/session/result");
+      return;
+    }
+
+    // Còn bài sau nữa -> danh sách bài tiếp theo được rút ngắn 1 phần tử.
+    navigate("/session/tracking", {
+      replace: true,
+      state: {
+        exerciseCode: next.exerciseCode,
+        exerciseName: next.exerciseName,
+        exercise: {
+          name: next.exerciseName,
+          muscleGroup: next.muscleGroup,
+          anatomyImageUrl: next.anatomyImageUrl,
+          videoUrl: next.videoUrl,
+        },
+        category: next.category || "REPS",
+        sets: next.sets ?? DEFAULT_SETS,
+        reps: next.reps ?? DEFAULT_REPS,
+        durationSeconds: next.durationSeconds ?? DEFAULT_HOLD_SECONDS,
+        restSeconds: next.restSeconds ?? 60,
+        index: (config.index ?? 1) + 1,
+        total: config.total ?? 1,
+        nextExercises: config.nextExercises.slice(1),
+      },
+    });
+  }, [config, navigate]);
+
+  /**
+   * "Finish" -> lưu kết quả bài này rồi chuyển sang bài tiếp theo.
+   *
+   * Chỉ khi bài này là bài CUỐI CÙNG của buổi tập thì mới mở màn kết quả
+   * tổng hợp ("/session/result") — không mở màn kết quả cho từng bài.
+   *
+   * Member vẫn bấm được kể cả khi hệ thống không nhận được lần tập nào
+   * (bài chưa có dữ liệu) — buổi tập vẫn tiếp tục được.
+   */
+  const finishExercise = async () => {
+    stopSpeaking();
+    setRunning(false);
+    await goToResult();
+  };
+
+  /**
+   * Gửi kết quả từng set lên server để tính % clean và mở khóa progression rules,
+   * đồng thời tích lũy kết quả của bài này vào buổi tập.
+   *
+   * Màn kết quả chỉ mở MỘT lần cuối buổi tập, nên mọi bài đều phải ghi kết quả
+   * vào đây để màn đó tổng hợp được toàn bộ.
+   *
+   * @param {Array} [setsOverride] - dùng khi set đã hoàn thành ở màn nghỉ.
+   * @returns {Promise<{accuracy:number, validCount:number, invalidCount:number, totalCount:number, formIssues:string[]}>}
+   */
+  const recordExerciseResult = useCallback(async (setsOverride) => {
+    const allSets = setsOverride ?? (isHold
+      ? getHoldSetResults()
+      : getSetResults());
+    // Set chưa có dữ liệu (bỏ dở) không gửi lên — server cần ít nhất 1 mẫu.
+    //
+    // Sắp xếp lại theo số thứ tự set: khi member làm lại set 1 (trong khi set 2,
+    // 3 đã xong) thì mảng sẽ là [2, 3, 1] — server cần đúng thứ tự để
+    // `set_number` khớp với thứ tự hiển thị.
+    const sets = normalizeSets(allSets).filter((set) =>
+      isHold ? set.totalSeconds > 0 : set.totalReps > 0,
+    );
+
+    const totalReps = sets.reduce((sum, set) => sum + (set.totalReps || 0), 0);
+    const validReps = sets.reduce((sum, set) => sum + (set.cleanReps || 0), 0);
+    // Bài HOLD đo theo giây -> "rep hợp lệ" là số giây giữ đúng tư thế.
+    const totalSeconds = sets.reduce((sum, set) => sum + (set.totalSeconds || 0), 0);
+    const cleanSeconds = sets.reduce((sum, set) => sum + (set.cleanSeconds || 0), 0);
+    const formIssues = isHold ? getHoldFormIssues() : getRepsFormIssues();
+    // Gộp với lỗi form đã phát hiện ở các set trước (đã đi qua màn nghỉ).
+    const mergedIssues = Array.from(
+      new Set([...readFormIssues(), ...formIssues]),
+    );
+    try {
+      sessionStorage.setItem(FORM_ISSUES_KEY, JSON.stringify(mergedIssues));
+    } catch {
+      // Bộ nhớ đầy / private mode -> bỏ qua.
+    }
+
+    // Accuracy lấy từ server (% clean) nếu gửi được, không thì tính tại client.
+    let accuracy = null;
+    if (sets.length > 0) {
+      try {
+        const response = await trackingApi.submitExerciseResult({
+          exerciseCode: config.exerciseCode,
+          sets,
+          // V83: phân biệt buổi tập theo kế hoạch ngày với buổi tập trong thư viện.
+          source: readWorkoutOrigin() === "/plan" ? "DAILY_PLAN" : "LIBRARY",
+        });
+        accuracy = response?.cleanRate != null ? Number(response.cleanRate) : null;
+        toast.success(t("member.tracking.sessionSaved"));
+      } catch (err) {
+        console.error("Failed to submit exercise result:", err);
+        toast.error(t("member.tracking.sessionSaveFailed"));
+      }
+    } else {
+      // Member chưa tập được lần nào — không chặn, chỉ báo nhẹ để họ biết
+      // dữ liệu chưa có gì để lưu (vẫn skip sang set/bài tiếp theo được).
+      toast(
+        isHold
+          ? t("member.tracking.noHoldRecorded")
+          : t("member.tracking.noRepsRecorded"),
+      );
+    }
+
+    if (accuracy == null) {
+      const counted = isHold ? totalSeconds : totalReps;
+      const clean = isHold ? cleanSeconds : validReps;
+      accuracy = counted > 0 ? Math.round((clean / counted) * 100) : 0;
+    }
+
+    // Tích lũy kết quả bài này vào buổi tập -> màn kết quả cuối tổng hợp.
+    const validCount = isHold ? cleanSeconds : validReps;
+    const totalCount = isHold ? totalSeconds : totalReps;
+    addWorkoutResult({
+      exerciseCode: config.exerciseCode,
+      exerciseName: config.exerciseName,
+      isHold,
+      accuracy: Math.round(accuracy),
+      validCount,
+      invalidCount: Math.max(0, totalCount - validCount),
+      totalCount,
+      formIssues: mergedIssues,
+      issueStats: isHold ? getHoldIssueStats() : getRepsIssueStats(),
+      source: "camera",
+    });
+
+    return {
+      accuracy: Math.round(accuracy),
+      validCount,
+      invalidCount: Math.max(0, totalCount - validCount),
+      totalCount,
+      formIssues: mergedIssues,
+    };
+  }, [isHold, getHoldSetResults, getSetResults,
+    getHoldFormIssues, getRepsFormIssues,
+    getHoldIssueStats, getRepsIssueStats, config.exerciseCode]);
+
+  /**
+   * Lưu kết quả bài hiện tại vào buổi tập, rồi điều hướng:
+   *  - Còn bài sau -> sang bài tiếp theo (màn tracking).
+   *  - Hết bài   -> mở màn kết quả tổng hợp của cả buổi tập.
+   */
+  const goToResult = useCallback(async () => {
+    await recordExerciseResult();
+
+    const next = config.nextExercises?.[0];
+    if (next) {
+      // Còn bài trong buổi tập -> chuyển sang bài tiếp theo, chưa mở màn kết quả.
+      goToNextExercise();
+      return;
+    }
+
+    // Bài cuối cùng -> mở màn kết quả tổng hợp của cả buổi tập.
+    try {
+      sessionStorage.removeItem(SESSION_CONFIG_KEY);
+      sessionStorage.removeItem(COMPLETED_SETS_KEY);
+      sessionStorage.removeItem(LAST_SET_KEY);
+      sessionStorage.removeItem(FORM_ISSUES_KEY);
+    } catch {
+      // Không quan trọng.
+    }
+
+    navigate("/session/result");
+  }, [recordExerciseResult, config, navigate, goToNextExercise]);
+
+  /**
+   * Gửi kết quả từng set lên server để tính % clean và mở khóa progression rules.
+   * @param {Array} [setsOverride] - dùng khi set đã hoàn thành ở màn nghỉ.
+   */
+  const submitResults = async (setsOverride) => {
+    if (!config.exerciseCode) return;
+    await recordExerciseResult(setsOverride);
+  };
+
+  /**
+   * Kết thúc phiên tập: lưu kết quả, dọn sessionStorage rồi rời màn.
+   *
+   * @param {string|number} [target] đích đến sau khi lưu (mặc định: màn trước)
+   */
+  const stopSession = async (target = -1) => {
+    stopSpeaking();
+    setRunning(false);
+
+    await submitResults();
+
+    try {
+      sessionStorage.removeItem(SESSION_CONFIG_KEY);
+      sessionStorage.removeItem(COMPLETED_SETS_KEY);
+      sessionStorage.removeItem(LAST_SET_KEY);
+      sessionStorage.removeItem(FORM_ISSUES_KEY);
+    } catch {
+      // Không quan trọng.
+    }
+
+    navigate(target);
+  };
+
+  /**
+   * Bấm logo CalisHealth -> về dashboard.
+   *
+   * Vẫn lưu kết quả phiên tập trước (giống nút Back) để không mất dữ liệu
+   * những set đã tập được.
+   */
+  const goToDashboard = async () => {
+    await stopSession("/");
+  };
+
+  /**
+   * "Continue" -> màn đếm ngược nghỉ ngơi.
+   *
+   * Các set đã xong được truyền sang màn nghỉ (và lưu vào sessionStorage để
+   * sống sót khi F5) để màn tracking khôi phục đúng số set khi quay lại —
+   * nghỉ xong bắt đầu set tiếp theo chứ không phải set đầu tiên.
+   *
+   * Set number luôn được chặn ở `config.sets`: nếu hệ thống không nhận được
+   * lần tập nào, member vẫn bấm Continue được nhưng bộ đếm không vượt quá
+   * set cuối cùng.
+   */
+  const startRest = () => {
+    // Giữ cả set đang tập dở: bấm "Continue" nghĩa là kết thúc set hiện tại
+    // và sang set kế tiếp, nên số set phải tăng đúng 1.
+    const finishedSets = isHold ? getHoldSetResults() : getSetResults();
+
+    // Số liệu set vừa xong để màn nghỉ hiển thị "Last set summary".
+    const lastSet = isHold
+      ? {
+          totalSeconds: Math.round(hold.holdSeconds),
+          // Số giây giữ đúng tư thế đã tích luỹ thật trong tracker.
+          cleanSeconds: Math.round(hold.cleanSeconds),
+          formScore: hold.formScore,
+          angle: hold.bodyAngle,
+          feedback: hold.lastFeedback,
+        }
+      : {
+          totalReps: reps.setReps,
+          cleanReps: reps.setCleanReps,
+          formScore: reps.formScore,
+          angle: reps.angle,
+          feedback: reps.lastFeedback,
+        };
+
+    try {
+      sessionStorage.setItem(COMPLETED_SETS_KEY, JSON.stringify(finishedSets));
+      sessionStorage.setItem(LAST_SET_KEY, JSON.stringify(lastSet));
+    } catch {
+      // Bộ nhớ đầy / private mode -> bỏ qua.
+    }
+
+    setRunning(false);
+    speak(t("member.tracking.restFor", { seconds: config.restSeconds }));
+
+    navigate("/session/rest", {
+      state: {
+        restSeconds: config.restSeconds,
+        exerciseName: config.exerciseName,
+        // Số thứ tự set tiếp theo (chưa clamp) — màn nghỉ dùng để biết set
+        // vừa xong là set cuối cùng hay không. Bản thân bộ đếm set luôn được
+        // chặn ở `config.sets` nên không bao giờ hiện "set 4 of 3".
+        nextSetNumber: currentSetNumber + 1,
+        totalSets: config.sets,
+        completedSets: finishedSets,
+        lastSet,
+        nextExercises: config.nextExercises,
+      },
+    });
+  };
+
+  /**
+   * Set hiện tại đã đạt mục tiêu chưa (đủ số rep / đủ thời gian giữ).
+   */
+  const setReachedTarget = isHold ? hold.setComplete : reps.setComplete;
+
+  /**
+   * Ref giữ `startRest` mới nhất.
+   *
+   * Mỗi frame camera đều render lại -> hàm `startRest` được tạo lại mỗi lần.
+   * Effect tự chuyển màn nghỉ dùng ref này để không bị reset timer mỗi lần
+   * render (nếu không, timer sẽ bị huỷ liên tục và không bao giờ chạy).
+   */
+  const startRestRef = useRef(startRest);
+  useEffect(() => {
+    startRestRef.current = startRest;
+  });
+
+  /**
+   * Tự chuyển sang màn nghỉ khi member đã làm đủ số rep (hoặc giữ đủ thời
+   * gian) của set hiện tại.
+   *
+   * Trước đây bộ đếm cứ tiếp tục đếm vượt mốc và member phải bấm "Continue"
+   * mới sang màn nghỉ. Giờ đạt đúng mốc là hệ thống tự chuyển sang màn
+   * đếm ngược nghỉ, đúng như các app fitness khác.
+   *
+   * Chỉ chuyển khi còn set tiếp theo; nếu đây là set cuối thì để member bấm
+   * "Finish" để lưu kết quả và kết thúc bài (nhánh này do màn nghỉ xử lý).
+   */
+  const autoRestRef = useRef(false);
+  useEffect(() => {
+    if (!running) return undefined;
+    if (!setReachedTarget) {
+      // Chưa đạt mốc -> cho phép effect chạy lại ở set sau.
+      autoRestRef.current = false;
+      return undefined;
+    }
+    if (autoRestRef.current) return undefined;
+    // Đã là set cuối -> không tự chuyển, chờ member bấm "Finish".
+    if (currentSetNumber >= config.sets) return undefined;
+
+    autoRestRef.current = true;
+    // Chờ thêm một nhịp để member thấy bộ đếm dừng ở mốc rồi mới chuyển màn.
+    const timer = setTimeout(() => {
+      startRestRef.current();
+    }, AUTO_REST_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [setReachedTarget, running, currentSetNumber, config.sets]);
+
+  /**
+   * Quay lại từ màn nghỉ ngơi -> khôi phục các set đã hoàn thành rồi bắt đầu
+   * set tiếp theo.
+   *
+   * `nextSetNumber` do màn nghỉ truyền xuống (đã clamp theo tổng số set).
+   * Nếu đã hết set cuối (`finishWorkout`) thì lưu kết quả rồi chuyển sang
+   * bài tiếp theo hoặc kết thúc buổi tập.
+   */
+  useEffect(() => {
+    if (!restReturnRef.current) return;
+    restReturnRef.current = false;
+
+    let saved = location.state?.completedSets;
+    if (!Array.isArray(saved)) {
+      try {
+        const raw = JSON.parse(sessionStorage.getItem(COMPLETED_SETS_KEY) || "[]");
+        saved = Array.isArray(raw) ? raw : [];
+      } catch {
+        saved = [];
+      }
+    }
+
+    const nextSetNumber = location.state?.nextSetNumber ?? config.sets;
+    /**
+     * Số thứ tự set đang được TẬP LẠI (nếu member bấm "Làm lại set" ở màn
+     * nghỉ). Tracker dùng để xoá lỗi form của lần tập cũ ở set đó.
+     */
+    const redoSetNumber = location.state?.redoSetNumber ?? null;
+
+    if (isHold) {
+      restoreHold(saved, nextSetNumber, redoSetNumber);
+    } else {
+      restore(saved, config.reps, nextSetNumber, redoSetNumber);
+    }
+
+    if (location.state?.endWorkout) {
+      // Member bấm "End workout" -> lưu kết quả rồi mở màn kết quả tổng hợp.
+      submitResults(saved).finally(() => {
+        try {
+          sessionStorage.removeItem(SESSION_CONFIG_KEY);
+          sessionStorage.removeItem(COMPLETED_SETS_KEY);
+          sessionStorage.removeItem(LAST_SET_KEY);
+          sessionStorage.removeItem(FORM_ISSUES_KEY);
+        } catch {
+          // Không quan trọng.
+        }
+        navigate("/session/result");
+      });
+      return;
+    }
+
+    if (location.state?.finishWorkout) {
+      // Đã xong bài này -> gửi kết quả rồi chuyển sang bài tiếp theo (nếu có)
+      // hoặc kết thúc buổi tập.
+      submitResults(saved).finally(() => goToNextExercise());
+      return;
+    }
+
+    setRunning(true);
+  }, [isHold, config.reps, config.sets, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber, location.state?.redoSetNumber, location.state?.finishWorkout, location.state?.endWorkout, submitResults, goToNextExercise, navigate]);
+
+  const formScore = isHold ? hold.formScore : reps.formScore;
+  // Chưa có demo để so sánh -> chưa chấm được (null) -> không hiển thị điểm giả.
+  const hasFormScore = typeof formScore === "number" && Number.isFinite(formScore);
+  const formTone = !hasFormScore
+    ? "good"
+    : formScore >= 80 ? "good" : formScore >= 60 ? "warn" : "bad";
+
+  /** Thông số chính: reps cho bài REPS, giây cho bài HOLD. */
+  const primaryMetric = useMemo(() => {
+    if (isHold) {
+      // Đồng hồ đếm thời gian giữ ĐÚNG tư thế (không phải tổng thời gian giữ),
+      // vì set chỉ được tính là đạt khi giữ đúng đủ mốc.
+      const remaining = Math.max(0, targetHoldSeconds - Math.floor(hold.cleanSeconds));
+      return {
+        label: `${config.exerciseName} · Hold`,
+        value: formatClock(hold.cleanSeconds),
+        sub: `/ ${targetHoldSeconds}s · Set ${currentSetNumber} · ${formatClock(elapsed)}`,
+        secondaryLabel: t("member.tracking.secondsLeft"),
+        secondaryValue: `${remaining}s`,
+      };
+    }
+    const activeReps = reps.setReps;
+    const activeRepsLeft = reps.repsLeft;
+    return {
+      label: `${config.exerciseName} · Reps`,
+      value: String(activeReps).padStart(2, "0"),
+      sub: `/ ${config.reps} reps · Set ${currentSetNumber} · ${formatClock(elapsed)}`,
+      secondaryLabel: t("member.tracking.repsLeft"),
+      secondaryValue: String(activeRepsLeft),
+    };
+  }, [isHold, config.exerciseName, config.reps, hold.cleanSeconds, targetHoldSeconds, currentSetNumber, elapsed, reps.setReps, reps.repsLeft]);
+
+  return (
+    <div className="pt-page">
+      <SessionTopbar
+        onBack={stopSession}
+        onBrand={goToDashboard}
+        right={
+          <VoiceToggleButton className="pt-icon-btn" />
+        }
+      />
+
+      <div className="pt-body">
+        {/* ---------------------------------------------------- camera panel */}
+        <section className="pt-stage">
+          <div className="pt-video-wrap">
+            <video ref={videoRef} className="pt-video" muted playsInline />
+            <canvas ref={canvasRef} className="pt-canvas" />
+
+            {/* Badge LIVE + số liệu tracking nằm đè trên video (Figma 549:707). */}
+            <div className="pt-stage-overlay-head">
+              <span className="pt-live">
+                <span className="pt-live-dot" aria-hidden="true" />
+                LIVE
+              </span>
+              <span className="pt-stage-meta">
+                {landmarkCount} landmarks · {fps} FPS
+              </span>
+            </div>
+
+            {/* Tooltip góc khớp bám theo khớp chính (suy ra từ video demo). */}
+            {!isHold && reps.angle != null && (
+              <span className="pt-joint-tip" ref={jointTipRef}>
+                {reps.primaryJoint || "Joint"} {reps.angle}°
+              </span>
+            )}
+
+            {cameraState !== "on" && (
+              <div className="pt-overlay">
+                <p>
+                  {cameraState === "loading"
+                    ? t("member.tracking.startingCamera")
+                    : cameraState === "denied"
+                      ? t("member.tracking.cameraBlocked")
+                      : t("member.tracking.cameraStartError")}
+                </p>
+              </div>
+            )}
+
+            {modelStatus === "loading" && cameraState === "on" && (
+              <div className="pt-overlay pt-overlay--soft">
+                <p>{t("member.tracking.modelLoading")}</p>
+              </div>
+            )}
+
+            {modelStatus === "error" && (
+              <div className="pt-overlay">
+                <p>{modelError}</p>
+              </div>
+            )}
+
+            {/*
+              Bài REPS chưa có video demo -> KHÔNG đếm rep được.
+
+              Lý do: khớp chính và biên độ ROM đều suy ra từ video demo.
+              Không có demo thì không có gốc so sánh -> bộ đếm sẽ sai.
+            */}
+            {!isHold && !canTrackReps && demoReference === null && (
+              <div className="pt-overlay pt-overlay--soft">
+                <p>{t("member.tracking.demoRequiredTitle")}</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------- stats panel */}
+        <aside className="pt-panel">
+          {/* Ảnh giải phẫu của bài đang tập — giúp member nhớ đúng nhóm cơ cần dùng. */}
+          <section className="pt-card pt-card--anatomy">
+            <p className="pt-card-label">{t("member.tracking.anatomyTitle")}</p>
+            <div className="pt-anatomy">
+              <img
+                src={anatomyImageUrl}
+                alt={t("member.tracking.anatomyAlt", { name: config.exerciseName || "" })}
+                onError={() => {
+                  if (uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl) {
+                    setFailedAnatomyImageUrl(uploadedAnatomyImageUrl);
+                  }
+                }}
+                className="pt-anatomy-image"
+              />
+            </div>
+            {muscleGroups.length > 0 && (
+              <div className="pt-anatomy-chips">
+                {muscleGroups.map((muscle) => (
+                  <span key={muscle} className="pt-anatomy-chip">{muscle}</span>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Chú thích dụng cụ của bài đang tập — member cần biết mình đang
+              dùng dụng cụ gì, và bài nào bị thay vì thiếu dụng cụ. */}
+          {equipmentNoteText && (
+            <section className="pt-card pt-card--equipment">
+              <p className="pt-card-label">{t("member.tracking.equipmentTitle")}</p>
+              <p className="pt-equipment-value">{equipmentLabel(config.equipment, t)}</p>
+              {config.requiredEquipment &&
+                config.requiredEquipment !== config.equipment && (
+                  <p className="pt-equipment-note">
+                    ⚠ {t("member.plan.equipmentBlocked", {
+                      equipment: equipmentLabel(config.requiredEquipment, t),
+                    })}
+                  </p>
+                )}
+            </section>
+          )}
+
+          {/* Nút "Xem video demo" — member xem lại kỹ thuật ngay trong màn tập,
+              không cần quay lại màn chi tiết bài tập. */}
+          <button
+            type="button"
+            className="pt-demo-btn"
+            onClick={() => setShowDemoModal(true)}
+            aria-label={t("member.tracking.watchDemoAria", { name: config.exerciseName || "" })}
+          >
+            <span className="pt-demo-btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </span>
+            <span className="pt-demo-btn__text">
+              <strong>{t("member.tracking.watchDemo")}</strong>
+              <small>{t("member.tracking.watchDemoHint")}</small>
+            </span>
+          </button>
+
+          <section className="pt-card">
+            <p className="pt-card-label">{primaryMetric.label}</p>
+            <p className="pt-reps">{primaryMetric.value}</p>
+            <p className="pt-set">{primaryMetric.sub}</p>
+          </section>
+
+          <section className="pt-card">
+            <div className="pt-card-row">
+              <p className="pt-card-label">{t("member.tracking.form")}</p>
+              <p className={`pt-form-score is-${formTone}`}>
+                {hasFormScore ? `${formScore}%` : "--"}
+              </p>
+            </div>
+            <div className="pt-progress">
+              <span
+                className={`pt-progress-fill is-${formTone}`}
+                style={{ width: hasFormScore ? `${formScore}%` : "0%" }}
+              />
+            </div>
+            <p className="pt-tip">
+              {activeFeedback
+                || (hasFormScore
+                  ? t("member.tracking.formTipDefault")
+                  : t("member.tracking.formTipNoDemo"))}
+            </p>
+            {isHold && hold.overTime && (
+              <p className="pt-tip pt-tip--warn">
+                {t("member.tracking.holdOverTime")}
+              </p>
+            )}
+          </section>
+
+          <section className="pt-card pt-card--voice">
+            <div className="pt-voice-head">
+              <span className="pt-voice-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 3a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4Z" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
+              </span>
+              <p className="pt-card-label">{t("member.tracking.voiceCoach")}</p>
+            </div>
+            <p className="pt-voice-text">
+              {activeFeedback || t("member.tracking.voiceDefault")}
+            </p>
+          </section>
+
+          <div className="pt-metrics">
+            <section className="pt-metric">
+              <p className="pt-metric-label">
+                {isHold ? t("member.tracking.bodyAngle") : t("member.tracking.jointAngle")}
+              </p>
+              <p className="pt-metric-value">
+                {isHold ? (hold.bodyAngle ?? "--") : (reps.angle ?? "--")}
+                °
+              </p>
+            </section>
+            <section className="pt-metric">
+              <p className="pt-metric-label">{primaryMetric.secondaryLabel}</p>
+              <p className="pt-metric-value">{primaryMetric.secondaryValue}</p>
+            </section>
+          </div>
+
+          <div className="pt-actions">
+            <button type="button" className="pt-btn pt-btn--pause" onClick={togglePause}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+              {running ? t("member.tracking.pause") : t("member.tracking.resume")}
+            </button>
+            <button type="button" className="pt-btn pt-btn--stop" onClick={stopSession}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="1.5" />
+              </svg>
+              {t("member.tracking.stop")}
+            </button>
+          </div>
+
+          {/* Nút "Continue" -> màn đếm ngược nghỉ ngơi, xong quay lại set sau. */}
+          <button type="button" className="pt-continue-btn" onClick={startRest}>
+            {t("member.tracking.continue")}
+            <span className="pt-continue-btn__hint">
+              {currentSetNumber >= config.sets
+                ? t("member.tracking.restHintContinue", { seconds: config.restSeconds })
+                : t("member.tracking.restHintNextSet", {
+                    seconds: config.restSeconds,
+                    set: currentSetNumber + 1,
+                  })}
+            </span>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M4 10h11M10.5 5.5L15 10l-4.5 4.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+
+          {/* Nút "Finish" -> lưu kết quả bài này rồi sang bài tiếp theo.
+              Chỉ bài cuối cùng mới mở màn kết quả tổng hợp của buổi tập. */}
+          <button type="button" className="pt-finish-btn" onClick={finishExercise}>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M6 4l8 6-8 6V4z" fill="currentColor" />
+              <path d="M15 4v12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            {config.nextExercises?.length > 0
+              ? t("member.tracking.finishExercise")
+              : t("member.tracking.finishWorkout")}
+          </button>
+        </aside>
+      </div>
+
+      {/* Popup xem lại video demo — mở ngay trong màn tập, phiên tập giữ nguyên. */}
+      {showDemoModal && (
+        <VideoDemoModal
+          exercise={{
+            name: config.exerciseName || exerciseDetail?.name || "",
+            description: exerciseDetail?.description || "",
+          }}
+          videoSrc={demoVideoSrc}
+          onClose={() => setShowDemoModal(false)}
+        />
+      )}
+    </div>
+  );
+}

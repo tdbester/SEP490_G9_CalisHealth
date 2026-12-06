@@ -1,4 +1,5 @@
 import api from "./client";
+import i18n from "../i18n";
 
 /** Mã khảo sát onboarding của member (surveys.survey_code). */
 export const ONBOARDING_SURVEY_CODE = "CALISHEALTH_ONBOARDING";
@@ -35,14 +36,22 @@ export const surveyApi = {
   resume: (sessionId) => api.post(`/survey-sessions/${sessionId}/resume`).then((res) => res.data),
 
   result: (sessionId) => api.get(`/survey-sessions/${sessionId}/result`).then((res) => res.data),
+
+  /** "Start my training plan": chốt kế hoạch gợi ý của phiên đã hoàn thành. */
+  startPlan: (sessionId) => api.post(`/survey-sessions/${sessionId}/start-plan`).then((res) => res.data),
+
+  /** "Back to level test": mở lại phiên đã hoàn thành để sửa câu trả lời level test. */
+  reopen: (sessionId) => api.post(`/survey-sessions/${sessionId}/reopen`).then((res) => res.data),
 };
 
 /**
  * Member cần làm onboarding khi chưa từng hoàn thành hoặc bỏ qua khảo sát.
+ * Chỉ yêu cầu onboarding nếu có survey ACTIVE và chưa có phiên hoàn tất/bỏ qua.
  * Lỗi (vd survey chưa được seed) -> không chặn member, coi như không cần.
  */
 export async function needsOnboarding() {
   try {
+    await surveyApi.definition();
     const sessions = await surveyApi.sessions();
     return !sessions.some((s) => s.status === "COMPLETED" || s.status === "SKIPPED");
   } catch {
@@ -88,9 +97,9 @@ export function markOnboardingPrompted() {
 }
 
 /** Thông báo lỗi đọc được từ response của Survey API ({code, message, errors}). */
-export function surveyErrorMessage(err, fallback = "Something went wrong. Please try again.") {
+export function surveyErrorMessage(err, fallback) {
   const data = err?.response?.data;
   if (typeof data?.message === "string" && data.message) return data.message;
-  if (!err?.response) return "Cannot reach the server. Please check your connection.";
-  return fallback;
+  if (!err?.response) return i18n.t("common.apiError.unreachable");
+  return fallback || i18n.t("common.error.generic");
 }

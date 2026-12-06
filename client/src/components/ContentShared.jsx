@@ -1,20 +1,23 @@
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Breadcrumbs, Link, Stack, Typography, Chip } from "@mui/material";
 import NavigateNextRoundedIcon from "@mui/icons-material/NavigateNextRounded";
+import { useTranslation } from "react-i18next";
 import { CM } from "../theme-content";
 
 export function PageBreadcrumb({ items }) {
+  const { t } = useTranslation();
   return (
     <Breadcrumbs
       separator={<NavigateNextRoundedIcon sx={{ fontSize: 13, color: CM.textDim }} />}
-      aria-label="breadcrumb"
+      aria-label={t("common.ui.breadcrumb")}
       sx={{ "& .MuiBreadcrumbs-separator": { mx: 0.6 } }}
     >
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
+        const text = item.labelKey ? t(item.labelKey) : item.label;
         return isLast || !item.to ? (
           <Typography
-            key={item.label}
+            key={item.labelKey || item.label}
             variant="caption"
             sx={{
               color: isLast ? CM.violetBright : CM.textDim,
@@ -22,18 +25,18 @@ export function PageBreadcrumb({ items }) {
               letterSpacing: "0.01em",
             }}
           >
-            {item.label}
+            {text}
           </Typography>
         ) : (
           <Link
-            key={item.label}
+            key={item.labelKey || item.label}
             component={RouterLink}
             to={item.to}
             variant="caption"
             underline="none"
             sx={{ color: CM.textDim, "&:hover": { color: CM.violetBright } }}
           >
-            {item.label}
+            {text}
           </Link>
         );
       })}
@@ -58,7 +61,7 @@ export function ContentPageHeader({ breadcrumb, title, description, action }) {
             mt: 1,
             fontSize: { xs: "1.45rem", sm: "1.6rem" },
             fontWeight: 700,
-            letterSpacing: "-0.02em",
+            letterSpacing: "-0.015em",
             color: "#fff",
           }}
         >
@@ -70,7 +73,13 @@ export function ContentPageHeader({ breadcrumb, title, description, action }) {
           </Typography>
         )}
       </Box>
-      {action}
+      {/* Nút thao tác KHONG được co lại: nếu bị co, Stack con se xuống hang
+          (wrap) -> nút cuối ("Quay lại danh sách") rơi xuống dong duoi, lech
+          so voi cac nut khac. Thay vao do TIEU de ten bai co xuong dong
+          (title Box co minWidth: 0 nen no se co lai + xuong dong). */}
+      {action && (
+        <Box sx={{ flexShrink: 0, maxWidth: "100%" }}>{action}</Box>
+      )}
     </Stack>
   );
 }
@@ -117,7 +126,7 @@ export function SummaryCard({ label, count, detail, tone = "primary" }) {
             {label}
           </Typography>
         </Stack>
-        <Typography sx={{ color: "#fff", fontSize: 36, fontWeight: 800, lineHeight: 1.15 }}>
+        <Typography sx={{ color: "#fff", fontSize: { xs: 24, md: 36 }, fontWeight: 800, lineHeight: 1.15 }}>
           {count}
         </Typography>
         <Typography variant="caption" sx={{ color: CM.textMuted }}>
@@ -181,7 +190,9 @@ export function formatDateTime(value) {
 
 export const CONTENT_PATHS = {
   dashboard: "/content/dashboard",
-  surveys: "/content/surveys",
+  templates: "/content/daily-training-plans",
+  rhythmRules: "/content/weekly-rhythm-rules",
+  equipmentSubstitutions: "/content/equipment-substitutions",
   exercises: "/content/exercises",
   progressionRules: "/content/progression-rules",
   levelCriteria: "/content/benchmark-criteria",
@@ -189,4 +200,6 @@ export const CONTENT_PATHS = {
   exerciseApprovalHistory: "/content/exercises/approval-history",
   workouts: "/content/workouts",
   create: "/content/create",
+  profile: "/content/profile",
+  feedback: "/content/feedback",
 };

@@ -6,12 +6,18 @@ import com.calishealth.dtos.ProgressionRuleDtos.RuleDetail;
 import com.calishealth.dtos.ProgressionRuleDtos.RuleEvaluation;
 import com.calishealth.dtos.ProgressionRuleDtos.RuleList;
 import com.calishealth.dtos.ProgressionRuleDtos.RuleSummary;
+import com.calishealth.dtos.ProgressionRuleDtos.RuleTree;
+import com.calishealth.dtos.ProgressionRuleDtos.TreeEdge;
+import com.calishealth.dtos.ProgressionRuleDtos.TreeNode;
 import com.calishealth.dtos.ProgressionRuleDtos.SaveRuleRequest;
 import com.calishealth.dtos.ProgressionRuleDtos.SetResultInput;
 import com.calishealth.dtos.ProgressionRuleDtos.SubmitExerciseResultRequest;
 import com.calishealth.dtos.ProgressionRuleDtos.UpdateRuleRequest;
+import com.calishealth.events.WorkoutCompletedEvent;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.ProgressionRule;
+import com.calishealth.models.User;
+import com.calishealth.models.UserRole;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberSkillProgressRepository;
@@ -20,6 +26,8 @@ import com.calishealth.repository.SessionExerciseResultRepository;
 import com.calishealth.repository.SessionSetResultRepository;
 import com.calishealth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -39,7 +47,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -49,11 +59,16 @@ import java.util.Set;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProgressionRuleService {
     public static final String STATUS_ACTIVE = "ACTIVE";
     public static final String STATUS_INACTIVE = "INACTIVE";
     public static final String MEASURE_REPS = "REPS";
     public static final String MEASURE_HOLD = "HOLD";
+    /** Nguồn buổi tập: member tập bài lẻ / workout trong thư viện. */
+    public static final String SOURCE_LIBRARY = "LIBRARY";
+    /** Nguồn buổi tập: member tập theo kế hoạch ngày. */
+    public static final String SOURCE_DAILY_PLAN = "DAILY_PLAN";
     static final int MAX_SETS = 20;
     static final String PROGRESS_UNLOCKED = "UNLOCKED";
     static final String PROGRESS_IN_PROGRESS = "IN_PROGRESS";
@@ -65,7 +80,9 @@ public class ProgressionRuleService {
     private final UserRepository users;
     private final SessionExerciseResultRepository exerciseResults;
     private final SessionSetResultRepository setResults;
+    private final ApplicationEventPublisher events;
     private final JdbcTemplate jdbc;
+    private final ExerciseUnlockService unlockService;
 
     @Transactional(readOnly = true)
     public RuleList list() {
@@ -81,6 +98,38 @@ public class ProgressionRuleService {
                 .toList();
         return new RuleList(all.stream().map(ProgressionRuleService::summary).toList(),
                 active, all.size() - active, available);
+    }
+
+    /** Đồ thị cho màn Exercise Tree: mọi rule là một cạnh, chỉ các bài có trong rule mới thành node. */
+    @Transactional(readOnly = true)
+    public RuleTree tree() {
+        List<ProgressionRule> all = orderedTreeRules();
+        Map<Long, Exercise> used = new LinkedHashMap<>();
+        for (ProgressionRule rule : all) {
+            used.putIfAbsent(rule.getPrerequisiteExercise().getId(), rule.getPrerequisiteExercise());
+            used.putIfAbsent(rule.getExercise().getId(), rule.getExercise());
+        }
+        List<TreeNode> nodes = used.values().stream()
+                .map(exercise -> new TreeNode(exercise.getCode(), exercise.getName(), exercise.getType(),
+                        measureOf(exercise), exercise.getDifficultyLevel(),
+                        exercise.getMuscleGroups().stream()
+                                .map(link -> link.getMuscleGroup().getName())
+                                .sorted(String.CASE_INSENSITIVE_ORDER)
+                                .toList()))
+                .toList();
+        List<TreeEdge> edges = all.stream()
+                .map(rule -> new TreeEdge(rule.getId(), rule.getStatus(), rule.getMeasureType(), rule.getRequiredSets(),
+                        rule.getRequiredReps(), rule.getRequiredSeconds(), rule.getMinAccuracy(),
+                        rule.getPrerequisiteExercise().getCode(), rule.getExercise().getCode()))
+                .toList();
+        return new RuleTree(nodes, edges);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProgressionRule> orderedTreeRules() {
+        return rules.findAll().stream()
+                .sorted(Comparator.comparing(ProgressionRule::getId))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -156,10 +205,27 @@ public class ProgressionRuleService {
         String measure = measureOf(exercise);
         validateSets(measure, request.sets());
 
-        Long userId = users.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The signed-in user no longer exists")).getId();
-        var profile = memberProfiles.findByUserId(userId)
+        User user = users.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The signed-in user no longer exists"));
+        // Mọi tài khoản đều có dòng member_profiles (V81), nhưng chỉ MEMBER mới gửi kết quả tập được.
+        if (user.getRole() != UserRole.MEMBER) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only members can submit workout results");
+        }
+        var profile = memberProfiles.findByUserId(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member profile not found"));
+
+        // Bài đang khoá trong Exercise Tree thì member không được tập.
+        //
+        // Chỉ chặn luồng LIBRARY (member tự chọn bài trong thư viện): kế hoạch ngày
+        // (DAILY_PLAN) do Content Manager giao nên vẫn cho tập, nếu không thì member
+        // mới sẽ bị chặn ngay ở bài đầu tiên của kế hoạch.
+        //
+        // Đây là chốt chặn ở server nên không bypass được bằng cách gọi API trực tiếp.
+        if (SOURCE_LIBRARY.equals(normalizeSource(request.source()))
+                && unlockService.isLocked(exercise.getId(), user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "This exercise is still locked. Complete its prerequisites in the Exercise Tree first.");
+        }
 
         int totalReps = request.sets().stream().mapToInt(SetResultInput::totalReps).sum();
         int cleanReps = request.sets().stream().mapToInt(SetResultInput::cleanReps).sum();
@@ -169,7 +235,7 @@ public class ProgressionRuleService {
 
         LocalDateTime finishedAt = LocalDateTime.now();
         Long sessionId = insertSession(profile.getId(), exercise.getName(), finishedAt.minusSeconds(totalSeconds),
-                finishedAt, totalSeconds, totalReps);
+                finishedAt, totalSeconds, totalReps, normalizeSource(request.source()));
 
         var result = new com.calishealth.models.SessionExerciseResult();
         result.setWorkoutSessionId(sessionId);
@@ -180,20 +246,35 @@ public class ProgressionRuleService {
         result.setAccuracy(cleanRate);
         result.setActiveSeconds(totalSeconds);
         result.setCleanSeconds(cleanSeconds);
+        // Điểm tư thế của bài = trung bình các set có gửi điểm form.
+        // Mỗi set đã mang điểm của LẦN TẬP CUỐI CÙNG (client ghi đè set khi
+        // member chọn "làm lại set") -> điểm bài luôn phản ánh lần tập mới nhất.
+        result.setFormScore(averageFormScore(request.sets()));
         result = exerciseResults.save(result);
         for (int index = 0; index < request.sets().size(); index++) {
             SetResultInput input = request.sets().get(index);
             var set = new com.calishealth.models.SessionSetResult();
             set.setSessionExerciseResult(result);
-            set.setSetNumber(index + 1);
+            // Số thứ tự set do client gửi (để biết set nào bị tập lại) —
+            // thiếu thì đánh theo thứ tự trong mảng.
+            set.setSetNumber(input.setNumber() != null ? input.setNumber() : index + 1);
             set.setTotalReps(input.totalReps());
             set.setCleanReps(input.cleanReps());
             set.setTotalSeconds(input.totalSeconds());
             set.setCleanSeconds(input.cleanSeconds());
+            set.setFormScore(input.formScore());
             setResults.save(set);
         }
 
         recordBest(profile, exercise, request.sets(), cleanRate);
+
+        // Cộng điểm leaderboard ngay khi buổi tập hoàn thành, không đợi job
+        // cuối tuần — điểm phải phản ánh hoạt động mới nhất.
+        //
+        // Event được xử lý sau khi transaction commit (listener chạy trong
+        // transaction riêng): nếu tính điểm chạy trong cùng transaction mà
+        // gặp lỗi, cả buổi tập của member sẽ bị rollback mất.
+        events.publishEvent(new WorkoutCompletedEvent(profile.getId()));
 
         List<RuleEvaluation> evaluations = new ArrayList<>();
         List<ExerciseRef> newlyUnlocked = new ArrayList<>();
@@ -210,13 +291,23 @@ public class ProgressionRuleService {
         return new ExerciseResultResponse(sessionId, ref(exercise), cleanRate, evaluations, newlyUnlocked);
     }
 
+    /**
+     * Ghi 1 buổi tập mới.
+     *
+     * <p>`source` cho biết buổi tập đến từ đâu:
+     * <ul>
+     *   <li>{@code LIBRARY} - member tập bài lẻ / workout trong thư viện (mặc định)</li>
+     *   <li>{@code DAILY_PLAN} - member tập theo kế hoạch ngày</li>
+     * </ul>
+     * V83 thêm cột này để phân biệt 2 luồng tập (cả 2 đều ghi vào cùng bảng).
+     */
     private Long insertSession(Long profileId, String name, LocalDateTime startedAt, LocalDateTime finishedAt,
-                               int activeSeconds, int totalReps) {
+                               int activeSeconds, int totalReps, String source) {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement(
                     "INSERT INTO workout_sessions (member_profile_id, workout_name, session_date, status, started_at, "
-                            + "finished_at, active_seconds, total_reps) VALUES (?, ?, ?, 'COMPLETED', ?, ?, ?, ?)",
+                            + "finished_at, active_seconds, total_reps, source) VALUES (?, ?, ?, 'COMPLETED', ?, ?, ?, ?, ?)",
                     Statement.RETURN_GENERATED_KEYS);
             statement.setLong(1, profileId);
             statement.setString(2, name);
@@ -225,6 +316,7 @@ public class ProgressionRuleService {
             statement.setTimestamp(5, Timestamp.valueOf(finishedAt));
             statement.setInt(6, activeSeconds);
             statement.setInt(7, totalReps);
+            statement.setString(8, source);
             return statement;
         }, keys);
         return keys.getKey().longValue();
@@ -240,7 +332,12 @@ public class ProgressionRuleService {
                     return created;
                 });
         if (progress.getStatus() == null) progress.setStatus(PROGRESS_IN_PROGRESS);
-        int bestSet = sets.stream().mapToInt(SetResultInput::cleanReps).max().orElse(0);
+        // Bài HOLD đo theo giây nên lấy `cleanSeconds`; bài REPS lấy `cleanReps`.
+        boolean hold = MEASURE_HOLD.equals(measureOf(exercise));
+        int bestSet = sets.stream()
+                .mapToInt(set -> hold ? set.cleanSeconds() : set.cleanReps())
+                .max()
+                .orElse(0);
         if (progress.getBestReps() == null || bestSet > progress.getBestReps()) progress.setBestReps(bestSet);
         if (cleanRate != null && (progress.getBestAccuracy() == null || cleanRate.compareTo(progress.getBestAccuracy()) > 0)) {
             progress.setBestAccuracy(cleanRate);
@@ -269,15 +366,19 @@ public class ProgressionRuleService {
     record Outcome(boolean passed, int qualifyingSets, BigDecimal cleanRate, String message) {}
 
     /**
-     * Một set đạt khi có đủ rep sạch (REPS) hoặc đủ giây (HOLD). Rule đạt khi có đủ số set đạt và % clean của cả
-     * bài (tổng rep sạch / tổng rep, hoặc tổng giây đúng form / tổng giây) không thấp hơn ngưỡng.
+     * Một set đạt khi có đủ rep sạch (REPS) hoặc đủ giây giữ ĐÚNG tư thế (HOLD). Rule đạt khi có đủ số set đạt và
+     * % clean của cả bài (tổng rep sạch / tổng rep, hoặc tổng giây đúng form / tổng giây) không thấp hơn ngưỡng.
+     *
+     * <p>Với bài HOLD, số giây tính là <b>giây giữ đúng tư thế</b> ({@code cleanSeconds}), không phải tổng
+     * thời gian giữ ({@code totalSeconds}). Lý do: client chấm form theo thời gian, nếu server dùng tổng thời gian
+     * thì member giữ sai tư thế suốt set vẫn bị tính là đạt — lệch với ý nghĩa của {@code cleanSeconds}.
      */
     static Outcome evaluate(String measureType, int requiredSets, Integer requiredReps, Integer requiredSeconds,
                             BigDecimal minAccuracy, List<SetResultInput> sets) {
         boolean hold = MEASURE_HOLD.equals(measureType);
         int need = hold ? (requiredSeconds == null ? 0 : requiredSeconds) : (requiredReps == null ? 0 : requiredReps);
         int qualifying = (int) sets.stream()
-                .filter(set -> hold ? set.totalSeconds() >= need : set.cleanReps() >= need)
+                .filter(set -> hold ? set.cleanSeconds() >= need : set.cleanReps() >= need)
                 .count();
         BigDecimal cleanRate = rate(measureType, sets);
         if (cleanRate == null) {
@@ -306,6 +407,24 @@ public class ProgressionRuleService {
         if (total <= 0) return null;
         long clean = sets.stream().mapToLong(set -> hold ? set.cleanSeconds() : set.cleanReps()).sum();
         return BigDecimal.valueOf(clean).multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(total), 3, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Điểm tư thế trung bình của bài (0-100), hoặc null khi không set nào gửi điểm.
+     *
+     * <p>Chỉ tính trên các set CÓ điểm — client cũ không gửi điểm form thì
+     * kết quả là null chứ không phải 0 (0 nghĩa là "tệ", null nghĩa là "chưa có").
+     */
+    static BigDecimal averageFormScore(List<SetResultInput> sets) {
+        BigDecimal sum = BigDecimal.ZERO;
+        int count = 0;
+        for (SetResultInput set : sets) {
+            if (set.formScore() == null) continue;
+            sum = sum.add(set.formScore());
+            count++;
+        }
+        if (count == 0) return null;
+        return sum.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP);
     }
 
     private static void validateSets(String measure, List<SetResultInput> sets) {
@@ -341,8 +460,16 @@ public class ProgressionRuleService {
         rule.setStatus(normalizeStatus(status));
     }
 
-    private static String normalizeStatus(String status) {
-        if (status == null || status.isBlank()) return STATUS_ACTIVE;
+    /** Chuẩn hoá nguồn buổi tập: chỉ nhận {@code LIBRARY} / {@code DAILY_PLAN}, còn lại -> {@code LIBRARY}. */
+    private static String normalizeSource(String source) {
+        if (source == null || source.isBlank()) {
+            return SOURCE_LIBRARY;
+        }
+        String value = source.trim().toUpperCase();
+        return SOURCE_DAILY_PLAN.equals(value) ? SOURCE_DAILY_PLAN : SOURCE_LIBRARY;
+    }
+
+    private static String normalizeStatus(String status) {        if (status == null || status.isBlank()) throw bad("Status is required and must be ACTIVE or INACTIVE");
         String value = status.trim().toUpperCase();
         if (!STATUS_ACTIVE.equals(value) && !STATUS_INACTIVE.equals(value)) throw bad("Status must be ACTIVE or INACTIVE");
         return value;

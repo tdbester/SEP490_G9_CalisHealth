@@ -59,6 +59,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     null,
                                     List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
                             ));
+                    // Ở DEBUG vì đây là log "token hợp lệ" - mọi request có JWT đều in
+                    // 1 dòng. Frontend poll /api/notifications mỗi 10 giây nên ở
+                    // INFO sẽ lấp đầy console (vài nghìn dòng/ngày) mà không mang
+                    // thông tin chẩn đoán nào. Mọi log LỖI token vẫn giữ ở WARN
+                    // (token hết hạn, sai chữ ký, tài khoản bị block).
+                    // Bật lại khi debug token: logging.level.com.calishealth.security=DEBUG
+                    logger.debug("JWT authenticated request: method={}, path={}, role={}",
+                            req.getMethod(), req.getRequestURI(), user.getRole());
                 }
             } catch (io.jsonwebtoken.ExpiredJwtException exception) {
                 logger.warn("Rejected expired JWT");
@@ -67,6 +75,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             } catch (io.jsonwebtoken.JwtException | IllegalArgumentException exception) {
                 logger.warn("Rejected malformed JWT: {}", exception.getMessage());
             }
+        } else if (header != null) {
+            logger.warn("Rejected Authorization header with unsupported scheme: method={}, path={}",
+                    req.getMethod(), req.getRequestURI());
+        } else if (req.getRequestURI().startsWith("/api/v1/library/personal-exercises/")) {
+            logger.warn("Missing Authorization header: method={}, path={}, contentType={}",
+                    req.getMethod(), req.getRequestURI(), req.getContentType());
         }
         chain.doFilter(req, res);
     }

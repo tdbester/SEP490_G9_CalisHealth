@@ -1,11 +1,12 @@
-import { Link as RouterLink, useParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { Link as RouterLink, useParams, useSearchParams } from "react-router-dom";
+import { Component, useEffect, useState } from "react";
 import {
   Alert,
   Box,
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   Divider,
   Grid,
@@ -13,20 +14,49 @@ import {
   Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
+import { useTranslation, withTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
-import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { contentManagerApi, mediaUrl } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
+import { isDuplicateNameMessage } from "../utils/apiError";
+import { normaliseEquipment } from "../utils/equipment";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader } from "../components/ContentShared";
 import { CM } from "../theme-content";
+import MediaWithFallback from "../components/common/MediaWithFallback";
+import ConfirmDialog from "../components/common/ConfirmDialog";
+import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
+import DemoAnalysisPanel from "../components/exercise/DemoAnalysisPanel";
 import {
   ExerciseFields,
+  buildPhysiologyPayload,
   validateExerciseUpload,
+  validatePhysiology,
 } from "./ExerciseFormPage";
+import { EMPTY_PHYSIOLOGY } from "../components/exercise/ExercisePhysiologyFields";
+
+function getUploadedDemoVideoUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const apiUrl = new URL(import.meta.env.VITE_API_URL || "http://localhost:8080/api", window.location.origin);
+    const videoUrl = new URL(value.trim(), apiUrl.origin);
+    const isLocalUpload =
+      videoUrl.origin === apiUrl.origin &&
+      /^\/media\/exercise-demos\/[^/]+\.(mp4|mov|webm)$/i.test(videoUrl.pathname);
+    const isCloudinaryUpload =
+      videoUrl.origin === "https://res.cloudinary.com" &&
+      /\/video\/upload\/.*\/exercise-demos\/[^/]+\.(mp4|mov|webm)$/i.test(videoUrl.pathname);
+    if (!isLocalUpload && !isCloudinaryUpload) {
+      return null;
+    }
+    return videoUrl.href;
+  } catch {
+    return null;
+  }
+}
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -68,6 +98,7 @@ function DetailField({ label, value, full, sx }) {
 }
 
 export function GuideSteps({ guide }) {
+  const { t } = useTranslation();
   const steps = String(guide || "")
     .split("\n")
     .map((step) => step.trim())
@@ -75,7 +106,7 @@ export function GuideSteps({ guide }) {
   if (steps.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary">
-        No guide steps yet.
+        {t("contentManager.detail.noGuideSteps")}
       </Typography>
     );
   }
@@ -114,7 +145,65 @@ export function GuideSteps({ guide }) {
 }
 
 const MUSCLE_OPTIONS = ["Chest", "Back", "Shoulders", "Arms", "Core", "Legs", "Glutes"];
-export default function SystemExerciseDetailPage() {
+
+class ExerciseDetailErrorBoundary extends Component {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("Exercise detail page failed to render", error, info);
+  }
+
+  render() {
+    const { t } = this.props;
+    if (this.state.hasError) {
+      return (
+        <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: 4 }}>
+          <ContentPageHeader
+            breadcrumb={[
+              { labelKey: "nav.contentManagerRole", to: CONTENT_PATHS.dashboard },
+              { labelKey: "nav.exerciseAndWorkout", to: CONTENT_PATHS.exercises },
+              { labelKey: "nav.exerciseDetails" },
+            ]}
+            title={t("contentManager.detail.exerciseUnavailable")}
+          />
+          <Alert
+            severity="error"
+            sx={{ mt: 2 }}
+            action={
+              <Button color="inherit" size="small" onClick={() => this.setState({ hasError: false })}>
+                {t("contentManager.detail.tryAgain")}
+              </Button>
+            }
+          >
+            {t("contentManager.detail.unexpectedError")}
+          </Alert>
+          <Button
+            component={RouterLink}
+            to={CONTENT_PATHS.exercises}
+            sx={{ mt: 2 }}
+            startIcon={<ArrowBackRoundedIcon />}
+          >
+            {t("contentManager.detail.backToExerciseList")}
+          </Button>
+        </Box>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+/**
+ * Error boundary là class component nên không dùng được hook.
+ * Bọc bằng withTranslation để nhận `t` từ props.
+ */
+const TranslatedErrorBoundary = withTranslation()(ExerciseDetailErrorBoundary);
+
+function SystemExerciseDetailContent() {
+  const { t } = useTranslation();
   const { code = "" } = useParams();
   const { levels: LEVEL_OPTIONS } = useLevelNames();
   const { data: entry, isLoading, error, refetch } = useApiQuery(
@@ -122,12 +211,30 @@ export default function SystemExerciseDetailPage() {
     { enabled: Boolean(code), deps: [code] },
   );
   const [editing, setEditing] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [form, setForm] = useState(null);
   const [video, setVideo] = useState(null);
   const [image, setImage] = useState(null);
   const [saveError, setSaveError] = useState("");
   const [videoError, setVideoError] = useState(null);
   const [imageError, setImageError] = useState(null);
+  const [physiology, setPhysiology] = useState(EMPTY_PHYSIOLOGY);
+  const [physiologyEnabled, setPhysiologyEnabled] = useState(false);
+  /** Nhóm chuyển động (rỗng = tự suy ra từ tên/nhóm cơ). */
+  const [movementGroup, setMovementGroup] = useState("");
+  /** Mã dụng cụ bài cần (chuẩn trong `utils/equipment.js`). */
+  const [equipment, setEquipment] = useState("BODYWEIGHT_ONLY");
+  const demoVideoUrl = entry
+    ? getUploadedDemoVideoUrl(entry.videoUrl || entry.demoVideoUrl || entry.video_url)
+    : null;
+
+  // Deep-link từ danh sách bài tập: /content/exercises/:code?edit=1 -> mở thẳng form sửa.
+  useEffect(() => {
+    if (searchParams.get("edit") === "1" && entry?.source === "SYSTEM") {
+      setEditing(true);
+    }
+  }, [searchParams, entry]);
 
   useEffect(() => {
     if (!entry) return;
@@ -139,8 +246,20 @@ export default function SystemExerciseDetailPage() {
       value: entry.category === "HOLD" ? (entry.duration ?? "") : (entry.defaultReps ?? ""),
       defaultSets: entry.defaultSets ?? 3,
       level: entry.level || "",
-      muscleGroup: (entry.muscleGroup || "").split(" · ").filter(Boolean),
+      muscleGroup: typeof entry.muscleGroup === "string"
+        ? entry.muscleGroup.split(" · ").filter(Boolean)
+        : [],
       guide: entry.guide || "",
+    });
+    setMovementGroup(entry.movementGroup || "");
+    setEquipment(normaliseEquipment(entry.equipment));
+    // Nạp hồ sơ sinh lý sẵn có của bài tập hệ thống để CM chỉnh sửa tiếp.
+    const current = entry.physiology || null;
+    setPhysiologyEnabled(Boolean(current));
+    setPhysiology({
+      ...EMPTY_PHYSIOLOGY,
+      ...(current || {}),
+      contraindications: Array.isArray(current?.contraindications) ? current.contraindications : [],
     });
   }, [entry]);
 
@@ -152,9 +271,18 @@ export default function SystemExerciseDetailPage() {
         setVideo(null);
         setImage(null);
         setSaveError("");
+        // Bỏ cờ deep-link sau khi lưu để F5 không mở lại form sửa.
+        if (searchParams.get("edit")) {
+          const next = new URLSearchParams(searchParams);
+          next.delete("edit");
+          setSearchParams(next, { replace: true });
+        }
         refetch();
       },
-      onError: (requestError) => setSaveError(requestError.message),
+      onError: (requestError) => {
+        const message = requestError.message || "";
+        setSaveError(isDuplicateNameMessage(message) ? t("contentManager.form.errDuplicateName") : message);
+      },
     },
   );
 
@@ -176,6 +304,11 @@ export default function SystemExerciseDetailPage() {
     setVideoError(null);
     setImageError(null);
     setSaveError("");
+    if (searchParams.get("edit")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("edit");
+      setSearchParams(next, { replace: true });
+    }
     if (entry) {
       setForm({
         name: entry.name || "",
@@ -185,22 +318,31 @@ export default function SystemExerciseDetailPage() {
         value: entry.category === "HOLD" ? (entry.duration ?? "") : (entry.defaultReps ?? ""),
         defaultSets: entry.defaultSets ?? 3,
         level: entry.level || "",
-        muscleGroup: (entry.muscleGroup || "").split(" · ").filter(Boolean),
+        muscleGroup: typeof entry.muscleGroup === "string"
+          ? entry.muscleGroup.split(" · ").filter(Boolean)
+          : [],
         guide: entry.guide || "",
+      });
+      const current = entry.physiology || null;
+      setPhysiologyEnabled(Boolean(current));
+      setPhysiology({
+        ...EMPTY_PHYSIOLOGY,
+        ...(current || {}),
+        contraindications: Array.isArray(current?.contraindications) ? current.contraindications : [],
       });
     }
   };
 
   const crumb = [
-    { label: "Content manager", to: CONTENT_PATHS.dashboard },
-    { label: "Exercise & Workout Management", to: CONTENT_PATHS.exercises },
-    { label: "Exercise details" },
+    { labelKey: "nav.contentManagerRole", to: CONTENT_PATHS.dashboard },
+    { labelKey: "nav.exerciseAndWorkout", to: CONTENT_PATHS.exercises },
+    { labelKey: "nav.exerciseDetails" },
   ];
 
   if (isLoading) {
     return (
       <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: 4 }}>
-        <ContentPageHeader breadcrumb={crumb} title="Loading exercise…" />
+        <ContentPageHeader breadcrumb={crumb} title={t("contentManager.detail.loadingExercise")} />
         <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
           <CircularProgress size={24} />
         </Box>
@@ -211,17 +353,17 @@ export default function SystemExerciseDetailPage() {
   if (error || !entry) {
     return (
       <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: 4 }}>
-        <ContentPageHeader breadcrumb={crumb} title="Exercise or skill not found" />
+        <ContentPageHeader breadcrumb={crumb} title={t("contentManager.detail.exerciseNotFound")} />
         <Alert
           severity="warning"
           sx={{ mt: 2 }}
           action={
             <Button color="inherit" size="small" onClick={() => refetch()}>
-              Try again
+              {t("contentManager.detail.tryAgain")}
             </Button>
           }
         >
-          {error?.message || "This entry may have been deleted or the link is invalid."}
+          {error?.message || t("contentManager.detail.entryDeleted")}
         </Alert>
         <Button
           component={RouterLink}
@@ -229,7 +371,7 @@ export default function SystemExerciseDetailPage() {
           sx={{ mt: 2 }}
           startIcon={<ArrowBackRoundedIcon />}
         >
-          Back to exercise list
+          {t("contentManager.detail.backToExerciseList")}
         </Button>
       </Box>
     );
@@ -240,16 +382,39 @@ export default function SystemExerciseDetailPage() {
       <ContentPageHeader
         breadcrumb={crumb}
         title={entry.name}
-        description={`Exercise / skill details · ${entry.code}`}
+        description={t("contentManager.detail.exerciseDetailsMeta", { code: entry.code })}
         action={
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} flexWrap="wrap">
             {entry.source === "SYSTEM" && !editing && (
-              <Button variant="contained" startIcon={<EditRoundedIcon />} onClick={() => setEditing(true)}>
-                Edit
-              </Button>
+              <>
+                <Button
+                  component={RouterLink}
+                  to={`${CONTENT_PATHS.progressionRules}/tree?highlight=${encodeURIComponent(entry.code || "")}`}
+                  variant="contained"
+                  sx={{
+                    backgroundColor: "#7c5dfa",
+                    "&:hover": { backgroundColor: "#6c47ff" },
+                    color: "#fff",
+                    minWidth: { xs: 0, sm: 180 },
+                    height: 42,
+                    borderRadius: "16px",
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    px: 2.5,
+                    textTransform: "none",
+                    boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.18)",
+                    transition: "all 150ms ease",
+                  }}
+                >
+                  {t("contentManager.detail.exerciseTree")}
+                </Button>
+                <Button variant="contained" startIcon={<EditRoundedIcon />} onClick={() => setEditing(true)}>
+                  {t("contentManager.detail.edit")}
+                </Button>
+              </>
             )}
             <Button component={RouterLink} to={CONTENT_PATHS.exercises} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>
-              Back to list
+              {t("contentManager.detail.backToList")}
             </Button>
           </Stack>
         }
@@ -270,7 +435,11 @@ export default function SystemExerciseDetailPage() {
               defaultSets: !Number.isInteger(Number(form.defaultSets)) || Number(form.defaultSets) < 1 || Number(form.defaultSets) > 20,
             };
             if (Object.values(invalid).some(Boolean) || videoError || imageError) {
-              setSaveError("Please correct the highlighted fields before saving this exercise.");
+              setSaveError(t("contentManager.detail.pleaseCorrectBeforeSaving"));
+              return;
+            }
+            if (physiologyEnabled && !validatePhysiology(physiology)) {
+              setSaveError(t("contentManager.form.physiology.errInvalidProfile"));
               return;
             }
             saveMutation.mutate({
@@ -279,7 +448,10 @@ export default function SystemExerciseDetailPage() {
                 defaultSets: Number(form.defaultSets),
                 defaultReps: form.category === "REPS" ? Number(form.value) : null,
                 duration: form.category === "HOLD" ? Number(form.value) : null,
-                muscleGroup: form.muscleGroup.join(" · "),
+        muscleGroup: form.muscleGroup.join(" · "),
+        physiology: physiologyEnabled ? buildPhysiologyPayload(physiology) : null,
+        movementGroup: movementGroup || null,
+        equipment: equipment || null,
               },
               demoVideo: video,
               anatomyImage: image,
@@ -312,16 +484,28 @@ export default function SystemExerciseDetailPage() {
             onAnatomyImageChange={(file) => chooseUpload("image", file)}
             anatomyImagePreview={entry.anatomyImageUrl && !image ? (
               <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-                Current image will be kept unless you choose a replacement.
+                {t("contentManager.detail.currentImageKept")}
               </Typography>
             ) : null}
+            showPhysiology
+            physiology={physiology}
+            onPhysiologyChange={setPhysiology}
+            physiologyEnabled={physiologyEnabled}
+            onPhysiologyEnabledChange={(next) => {
+              setPhysiologyEnabled(next);
+              setSaveError("");
+            }}
+            movementGroup={movementGroup}
+            onMovementGroupChange={setMovementGroup}
+            equipment={equipment}
+            onEquipmentChange={setEquipment}
           />
           {saveError && <Alert severity="error" sx={{ mt: 2 }}>{saveError}</Alert>}
           <Divider sx={{ mt: 3 }} />
-          <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ pt: 1.5 }}>
-            <Button startIcon={<CloseRoundedIcon />} onClick={cancelEditing}>Cancel</Button>
+          <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ pt: 1.5 }} flexWrap="wrap">
+            <Button startIcon={<CloseRoundedIcon />} onClick={() => setConfirmCancel(true)}>{t("contentManager.form.cancel")}</Button>
             <Button type="submit" form="edit-exercise-form" variant="contained" startIcon={<SaveRoundedIcon />} disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving…" : "Save changes"}
+              {saveMutation.isPending ? t("contentManager.detail.saving") : t("contentManager.detail.saveChanges")}
             </Button>
           </Stack>
         </Box>
@@ -329,14 +513,13 @@ export default function SystemExerciseDetailPage() {
       <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(150) }}>
         <CardContent sx={{ p: { xs: 2.25, sm: 3 } }}>
           <Typography variant="subtitle2" fontWeight={700} sx={{ color: "#fff" }}>
-            Demo video
+            {t("contentManager.detail.demoVideo")}
           </Typography>
-          {entry.demoVideoUrl ? (
-            <Box
-              component="video"
-              src={mediaUrl(entry.demoVideoUrl)}
-              controls
-              aria-label={`${entry.name} demo video`}
+          {demoVideoUrl ? (
+            <MediaWithFallback
+              kind="video"
+              src={demoVideoUrl}
+              alt={`${entry.name} demo video`}
               sx={{
                 mt: 1.5,
                 width: "100%",
@@ -347,9 +530,18 @@ export default function SystemExerciseDetailPage() {
               }}
             />
           ) : (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              No demo video uploaded.
-            </Typography>
+            <Stack spacing={1} alignItems="flex-start" sx={{ mt: 1 }}>
+              <Typography variant="body2" color="text.secondary">
+                {t("contentManager.detail.noUploadedDemo")}
+              </Typography>
+            </Stack>
+          )}
+
+          {/* Chấm điểm theo demo: CM quét video demo rồi bấm "Áp dụng" để kích hoạt. */}
+          {entry.source === "SYSTEM" && (
+            <Box sx={{ mt: 2.5 }}>
+              <DemoAnalysisPanel exerciseCode={code} demoVideoUrl={demoVideoUrl} />
+            </Box>
           )}
 
           <Divider sx={{ my: 2.5 }} />
@@ -364,11 +556,10 @@ export default function SystemExerciseDetailPage() {
                 }}
               >
                 <Typography variant="subtitle2" fontWeight={700} sx={{ color: "#fff" }}>
-                  Muscle anatomy
+                  {t("contentManager.detail.muscleAnatomy")}
                 </Typography>
                 {entry.anatomyImageUrl ? (
-                  <Box
-                    component="img"
+                  <MediaWithFallback
                     src={mediaUrl(entry.anatomyImageUrl)}
                     alt={`${entry.name} muscle anatomy`}
                     sx={{
@@ -390,7 +581,7 @@ export default function SystemExerciseDetailPage() {
                     }}
                   >
                     <Typography variant="body2" color="text.secondary">
-                      No anatomy image uploaded.
+                      {t("contentManager.detail.noAnatomyImage")}
                     </Typography>
                   </Box>
                 )}
@@ -411,12 +602,12 @@ export default function SystemExerciseDetailPage() {
                 wrap="nowrap"
                 spacing={0.75}
               >
-                <DetailField label="Muscle group" value={entry.muscleGroup} full />
-                <DetailField label="Type" value={entry.type} full />
-                <DetailField label="Level" value={entry.level} full />
-                <DetailField label="Default sets" value={entry.defaultSets} full />
+                <DetailField label={t("contentManager.detail.muscleGroup")} value={entry.muscleGroup} full />
+                <DetailField label={t("contentManager.detail.type")} value={entry.type} full />
+                <DetailField label={t("contentManager.detail.level")} value={entry.level} full />
+                <DetailField label={t("contentManager.detail.defaultSets")} value={entry.defaultSets} full />
                 <DetailField
-                  label={entry.category === "HOLD" ? "Duration" : "Default reps"}
+                  label={entry.category === "HOLD" ? t("contentManager.detail.duration") : t("contentManager.detail.defaultReps")}
                   value={entry.category === "HOLD"
                     ? (entry.duration == null ? null : `${entry.duration} sec`)
                     : entry.defaultReps}
@@ -428,34 +619,53 @@ export default function SystemExerciseDetailPage() {
 
           <Divider sx={{ my: 2.5 }} />
           <Grid container spacing={1.5}>
-            <DetailField label="Description" value={entry.description} full />
+            <DetailField label={t("contentManager.detail.description")} value={entry.description} full />
             <Grid item xs={12}>
               <Box sx={{ border: `1px solid ${CM.border}`, bgcolor: "rgba(19,10,39,0.6)", borderRadius: 1.5, p: 1.75 }}>
                 <Typography variant="caption" sx={{ color: CM.textDim, textTransform: "uppercase", fontSize: 10, fontWeight: 700 }}>
-                  Guide
+                  {t("contentManager.detail.guide")}
                 </Typography>
                 <Box sx={{ mt: 1.5 }}>
                   <GuideSteps guide={entry.guide} />
                 </Box>
               </Box>
             </Grid>
-            <DetailField label="Source" value={entry.source === "CUSTOM" ? "Custom" : "System"} />
-            {entry.source === "SYSTEM" && (
-              <Grid item xs={12} sm={4} sx={{ display: "flex", alignItems: "center" }}>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<AccountTreeRoundedIcon />}
-                >
-                  Calisthenics exercise tree
-                </Button>
-              </Grid>
-            )}
-            {entry.source === "CUSTOM" && <DetailField label="Created by" value={entry.createdByName} />}
+            <DetailField label={t("contentManager.detail.source")} value={entry.source === "CUSTOM" ? t("contentManager.detail.sourceCustom") : t("contentManager.detail.sourceSystem")} />
+            {entry.source === "CUSTOM" && <DetailField label={t("contentManager.detail.createdBy")} value={entry.createdByName} />}
           </Grid>
+
+          {/* Khối "Ngưỡng chấm form (AI)" đã gỡ — hệ thống chấm điểm theo video demo. */}
+
+          {/* Hồ sơ sinh lý (V76) chỉ có ở bài của hệ thống — bài Member tải lên không có nguồn học thuật. */}
+          {entry.source === "SYSTEM" && (
+            <Box sx={{ mt: 2.5 }}>
+              <PhysiologyPanel physiology={entry.physiology} />
+            </Box>
+          )}
         </CardContent>
       </Card>
       )}
+      <ConfirmDialog
+        open={confirmCancel}
+        title={t("contentManager.detail.discardTitle")}
+        message={t("contentManager.detail.discardMessage")}
+        confirmLabel={t("contentManager.detail.discard")}
+        onCancel={() => setConfirmCancel(false)}
+        onConfirm={() => {
+          setConfirmCancel(false);
+          cancelEditing();
+        }}
+      />
     </Box>
+  );
+}
+
+export default function SystemExerciseDetailPage() {
+  const { code = "" } = useParams();
+
+  return (
+    <TranslatedErrorBoundary key={code}>
+      <SystemExerciseDetailContent />
+    </TranslatedErrorBoundary>
   );
 }

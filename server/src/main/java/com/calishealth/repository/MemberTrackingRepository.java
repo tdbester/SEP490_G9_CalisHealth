@@ -50,95 +50,130 @@ public class MemberTrackingRepository {
                 FROM member_profiles mp
                 JOIN users u ON u.id = mp.user_id
                 WHERE u.email = ?
+                  AND u.role = 'MEMBER'
                 """,
                 resultSet -> resultSet.next() ? Optional.of(resultSet.getLong("id")) : Optional.empty(),
                 email
         );
     }
 
+    /**
+     * Dự phòng cho hồ sơ chưa có lịch sử đo: tạo dòng đầu tiên trong
+     * {@code member_body_metrics} từ số đo đang có trên hồ sơ, hoặc từ câu trả lời
+     * khảo sát onboarding gần nhất khi hồ sơ còn trống.
+     * <p>
+     * Health Tracking đọc số đo mới nhất và biến thiên cân nặng từ bảng lịch sử, nên
+     * một hồ sơ có weight/height mà không có dòng lịch sử sẽ không hiện gì trên biểu đồ
+     * BMI theo tháng.
+     * <p>
+     * Chỉ số đo được ghi ở đây. Giới tính và mục tiêu do {@code SurveyProfileSync}
+     * phụ trách, vì chỉ nó dịch được mã option sang nhãn hiển thị.
+     */
     public void syncFromSurveyIfMissing(Long profileId) {
-        // Kiểm tra xem profile đã có weight và height chưa
-        Boolean hasMetrics = jdbcTemplate.query(
-                "SELECT weight, height FROM member_profiles WHERE id = ?",
-                rs -> rs.next() && rs.getBigDecimal("weight") != null && rs.getBigDecimal("height") != null,
+        Long historyRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM member_body_metrics WHERE member_profile_id = ?",
+                Long.class,
                 profileId
         );
-
-        if (Boolean.TRUE.equals(hasMetrics)) {
+        if (historyRows != null && historyRows > 0) {
             return;
         }
 
-        // Tìm phiên survey completed gần nhất của member này
-        List<Map<String, Object>> answers = jdbcTemplate.queryForList(
-                """
-                SELECT aq.question_code, aa.answer_value
-                FROM assessment_answers aa
-                JOIN assessment_questions aq ON aq.id = aa.question_id
-                JOIN survey_sessions ss ON ss.id = aa.session_id
-                JOIN member_profiles mp ON mp.user_id = ss.user_id
-                WHERE mp.id = ? AND ss.status = 'COMPLETED'
-                ORDER BY ss.completed_at DESC
-                """,
-                profileId
-        );
-
-        if (answers.isEmpty()) {
-            return;
-        }
-
+        // Ưu tiên số đo đang có trên hồ sơ (member đã nhập tay ở màn Profile).
         BigDecimal weight = null;
         BigDecimal height = null;
-        String gender = null;
-        String goal = null;
+        BigDecimal[] fromProfile = jdbcTemplate.query(
+                "SELECT weight, height FROM member_profiles WHERE id = ?",
+                rs -> rs.next()
+                        ? new BigDecimal[]{rs.getBigDecimal("weight"), rs.getBigDecimal("height")}
+                        : null,
+                profileId
+        );
+        if (fromProfile != null) {
+            weight = fromProfile[0];
+            height = fromProfile[1];
+        }
 
-        for (Map<String, Object> row : answers) {
-            String code = (String) row.get("question_code");
-            String rawVal = (String) row.get("answer_value");
-            if (rawVal == null || rawVal.isBlank()) continue;
-
-            String val = rawVal.trim().replaceAll("^\"|\"$", "");
-            try {
-                if ("WEIGHT".equalsIgnoreCase(code)) {
-                    weight = new BigDecimal(val);
-                } else if ("HEIGHT".equalsIgnoreCase(code)) {
-                    height = new BigDecimal(val);
-                } else if ("GENDER".equalsIgnoreCase(code)) {
-                    gender = val;
-                } else if ("GOAL_TYPE".equalsIgnoreCase(code) || "HEALTH_GOAL".equalsIgnoreCase(code)) {
-                    goal = val;
+        // Hồ sơ còn trống thì tra câu trả lời khảo sát gần nhất.
+        if (weight == null || height == null) {
+            List<Map<String, Object>> answers = jdbcTemplate.queryForList(
+                    """
+                    SELECT aq.question_code, aa.answer_value
+                    FROM assessment_answers aa
+                    JOIN assessment_questions aq ON aq.id = aa.question_id
+                    JOIN survey_sessions ss ON ss.id = aa.session_id
+                    JOIN member_profiles mp ON mp.user_id = ss.user_id
+                    WHERE mp.id = ? AND ss.status = 'COMPLETED'
+                      AND aq.question_code IN ('WEIGHT', 'HEIGHT')
+                    ORDER BY ss.completed_at DESC
+                    """,
+                    profileId
+            );
+            for (Map<String, Object> row : answers) {
+                String code = (String) row.get("question_code");
+                BigDecimal value = decimal(row.get("answer_value"));
+                if (value == null) {
+                    continue;
                 }
-            } catch (Exception ignored) {
+                if ("WEIGHT".equalsIgnoreCase(code) && weight == null) {
+                    weight = value;
+                } else if ("HEIGHT".equalsIgnoreCase(code) && height == null) {
+                    height = value;
+                }
             }
         }
 
-        if (weight != null || height != null || gender != null || goal != null) {
-            jdbcTemplate.update(
-                    """
-                    UPDATE member_profiles
-                    SET weight = COALESCE(?, weight),
-                        height = COALESCE(?, height),
-                        gender = COALESCE(?, gender),
-                        goals = COALESCE(?, goals)
-                    WHERE id = ?
-                    """,
-                    weight,
-                    height,
-                    gender,
-                    goal,
-                    profileId
-            );
+        if (!isUsableMeasurement(weight, height)) {
+            return;
+        }
 
-            if (weight != null && height != null && height.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal heightM = height.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
-                BigDecimal bmi = weight.divide(heightM.multiply(heightM), 1, RoundingMode.HALF_UP);
-                saveBodyMetric(
-                        profileId,
-                        weight,
-                        height,
-                        bmi,
-                        "Initial measurement from onboarding survey"
-                );
-            }
+        jdbcTemplate.update(
+                """
+                UPDATE member_profiles
+                SET weight = COALESCE(weight, ?),
+                    height = COALESCE(height, ?)
+                WHERE id = ?
+                """,
+                weight,
+                height,
+                profileId
+        );
+
+        BigDecimal heightM = height.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+        BigDecimal bmi = weight.divide(heightM.multiply(heightM), 1, RoundingMode.HALF_UP);
+        saveBodyMetric(
+                profileId,
+                weight,
+                height,
+                bmi,
+                "Initial measurement from onboarding survey"
+        );
+    }
+
+    /** Số đo dùng được: có đủ 2 chiều và nằm trong khoảng CHECK của member_body_metrics. */
+    private static boolean isUsableMeasurement(BigDecimal weight, BigDecimal height) {
+        if (weight == null || height == null) {
+            return false;
+        }
+        return weight.compareTo(BigDecimal.valueOf(20.0)) >= 0
+                && weight.compareTo(BigDecimal.valueOf(300.0)) <= 0
+                && height.compareTo(BigDecimal.valueOf(100.0)) >= 0
+                && height.compareTo(BigDecimal.valueOf(250.0)) <= 0;
+    }
+
+    /** Câu trả lời NUMBER được lưu dạng JSON: "72" hoặc 72 (một số câu cũ lưu kèm dấu nháy). */
+    private static BigDecimal decimal(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.toString().trim().replaceAll("^\"|\"$", "");
+        if (value.isEmpty()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value);
+        } catch (NumberFormatException exception) {
+            return null;
         }
     }
 
@@ -302,6 +337,33 @@ public class MemberTrackingRepository {
         return BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
     }
 
+    /**
+     * True when the latest measurement in {@code member_body_metrics} already carries exactly these
+     * values. The onboarding survey uses it to avoid plotting the same point twice when a member
+     * completes the survey more than once.
+     */
+    public boolean hasMetric(Long profileId, BigDecimal weightKg, BigDecimal heightCm) {
+        if (weightKg == null || heightCm == null) {
+            return false;
+        }
+        Boolean match = jdbcTemplate.query(
+                """
+                SELECT weight_kg, height_cm
+                FROM member_body_metrics
+                WHERE member_profile_id = ?
+                ORDER BY recorded_at DESC
+                LIMIT 1
+                """,
+                rs -> rs.next()
+                        && rs.getBigDecimal("weight_kg") != null
+                        && rs.getBigDecimal("height_cm") != null
+                        && rs.getBigDecimal("weight_kg").compareTo(weightKg) == 0
+                        && rs.getBigDecimal("height_cm").compareTo(heightCm) == 0,
+                profileId
+        );
+        return Boolean.TRUE.equals(match);
+    }
+
     public void saveBodyMetric(Long profileId, BigDecimal weightKg, BigDecimal heightCm, BigDecimal bmi, String note) {
         jdbcTemplate.update(
                 """
@@ -413,8 +475,30 @@ public class MemberTrackingRepository {
         return new HealthScoreDto(score, changePercent, peerPercentile, headline, description);
     }
 
-    /** Mục tiêu số ngày tập mỗi tuần: câu GOAL_DAYS_PER_WEEK ở lần survey hoàn thành gần nhất, chưa có thì 3. */
+    /**
+     * Mục tiêu số ngày tập mỗi tuần.
+     *
+     * <p>Nguồn chính là {@code member_profiles.days_per_week}: đây là nơi duy nhất
+     * {@code LevelAssessmentService.persistAndReadDaysPerWeek} ghi số buổi/tuần member chọn
+     * trong khảo sát, nên mọi màn hình đều thấy cùng một con số.
+     *
+     * <p>Phương án dự phòng là đọc thẳng câu trả lời khảo sát. Lưu ý mã câu hỏi: trong
+     * {@code assessment_questions} không có {@code GOAL_DAYS_PER_WEEK}; hai mã thật là
+     * {@code TRAINING_DAYS_PER_WEEK} (số buổi đang tập) và
+     * {@code HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE} (số buổi muốn tập).
+     * Ưu tiên câu "muốn tập" rồi mới tới câu "đang tập", đúng thứ tự
+     * {@code LevelAssessmentService.desiredDaysPerWeek} dùng.
+     */
     private int findWeeklyGoalDays(Long profileId) {
+        List<Integer> stored = jdbcTemplate.queryForList(
+                "SELECT days_per_week FROM member_profiles WHERE id = ?",
+                Integer.class,
+                profileId
+        );
+        if (!stored.isEmpty() && stored.get(0) != null && stored.get(0) >= 1 && stored.get(0) <= 7) {
+            return stored.get(0);
+        }
+
         List<String> answers = jdbcTemplate.queryForList(
                 """
                 SELECT aa.answer_value
@@ -423,9 +507,14 @@ public class MemberTrackingRepository {
                 JOIN survey_sessions ss ON ss.id = aa.session_id
                 JOIN member_profiles mp ON mp.user_id = ss.user_id
                 WHERE mp.id = ?
-                  AND aq.question_code = 'GOAL_DAYS_PER_WEEK'
+                  AND aq.question_code IN (
+                        'HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE',
+                        'TRAINING_DAYS_PER_WEEK')
                   AND ss.status = 'COMPLETED'
-                ORDER BY ss.completed_at DESC
+                ORDER BY FIELD(aq.question_code,
+                        'HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE',
+                        'TRAINING_DAYS_PER_WEEK'),
+                    ss.completed_at DESC
                 LIMIT 1
                 """,
                 String.class,
@@ -461,10 +550,16 @@ public class MemberTrackingRepository {
     }
 
     public WorkoutHistoryResponse findWorkoutHistory(Long profileId, String category, LocalDate date) {
+        // Thể loại buổi tập không lưu cột nữa (V83 bỏ `workout_sessions.category` vì ghi sai)
+        // -> suy ra lúc đọc từ loại bài tập: mọi bài đều HEALTH thì "Health", có bài SKILL thì "Skill".
         StringBuilder sql = new StringBuilder("""
                 SELECT ws.id,
                        COALESCE(ws.workout_name, 'Custom Workout') AS workout_name,
-                       ws.category,
+                       CASE
+                           WHEN MAX(CASE WHEN e.type = 'SKILL' THEN 1 ELSE 0 END) = 1 THEN 'SKILL'
+                           WHEN MAX(CASE WHEN e.type = 'HEALTH' THEN 1 ELSE 0 END) = 1 THEN 'HEALTH'
+                           ELSE NULL
+                       END AS category,
                        ws.started_at,
                        ws.finished_at,
                        ws.active_seconds,
@@ -481,8 +576,9 @@ public class MemberTrackingRepository {
         params.add(profileId);
 
         if (category != null && !category.equalsIgnoreCase("all")) {
-            sql.append(" AND ws.category = ? ");
-            params.add(category.toLowerCase());
+            sql.append(" AND EXISTS (SELECT 1 FROM session_exercise_results s2 "
+                    + "JOIN exercises e2 ON e2.id = s2.exercise_id WHERE s2.workout_session_id = ws.id AND e2.type = ?) ");
+            params.add(category.toUpperCase());
         }
 
         if (date != null) {
@@ -491,7 +587,7 @@ public class MemberTrackingRepository {
         }
 
         sql.append("""
-                GROUP BY ws.id, ws.workout_name, ws.category, ws.started_at, ws.finished_at, ws.active_seconds
+                GROUP BY ws.id, ws.workout_name, ws.started_at, ws.finished_at, ws.active_seconds
                 ORDER BY ws.session_date DESC, ws.started_at DESC
                 """);
 
@@ -601,12 +697,19 @@ public class MemberTrackingRepository {
                 """
                 SELECT ws.id,
                        COALESCE(ws.workout_name, 'Custom Workout') AS workout_name,
-                       ws.category,
+                       CASE
+                           WHEN MAX(CASE WHEN e.type = 'SKILL' THEN 1 ELSE 0 END) = 1 THEN 'SKILL'
+                           WHEN MAX(CASE WHEN e.type = 'HEALTH' THEN 1 ELSE 0 END) = 1 THEN 'HEALTH'
+                           ELSE NULL
+                       END AS category,
                        ws.started_at,
                        ws.finished_at,
                        ws.active_seconds
                 FROM workout_sessions ws
+                LEFT JOIN session_exercise_results ser ON ser.workout_session_id = ws.id
+                LEFT JOIN exercises e ON e.id = ser.exercise_id
                 WHERE ws.id = ?
+                GROUP BY ws.id, ws.workout_name, ws.started_at, ws.finished_at, ws.active_seconds
                 """,
                 (rs, rowNum) -> {
                     Timestamp startedAt = rs.getTimestamp("started_at");
@@ -704,40 +807,7 @@ public class MemberTrackingRepository {
             periodText = "this month";
         }
 
-        // 1. Phân bổ lỗi form (Form Errors)
-        List<Map<String, Object>> errorRows = jdbcTemplate.queryForList(
-                """
-                SELECT COALESCE(fr.feedback_message, fr.joint, 'Other') AS error_label,
-                       COUNT(fel.id) AS error_count
-                FROM form_error_logs fel
-                JOIN session_exercise_results ser ON ser.id = fel.session_exercise_result_id
-                JOIN workout_sessions ws ON ws.id = ser.workout_session_id
-                LEFT JOIN form_rules fr ON fr.id = fel.form_rule_id
-                WHERE ws.member_profile_id = ?
-                  AND ws.status = 'COMPLETED'
-                  AND ws.session_date >= ?
-                GROUP BY error_label
-                ORDER BY error_count DESC
-                """,
-                profileId,
-                Date.valueOf(startDate)
-        );
-
-        int totalErrors = errorRows.stream()
-                .mapToInt(r -> ((Number) r.get("error_count")).intValue())
-                .sum();
-
-        // Chưa có lỗi nào được ghi nhận -> danh sách rỗng (không dùng số mẫu)
-        List<FormErrorItemDto> errorItems = new ArrayList<>();
-        for (Map<String, Object> row : errorRows) {
-            String label = (String) row.get("error_label");
-            int count = ((Number) row.get("error_count")).intValue();
-            int percent = (int) Math.round((count * 100.0) / totalErrors);
-            errorItems.add(new FormErrorItemDto(label, count, percent));
-        }
-        FormErrorsSummaryDto formErrorsSummary = new FormErrorsSummaryDto(totalErrors, errorItems);
-
-        // 2. Thống kê số lượng Reps (Clean vs Total)
+        // 1. Reps sạch vs tổng (Clean Rep Ratio) — nguồn sự thật cho điểm form
         Map<String, Object> repsMap = jdbcTemplate.queryForMap(
                 """
                 SELECT COALESCE(SUM(ser.valid_reps), 0) AS total_valid,
@@ -844,24 +914,22 @@ public class MemberTrackingRepository {
                 restPercent
         );
 
-        // 6. Nhận xét sinh từ số liệu của chính member; chưa có buổi tập thì không có nhận xét
+        // 6. Nhận xét sinh từ số liệu của chính member; chưa có buổi tập thì không có nhận xét.
+        //    Nhận xét chỉ dựa trên số liệu đo được (rep sạch / rep tổng) — phần phân tích lỗi dáng
+        //    chi tiết theo khớp do AI Support (chat box) đảm nhiệm, không ghi log vào DB.
         AiInsightDto aiInsight = null;
         if (sessionCount > 0) {
             String title = "You completed " + totalReps + " reps"
                     + (totalHoldSec > 0 ? " and " + formatHold(totalHoldSec) + " of holds" : "")
                     + " in " + sessionCount + (sessionCount == 1 ? " session " : " sessions ") + periodText;
-            String text = errorItems.isEmpty()
-                    ? cleanRatio + "% of your reps were clean. No form errors were flagged in this period."
-                    : cleanRatio + "% of your reps were clean. Your most frequent form issue was \""
-                            + errorItems.get(0).label() + "\" (" + errorItems.get(0).percent() + "% of "
-                            + totalErrors + " flagged reps).";
+            String text = cleanRatio + "% of your reps were clean ("
+                    + validReps + " of " + totalReps + " reps).";
             aiInsight = new AiInsightDto(title, text);
         }
 
         return new PerformanceAnalyticsResponse(
                 range.toUpperCase(Locale.ROOT),
                 sessionCount,
-                formErrorsSummary,
                 repsSummary,
                 holdSummary,
                 volumeProgression,

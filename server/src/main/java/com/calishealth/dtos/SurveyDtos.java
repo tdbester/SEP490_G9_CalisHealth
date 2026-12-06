@@ -189,6 +189,19 @@ public class SurveyDtos {
             LocalDateTime completedAt,
             LocalDateTime skippedAt) {}
 
+    /**
+     * Kết quả bấm "Start my training plan": kế hoạch đã bắt đầu với level và nhịp tuần đã lưu.
+     */
+    public record PlanStartResponse(
+            Long sessionId,
+            String levelName,
+            String planName,
+            int weeks,
+            int sessionsPerWeek,
+            int minutesPerSession,
+            List<PlanDayItem> rhythm,
+            LocalDateTime startedAt) {}
+
     // ---------- Result (GET /api/survey-sessions/{id}/result) ----------
 
     public record SurveyResultResponse(
@@ -247,7 +260,29 @@ public class SurveyDtos {
     /** day: MON..SUN */
     public record PlanDayItem(String day, String name, List<PlanExerciseItem> exercises) {}
 
-    public record PlanExerciseItem(String name, String detail) {}
+    /**
+     * Một bài tập trong nhịp tuần của kế hoạch.
+     *
+     * @param name             tên bài
+     * @param detail           "3 × 12 reps · rest 60s"
+     * @param equipment        mã dụng cụ của bài
+     * @param requiredEquipment mã dụng cụ bắt buộc của bài gốc (null khi không cần dụng cụ)
+     * @param adapted          true khi bài đã bị điều chỉnh theo dụng cụ member có
+     * @param equipmentMissing true khi member thiếu dụng cụ để làm bài này
+     */
+    public record PlanExerciseItem(
+            String name,
+            String detail,
+            String equipment,
+            String requiredEquipment,
+            boolean adapted,
+            boolean equipmentMissing
+    ) {
+        /** Ctor cũ — bài không bị điều chỉnh theo dụng cụ. */
+        public PlanExerciseItem(String name, String detail) {
+            this(name, detail, null, null, false, false);
+        }
+    }
 
     /** JSON cấu hình ở level_rule_outcomes.recommendation. */
     public record Recommendation(String planName, String description, String note, List<SessionTemplate> sessions) {}

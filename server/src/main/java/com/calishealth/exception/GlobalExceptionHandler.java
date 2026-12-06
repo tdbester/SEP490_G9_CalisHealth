@@ -1,28 +1,41 @@
 package com.calishealth.exception;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, String>> handleStatus(ResponseStatusException e) {
-        return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+    public ResponseEntity<Map<String, Object>> handleStatus(ResponseStatusException e) {
+        if (e.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()) {
+            String message = e.getReason() == null ? "Yêu cầu không hợp lệ" : e.getReason();
+            return validationError(Map.of("request", message));
+        }
+        String message = e.getReason() == null ? "Request failed" : e.getReason();
+        return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleNotFound(ResourceNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -31,13 +44,26 @@ public class GlobalExceptionHandler {
         e.getBindingResult().getFieldErrors().forEach(f ->
                 errors.putIfAbsent(f.getField(), f.getDefaultMessage()));
 
-        String message = errors.isEmpty()
-                ? "Invalid data"
-                : errors.values().stream().distinct().collect(Collectors.joining("; "));
+        return validationError(errors);
+    }
 
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleConstraintViolation(ConstraintViolationException e) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        e.getConstraintViolations().forEach(violation ->
+                errors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
+        return validationError(errors);
+    }
+
+    @ExceptionHandler(RequestValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleRequestValidation(RequestValidationException e) {
+        return validationError(Map.of(e.getField(), e.getMessage()));
+    }
+
+    private static ResponseEntity<Map<String, Object>> validationError(Map<String, String> errors) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("code", "INVALID_REQUEST");
-        body.put("message", message);
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("message", "Dữ liệu không hợp lệ");
         body.put("errors", errors);
         return ResponseEntity.badRequest().body(body);
     }
@@ -56,6 +82,7 @@ public class GlobalExceptionHandler {
     /** JSON hỏng hoặc sai kiểu ở mức cấu trúc request - không trả chi tiết parser ra ngoài. */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> handleUnreadable(HttpMessageNotReadableException e) {
+        log.warn("Unreadable request body: {}", e.getMostSpecificCause().getMessage());
         return invalidRequest("Request body is missing or is not valid JSON for this endpoint");
     }
 
@@ -82,9 +109,63 @@ public class GlobalExceptionHandler {
         return invalidRequest("Request part '" + e.getRequestPartName() + "' is required");
     }
 
+    /**
+     * Vi phạm ràng buộc DB (quá độ dài, trùng khóa, vi phạm FK) -> 400 kèm message rõ ràng
+     * thay vì để Spring trả về trang lỗi HTML 500 khiến frontend không đọc được lý do.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException e) {
+        String detail = rootCauseMessage(e);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("message", "Dữ liệu không hợp lệ");
+        body.put("errors", Map.of("request", detail));
+        body.put("detail", detail);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /** Rút ra thông báo ngắn gọn từ lỗi DB, bỏ phần câu SQL dài. */
+    private static String rootCauseMessage(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage();
+        if (message == null || message.isBlank()) {
+            return "The submitted data does not fit the allowed limits.";
+        }
+        // Bỏ đuôi " [insert into ...]" / "; SQL [...]" để không lộ cấu trúc câu truy vấn.
+        int cut = -1;
+        for (String marker : new String[]{" [insert ", " [update ", " [delete ", " [select ", " [SQL "}) {
+            int index = message.indexOf(marker);
+            if (index >= 0 && (cut < 0 || index < cut)) {
+                cut = index;
+            }
+        }
+        if (cut > 0) {
+            message = message.substring(0, cut);
+        }
+        if (message.length() > 300) {
+            message = message.substring(0, 300) + "…";
+        }
+        return message;
+    }
+
     @ExceptionHandler(MultipartException.class)
     public ResponseEntity<Map<String, String>> handleMultipart(MultipartException e) {
         return invalidRequest("The uploaded form data could not be read. Submit JSON in the 'data' part plus optional files.");
+    }
+
+    /**
+     * Lỗi khi gọi OpenAI -> 503 để frontend hiện thông báo "AI tạm thời không khả dụng".
+     *
+     * Không trả 500 vì đây không phải lỗi của client: member vẫn có thể thử
+     * lại sau và không mất lượt hỏi (transaction bị rollback).
+     */
+    @ExceptionHandler(OpenAiException.class)
+    public ResponseEntity<Map<String, String>> handleOpenAi(OpenAiException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("code", e.getCode(), "message", e.getUserMessage()));
     }
 
     private static ResponseEntity<Map<String, String>> invalidRequest(String message) {

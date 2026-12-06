@@ -2,10 +2,14 @@ import { useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import api from "../api/client";
 import { markOnboardingPrompted, needsOnboarding } from "../api/survey";
+import { useTranslation } from "react-i18next";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import "./Login.css";
 import AuthLogo from "../components/AuthLogo";
 import ImeNotice from "../components/ImeNotice";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import { hasNonAscii } from "../utils/authInput";
+import { notifyAuthSessionChanged } from "../utils/authSession";
 
 function MailIcon() {
   return (
@@ -46,6 +50,7 @@ function EyeOffIcon() {
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useTranslation();
   const [existingRole, setExistingRole] = useState(null);
   const [email, setEmail] = useState("");
 
@@ -60,9 +65,20 @@ export default function Login() {
         return;
       }
       setExistingRole(data.role);
+      let cachedAvatar = null;
+      try {
+        cachedAvatar = JSON.parse(localStorage.getItem("user") || "null")?.avatarUrl || null;
+      } catch {
+        // Ignore malformed cached account data.
+      }
       localStorage.setItem(
         "user",
-        JSON.stringify({ email: data.email, fullName: data.fullName, role: data.role }),
+        JSON.stringify({
+          email: data.email,
+          fullName: data.fullName,
+          role: data.role,
+          avatarUrl: data.avatarUrl || cachedAvatar,
+        }),
       );
     }).catch(() => {
       if (!cancelled) {
@@ -88,11 +104,12 @@ export default function Login() {
     setImeWarn({ email: hasNonAscii(email.value), password: hasNonAscii(password.value) });
   };
 
-  if (existingRole === "CONTENT_MANAGER") {
-    return <Navigate to="/content/dashboard" replace />;
-  }
   if (existingRole === "ADMIN") {
     return <Navigate to="/admin/dashboard" replace />;
+  }
+
+  if (existingRole === "CONTENT_MANAGER") {
+    return <Navigate to="/content/dashboard" replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -125,6 +142,7 @@ export default function Login() {
           role: res.data.role,
         }),
       );
+      notifyAuthSessionChanged();
       if (res.data.mustChangePassword) {
         navigate("/change-password", { replace: true });
         return;
@@ -143,8 +161,9 @@ export default function Login() {
       if (res.data.role === "CONTENT_MANAGER") {
         destination = "/content/dashboard";
       } else if (res.data.role === "ADMIN") {
-        // Admins only land inside the admin area; honour returnTo only when it points there.
-        destination = isSafeReturnTo && returnTo.startsWith("/admin") ? returnTo : "/admin/dashboard";
+        destination = isSafeReturnTo && returnTo.startsWith("/admin")
+          ? returnTo
+          : "/admin/dashboard";
       }
       navigate(destination, { replace: true });
     } catch (err) {
@@ -153,11 +172,11 @@ export default function Login() {
         err.response?.data?.message ||
         err.response?.data?.detail ||
         (err.response?.status === 401
-          ? "Incorrect email or password."
+          ? t("common.auth.login.credentialsError")
           : err.response?.status === 403
-            ? "This account has not been verified or is not allowed to sign in."
-            : "Could not sign in. Please try again.");
-      setError(typeof msg === "string" ? msg : "Could not sign in. Please try again.");
+            ? t("common.auth.login.notVerified")
+            : t("common.auth.login.signInFailed"));
+      setError(typeof msg === "string" ? msg : t("common.auth.login.signInFailed"));
     } finally {
       setLoading(false);
     }
@@ -167,17 +186,21 @@ export default function Login() {
     <div className="login">
       <div className="login-card">
         <button type="button" className="login-back" onClick={() => navigate("/")}>
-          &larr; Home
+          <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+          {t("nav.home")}
         </button>
-        <AuthLogo />
+        <div className="login-header">
+          <AuthLogo />
+          <LanguageSwitcher variant="select" className="login-lang" />
+        </div>
 
-        <h1 className="login-title">Login</h1>
+        <h1 className="login-title">{t("auth.login.title")}</h1>
 
         <form className="login-form" onSubmit={handleSubmit} autoComplete="on">
           {error && <div className="login-error">{error}</div>}
 
           <div className="login-field">
-            <label className="login-label" htmlFor="login-email">Email</label>
+            <label className="login-label" htmlFor="login-email">{t("auth.login.email")}</label>
             <div className="login-input-wrap">
               <MailIcon />
               <input
@@ -185,7 +208,7 @@ export default function Login() {
                 name="email"
                 className="login-input"
                 type="email"
-                placeholder="Email"
+                placeholder={t("auth.login.email")}
                 defaultValue=""
                 onChange={handleChange}
                 autoComplete="email"
@@ -196,7 +219,7 @@ export default function Login() {
           </div>
 
           <div className="login-field">
-            <label className="login-label" htmlFor="login-password">Password</label>
+            <label className="login-label" htmlFor="login-password">{t("auth.login.password")}</label>
             <div className="login-input-wrap">
               <LockIcon />
               <input
@@ -204,7 +227,7 @@ export default function Login() {
                 name="password"
                 className="login-input"
                 type={showPassword ? "text" : "password"}
-                placeholder="Password"
+                placeholder={t("auth.login.password")}
                 defaultValue=""
                 onChange={handleChange}
                 autoComplete="current-password"
@@ -214,7 +237,7 @@ export default function Login() {
                 type="button"
                 className="login-toggle-pw"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-label={showPassword ? t("auth.login.hidePassword") : t("auth.login.showPassword")}
               >
                 {showPassword ? <EyeOffIcon /> : <EyeOpenIcon />}
               </button>
@@ -224,17 +247,17 @@ export default function Login() {
 
           <button type="submit" className="login-submit" disabled={loading}>
             <span className="login-submit-text">
-              {loading ? "Signing in..." : "Login"}
+              {loading ? t("auth.login.submitting") : t("auth.login.submit")}
             </span>
           </button>
         </form>
 
         <div className="login-links">
           <button type="button" className="login-link" onClick={() => navigate("/register")}>
-            You don&apos;t have account? Register
+            {t("auth.login.noAccount")}
           </button>
           <button type="button" className="login-link" onClick={() => navigate("/forgot-password")}>
-            Forgot Password?
+            {t("auth.login.forgotPassword")}
           </button>
         </div>
       </div>
