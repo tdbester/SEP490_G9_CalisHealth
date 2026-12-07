@@ -64,6 +64,7 @@ public class SurveySessionService {
     private final QuestionTypeRegistry registry;
     private final LevelBenchmarkService levelBenchmarks;
     private final LevelAssessmentService levels;
+    private final MemberScheduleService memberSchedules;
 
     public record StartResult(SessionResponse session, boolean created) {}
 
@@ -267,7 +268,25 @@ public class SurveySessionService {
         session.setCompletedAt(now);
         session.setUpdatedAt(now);
         levels.assess(session, definition, values);
+        if (session.getSurvey().getSurveyCode().toUpperCase(java.util.Locale.ROOT).contains("ONBOARD")) {
+            saveSuggestedSchedule(email);
+        }
         return view(session, definition, values);
+    }
+
+    /**
+     * Luu san lich tap theo goi y cua he thong ngay khi member hoan thanh khao sat.
+     *
+     * <p>Yeu cau nghiep vu: khi member vua lam xong khao sat onboarding, man
+     * "Workout schedule" phai co san lich goi y (buoi tap theo Daily Training
+     * Plan Template + nhip tuan) de member mo ra la thay co lich. Member van
+     * keo tha / keo doi buoi tap trong tuan binh thuong nhu cu.</p>
+     *
+     * <p>Lich goi y duoc luu cung transaction voi trang thai hoan thanh de khong
+     * bao thanh cong neu lich chua duoc ghi.</p>
+     */
+    private void saveSuggestedSchedule(String email) {
+        memberSchedules.applySuggestedPlan(email);
     }
 
     private void assignBenchmarkLevelIfPresent(SurveySession session, Map<String, JsonNode> values) {
@@ -362,6 +381,9 @@ public class SurveySessionService {
                     "There is no recommended training plan for this session yet");
         }
         levels.activatePlan(user.getId(), assessment);
+        // Lich tap da duoc luu san luc hoan thanh khao sat; goi lai de bu lai
+        // cac buoi con thieu (vd member vua sua lai so buoi/tuan tren ho so).
+        saveSuggestedSchedule(email);
         return new PlanStartResponse(session.getId(),
                 assessment.level() == null ? null : assessment.level().name(),
                 plan.name(), plan.weeks(), plan.sessionsPerWeek(),

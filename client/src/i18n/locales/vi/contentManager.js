@@ -176,6 +176,7 @@ export default {
     colGoal: "Mục tiêu",
     colType: "Loại",
     colDaysPerWeek: "Số ngày / tuần",
+    colMinutesPerSession: "Số phút / buổi",
     colStatus: "Trạng thái",
     colAction: "Thao tác",
     view: "Xem",
@@ -199,6 +200,7 @@ export default {
     infoLevel: "Trình độ",
     infoGoal: "Mục tiêu",
     infoDaysPerWeek: "Số ngày mỗi tuần",
+    infoEstimatedMinutes: "Số phút mỗi buổi",
     weeklySchedule: "Lịch tập trong tuần",
     weeklyScheduleMeta: "{{days}} ngày tập · {{exercises}} bài tập",
     dayLabel: "Ngày {{count}}",
@@ -280,6 +282,10 @@ export default {
     weekdayFri: "Thứ 6",
     weekdaySat: "Thứ 7",
     weekdaySun: "Chủ nhật",
+    /** Phần nhịp tuần nhúng trong trang dựng mẫu kế hoạch tập hằng ngày. */
+    inPlanTitle: "Nhịp tập trong tuần",
+    inPlanCaption: "{{level}} · {{goal}} · {{days}} buổi/tuần — ngày tập sẽ rơi vào đúng thứ tương ứng.",
+    noRuleForPlan: "Chưa có nhịp tuần nào cho {{level}} với {{days}} buổi/tuần. Hãy khai báo tại trang Weekly Rhythm Rules.",
   },
 
   equipmentSubstitutions: {
@@ -978,8 +984,6 @@ export default {
     errGuide: "Nhập ít nhất một bước hướng dẫn thực hiện.",
     errMovementGroup: "Nhóm chuyển động phải là PUSH, PULL, LEGS hoặc CORE.",
     fieldMovementGroup: "Nhóm chuyển động",
-    fieldMovementGroupHint:
-      "Dùng để phân loại bài tập. Để trống thì hệ thống tự suy ra từ tên và nhóm cơ.",
     movementGroupAuto: "Tự động",
     movementGroup: {
       PUSH: "Đẩy",
@@ -1171,6 +1175,14 @@ export default {
     daysPerWeek: "Số ngày mỗi tuần",
     dayCount_one: "{{count}} ngày",
     dayCount_other: "{{count}} ngày",
+    estimatedMinutes: "Số phút ước tính mỗi buổi",
+    estimatedMinutesCaption: "Khớp với câu hỏi khảo sát “Mỗi buổi tập của bạn kéo dài bao lâu?”. Thành viên chọn đúng thời lượng này sẽ nhận kế hoạch này.",
+    estimatedMinutes_15: "15 phút",
+    estimatedMinutes_30: "30 phút",
+    estimatedMinutes_45: "45 phút",
+    estimatedMinutes_60: "60 phút trở lên",
+    estimatedMinutesPill: "{{minutes}} phút / buổi",
+    minutesUnit: "phút",
     descriptionOptional: "Mô tả (không bắt buộc)",
     trainingDays: "Ngày tập",
     trainingDaysCaption: "Chọn một ngày, rồi chọn buổi tập của ngày đó ở bên phải.",
@@ -1179,6 +1191,7 @@ export default {
     noWorkoutSelected: "Chưa chọn buổi tập",
     removeWorkoutFromDay: "Xóa buổi tập khỏi Ngày {{day}}",
     systemWorkoutsForDay: "Buổi tập hệ thống cho Ngày {{day}}",
+    systemWorkoutsForDayTitle: "Buổi tập trong kế hoạch",
     systemWorkoutsCaption: "Các buổi tập {{level}} hiện có. Hãy tạo buổi tập mới trong mục Bài tập & Buổi tập.",
     searchWorkout: "Tìm buổi tập",
     preview: "Xem trước",

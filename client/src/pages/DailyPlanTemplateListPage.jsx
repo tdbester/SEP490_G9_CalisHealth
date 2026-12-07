@@ -34,8 +34,8 @@ const BREADCRUMB = [
   { labelKey: "nav.dailyTrainingPlans" },
 ];
 
-// Fixed widths: Name, Level, Goal, Type, Days/week, Status, Action.
-const COLUMN_WIDTHS = ["26%", "12%", "12%", "14%", "11%", "12%", "13%"];
+// Fixed widths: Name, Level, Goal, Type, Days/week, Minutes/session, Status, Action.
+const COLUMN_WIDTHS = ["23%", "11%", "11%", "12%", "10%", "11%", "10%", "12%"];
 
 export function StatusDot({ active }) {
   const { t } = useTranslation();
@@ -203,6 +203,7 @@ export default function DailyPlanTemplateListPage() {
                     <TableCell>{t("contentManager.templates.colGoal")}</TableCell>
                     <TableCell>{t("contentManager.templates.colType")}</TableCell>
                     <TableCell>{t("contentManager.templates.colDaysPerWeek")}</TableCell>
+                    <TableCell>{t("contentManager.templates.colMinutesPerSession")}</TableCell>
                     <TableCell>{t("contentManager.templates.colStatus")}</TableCell>
                     <TableCell>{t("contentManager.templates.colAction")}</TableCell>
                   </TableRow>
@@ -223,6 +224,11 @@ export default function DailyPlanTemplateListPage() {
                       <TableCell><DarkPill tone={item.goal === "SKILLS" ? "teal" : "sky"}>{goalLabel(item.goal, t)}</DarkPill></TableCell>
                       <TableCell><DarkPill tone="primary">{planType(item.days, t)}</DarkPill></TableCell>
                       <TableCell><Typography sx={{ color: "#fff", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{item.daysPerWeek}</Typography></TableCell>
+                      <TableCell>
+                        <DarkPill tone="teal">
+                          {t("contentManager.detail.estimatedMinutesPill", { minutes: item.estimatedMinutesPerSession ?? 30 })}
+                        </DarkPill>
+                      </TableCell>
                       <TableCell><Box sx={{ display: "flex", justifyContent: "center" }}><StatusDot active={item.active} /></Box></TableCell>
                       <TableCell>
                         <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center" flexWrap="wrap">

@@ -203,7 +203,7 @@ public class MemberScheduleService {
         String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
         int days = memberDaysPerWeek(user);
         com.calishealth.dtos.SurveyDtos.PlanResponse plan =
-                planner.plan(level.get(), goal, days, memberEquipment(user));
+                planner.plan(level.get(), goal, days, memberMinutesPerSession(user), memberEquipment(user));
         return Optional.ofNullable(plan);
     }
 
@@ -496,6 +496,84 @@ public class MemberScheduleService {
         }
 
         return new SuggestedWeekResponse(days, true, mismatchedPast);
+    }
+
+    /**
+     * Persist the current week's suggested workouts when a member completes onboarding.
+     * Existing entries are kept; only empty, upcoming suggested days are filled.
+     *
+     * @return the number of workouts added to the schedule
+     */
+    @Transactional
+    public int applySuggestedPlan(String email) {
+        User user = loadUser(email);
+        LocalDate today = WeeklyRhythm.today();
+        LocalDate weekStart = WeeklyRhythm.weekStart(today);
+        LocalDate weekEnd = WeeklyRhythm.weekEnd(weekStart);
+
+        SuggestedWeekResponse suggestion = suggestedWeek(email);
+        if (!suggestion.hasSuggestion() || suggestion.days().isEmpty()) {
+            return 0;
+        }
+
+        Set<LocalDate> occupiedDates = weekEntries(user, weekStart, weekEnd).stream()
+                .map(MemberScheduleEntry::getScheduleDate)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        int remainingDays = Math.max(maxDaysPerWeek(user) - occupiedDates.size(), 0);
+        Map<LocalDate, List<MemberScheduleEntry>> entriesByMonth = new LinkedHashMap<>();
+
+        for (SuggestedDayResponse day : suggestion.days()) {
+            if (remainingDays == 0) {
+                break;
+            }
+            LocalDate date = day.date();
+            if (date == null || date.isBefore(today) || date.isAfter(weekEnd)
+                    || !occupiedDates.add(date)) {
+                continue;
+            }
+
+            WorkoutEntry workout = workouts.findByCode(day.workoutCode())
+                    .filter(WorkoutEntry::isActive)
+                    .orElse(null);
+            if (workout == null) {
+                continue;
+            }
+
+            MemberScheduleEntry entry = new MemberScheduleEntry();
+            entry.setScheduleDate(date);
+            entry.setWorkout(workout);
+            entry.setOrderInDay(0);
+            entry.setStatus("PENDING");
+            entry.setSource("SYSTEM");
+            entriesByMonth.computeIfAbsent(firstOfMonth(date), ignored -> new ArrayList<>()).add(entry);
+            remainingDays -= 1;
+        }
+
+        if (entriesByMonth.isEmpty()) {
+            return 0;
+        }
+
+        Optional<DailyPlanTemplate> template = pickActiveTemplate(user);
+        for (Map.Entry<LocalDate, List<MemberScheduleEntry>> monthEntries : entriesByMonth.entrySet()) {
+            MemberSchedule schedule = findOrCreateSchedule(user, monthEntries.getKey());
+            template.ifPresent(schedule::setTemplate);
+            for (MemberScheduleEntry entry : monthEntries.getValue()) {
+                entry.setSchedule(schedule);
+                schedule.getEntries().add(entry);
+            }
+            schedules.saveAndFlush(schedule);
+        }
+
+        return entriesByMonth.values().stream().mapToInt(List::size).sum();
+    }
+
+    private Optional<DailyPlanTemplate> pickActiveTemplate(User user) {
+        Optional<String> level = memberLevel(user);
+        if (level.isEmpty()) {
+            return Optional.empty();
+        }
+        String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
+        return Optional.ofNullable(planner.pickTemplate(level.get(), goal, memberDaysPerWeek(user)));
     }
 
     /**
@@ -906,7 +984,9 @@ public class MemberScheduleService {
                 ? equipmentAdapter.adapt(workout, owned, memberId)
                 : AdaptationResult.empty();
 
-        List<TodayExerciseResponse> exercises = workout.getExercises().stream()
+        // Tên biến KHÁC "exercises": trong hàm này `exercises` là repository bài
+        // tập — đặt tên local là "exercises" sẽ che mất repository và sinh lỗi.
+        List<TodayExerciseResponse> todayExercises = workout.getExercises().stream()
                 .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
                         adaptation))
                 .toList();
@@ -934,6 +1014,29 @@ public class MemberScheduleService {
                 List<ExerciseOptionResponse> replacementOptions = new ArrayList<>();
                 replacementOptions.addAll(regressions.regressionsOf(replacement, memberId, owned));
                 replacementOptions.addAll(regressions.progressionsOf(replacement, memberId, owned));
+                // Bài GỐC luôn nằm trong cây của bài đang dùng — kể cả khi
+                // member chọn bài KHÓ hơn (lúc đó bài gốc là tiền kiện nên
+                // không xuất hiện trong danh sách "khó hơn"). Nhờ vậy frontend
+                // luôn dựng được nhánh chứa bài gốc để member quay lại.
+                boolean hasOriginal = replacementOptions.stream()
+                        .anyMatch(option -> code.equals(option.code()));
+                if (!hasOriginal) {
+                    Exercise original = exercises.findByCode(code).orElse(null);
+                    if (original != null) {
+                        replacementOptions.add(new ExerciseOptionResponse(
+                                original.getCode(),
+                                original.getName(),
+                                original.getDifficultyLevel(),
+                                1,
+                                original.getType(),
+                                // Bài gốc là tiền kiện của bài đang dùng -> "dễ hơn".
+                                WorkoutRegressionService.DIRECTION_EASIER,
+                                regressions.isUnlocked(code, memberId),
+                                null,
+                                EquipmentCodes.normalise(original.getEquipment()),
+                                EquipmentCodes.isSatisfied(original.getEquipment(), owned)));
+                    }
+                }
                 if (!replacementOptions.isEmpty()) {
                     alternatives.put(replacement, replacementOptions);
                 }
@@ -947,7 +1050,7 @@ public class MemberScheduleService {
                 workout.getLevel(),
                 primaryCategory(workout),
                 estimatedMinutes(workout),
-                exercises,
+                todayExercises,
                 alternatives);
     }
 
@@ -972,6 +1075,11 @@ public class MemberScheduleService {
      *       member chủ động xác nhận — khi đó hệ thống cho phép dùng bài đang khoá
      *       vì đây là lựa chọn có chủ đích của member.</li>
      * </ul>
+     *
+     * <p><b>Khôi phục bài gốc:</b> khi {@code replacementCode} rỗng, lệnh này XOÁ
+     * bài thay đã lưu của bài gốc đó — member quay lại đúng bài gốc trong
+     * workout. Đây là đường đi ngược của việc thay bài, nên KHÔNG áp dụng ràng
+     * buộc "bài thay phải nằm trong cây progression".</p>
      */
     @Transactional
     public WorkoutExerciseDetailResponse swapExercise(
@@ -980,7 +1088,7 @@ public class MemberScheduleService {
             String workoutCode,
             SwapExerciseRequest request) {
 
-        if (request == null || request.exerciseCode() == null || request.replacementCode() == null) {
+        if (request == null || request.exerciseCode() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Both the original exercise and the replacement are required");
         }
@@ -995,7 +1103,9 @@ public class MemberScheduleService {
         }
 
         String originalCode = request.exerciseCode().trim();
-        String replacementCode = request.replacementCode().trim();
+        String replacementCode = request.replacementCode() == null
+                ? null
+                : request.replacementCode().trim();
 
         boolean inWorkout = entry.getWorkout().getExercises().stream()
                 .anyMatch(item -> originalCode.equals(item.getExercise().getCode()));
@@ -1004,8 +1114,32 @@ public class MemberScheduleService {
                     "\"" + originalCode + "\" is not part of this workout");
         }
 
-        boolean easier = regressions.isValidReplacement(originalCode, replacementCode);
-        boolean harder = !easier && regressions.isValidHarderReplacement(originalCode, replacementCode);
+        Map<String, String> overrides = new LinkedHashMap<>(overridesOf(entry));
+
+        // ── Khôi phục bài gốc ───────────────────────────────────────────────
+        // Member chọn lại đúng bài gốc (replacementCode rỗng HOẶC bằng bài gốc)
+        // -> xoá bài thay đã lưu. Không áp dụng cảnh báo "bài khó hơn" vì đây là
+        // đường đi ngược của việc thay bài, không phải member pick up độ khó.
+        if (replacementCode == null || replacementCode.isBlank()
+                || originalCode.equals(replacementCode)) {
+            if (overrides.remove(originalCode) == null) {
+                // Member chưa từng thay bài này -> không có gì để khôi phục.
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "\"" + originalCode + "\" is already the original exercise in this workout");
+            }
+            entry.setExerciseOverrides(toJson(overrides));
+            schedules.save(schedules.findByUserIdAndPlanMonth(user.getId(), firstOfMonth(day))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schedule not found")));
+            return workoutDetail(email, day, workoutCode);
+        }
+
+        // Bài đang được dùng thực tế có thể đã là bài thay của member — khi đó
+        // cây progression phải dựng quanh bài ĐANG DÙNG, không phải bài gốc.
+        // Nhờ vậy member chọn được mọi bài trong cây mà bài đang tập nằm ở.
+        String currentCode = overrides.getOrDefault(originalCode, originalCode);
+
+        boolean easier = regressions.isValidReplacement(currentCode, replacementCode);
+        boolean harder = !easier && regressions.isValidHarderReplacement(currentCode, replacementCode);
         if (!easier && !harder) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "\"" + replacementCode + "\" is not in the Exercise Tree of \"" + originalCode + "\"");
@@ -1025,7 +1159,6 @@ public class MemberScheduleService {
                     "That exercise is still locked. Complete its prerequisites first.");
         }
 
-        Map<String, String> overrides = new LinkedHashMap<>(overridesOf(entry));
         overrides.put(originalCode, replacementCode);
         entry.setExerciseOverrides(toJson(overrides));
         schedules.save(schedules.findByUserIdAndPlanMonth(user.getId(), firstOfMonth(day))
@@ -1144,6 +1277,20 @@ public class MemberScheduleService {
                 })
                 .filter(days -> days > 0)
                 .orElse(DEFAULT_MAX_DAYS_PER_WEEK);
+    }
+
+    /**
+     * Số phút ước tính cho một buổi tập mà member đã chọn ở khảo sát
+     * ("How long is each training session?") — dùng để chọn đúng template.
+     * 0 khi member chưa chọn.
+     */
+    private int memberMinutesPerSession(User user) {
+        if (user == null) {
+            return 0;
+        }
+        return profiles.findByUserId(user.getId())
+                .map(profile -> profile.getMinutesPerSession())
+                .orElse(0);
     }
 
     /**

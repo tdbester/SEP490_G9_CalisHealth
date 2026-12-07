@@ -117,7 +117,7 @@ class SurveySessionServiceCoverageTest {
 
     private SurveySessionService service() {
         return new SurveySessionService(sessions, answers, questions, users, surveys, loader,
-                SurveyFixtures.registry(), levelBenchmarks, levels);
+                SurveyFixtures.registry(), levelBenchmarks, levels, mock(MemberScheduleService.class));
     }
 
     private AssessmentQuestion questionEntity(Long id) {

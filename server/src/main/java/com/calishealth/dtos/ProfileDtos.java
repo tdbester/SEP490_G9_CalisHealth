@@ -139,7 +139,9 @@ public class ProfileDtos {
             /** Ngay ap dung gia tri dang cho (thu 2 cua tuan toi); null khi khong cho. */
             java.time.LocalDate effectiveFrom,
             /** Ma dung cu member dang chon — dung cho dieu chinh ke hoach tap. */
-            List<String> effectiveEquipment) {
+            List<String> effectiveEquipment,
+            /** So phut uoc tinh moi buoi tap member da chon (15/30/45/60); 0 = chua chon. */
+            int minutesPerSession) {
 
         /** Raw row values; levelRank is filled in by ProfileService from the ordered level ladder. */
         public static MemberSummary of(MemberProfile p) {
@@ -150,7 +152,8 @@ public class ProfileDtos {
                     p.getStreakCount(), p.getLongestStreak(), p.getDaysPerWeek(),
                     EquipmentCodes.parse(p.getAvailableEquipment()),
                     p.getDaysPerWeek(), false, null,
-                    EquipmentCodes.parse(p.getAvailableEquipment()));
+                    EquipmentCodes.parse(p.getAvailableEquipment()),
+                    p.getMinutesPerSession());
         }
 
         /**
@@ -163,7 +166,7 @@ public class ProfileDtos {
         public MemberSummary withPlanSettings(int effective, boolean pending, java.time.LocalDate from) {
             return new MemberSummary(levelName, levelRank, goal, heightCm, weightKg,
                     streakDays, longestStreak, daysPerWeek, availableEquipment,
-                    effective, pending, from, effectiveEquipment);
+                    effective, pending, from, effectiveEquipment, minutesPerSession);
         }
 
         /** Keeps the profile select compatible with both survey codes and legacy display labels. */

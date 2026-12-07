@@ -39,8 +39,8 @@ public final class WeeklyRhythmDtos {
             @Min(value = 1, message = "planDurationWeeks must be between 1 and 52")
             @Max(value = 52, message = "planDurationWeeks must be between 1 and 52") Integer planDurationWeeks,
             @NotNull(message = "minutesPerSession is required")
-            @Min(value = 10, message = "minutesPerSession must be between 10 and 180")
-            @Max(value = 180, message = "minutesPerSession must be between 10 and 180") Integer minutesPerSession,
+            @Min(value = 15, message = "minutesPerSession must be one of 15, 30, 45, 60")
+            @Max(value = 60, message = "minutesPerSession must be one of 15, 30, 45, 60") Integer minutesPerSession,
             Boolean active
     ) {}
 

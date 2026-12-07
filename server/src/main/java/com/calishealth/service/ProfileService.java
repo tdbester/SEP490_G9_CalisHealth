@@ -203,7 +203,7 @@ public class ProfileService {
         MemberProfile profile = memberProfiles.findByUser_Id(u.getId()).orElse(null);
         if (profile == null) {
             return new MemberSummary(null, null, null, null, null, 0, 0, DEFAULT_DAYS_PER_WEEK,
-                    List.of(), DEFAULT_DAYS_PER_WEEK, false, null, List.of());
+                    List.of(), DEFAULT_DAYS_PER_WEEK, false, null, List.of(), 0);
         }
         MemberSummary base = MemberSummary.of(profile);
         Integer rank = null;
@@ -221,7 +221,7 @@ public class ProfileService {
         return new MemberSummary(base.levelName(), rank, base.goal(), base.heightCm(),
                 base.weightKg(), base.streakDays(), base.longestStreak(), base.daysPerWeek(),
                 base.availableEquipment(), effective, pending, effectiveFrom,
-                base.effectiveEquipment());
+                base.effectiveEquipment(), base.minutesPerSession());
     }
 
     /** 1-based position of the member's level in the ordered ladder; null when it has no level yet. */

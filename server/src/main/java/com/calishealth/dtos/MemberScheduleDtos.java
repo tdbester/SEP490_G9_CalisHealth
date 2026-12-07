@@ -336,7 +336,7 @@ public final class MemberScheduleDtos {
      * Thay một bài trong buổi tập bằng bài khác trong cây progression.
      *
      * @param exerciseCode      mã bài gốc
-     * @param replacementCode   mã bài thay thế
+     * @param replacementCode   mã bài thay thế (null/rỗng = khôi phục bài gốc)
      * @param confirmHarder     member đã xác nhận cảnh báo khi chọn bài KHÓ hơn
      */
     public record SwapExerciseRequest(
@@ -346,6 +346,11 @@ public final class MemberScheduleDtos {
     ) {
         public SwapExerciseRequest(String exerciseCode, String replacementCode) {
             this(exerciseCode, replacementCode, Boolean.FALSE);
+        }
+
+        /** Khôi phục bài gốc trong workout (bỏ bài member đã tự thay). */
+        public static SwapExerciseRequest restoreOriginal(String exerciseCode) {
+            return new SwapExerciseRequest(exerciseCode, null, Boolean.FALSE);
         }
     }
 }

@@ -40,6 +40,16 @@ public class WeeklyRhythmRuleService {
     /** Hai muc tieu hop le, khop voi cau tra loi khao sat {@code GOAL_TYPE}. */
     private static final List<String> GOALS = List.of("HEALTH", "SKILLS");
 
+    /**
+     * Cac muc phut uoc tinh cho mot buoi tap — CUNG BOI voi Daily Training Plan Template
+     * va cau hoi khao sat {@code TRAINING_MINUTES_PER_SESSION} ("How long is each
+     * training session?"). 60 = "60 minutes or more".
+     */
+    public static final List<Integer> ESTIMATED_MINUTES = List.of(15, 30, 45, 60);
+
+    /** Muc phut mac dinh khi rule khong khai bao (30 phut). */
+    public static final int DEFAULT_ESTIMATED_MINUTES = 30;
+
     private final WeeklyRhythmRuleRepository rules;
     private final FitnessLevelRepository fitnessLevels;
     private final UserRepository users;
@@ -127,10 +137,7 @@ public class WeeklyRhythmRuleService {
         if (weeks < 1 || weeks > 52) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Plan duration must be between 1 and 52 weeks");
         }
-        int minutes = request.minutesPerSession() == null ? 30 : request.minutesPerSession();
-        if (minutes < 10 || minutes > 180) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Minutes per session must be between 10 and 180");
-        }
+        int minutes = resolveMinutes(request.minutesPerSession());
         boolean active = request.active() == null || request.active();
         if (active) {
             assertNoOtherActive(rule, level, goal, daysPerWeek);
@@ -143,6 +150,21 @@ public class WeeklyRhythmRuleService {
         rule.setPlanDurationWeeks(weeks);
         rule.setMinutesPerSession(minutes);
         rule.setActive(active);
+    }
+
+    /**
+     * So phut uoc tinh cho mot buoi tap: chi nhan cac muc co dinh 15 / 30 / 45 / 60
+     * phut (60 = "60 minutes or more") — cung boi voi Daily Training Plan Template.
+     */
+    private int resolveMinutes(Integer minutes) {
+        if (minutes == null) {
+            return DEFAULT_ESTIMATED_MINUTES;
+        }
+        if (!ESTIMATED_MINUTES.contains(minutes)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Estimated minutes per session must be one of " + ESTIMATED_MINUTES);
+        }
+        return minutes;
     }
 
     /** Muc tieu: {@code HEALTH} hoac {@code SKILLS}; mac dinh {@code HEALTH}. */

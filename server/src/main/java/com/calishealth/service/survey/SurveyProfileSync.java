@@ -52,6 +52,7 @@ public class SurveyProfileSync {
             "WEIGHT", "member_profiles.weight",
             "GOAL_TYPE", "member_profiles.goals",
             "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE", "member_profiles.days_per_week",
+            "TRAINING_MINUTES_PER_SESSION", "member_profiles.minutes_per_session",
             "AVAILABLE_EQUIPMENT", "member_profiles.available_equipment",
             "WEIGHT + HEIGHT", "member_body_metrics (weight_kg, height_cm, bmi)"
     );
@@ -59,8 +60,19 @@ public class SurveyProfileSync {
     private static final String DAYS_PER_WEEK = "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE";
     /** Câu hỏi "Dụng cụ bạn đang sẵn có" -> danh sách mã dụng cụ. */
     private static final String AVAILABLE_EQUIPMENT = "AVAILABLE_EQUIPMENT";
+    /** Câu hỏi "Mỗi buổi tập dài bao lâu?" -> số phút ước tính cho một buổi tập. */
+    private static final String MINUTES_PER_SESSION = "TRAINING_MINUTES_PER_SESSION";
     private static final int MIN_DAYS_PER_WEEK = 1;
     private static final int MAX_DAYS_PER_WEEK = 7;
+    /**
+     * Các mức phút cố định của câu hỏi {@code TRAINING_MINUTES_PER_SESSION}:
+     * 15 / 30 / 45 / 60 phút (60 = "60 minutes or more").
+     */
+    private static final Map<String, Integer> MINUTES_BY_OPTION = Map.of(
+            "MIN_15", 15,
+            "MIN_30", 30,
+            "MIN_45", 45,
+            "MIN_60_PLUS", 60);
     /** Same wording MemberTrackingService uses for a measurement the member typed in. */
     private static final String INITIAL_NOTE = "Initial measurement from onboarding survey";
 
@@ -110,6 +122,7 @@ public class SurveyProfileSync {
         applyWeight(profile, values.get("WEIGHT"));
         applyGoal(profile, values.get("GOAL_TYPE"), labels);
         int daysPerWeek = applyDaysPerWeek(profile, values.get(DAYS_PER_WEEK));
+        applyMinutesPerSession(profile, values.get(MINUTES_PER_SESSION));
         applyAvailableEquipment(profile, values.get(AVAILABLE_EQUIPMENT));
 
         profiles.save(profile);
@@ -194,6 +207,25 @@ public class SurveyProfileSync {
         }
         profile.setDaysPerWeek(days);
         return days;
+    }
+
+    /**
+     * Lưu số phút ước tính cho một buổi tập mà member chọn ở khảo sát
+     * ("How long is each training session?") vào {@code member_profiles.minutes_per_session}.
+     *
+     * <p>Câu hỏi là SINGLE_SELECT nên giá trị là mã lựa chọn (vd {@code "MIN_30"}).
+     * Mã lạ thì bị bỏ — nhờ vậy dữ liệu cũ sau khi đổi bộ lựa chọn vẫn đọc được.</p>
+     */
+    private void applyMinutesPerSession(MemberProfile profile, JsonNode node) {
+        if (node == null || !node.isTextual()) {
+            return;
+        }
+        Integer minutes = MINUTES_BY_OPTION.get(node.asText().trim());
+        if (minutes == null) {
+            log.warn("Ignoring {} = {}; expected one of {}", MINUTES_PER_SESSION, node.asText(), MINUTES_BY_OPTION.keySet());
+            return;
+        }
+        profile.setMinutesPerSession(minutes);
     }
 
     /**

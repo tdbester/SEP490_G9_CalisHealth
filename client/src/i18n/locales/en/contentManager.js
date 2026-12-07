@@ -177,6 +177,7 @@ export default {
     colGoal: "Goal",
     colType: "Type",
     colDaysPerWeek: "Days / week",
+    colMinutesPerSession: "Minutes / session",
     colStatus: "Status",
     colAction: "Action",
     view: "View",
@@ -200,6 +201,7 @@ export default {
     infoLevel: "Level",
     infoGoal: "Goal",
     infoDaysPerWeek: "Days per week",
+    infoEstimatedMinutes: "Minutes per session",
     weeklySchedule: "Weekly schedule",
     weeklyScheduleMeta: "{{days}} training days · {{exercises}} exercises in total",
     dayLabel: "Day {{count}}",
@@ -281,6 +283,10 @@ export default {
     weekdayFri: "Friday",
     weekdaySat: "Saturday",
     weekdaySun: "Sunday",
+    /** Rhythm section embedded in the daily training plan builder. */
+    inPlanTitle: "Weekly rhythm",
+    inPlanCaption: "{{level}} · {{goal}} · {{days}} sessions/week — the training days land on the matching weekdays.",
+    noRuleForPlan: "No rhythm rule for {{level}} with {{days}} sessions/week yet. Declare one under Weekly Rhythm Rules.",
   },
 
   equipmentSubstitutions: {
@@ -981,8 +987,6 @@ export default {
     errGuide: "Add at least one execution step.",
     errMovementGroup: "Movement group must be PUSH, PULL, LEGS or CORE.",
     fieldMovementGroup: "Movement group",
-    fieldMovementGroupHint:
-      "Used to group the exercise. Leave empty to let the system infer it from the name and muscle groups.",
     movementGroupAuto: "Auto-detect",
     movementGroup: {
       PUSH: "Push",
@@ -1174,6 +1178,14 @@ export default {
     daysPerWeek: "Days per week",
     dayCount_one: "{{count}} day",
     dayCount_other: "{{count}} days",
+    estimatedMinutes: "Estimated minutes per session",
+    estimatedMinutesCaption: "Matches the survey question “How long is each training session?”. Members who pick this duration get this plan.",
+    estimatedMinutes_15: "15 minutes",
+    estimatedMinutes_30: "30 minutes",
+    estimatedMinutes_45: "45 minutes",
+    estimatedMinutes_60: "60 minutes or more",
+    estimatedMinutesPill: "{{minutes}} min / session",
+    minutesUnit: "min",
     descriptionOptional: "Description (optional)",
     trainingDays: "Training days",
     trainingDaysCaption: "Select a day, then choose its workout on the right.",
@@ -1182,6 +1194,7 @@ export default {
     noWorkoutSelected: "No workout selected",
     removeWorkoutFromDay: "Remove workout from Day {{day}}",
     systemWorkoutsForDay: "System workouts for Day {{day}}",
+    systemWorkoutsForDayTitle: "Workouts in this plan",
     systemWorkoutsCaption: "Existing {{level}} workouts. Create new ones under Exercise & Workout.",
     searchWorkout: "Search workout",
     preview: "Preview",

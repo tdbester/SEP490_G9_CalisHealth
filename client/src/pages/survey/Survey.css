@@ -34,9 +34,10 @@
   flex-direction: column;
 }
 
-/* Màn Result dùng chung khung rộng với các bước khảo sát khác. */
+/* Màn Result dùng khung rộng hơn các bước khảo sát khác (nhiều nội dung hơn).
+   Trên desktop rộng tối đa 760px, trên mobile tràn ngang 100%. */
 .survey-column--result {
-  max-width: 420px;
+  max-width: 760px;
 }
 
 /* ── Tiến độ ──────────────────────────────────────────────────── */
@@ -610,16 +611,17 @@
 /* ── Màn Result ───────────────────────────────────────────────── */
 .result-card {
   margin-top: 28px;
-  padding: 20px;
-  border-radius: 16px;
+  padding: 24px;
+  border-radius: 18px;
   border: 1.5px solid #2a2545;
-  background: #14102a;
+  background: linear-gradient(180deg, #16112e 0%, #14102a 100%);
+  box-shadow: 0 18px 40px rgba(5, 3, 14, 0.35);
 }
 
 .result-level {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
 .result-icon-tile {
@@ -627,11 +629,11 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
   border: 1px solid #3a3070;
-  background: #251e4d;
+  background: linear-gradient(135deg, #2c2457 0%, #251e4d 100%);
   color: #a78bfa;
 }
 
@@ -647,7 +649,7 @@
 
 .result-level-name {
   margin-top: 2px !important;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -671,7 +673,7 @@
 }
 
 .result-ladder {
-  margin-top: 20px;
+  margin-top: 22px;
 }
 
 .result-ladder-bars,
@@ -714,6 +716,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
 }
 
 .result-section-title {
@@ -723,7 +726,7 @@
 
 .result-scores {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
   margin-top: 14px;
 }
@@ -746,7 +749,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .result-score-value {
   display: flex;
   align-items: baseline;
@@ -779,22 +781,28 @@
 
 .result-plan {
   margin-top: 24px;
+  background: linear-gradient(180deg, #1a1438 0%, #14102a 100%);
+  border-color: #362c66;
 }
 
 .result-plan-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.34);
+  background: rgba(139, 92, 246, 0.14);
   font-size: 13px;
   font-weight: 500;
   color: #a78bfa;
 }
 
 .result-plan-name {
-  margin-top: 8px !important;
-  font-size: 22px;
+  margin-top: 12px !important;
+  font-size: 23px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .result-chips {
@@ -826,52 +834,106 @@
   color: #b3afd0;
 }
 
+/* ── Nhịp tuần: 1–7 buổi tập của tuần ─────────────────────────────────
+   Mục tiêu: dùng hết diện tích, KHÔNG để lỗ hổng ở hàng cuối.
+   Dùng FLEXBOX (không phải grid) vì các phần tử cùng hàng tự co giãn
+   (flex-grow) -> hàng cuối luôn lấp đầy bề ngang, kể cả khi hàng đó
+   chỉ có 1 hoặc 2 buổi. Grid số cột cố định sẽ để lỗ hổng. */
 .result-rhythm {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
+  align-items: stretch;
 }
 
+/* Mỗi buổi tập: co lại tối thiểu var(--rh-basis) rồi giãn đều để lấp đầy hàng.
+   --rh-basis chọn theo số buổi (xem .result-rhythm--N) để hàng cuối luôn
+   có trọn số phần tử -> KHÔNG lỗ hổng, và số buổi/hàng cân đối nhất. */
 .result-rhythm li {
-  padding: 12px 14px;
+  flex: 1 1 var(--rh-basis, 180px);
+  min-width: 0;
+  padding: 11px 13px;
   border-radius: 12px;
+  border: 1px solid #2e2760;
   background: #1d1740;
 }
 
-.result-rhythm li span {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #a78bfa;
+/* Số buổi -> số buổi trên mỗi hàng, chọn để hàng cuối lấp đầy:
+   1→1, 2→2, 3→3, 4→2+2, 5→3+2, 6→3+3, 7→4+3. */
+.result-rhythm--1 { --rh-basis: 400px; }
+.result-rhythm--2 { --rh-basis: 300px; }
+.result-rhythm--3 { --rh-basis: 200px; }
+.result-rhythm--4 { --rh-basis: 300px; }
+.result-rhythm--5 { --rh-basis: 200px; }
+.result-rhythm--6 { --rh-basis: 200px; }
+.result-rhythm--7 { --rh-basis: 160px; }
+
+/* Đầu ô: thứ trong tuần + số bài tập của buổi đó. */
+.result-rhythm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.result-rhythm li p {
-  margin-top: 2px !important;
-  font-size: 14px;
+.result-rhythm-day {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #a78bfa;
+  white-space: nowrap;
+}
+
+.result-rhythm-count {
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1.25;
+  color: #6f6a91;
+  white-space: nowrap;
+}
+
+/* Tên workout do Content Manager gán cho template. */
+.result-rhythm-workout {
+  margin-top: 7px !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  overflow-wrap: anywhere;
 }
 
 .result-rhythm-exercises {
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid rgba(46, 39, 96, 0.9);
 }
 
 .result-rhythm-exercises li {
-  padding: 0;
+  padding: 6px 0 0;
   background: none;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.35;
   color: #8a85a8;
+}
+
+.result-rhythm-exercise-name {
+  display: block;
+  color: #b3afd0;
+  overflow-wrap: anywhere;
 }
 
 .result-rhythm-exercises em {
   display: block;
   font-style: normal;
+  font-size: 11px;
   color: #6f6a91;
 }
 
@@ -883,10 +945,14 @@
 }
 
 .result-actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
   margin-top: 24px;
+}
+
+.result-actions .survey-btn {
+  width: 100%;
 }
 
 .result-retake {
@@ -895,6 +961,28 @@
   align-items: center;
   gap: 8px;
   margin-top: 20px;
+}
+
+/* ── Màn Result: desktop ───────────────────────────────────────── */
+@media (min-width: 900px) {
+  .result-card {
+    padding: 28px;
+  }
+
+  .result-scores {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+}
+
+/* ── Màn Result: tablet ────────────────────────────────────────── */
+@media (max-width: 899px) {
+  .result-card {
+    padding: 20px;
+  }
+
+  .result-scores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 480px) {
@@ -919,9 +1007,52 @@
     height: 40px;
   }
 
-  .result-scores,
-  .result-rhythm {
+  /* Màn Result: 1 cột cho điểm số và nhịp tuần, nút xếp dọc. */
+  .result-card {
+    margin-top: 22px;
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .result-level {
+    gap: 10px;
+  }
+
+  .result-icon-tile {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+  }
+
+  .result-level-name {
+    font-size: 20px;
+  }
+
+  .result-badge {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  .result-plan-name {
+    font-size: 19px;
+  }
+
+  .result-scores {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Nhịp tuần trên mobile: vẫn dùng flexbox nhưng hẹp hơn để mỗi ô vừa 1–2
+     cột, đọc dễ hơn trên điện thoại. */
+  .result-rhythm li {
+    flex-basis: 140px;
+  }
+
+  .result-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .result-actions .survey-btn {
+    width: 100%;
   }
 }
 
@@ -977,5 +1108,17 @@
 
   .result-rhythm li p {
     font-size: 13px;
+  }
+
+  .result-card {
+    padding: 14px;
+  }
+
+  .result-plan-name {
+    font-size: 18px;
+  }
+
+  .result-btn-full {
+    height: 48px;
   }
 }

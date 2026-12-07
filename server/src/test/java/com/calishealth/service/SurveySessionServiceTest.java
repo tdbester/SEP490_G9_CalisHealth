@@ -50,6 +50,7 @@ class SurveySessionServiceTest {
     private final SurveyService surveys = mock(SurveyService.class);
     private final SurveyDefinitionLoader loader = mock(SurveyDefinitionLoader.class);
     private final LevelAssessmentService levels = mock(LevelAssessmentService.class);
+    private final MemberScheduleService memberSchedules = mock(MemberScheduleService.class);
     private final SurveyDefinition definition = SurveyFixtures.onboarding();
     private final List<AssessmentAnswer> store = new ArrayList<>();
 
@@ -59,7 +60,7 @@ class SurveySessionServiceTest {
     @BeforeEach
     void setUp() {
         service = new SurveySessionService(sessions, answers, questions, users, surveys, loader, SurveyFixtures.registry(),
-                mock(LevelBenchmarkService.class), levels);
+                mock(LevelBenchmarkService.class), levels, memberSchedules);
 
         User user = user(1L, EMAIL);
         Survey survey = new Survey();
@@ -239,10 +240,12 @@ class SurveySessionServiceTest {
         verify(levels, never()).assess(any(), any(), any());
 
         save("GOALS_AND_MOTIVATION", "HEALTH_GOAL", "null");
+        session.getSurvey().setSurveyCode("CALISHEALTH_ONBOARDING");
         SessionResponse completed = service.complete(EMAIL, 10L);
         assertThat(completed.status()).isEqualTo("COMPLETED");
         assertThat(session.getCompletedAt()).isNotNull();
         verify(levels).assess(eq(session), eq(definition), any());
+        verify(memberSchedules).applySuggestedPlan(EMAIL);
     }
 
     @Test

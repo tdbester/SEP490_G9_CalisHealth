@@ -110,11 +110,53 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
   );
 
   /**
+   * Khôi phục bài GỐC trong workout (đường đi ngược của việc thay bài).
+   *
+   * <p>Gửi {@code replacementCode} rỗng -> backend xoá bài thay đã lưu và
+   * member quay lại đúng bài gốc trong workout.</p>
+   */
+  const handleRestoreOriginal = useCallback(
+    async (exerciseCode) => {
+      setBusyCode(exerciseCode);
+      setError("");
+      setMessage("");
+      try {
+        const updated = await memberScheduleApi.swapExercise({
+          date,
+          workoutCode,
+          exerciseCode,
+          replacementCode: "",
+          confirmHarder: false,
+        });
+        setDetail(updated);
+        setOpenExercise("");
+        setPendingHarder(null);
+        setMessage(t("member.schedule.restoreOriginalSucceeded"));
+      } catch (restoreError) {
+        setError(
+          messageFromPayload(restoreError?.response?.data) ||
+            t("member.schedule.restoreOriginalFailed"),
+        );
+      } finally {
+        setBusyCode("");
+      }
+    },
+    [date, workoutCode, t],
+  );
+
+  /**
    * Chọn một bài trong cây. Bài khó hơn -> mở hộp thoại cảnh báo thay vì
    * thay bài ngay.
    */
   const handlePick = useCallback(
     (exerciseCode, option) => {
+      // Bài GỐC của workout nằm trong nhánh "khó hơn" khi member đã hạ độ khó
+      // (bài gốc là hậu kiện của bài đang tập). Chọn lại bài gốc KHÔNG phải là
+      // "pick up độ khó" -> không hiện cảnh báo quá sức, mà khôi phục bài gốc.
+      if (option.isOriginal) {
+        handleRestoreOriginal(exerciseCode);
+        return;
+      }
       if (option.direction === "HARDER") {
         setPendingHarder({
           exerciseCode,
@@ -126,7 +168,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
       }
       handleSwap(exerciseCode, option, false);
     },
-    [handleSwap],
+    [handleSwap, handleRestoreOriginal],
   );
 
   const exercises = detail?.exercises || [];
@@ -145,10 +187,16 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
       exercises.map((exercise) => {
         const rootCode = exercise.originalCode || exercise.exerciseCode;
         const rootName = exercise.originalName || exercise.exerciseName;
-        const options = alternatives[rootCode] || [];
         // Member đã thay bài -> bài đang dùng nằm ở vị trí của bài gốc
         // trong cây, nên nó mới là gốc hiển thị.
         const isReplaced = exercise.exerciseCode !== rootCode;
+        // Cây nhánh phải dựng theo bài ĐANG DÙNG. Khi member đã thay bài,
+        // `alternatives` có cả cây của bài gốc lẫn cây của bài thay — dùng
+        // cây của bài thay để nhánh "dễ hơn / khó hơn" nằm đúng quanh bài
+        // member đang tập (và bài gốc nằm ở nhánh "khó hơn" của cây đó).
+        const options = (isReplaced
+          ? alternatives[exercise.exerciseCode]
+          : alternatives[rootCode]) || [];
         return {
           rootCode,
           rootName,
@@ -156,6 +204,8 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
           originalCode: rootCode,
           /** Tên hiển thị ở gốc cây. */
           rootDisplayName: isReplaced ? exercise.exerciseName : rootName,
+          /** Member đã tự thay bài -> gốc cây phải bấm được để quay lại bài gốc. */
+          isReplaced,
           currentCode: exercise.exerciseCode,
           currentName: exercise.exerciseName,
           /** Bài đang dùng trong buổi tập (để hiển thị số hiệp/số lần). */
@@ -178,8 +228,8 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
            * - EASIER: bài dễ hơn (hạ độ khó) — nằm bên dưới bài gốc.
            * - HARDER: bài khó hơn (pick up độ khó) — nằm bên trên bài gốc.
            */
-          easierNodes: buildTreeNodes(options, exercise.exerciseCode, "EASIER"),
-          harderNodes: buildTreeNodes(options, exercise.exerciseCode, "HARDER"),
+          easierNodes: buildTreeNodes(options, exercise.exerciseCode, "EASIER", rootCode),
+          harderNodes: buildTreeNodes(options, exercise.exerciseCode, "HARDER", rootCode),
         };
       }),
     [exercises, alternatives, t],
@@ -317,7 +367,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                       )}
                     </div>
 
-                    {tree.easierNodes.length + tree.harderNodes.length > 0 ? (
+                    {tree.easierNodes.length + tree.harderNodes.length > 0 || tree.isReplaced ? (
                       <button
                         type="button"
                         className={`exercises-modal__swap${isOpen ? " is-open" : ""}`}
@@ -333,27 +383,46 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                     )}
                   </div>
 
-                  {isOpen && tree.easierNodes.length + tree.harderNodes.length > 0 && (
+                  {isOpen && (tree.easierNodes.length + tree.harderNodes.length > 0 || tree.isReplaced) && (
                     <div className="exercises-modal__tree">
-                      {/* Gốc cây: bài gốc trong workout — mọi nhánh đều mọc ra từ đây. */}
+                      {/* Gốc cây: bài gốc trong workout — mọi nhánh đều mọc ra từ đây.
+                          Khi member đã thay bài, gốc cây BẤM ĐƯỢC để quay lại bài gốc. */}
                       <div className="exercises-modal__tree-root">
-                        <span className="exercises-modal__option-name">
-                          {tree.rootName}
-                        </span>
-                        {tree.rootEquipmentNote && (
-                          <span className="exercises-modal__option-equipment">
-                            {tree.rootEquipmentNote}
-                          </span>
-                        )}
                         {tree.currentCode === tree.rootCode ? (
-                          <span className="exercises-modal__option-current">
-                            <CheckRoundedIcon sx={{ fontSize: 13 }} />
-                            {t("member.schedule.currentVersion")}
-                          </span>
+                          <>
+                            <span className="exercises-modal__option-name">
+                              {tree.rootName}
+                            </span>
+                            {tree.rootEquipmentNote && (
+                              <span className="exercises-modal__option-equipment">
+                                {tree.rootEquipmentNote}
+                              </span>
+                            )}
+                            <span className="exercises-modal__option-current">
+                              <CheckRoundedIcon sx={{ fontSize: 13 }} />
+                              {t("member.schedule.currentVersion")}
+                            </span>
+                          </>
                         ) : (
-                          <span className="exercises-modal__option-meta">
-                            {t("member.schedule.originalVersion")}
-                          </span>
+                          <button
+                            type="button"
+                            className="exercises-modal__option is-original"
+                            onClick={() => handleRestoreOriginal(tree.rootCode)}
+                            disabled={busyCode === tree.rootCode}
+                            title={t("member.schedule.restoreOriginalTitle")}
+                          >
+                            <span className="exercises-modal__option-name">
+                              {tree.rootName}
+                            </span>
+                            {tree.rootEquipmentNote && (
+                              <span className="exercises-modal__option-equipment">
+                                {tree.rootEquipmentNote}
+                              </span>
+                            )}
+                            <span className="exercises-modal__option-meta is-original">
+                              {t("member.schedule.originalVersion")}
+                            </span>
+                          </button>
                         )}
                       </div>
 
@@ -485,9 +554,11 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
  * @param {Array} options danh sách bài phẳng từ backend
  * @param {string} currentCode mã bài member đang dùng (để đánh dấu)
  * @param {string} direction lọc theo hướng: "EASIER" | "HARDER"; null = lấy tất cả
+ * @param {string} originalCode mã bài GỐC trong workout — đánh dấu để frontend
+ *        biết node nào là "quay lại bài gốc" (không phải pick up độ khó)
  * @returns {Array} node gốc của cây, mỗi node có `children` đã dựng sẵn
  */
-export function buildTreeNodes(options, currentCode, direction = null) {
+export function buildTreeNodes(options, currentCode, direction = null, originalCode = null) {
   const list = (Array.isArray(options) ? options : []).filter(
     (item) => !direction || item.direction === direction,
   );
@@ -532,6 +603,8 @@ export function buildTreeNodes(options, currentCode, direction = null) {
     return {
       ...item,
       isCurrent: item.code === currentCode,
+      /** Node này chính là bài GỐC trong workout -> bấm vào là khôi phục. */
+      isOriginal: Boolean(originalCode) && item.code === originalCode,
       children,
     };
   };
@@ -565,6 +638,10 @@ function renderTreeNode(node, ctx) {
   const locked = Boolean(node.locked);
   const isHarder = node.direction === "HARDER";
   const isCurrent = node.code === currentCode;
+  // Node này là bài GỐC trong workout. Member đã thay bài nên bài gốc nằm ở
+  // nhánh "khó hơn" của cây bài đang tập — bấm vào là KHÔI PHỤC bài gốc, không
+  // phải "pick up độ khó" (nên không hiện cảnh báo quá sức).
+  const isOriginal = Boolean(node.isOriginal);
   // Member thiếu dụng cụ của bài này -> làm mờ và gắn nhãn, nhưng VẪN bấm
   // được: cây tiến trình phải đầy đủ để member tự tìm bài khác.
   const equipmentBlocked = node.equipmentAvailable === false;
@@ -578,6 +655,7 @@ function renderTreeNode(node, ctx) {
           isHarder ? "is-harder" : "",
           locked ? "is-locked" : "",
           isCurrent ? "is-current" : "",
+          isOriginal ? "is-original-node" : "",
           equipmentBlocked ? "is-equipment-blocked" : "",
         ]
           .filter(Boolean)
@@ -622,6 +700,13 @@ function renderTreeNode(node, ctx) {
           <span className="exercises-modal__option-current">
             <CheckRoundedIcon sx={{ fontSize: 13 }} />
             {t("member.schedule.currentVersion")}
+          </span>
+        )}
+        {/* Bài GỐC của workout — bấm để quay lại bài gốc. */}
+        {isOriginal && !isCurrent && (
+          <span className="exercises-modal__option-current is-original">
+            <CheckRoundedIcon sx={{ fontSize: 13 }} />
+            {t("member.schedule.originalVersion")}
           </span>
         )}
       </button>
