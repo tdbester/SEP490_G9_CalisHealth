@@ -1004,11 +1004,17 @@ public class MemberScheduleService {
                     "\"" + originalCode + "\" is not part of this workout");
         }
 
-        boolean easier = regressions.isValidReplacement(originalCode, replacementCode);
-        boolean harder = !easier && regressions.isValidHarderReplacement(originalCode, replacementCode);
+        // Bài đang được dùng trong buổi tập: nếu member đã đổi bài một lần
+        // rồi thì lần đổi tiếp theo phải xét theo bài ĐANG TẬP, không phải bài
+        // gốc trong workout — nếu không, đổi tiếp từ bài vừa thay sẽ luôn bị
+        // từ chối vì bài thay mới không nằm trong cây của bài gốc.
+        String currentCode = overridesOf(entry).getOrDefault(originalCode, originalCode);
+
+        boolean easier = regressions.isValidReplacement(currentCode, replacementCode);
+        boolean harder = !easier && regressions.isValidHarderReplacement(currentCode, replacementCode);
         if (!easier && !harder) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "\"" + replacementCode + "\" is not in the Exercise Tree of \"" + originalCode + "\"");
+                    "\"" + replacementCode + "\" is not in the Exercise Tree of \"" + currentCode + "\"");
         }
 
         // Bài khó hơn: member phải xác nhận đã hiểu cảnh báo quá sức / chấn thương.
