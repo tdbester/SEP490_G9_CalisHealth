@@ -1,5 +1,5 @@
-// Sinh V107: nhip tuan + ke hoach tap theo (cap do, muc tieu, so buoi/tuan, so phut).
-// Chay: node scripts/gen-v107-seed.cjs
+// Sinh V113: nhip tuan + ke hoach tap theo (cap do, muc tieu, so buoi/tuan, so phut).
+// Chay: node scripts/gen-v113-seed.cjs
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -26,7 +26,7 @@ const FOCUS_LABEL = {
   CARDIO: "Cardio & Conditioning",
 };
 // So phut de xuat cho nhip tuan theo so buoi/tuan.
-// Gia tri cu duoc chuan hoa ve 4 muc co dinh o V108 (15/30/45/60).
+// Gia tri cu duoc chuan hoa ve 4 muc co dinh o V114 (15/30/45/60).
 const RHYTHM_MINUTES = { 1: 45, 2: 40, 3: 35, 4: 30, 5: 30, 6: 25, 7: 20 };
 // So tuan keo hoach cho tung cap do x muc tieu.
 const PLAN_WEEKS = {
@@ -236,9 +236,9 @@ const seedPattern = "^DP-(BEG|INT|ADV)-(SKL|HLT)-[1-7]D-(15|30|45|60)P$";
 push(
   "-- =====================================================================================",
 );
-push("-- V107 - NHIP TUAN + KEEP HOACH TAP THEO SO PHUT UOC TINH");
+push("-- V113 - NHIP TUAN + KEEP HOACH TAP THEO SO PHUT UOC TINH");
 push("--");
-push("-- FILE NAY DUOC SINH BOI scripts/gen-v107-seed.cjs - sua gen script roi sinh lai.");
+push("-- FILE NAY DUOC SINH BOI scripts/gen-v113-seed.cjs - sua gen script roi sinh lai.");
 push("--");
 push("-- NOI DUNG");
 push("--   1. Them cot daily_plan_templates.estimated_minutes_per_session (15/30/45/60).");
@@ -553,7 +553,7 @@ const target = path.join(
   "resources",
   "db",
   "migration",
-  "V107__seed_weekly_rhythm_rules.sql",
+  "V113__seed_weekly_rhythm_rules.sql",
 );
 fs.writeFileSync(target, out.join("\n").replace(/\r\n/g, "\n"), "utf8");
 console.log(

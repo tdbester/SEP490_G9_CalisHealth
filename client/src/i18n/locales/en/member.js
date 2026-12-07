@@ -82,6 +82,10 @@ export default {
     toggleFailed: "Could not update your favorites. Please try again.",
     loadFailed: "Could not load your favorites.",
     couldNotStart: "This item cannot be started yet.",
+    /** System exercise not yet unlocked in the Exercise Tree -> cannot be trained. */
+    exerciseLocked:
+      "This exercise is locked in the Exercise Tree. Complete its prerequisites to unlock it first.",
+    exerciseLockedBadge: "Locked",
     addAria: "Add {title} to favorites",
     removeAria: "Remove {title} from favorites",
   },
@@ -197,7 +201,7 @@ export default {
     tipDefault: "Tip: drag a scheduled workout to move it, or drop it back on the list to remove it.",
     // ---- popup with the exercise list of a scheduled workout ----
     exercisesTitle: "Exercises in this workout",
-    exercisesSubtitle: "Tap an exercise to see its progression tree: easier versions to scale down, harder versions to pick up (harder ones are locked and need your confirmation).",
+    exercisesSubtitle: "Use the ⋮ button on an exercise to scale it down or pick up a harder version — suggestions only include exercises you have unlocked in the progression tree.",
     exercisesEmpty: "This workout has no exercises yet.",
     exercisesLoading: "Loading the exercise list…",
     exercisesLoadFailed: "Could not load the exercise list for this workout.",
@@ -211,7 +215,23 @@ export default {
     restoreOriginalTitle: "Click to go back to the original exercise in this workout",
     restoreOriginalSucceeded: "Switched back to the original exercise.",
     restoreOriginalFailed: "Could not switch back to the original exercise.",
+    restoreOriginal: "Back to the original exercise",
     treeDistance: "{count} step(s)",
+    // ---- swap exercise: three-dot menu + suggestion dialog ----
+    swapMenu: "Swap exercise",
+    swapMenuEasier: "Scale down",
+    swapMenuHarder: "Pick up a harder one",
+    swapMenuNoOption: "No suitable exercise",
+    swapDialogTitleEasier: "Choose an easier exercise",
+    swapDialogTitleHarder: "Choose a harder exercise",
+    swapDialogSubtitle: "Replacing {name} — only exercises you have unlocked in the progression tree are shown.",
+    swapNoMatchTitle: "No suitable exercise found",
+    swapNoMatchHint:
+      "The progression tree has no exercise you have unlocked yet. Keep the original, or complete its prerequisites to unlock a new one.",
+    swapMissingEquipment: "You don't have {equipment} yet — update your profile to remove this warning.",
+    swapChoose: "Choose this one",
+    swapLevelUp: "{count} step(s) higher",
+    swapLevelDown: "{count} step(s) lower",
     harderWarningTitle: "Harder exercise warning",
     harderWarning: "Training a harder exercise may push you beyond your limits and cause injury. Are you sure you want to train it?",
     harderWarningCancel: "No, keep the original",
@@ -909,6 +929,14 @@ export default {
     back: "Back",
     backAria: "Go back to the previous page",
     documentTitle: "CalisHealth - Explore",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    zoomReset: "Reset zoom",
+    viewportAria: "Exercise tree — drag to pan",
+    panHint: "Drag the empty area to pan · Use the +/− buttons to zoom",
+    hoverMuscles: "Muscles",
+    hoverEquipment: "Equipment",
+    hoverEquipmentMissing: "You don't have this equipment — update your profile to remove this warning.",
   },
 
   profile: {
@@ -1200,6 +1228,10 @@ export default {
     browseFile: "Browse file",
     startWorkout: "Start workout",
     openVideoAria: "Open {{name}} demo video",
+    /** Exercise locked in the Exercise Tree -> cannot be trained. */
+    exerciseLocked:
+      "This exercise is locked in the Exercise Tree. Complete its prerequisites to unlock it first.",
+    exerciseLockedBadge: "Locked",
   },
 
   /** Form tạo / sửa bài tập & workout cá nhân (Member). */

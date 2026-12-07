@@ -140,6 +140,11 @@ export default function ExerciseDetailPreview() {
    */
   const exerciseEquipment = state?.equipment || exercise.equipment;
   const equipmentText = equipmentNote(exerciseEquipment, t);
+  /**
+   * Bài đang KHOÁ trong Exercise Tree — member chưa mở khoá được nên không tập
+   * được. Server trả cờ `locked` ở endpoint chi tiết (null với guest).
+   */
+  const isExerciseLocked = Boolean(exercise.locked);
 
   return (
     <div className="exd-page">
@@ -261,9 +266,23 @@ export default function ExerciseDetailPreview() {
                 </svg>
                 <span className="exd-browse-label">{t("member.preview.browseFile")}</span>
               </button>
-              <button type="button" className="exd-start" onClick={() => setActiveModal("camera")}>
-                {t("member.preview.startWorkout")}
+              <button
+                type="button"
+                className={`exd-start ${isExerciseLocked ? "is-locked" : ""}`}
+                onClick={() => setActiveModal("camera")}
+                disabled={isExerciseLocked}
+                aria-disabled={isExerciseLocked}
+                title={isExerciseLocked ? t("member.preview.exerciseLocked") : undefined}
+              >
+                {isExerciseLocked
+                  ? t("member.preview.exerciseLockedBadge")
+                  : t("member.preview.startWorkout")}
               </button>
+              {isExerciseLocked && (
+                <p className="exd-locked-note" role="alert">
+                  {t("member.preview.exerciseLocked")}
+                </p>
+              )}
             </div>
           </aside>
         </div>

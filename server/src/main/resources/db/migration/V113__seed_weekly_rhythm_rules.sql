@@ -1,7 +1,7 @@
 -- =====================================================================================
--- V107 - NHIP TUAN + KEEP HOACH TAP THEO SO PHUT UOC TINH
+-- V113 - NHIP TUAN + KEEP HOACH TAP THEO SO PHUT UOC TINH
 --
--- FILE NAY DUOC SINH BOI scripts/gen-v107-seed.cjs - sua gen script roi sinh lai.
+-- FILE NAY DUOC SINH BOI scripts/gen-v113-seed.cjs - sua gen script roi sinh lai.
 --
 -- NOI DUNG
 --   1. Them cot daily_plan_templates.estimated_minutes_per_session (15/30/45/60).
@@ -27,14 +27,41 @@
 -- -------------------------------------------------------------------------------------
 -- 0) COT MOI + INDEX
 -- -------------------------------------------------------------------------------------
-ALTER TABLE daily_plan_templates
-    ADD COLUMN estimated_minutes_per_session INT NOT NULL DEFAULT 30 AFTER days_per_week;
+-- Dung bien PREPARE de kiem tra information_schema truocc khi tao cot.
+-- MySQL KHONG ho tro "ADD COLUMN IF NOT EXISTS" (do la cu phap cua MariaDB),
+-- nen phai tu kiem tra cot da ton tai hay chua.
+SET @ddl := (
+    SELECT IF(
+        COUNT(*) = 0,
+        'ALTER TABLE daily_plan_templates ADD COLUMN estimated_minutes_per_session INT NOT NULL DEFAULT 30 AFTER days_per_week',
+        'DO 0'
+    )
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'daily_plan_templates'
+      AND COLUMN_NAME = 'estimated_minutes_per_session'
+);
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
-ALTER TABLE member_profiles
-    ADD COLUMN minutes_per_session INT NOT NULL DEFAULT 0 AFTER days_per_week;
+SET @ddl := (
+    SELECT IF(
+        COUNT(*) = 0,
+        'ALTER TABLE member_profiles ADD COLUMN minutes_per_session INT NOT NULL DEFAULT 0 AFTER days_per_week',
+        'DO 0'
+    )
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'member_profiles'
+      AND COLUMN_NAME = 'minutes_per_session'
+);
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- Index cu chi khoa theo (level, days_per_week, active) - thay bang ban khop 4 chieu.
-ALTER TABLE daily_plan_templates DROP INDEX idx_daily_plan_templates_match;
+DROP INDEX idx_daily_plan_templates_match ON daily_plan_templates;
 CREATE INDEX idx_daily_plan_templates_match
     ON daily_plan_templates (level, goal, days_per_week, estimated_minutes_per_session, active);
 

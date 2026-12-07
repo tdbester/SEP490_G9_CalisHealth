@@ -1,5 +1,5 @@
 -- =====================================================================================
--- V108 - CHUAN HOA SO PHUT NHIP TUAN VE 4 MUC CO DINH
+-- V114 - CHUAN HOA SO PHUT NHIP TUAN VE 4 MUC CO DINH
 --
 -- Muc tieu
 --   "Estimated minutes per session" cua Weekly Rhythm Rule bay gio chi nhan 4 muc
@@ -7,7 +7,7 @@
 --   TRAINING_MINUTES_PER_SESSION ("How long is each training session?"):
 --       15 | 30 | 45 | 60 phut (60 = "60 minutes or more").
 --
---   V107 seed 42 rule voi cac gia tri tu do (20 / 25 / 35 / 40 phut). Migration nay
+--   V113 seed 42 rule voi cac gia tri tu do (20 / 25 / 35 / 40 phut). Migration nay
 --   chuan hoa chung ve 4 muc tren.
 --
 -- Quy tac chuan hoa (theo so buoi/tuan)

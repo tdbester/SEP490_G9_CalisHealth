@@ -203,7 +203,7 @@ public class MemberScheduleService {
         String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
         int days = memberDaysPerWeek(user);
         com.calishealth.dtos.SurveyDtos.PlanResponse plan =
-                planner.plan(level.get(), goal, days, memberMinutesPerSession(user), memberEquipment(user));
+                planner.plan(level.get(), goal, days, memberEquipment(user));
         return Optional.ofNullable(plan);
     }
 
@@ -567,6 +567,9 @@ public class MemberScheduleService {
         return entriesByMonth.values().stream().mapToInt(List::size).sum();
     }
 
+    /**
+     * Template đang áp dụng cho member: theo cấp độ + mục tiêu + số buổi/tuan.
+     */
     private Optional<DailyPlanTemplate> pickActiveTemplate(User user) {
         Optional<String> level = memberLevel(user);
         if (level.isEmpty()) {
@@ -1017,7 +1020,7 @@ public class MemberScheduleService {
                 // Bài GỐC luôn nằm trong cây của bài đang dùng — kể cả khi
                 // member chọn bài KHÓ hơn (lúc đó bài gốc là tiền kiện nên
                 // không xuất hiện trong danh sách "khó hơn"). Nhờ vậy frontend
-                // luôn dựng được nhánh chứa bài gốc để member quay lại.
+                // luôn dựng được lựa chọn "quay lại bài gốc" cho member.
                 boolean hasOriginal = replacementOptions.stream()
                         .anyMatch(option -> code.equals(option.code()));
                 if (!hasOriginal) {
@@ -1075,11 +1078,6 @@ public class MemberScheduleService {
      *       member chủ động xác nhận — khi đó hệ thống cho phép dùng bài đang khoá
      *       vì đây là lựa chọn có chủ đích của member.</li>
      * </ul>
-     *
-     * <p><b>Khôi phục bài gốc:</b> khi {@code replacementCode} rỗng, lệnh này XOÁ
-     * bài thay đã lưu của bài gốc đó — member quay lại đúng bài gốc trong
-     * workout. Đây là đường đi ngược của việc thay bài, nên KHÔNG áp dụng ràng
-     * buộc "bài thay phải nằm trong cây progression".</p>
      */
     @Transactional
     public WorkoutExerciseDetailResponse swapExercise(
@@ -1116,10 +1114,10 @@ public class MemberScheduleService {
 
         Map<String, String> overrides = new LinkedHashMap<>(overridesOf(entry));
 
-        // ── Khôi phục bài gốc ───────────────────────────────────────────────
+        // ── Khôi phục bài GỐC ───────────────────────────────────────────────
         // Member chọn lại đúng bài gốc (replacementCode rỗng HOẶC bằng bài gốc)
-        // -> xoá bài thay đã lưu. Không áp dụng cảnh báo "bài khó hơn" vì đây là
-        // đường đi ngược của việc thay bài, không phải member pick up độ khó.
+        // -> xoá bài thay đã lưu. Đây là đường đi ngược của việc thay bài nên
+        // KHÔNG áp dụng cảnh báo "bài khó hơn" và KHÔNG áp ràng buộc cây.
         if (replacementCode == null || replacementCode.isBlank()
                 || originalCode.equals(replacementCode)) {
             if (overrides.remove(originalCode) == null) {
@@ -1133,16 +1131,17 @@ public class MemberScheduleService {
             return workoutDetail(email, day, workoutCode);
         }
 
-        // Bài đang được dùng thực tế có thể đã là bài thay của member — khi đó
-        // cây progression phải dựng quanh bài ĐANG DÙNG, không phải bài gốc.
-        // Nhờ vậy member chọn được mọi bài trong cây mà bài đang tập nằm ở.
+        // Bài đang được dùng trong buổi tập: nếu member đã đổi bài một lần
+        // rồi thì lần đổi tiếp theo phải xét theo bài ĐANG TẬP, không phải bài
+        // gốc trong workout — nếu không, đổi tiếp từ bài vừa thay sẽ luôn bị
+        // từ chối vì bài thay mới không nằm trong cây của bài gốc.
         String currentCode = overrides.getOrDefault(originalCode, originalCode);
 
         boolean easier = regressions.isValidReplacement(currentCode, replacementCode);
         boolean harder = !easier && regressions.isValidHarderReplacement(currentCode, replacementCode);
         if (!easier && !harder) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "\"" + replacementCode + "\" is not in the Exercise Tree of \"" + originalCode + "\"");
+                    "\"" + replacementCode + "\" is not in the Exercise Tree of \"" + currentCode + "\"");
         }
 
         // Bài khó hơn: member phải xác nhận đã hiểu cảnh báo quá sức / chấn thương.
@@ -1277,20 +1276,6 @@ public class MemberScheduleService {
                 })
                 .filter(days -> days > 0)
                 .orElse(DEFAULT_MAX_DAYS_PER_WEEK);
-    }
-
-    /**
-     * Số phút ước tính cho một buổi tập mà member đã chọn ở khảo sát
-     * ("How long is each training session?") — dùng để chọn đúng template.
-     * 0 khi member chưa chọn.
-     */
-    private int memberMinutesPerSession(User user) {
-        if (user == null) {
-            return 0;
-        }
-        return profiles.findByUserId(user.getId())
-                .map(profile -> profile.getMinutesPerSession())
-                .orElse(0);
     }
 
     /**

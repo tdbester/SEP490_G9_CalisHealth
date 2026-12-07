@@ -38,6 +38,7 @@ public class MemberFavoriteService {
     private final UserRepository users;
     private final ExerciseRepository exercises;
     private final WorkoutRepository workouts;
+    private final ExerciseUnlockService unlockService;
 
     @Transactional
     public FavoriteToggleResponseDTO toggle(String memberEmail, String itemType, Long itemId) {
@@ -91,15 +92,44 @@ public class MemberFavoriteService {
         Map<Long, Exercise> exercisesById = loadExercises(rows);
         Map<Long, WorkoutEntry> workoutsById = loadWorkouts(rows);
 
+        // Bài hệ thống đang khoá trong Exercise Tree thì member CHƯA tập được.
+        // Màn Favorites phải hiện đúng trạng thái này, nếu không member sẽ bấm
+        // "Bắt đầu tập" rồi mới bị server chặn với lỗi khó hiểu.
+        // Tính MỘT LẦN cho cả danh sách để tránh N+1 query.
+        Set<Long> lockedExerciseIds = lockedExerciseIdsOf(member, rows, exercisesById);
+
         List<FavoriteItemResponseDTO> items = new ArrayList<>(rows.size());
         for (MemberFavorite row : rows) {
-            FavoriteItemResponseDTO dto = toDto(row, exercisesById, workoutsById);
+            FavoriteItemResponseDTO dto = toDto(row, exercisesById, workoutsById, lockedExerciseIds);
             if (dto != null) {
                 items.add(dto);
             }
         }
         items.sort(Comparator.comparing(FavoriteItemResponseDTO::createdAt).reversed());
         return items;
+    }
+
+    /**
+     * Tập id các bài hệ thống đang khoá với member này.
+     *
+     * <p>Chỉ bài HỆ THỐNG mới có khái niệm khoá trong Exercise Tree — bài của
+     * member tự tạo thì luôn tập được.</p>
+     */
+    private Set<Long> lockedExerciseIdsOf(
+            User member,
+            List<MemberFavorite> rows,
+            Map<Long, Exercise> exercisesById
+    ) {
+        List<Long> systemExerciseIds = rows.stream()
+                .filter(row -> row.getItemType() == MemberFavorite.ItemType.SYSTEM_EXERCISE)
+                .map(MemberFavorite::getItemId)
+                .filter(id -> exercisesById.containsKey(id))
+                .distinct()
+                .toList();
+        if (systemExerciseIds.isEmpty()) {
+            return Set.of();
+        }
+        return unlockService.lockedExerciseIds(systemExerciseIds, member.getId());
     }
 
     private Map<Long, Exercise> loadExercises(List<MemberFavorite> rows) {
@@ -131,13 +161,16 @@ public class MemberFavoriteService {
     private FavoriteItemResponseDTO toDto(
             MemberFavorite row,
             Map<Long, Exercise> exercisesById,
-            Map<Long, WorkoutEntry> workoutsById
+            Map<Long, WorkoutEntry> workoutsById,
+            Set<Long> lockedExerciseIds
     ) {
         if (isExercise(row.getItemType())) {
             Exercise exercise = exercisesById.get(row.getItemId());
             if (exercise == null) {
                 return null;
             }
+            boolean locked = row.getItemType() == MemberFavorite.ItemType.SYSTEM_EXERCISE
+                    && lockedExerciseIds.contains(exercise.getId());
             return new FavoriteItemResponseDTO(
                     row.getId(),
                     row.getItemType().name(),
@@ -154,7 +187,8 @@ public class MemberFavoriteService {
                     exercise.getDefaultSets(),
                     exercise.getDefaultReps(),
                     exercise.getDefaultDuration(),
-                    row.getCreatedAt());
+                    row.getCreatedAt(),
+                    locked);
         }
 
         WorkoutEntry workout = workoutsById.get(row.getItemId());
@@ -181,7 +215,8 @@ public class MemberFavoriteService {
                 workout.getTotalSets(),
                 null,
                 null,
-                row.getCreatedAt());
+                row.getCreatedAt(),
+                null);
     }
 
     private static boolean isExercise(MemberFavorite.ItemType type) {

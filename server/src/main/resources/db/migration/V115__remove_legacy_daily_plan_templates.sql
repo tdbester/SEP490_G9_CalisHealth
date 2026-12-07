@@ -1,14 +1,14 @@
 -- =====================================================================================
--- V109 - XOA TEMPLATE DAILY TRAINING PLAN CU (DP-TREE-*)
+-- V115 - XOA TEMPLATE DAILY TRAINING PLAN CU (DP-TREE-*)
 --
 -- Muc tieu
---   V107 da tao bo template moi theo 4 muc phut uoc tinh co dinh
+--   V113 da tao bo template moi theo 4 muc phut uoc tinh co dinh
 --   (15 / 30 / 45 / 60 phut) cho moi cap do x muc tieu x so buoi/tuan:
 --       DP-{BEG|INT|ADV}-{HLT|SKL}-{1..7}D-{15|30|45|60}P
 --   -> 3 cap do x 2 muc tieu x 7 so buoi x 4 muc phut = 168 template ACTIVE.
 --
 --   Cac template CU (DP-TREE-*) chi co 1 muc phut (30) va da bi chuyen sang
---   INACTIVE o V107. Bay gio chung la du thua -> xoa sach.
+--   INACTIVE o V113. Bay gio chung la du thua -> xoa sach.
 --
 --   INVARIANT sau migration:
 --   - Moi bo (cap do, muc tieu, so buoi/tuan, so phut) chi co MOT template ACTIVE.
