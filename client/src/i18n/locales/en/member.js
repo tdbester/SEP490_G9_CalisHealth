@@ -82,6 +82,10 @@ export default {
     toggleFailed: "Could not update your favorites. Please try again.",
     loadFailed: "Could not load your favorites.",
     couldNotStart: "This item cannot be started yet.",
+    /** System exercise not yet unlocked in the Exercise Tree -> cannot be trained. */
+    exerciseLocked:
+      "This exercise is locked in the Exercise Tree. Complete its prerequisites to unlock it first.",
+    exerciseLockedBadge: "Locked",
     addAria: "Add {title} to favorites",
     removeAria: "Remove {title} from favorites",
   },
@@ -1220,6 +1224,10 @@ export default {
     browseFile: "Browse file",
     startWorkout: "Start workout",
     openVideoAria: "Open {{name}} demo video",
+    /** Exercise locked in the Exercise Tree -> cannot be trained. */
+    exerciseLocked:
+      "This exercise is locked in the Exercise Tree. Complete its prerequisites to unlock it first.",
+    exerciseLockedBadge: "Locked",
   },
 
   /** Form tạo / sửa bài tập & workout cá nhân (Member). */

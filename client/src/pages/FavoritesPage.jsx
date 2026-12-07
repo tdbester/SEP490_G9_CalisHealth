@@ -91,12 +91,23 @@ export default function FavoritesPage() {
   const currentTab = tabs.find((tab) => tab.key === activeTab) || tabs[0];
   const totalCount = tabs.reduce((sum, tab) => sum + tab.items.length, 0);
 
-  /** Mở lại buổi tập cho một bài tập đã yêu thích. */
+  /**
+   * Mở lại buổi tập cho một bài tập đã yêu thích.
+   *
+   * <p>Bài hệ thống đang KHOÁ trong Exercise Tree thì member chưa mở khoá được nên
+   * không tập được. Server cũng chặn khi gửi kết quả, nhưng để member bấm xong mới
+   * báo lỗi thì rất khó hiểu — nên chặn ngay tại đây và nói rõ lý do.</p>
+   */
   const startExercise = (item) => {
     setStartError("");
+    if (item.locked) {
+      setStartError(t("member.favorites.exerciseLocked"));
+      return;
+    }
     const started = startLibraryExercise(navigate, {
       code: item.code,
       category: item.category,
+      locked: item.locked,
       defaultSets: item.defaultSets,
       defaultReps: item.defaultReps,
       defaultDuration: item.defaultDuration,
@@ -261,6 +272,15 @@ export default function FavoritesPage() {
                       ? t("member.favorites.systemBadge")
                       : t("member.favorites.memberBadge")}
                   </span>
+                  {/* Bài hệ thống chưa mở khoá trong Exercise Tree -> không tập được. */}
+                  {item.locked && (
+                    <span
+                      title={t("member.favorites.exerciseLocked")}
+                      className="rounded-full border border-amber-700/70 bg-amber-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300"
+                    >
+                      {t("member.favorites.exerciseLockedBadge")}
+                    </span>
+                  )}
                 </div>
 
                 <p className="mt-1 text-xs text-slate-400">
@@ -300,12 +320,21 @@ export default function FavoritesPage() {
                     <button
                       type="button"
                       onClick={() => startExercise(item)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600/80 bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-600"
+                      disabled={item.locked}
+                      aria-disabled={item.locked}
+                      title={item.locked ? t("member.favorites.exerciseLocked") : undefined}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold text-white transition-colors ${
+                        item.locked
+                          ? "cursor-not-allowed border-slate-600/60 bg-slate-700/60 opacity-70"
+                          : "border-emerald-600/80 bg-emerald-700 hover:bg-emerald-600"
+                      }`}
                     >
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="M8 5v14l11-7z" />
                       </svg>
-                      {t("member.favorites.startTraining")}
+                      {item.locked
+                        ? t("member.favorites.exerciseLockedBadge")
+                        : t("member.favorites.startTraining")}
                     </button>
                   </>
                 ) : (
