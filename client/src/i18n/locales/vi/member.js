@@ -82,6 +82,10 @@ export default {
     toggleFailed: "Không cập nhật được yêu thích. Vui lòng thử lại.",
     loadFailed: "Không tải được danh sách yêu thích.",
     couldNotStart: "Mục này chưa thể bắt đầu tập.",
+    /** Bài hệ thống chưa mở khoá trong Cây bài tập -> không tập được. */
+    exerciseLocked:
+      "Bài tập này đang bị khoá trong Cây bài tập. Hãy hoàn thành bài tiền kiện để mở khoá rồi tập.",
+    exerciseLockedBadge: "Đang khoá",
     addAria: "Thêm {title} vào yêu thích",
     removeAria: "Xoá {title} khỏi yêu thích",
   },
@@ -1221,6 +1225,10 @@ export default {
     browseFile: "Chọn tệp",
     startWorkout: "Bắt đầu tập",
     openVideoAria: "Mở video hướng dẫn {{name}}",
+    /** Bài đang khoá trong Cây bài tập -> không tập được. */
+    exerciseLocked:
+      "Bài tập này đang bị khoá trong Cây bài tập. Hãy hoàn thành bài tiền kiện để mở khoá rồi tập.",
+    exerciseLockedBadge: "Đang khoá",
   },
 
   /** Form tạo / sửa bài tập & workout cá nhân (Member). */

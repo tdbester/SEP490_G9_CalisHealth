@@ -477,7 +477,8 @@ public class ExerciseService {
                 null,
                 response.hasReference(),
                 response.demoScore(),
-                response.equipment());
+                response.equipment(),
+                response.locked());
     }
 
     @Transactional(readOnly = true)
@@ -485,6 +486,61 @@ public class ExerciseService {
         return exercises.findByCode(code)
                 .map(exercise -> toResponse(exercise, levelActivity(), true))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found"));
+    }
+
+    /**
+     * Chi tiết bài tập theo mã, kèm trạng thái khoá của member đang xem.
+     *
+     * <p>Member chỉ tập được bài đã mở khoá trong Exercise Tree, nên client cần biết
+     * cờ này NGAY khi mở màn chi tiết — nếu không, member bấm "Bắt đầu tập" rồi mới
+     * bị server chặn với lỗi khó hiểu.</p>
+     *
+     * @param code        mã bài tập
+     * @param memberEmail email member (null khi khách) — dùng để tính cờ {@code locked}
+     */
+    @Transactional(readOnly = true)
+    public ExerciseResponse findByCode(String code, String memberEmail) {
+        Exercise exercise = exercises.findByCode(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found"));
+        ExerciseResponse response = toResponse(exercise, levelActivity(), true);
+        if (memberEmail == null || memberEmail.isBlank()) {
+            return response;
+        }
+        Long memberId = users.findByEmail(memberEmail)
+                .map(com.calishealth.models.User::getId)
+                .orElse(null);
+        if (memberId == null || exercise.getId() == null) {
+            return response;
+        }
+        boolean locked = unlockService.isLocked(exercise.getId(), memberId);
+        return new ExerciseResponse(
+                response.code(),
+                response.movementGroup(),
+                response.name(),
+                response.type(),
+                response.description(),
+                response.category(),
+                response.muscleGroup(),
+                response.level(),
+                response.guide(),
+                response.demoVideoUrl(),
+                response.anatomyImageUrl(),
+                response.source(),
+                response.createdByName(),
+                response.defaultReps(),
+                response.duration(),
+                response.active(),
+                response.updatedAt(),
+                response.submittedAt(),
+                response.autoCheckStatus(),
+                response.defaultSets(),
+                response.selfActive(),
+                response.levelActive(),
+                response.physiology(),
+                response.hasReference(),
+                response.demoScore(),
+                response.equipment(),
+                locked);
     }
 
     private static String responseSource(Exercise exercise) {
@@ -930,7 +986,9 @@ public class ExerciseService {
                 exercise.isHasReference(),
                 exercise.getDemoScore(),
                 // Mã dụng cụ chuẩn — client dùng để lọc và hiển thị nhãn.
-                exercise.getEquipment()
+                exercise.getEquipment(),
+                // Trạng thái khoá chỉ tính ở endpoint chi tiết (có biết member).
+                null
         );
     }
 }

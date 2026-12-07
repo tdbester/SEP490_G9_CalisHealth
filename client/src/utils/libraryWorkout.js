@@ -171,6 +171,8 @@ export function normalizeExercisePayload(exercise) {
     defaultDuration: source.defaultDuration ?? source.duration ?? null,
     // Mã dụng cụ — màn chi tiết và màn tập hiển thị chú thích dụng cụ.
     equipment: source.equipment ?? null,
+    // Bài đang khoá trong Cây bài tập — màn chi tiết dùng để chặn nút "Bắt đầu tập".
+    locked: source.locked ?? null,
   };
   return payload;
 }

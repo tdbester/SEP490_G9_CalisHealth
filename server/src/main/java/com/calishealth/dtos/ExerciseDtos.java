@@ -45,7 +45,14 @@ public final class ExerciseDtos {
              * Mã dụng cụ bài tập cần (vd {@code PULL_UP_BAR}). Null/rỗng = không cần
              * dụng cụ nào. Mã lấy từ {@link com.calishealth.dtos.EquipmentCodes}.
              */
-            String equipment
+            String equipment,
+            /**
+             * Bài đang KHOÁ trong Exercise Tree với member đang xem hay không.
+             *
+             * <p>Null khi khách (guest) xem — guest không tập được nên không cần biết.
+             * Member chỉ tập được bài không LOCKED.</p>
+             */
+            Boolean locked
     ) {
         /** Constructor tương thích ngược — trước khi có cờ demo-based scoring. */
         public ExerciseResponse(
@@ -76,7 +83,7 @@ public final class ExerciseDtos {
             this(code, movementGroup, name, type, description, category, muscleGroup, level,
                     guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
                     duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
-                    selfActive, levelActive, physiology, false, null, null);
+                    selfActive, levelActive, physiology, false, null, null, null);
         }
 
         /** Constructor tương thích ngược — trước khi có trường equipment. */
@@ -110,7 +117,7 @@ public final class ExerciseDtos {
             this(code, movementGroup, name, type, description, category, muscleGroup, level,
                     guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
                     duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
-                    selfActive, levelActive, physiology, hasReference, demoScore, null);
+                    selfActive, levelActive, physiology, hasReference, demoScore, null, null);
         }
     }
 
