@@ -212,6 +212,10 @@ export default {
     lockedBadge: "Đang khoá",
     currentVersion: "Đang tập",
     originalVersion: "Bài gốc",
+    restoreOriginalTitle: "Bấm để quay lại bài gốc trong buổi tập",
+    restoreOriginalSucceeded: "Đã chuyển lại về bài gốc.",
+    restoreOriginalFailed: "Không chuyển lại được bài gốc.",
+    restoreOriginal: "Quay lại bài gốc",
     treeDistance: "{count} bậc",
     // ---- đổi bài: menu 3 chấm + hộp thoại gợi ý ----
     swapMenu: "Đổi bài tập",
@@ -1748,6 +1752,7 @@ export default {
       sessionsPerWeek: "{{count}} buổi / tuần",
       perSession: "{{duration}} / buổi",
       weeklyRhythm: "Nhịp tập trong tuần",
+      exerciseCount: "{{count}} bài tập",
       starting: "Đang bắt đầu…",
       startPlan: "Bắt đầu kế hoạch tập của tôi",
       previewPlan: "Xem trước kế hoạch tập",

@@ -60,17 +60,26 @@ public class RecommendedPlanService {
      * @param desiredDaysPerWeek so buoi/tuan
      * @param goal           muc tieu ({@code HEALTH} / {@code SKILLS})
      * @param config         cau hinh buoc Result (null = dung mac dinh cua rule)
-     * @param memberCodes    ma dung cu member dang co — bai can dung cu khong co se
-     *                       duoc dieu chinh hoac gan co "can dung cu"
      */
     @Transactional(readOnly = true)
     public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config,
                               List<String> memberCodes) {
+        return build(levelName, desiredDaysPerWeek, goal, config, memberCodes, 0);
+    }
+
+    /**
+     * Ke hoach goi y cho MOT BO (level, muc tieu, so buoi/tuan, so phut uoc tinh).
+     *
+     * @param estimatedMinutes so phut member da chon (15/30/45/60); 0 = chua chon
+     */
+    @Transactional(readOnly = true)
+    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config,
+                              List<String> memberCodes, int estimatedMinutes) {
         if (levelName == null || levelName.isBlank()) {
             return null;
         }
         int daysPerWeek = desiredDaysPerWeek == null ? 0 : desiredDaysPerWeek;
-        DailyPlanTemplate template = planner.pickTemplate(levelName, goal, daysPerWeek);
+        DailyPlanTemplate template = planner.pickTemplate(levelName, goal, daysPerWeek, estimatedMinutes);
         if (template == null) {
             log.info("No active daily plan template for level {} and goal {}", levelName, goal);
             return null;

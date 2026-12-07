@@ -203,6 +203,7 @@ export const memberScheduleApi = {
    * - Bài dễ hơn: bài thay là tiền kiện của bài gốc và phải đã mở khóa.
    * - Bài khó hơn: bài thay là hậu kiện của bài gốc; member phải xác nhận
    *   cảnh báo quá sức / chấn thương bằng `confirmHarder: true`.
+   * - `replacementCode` rỗng = khôi phục bài GỐC (bỏ bài member đã tự thay).
    */
   swapExercise: ({ date, workoutCode, exerciseCode, replacementCode, confirmHarder = false }) =>
     api

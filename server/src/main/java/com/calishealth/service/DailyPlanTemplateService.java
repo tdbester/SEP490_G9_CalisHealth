@@ -40,6 +40,16 @@ public class DailyPlanTemplateService {
     /** Hai mục tiêu hợp lệ, khớp với câu trả lời khảo sát {@code GOAL_TYPE}. */
     private static final Set<String> GOALS = Set.of("HEALTH", "SKILLS");
 
+    /**
+     * Các mức phút ước tính cho một buổi tập — khớp với câu trả lời khảo sát
+     * {@code TRAINING_MINUTES_PER_SESSION} ("How long is each training session?").
+     * 60 = "60 minutes or more".
+     */
+    public static final List<Integer> ESTIMATED_MINUTES = List.of(15, 30, 45, 60);
+
+    /** Mức phút dùng khi Content Manager chưa chọn (hoặc template cũ chưa có cột này). */
+    public static final int DEFAULT_ESTIMATED_MINUTES = 30;
+
     private final DailyPlanTemplateRepository templates;
     private final WorkoutRepository workouts;
     private final FitnessLevelRepository fitnessLevels;
@@ -83,7 +93,8 @@ public class DailyPlanTemplateService {
         DailyPlanTemplate template = load(code);
         if (active) {
             assertLevelActive(template.getLevel());
-            assertNoOtherActive(template, template.getLevel(), template.getGoal(), template.getDaysPerWeek());
+            assertNoOtherActive(template, template.getLevel(), template.getGoal(), template.getDaysPerWeek(),
+                    template.getEstimatedMinutesPerSession());
             if (template.getDays().stream().anyMatch(day -> !day.getWorkout().isActive())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Replace the inactive workouts in this plan before activating it");
@@ -124,11 +135,12 @@ public class DailyPlanTemplateService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Days per week must be between 1 and 7");
         }
         boolean active = request.active() == null || request.active();
+        int minutes = resolveEstimatedMinutes(request.estimatedMinutesPerSession());
 
         List<DailyPlanDay> days = buildDays(request.days(), daysPerWeek, level, active);
         if (active) {
             assertLevelActive(level);
-            assertNoOtherActive(template, level, goal, daysPerWeek);
+            assertNoOtherActive(template, level, goal, daysPerWeek, minutes);
         }
 
         template.setName(name);
@@ -136,9 +148,25 @@ public class DailyPlanTemplateService {
         template.setLevel(level);
         template.setGoal(goal);
         template.setDaysPerWeek(daysPerWeek);
+        template.setEstimatedMinutesPerSession(minutes);
         template.setActive(active);
         template.getDays().clear();
         template.getDays().addAll(days);
+    }
+
+    /**
+     * Số phút ước tính cho một buổi tập: chỉ nhận các mức cố định
+     * 15 / 30 / 45 / 60 phút (60 = "60 minutes or more").
+     */
+    private int resolveEstimatedMinutes(Integer minutes) {
+        if (minutes == null) {
+            return DEFAULT_ESTIMATED_MINUTES;
+        }
+        if (!ESTIMATED_MINUTES.contains(minutes)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Estimated minutes per session must be one of " + ESTIMATED_MINUTES);
+        }
+        return minutes;
     }
 
     /** Every training day 1..daysPerWeek needs exactly one active system workout of the same level. */
@@ -208,18 +236,20 @@ public class DailyPlanTemplateService {
         return a.equals(b);
     }
 
-    /** One active plan per (level, goal, days per week), so a member always maps to a single plan. */
-    private void assertNoOtherActive(DailyPlanTemplate self, String level, String goal, int daysPerWeek) {
+    /** One active plan per (level, goal, days per week, estimated minutes), so a member always maps to a single plan. */
+    private void assertNoOtherActive(DailyPlanTemplate self, String level, String goal, int daysPerWeek,
+                                     int estimatedMinutes) {
         boolean conflict = templates.findAll().stream().anyMatch(other ->
                 other.isActive()
                         && !other.getCode().equals(self.getCode())
                         && other.getLevel().equalsIgnoreCase(level)
                         && sameGoal(other.getGoal(), goal)
-                        && other.getDaysPerWeek() == daysPerWeek);
+                        && other.getDaysPerWeek() == daysPerWeek
+                        && other.getEstimatedMinutesPerSession() == estimatedMinutes);
         if (conflict) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "An active plan already exists for " + level + " · " + goal + " · " + daysPerWeek
-                            + " days/week. Set it inactive first or save this plan as Inactive");
+                            + " days/week · " + estimatedMinutes + " min. Set it inactive first or save this plan as Inactive");
         }
     }
 
@@ -260,6 +290,7 @@ public class DailyPlanTemplateService {
                 template.getGoal(),
                 template.getDaysPerWeek(), template.isActive(), template.getUpdatedAt(),
                 template.getCreatedBy() == null ? null : template.getCreatedBy().getFullName(),
+                template.getEstimatedMinutesPerSession(),
                 days);
     }
 

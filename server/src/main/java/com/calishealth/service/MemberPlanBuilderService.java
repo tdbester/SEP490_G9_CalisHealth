@@ -139,7 +139,8 @@ public class MemberPlanBuilderService {
         if (level == null || level.isBlank()) {
             return null;
         }
-        return planner.pickTemplate(level, goalOf(profile), effectiveDays(profile));
+        return planner.pickTemplate(level, goalOf(profile), effectiveDays(profile),
+                profile.getMinutesPerSession());
     }
 
     /**

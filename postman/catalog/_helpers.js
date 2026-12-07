@@ -1,13 +1,14 @@
 /**
  * Shared helpers for the CalisHealth integration-test catalogue.
  *
- * A single catalogue entry describes one HTTP endpoint. The same entry is used to
- * generate:
- *   1. the Postman collection  (postman/build-collection.js)
- *   2. the Integration Test Excel report (postman/build-report.js)
+ * A single catalogue entry describes one HTTP endpoint. The same entry is used
+ * to generate the three Postman collections:
+ *   1. the Integration Test collection (postman/build-collection.js)
+ *   2. the Smoke Test collection      (postman/build-smoke-collection.js)
+ *   3. the API Reference collection   (postman/build-reference-collection.js)
  *
- * Keeping both artefacts derived from one source prevents the report and the
- * runnable requests from drifting apart.
+ * Keeping all artefacts derived from one source prevents them from drifting
+ * apart.
  */
 
 /** Roles used by the application's SecurityConfig. */
@@ -73,6 +74,8 @@ function E(id, method, path, opts) {
     extraPre: o.extraPre || [], // additional pre-conditions
     pathValues: o.pathValues || null, // concrete values for the path variables
     results: o.results || null, // full override of the Expected Results cell
+    capture: o.capture || null, // store the id of the created object
+    lookup: o.lookup || null, // look up an existing object before sending
   };
 }
 

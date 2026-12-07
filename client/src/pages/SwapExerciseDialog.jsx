@@ -84,6 +84,8 @@ export default function SwapExerciseDialog({
                       type="button"
                       className={[
                         "exercises-modal__option",
+                        // Bài GỐC của workout -> bấm là quay lại bài gốc.
+                        option.isOriginal ? "is-original-node" : "",
                         missingEquipment ? "is-equipment-blocked" : "",
                       ]
                         .filter(Boolean)

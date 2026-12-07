@@ -64,6 +64,7 @@ module.exports = [
     body: { surveyCode: 'CALISHEALTH_ONBOARDING' },
     expect: [200, 201],
     tests: ['Response body has a non-empty session id property'],
+    capture: { var: 'sessionId', from: 'body', key: 'sessionId' },
   }),
   E('survey-session-start-missing-code', 'POST', '/api/survey-sessions', {
     feature: F, section: 'Survey - Body information', role: ROLE.MEMBER,

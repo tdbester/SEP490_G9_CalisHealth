@@ -46,6 +46,17 @@ public class DailyPlanTemplate {
     @Column(name = "days_per_week", nullable = false)
     private int daysPerWeek = 3;
 
+    /**
+     * Số phút ước tính cho một buổi tập của kế hoạch này.
+     *
+     * <p>Khớp với câu trả lời khảo sát {@code TRAINING_MINUTES_PER_SESSION}
+     * ("How long is each training session?"): các mức cố định 15 / 30 / 45 / 60 phút
+     * (60 = "60 minutes or more"). Content Manager chọn mức này khi dựng kế hoạch;
+     * hệ thống dùng nó để chọn đúng template khi member đã chọn một mức trong khảo sát.</p>
+     */
+    @Column(name = "estimated_minutes_per_session", nullable = false)
+    private int estimatedMinutesPerSession = 30;
+
     @Column(nullable = false)
     private boolean active = true;
 

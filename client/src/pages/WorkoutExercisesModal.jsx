@@ -5,6 +5,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
 import TrendingDownRoundedIcon from "@mui/icons-material/TrendingDownRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
+import RestoreRoundedIcon from "@mui/icons-material/RestoreRounded";
 import { memberScheduleApi } from "../api/memberSchedule";
 import { messageFromPayload } from "../utils/apiError";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
@@ -145,11 +146,54 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
   );
 
   /**
+   * Khôi phục bài GỐC trong workout (đường đi ngược của việc thay bài).
+   *
+   * <p>Gửi {@code replacementCode} rỗng -> backend xoá bài thay đã lưu và
+   * member quay lại đúng bài gốc trong workout.</p>
+   */
+  const handleRestoreOriginal = useCallback(
+    async (exerciseCode) => {
+      setBusyCode(exerciseCode);
+      setError("");
+      setMessage("");
+      try {
+        const updated = await memberScheduleApi.swapExercise({
+          date,
+          workoutCode,
+          exerciseCode,
+          replacementCode: "",
+          confirmHarder: false,
+        });
+        setDetail(updated);
+        setSwapTarget(null);
+        setMenuCode("");
+        setPendingHarder(null);
+        setMessage(t("member.schedule.restoreOriginalSucceeded"));
+      } catch (restoreError) {
+        setError(
+          messageFromPayload(restoreError?.response?.data) ||
+            t("member.schedule.restoreOriginalFailed"),
+        );
+      } finally {
+        setBusyCode("");
+      }
+    },
+    [date, workoutCode, t],
+  );
+
+  /**
    * Chọn một bài trong hộp thoại gợi ý. Bài khó hơn -> mở hộp thoại cảnh báo
    * thay vì thay bài ngay.
    */
   const handlePick = useCallback(
     (exerciseCode, option) => {
+      // Bài GỐC của workout nằm trong nhánh "khó hơn" khi member đã hạ độ khó
+      // (bài gốc là hậu kiện của bài đang tập). Chọn lại bài gốc KHÔNG phải là
+      // "pick up độ khó" -> không hiện cảnh báo quá sức, mà khôi phục bài gốc.
+      if (option.isOriginal) {
+        handleRestoreOriginal(exerciseCode);
+        return;
+      }
       if (option.direction === "HARDER") {
         setSwapTarget(null);
         setPendingHarder({
@@ -162,7 +206,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
       }
       handleSwap(exerciseCode, option, false);
     },
-    [handleSwap],
+    [handleSwap, handleRestoreOriginal],
   );
 
   const exercises = detail?.exercises || [];
@@ -192,16 +236,24 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
         const candidates = options.filter((item) => item.code !== currentCode);
         /** Bài đã mở khoá — member chọn được ngay. */
         const usable = candidates.filter((item) => !item.locked);
+        // Member đã tự đổi bài -> bài GỐC vẫn phải chọn được để quay lại.
+        const isReplaced = currentCode !== rootCode;
+        // Đánh dấu bài GỐC trong danh sách lựa chọn để frontend biết node nào
+        // là "quay lại bài gốc" (không phải pick up độ khó -> không cảnh báo).
+        const markOriginal = (item) =>
+          isReplaced && item.code === rootCode ? { ...item, isOriginal: true } : item;
         return {
           rootCode,
           rootName,
           currentCode,
           currentName: exercise.exerciseName,
           current: exercise,
+          /** Member đã đổi bài -> hiện thêm lựa chọn "quay lại bài gốc". */
+          isReplaced,
           /** Gợi ý hạ độ khó. */
-          easier: usable.filter((item) => item.direction === "EASIER"),
+          easier: usable.filter((item) => item.direction === "EASIER").map(markOriginal),
           /** Gợi ý pick up độ khó. */
-          harder: usable.filter((item) => item.direction === "HARDER"),
+          harder: usable.filter((item) => item.direction === "HARDER").map(markOriginal),
         };
       }),
     [exercises, alternatives],
@@ -351,6 +403,21 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
 
                       {menuOpen && (
                         <div className="exercises-modal__menu" role="menu">
+                          {/* Member đã đổi bài -> thêm lựa chọn quay lại bài GỐC. */}
+                          {item.isReplaced && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="exercises-modal__menu-item is-original"
+                              onClick={() => {
+                                setMenuCode("");
+                                handleRestoreOriginal(item.rootCode);
+                              }}
+                            >
+                              <RestoreRoundedIcon sx={{ fontSize: 16 }} />
+                              {t("member.schedule.restoreOriginal")}
+                            </button>
+                          )}
                           <button
                             type="button"
                             role="menuitem"

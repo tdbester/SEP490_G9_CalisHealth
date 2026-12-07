@@ -212,6 +212,10 @@ export default {
     lockedBadge: "Locked",
     currentVersion: "In use",
     originalVersion: "Original",
+    restoreOriginalTitle: "Click to go back to the original exercise in this workout",
+    restoreOriginalSucceeded: "Switched back to the original exercise.",
+    restoreOriginalFailed: "Could not switch back to the original exercise.",
+    restoreOriginal: "Back to the original exercise",
     treeDistance: "{count} step(s)",
     // ---- swap exercise: three-dot menu + suggestion dialog ----
     swapMenu: "Swap exercise",
@@ -1746,6 +1750,7 @@ export default {
       sessionsPerWeek: "{{count}} sessions / week",
       perSession: "{{duration}} / session",
       weeklyRhythm: "Your weekly rhythm",
+      exerciseCount: "{{count}} exercises",
       starting: "Starting…",
       startPlan: "Start my training plan",
       previewPlan: "Preview training plan",
