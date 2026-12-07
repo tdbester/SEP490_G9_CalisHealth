@@ -921,6 +921,14 @@ export default {
     back: "Back",
     backAria: "Go back to the previous page",
     documentTitle: "CalisHealth - Explore",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    zoomReset: "Reset zoom",
+    viewportAria: "Exercise tree — drag to pan",
+    panHint: "Drag the empty area to pan · Use the +/− buttons to zoom",
+    hoverMuscles: "Muscles",
+    hoverEquipment: "Equipment",
+    hoverEquipmentMissing: "You don't have this equipment — update your profile to remove this warning.",
   },
 
   profile: {

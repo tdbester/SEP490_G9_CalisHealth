@@ -1,9 +1,14 @@
 // Bố cục cho Calisthenics Exercise Tree. Mỗi progression rule là một cạnh prerequisite -> exercise.
 // Cột = độ sâu dài nhất tính từ bài gốc (bài không là đích của rule nào), hàng = nhánh.
 
-export const NODE_W = 150;
-export const NODE_H = 104;
-// Khe giữa các ô đủ rộng để chứa vài làn đường nối song song.
+// Kích thước ô bài tập dùng chung cho cả màn Member và Content Manager.
+//
+// Màn Member hiển thị nhiều nội dung hơn (icon + level, tên 3 dòng, badge độ
+// khó, badge cảnh báo thiếu dụng cụ, chú thích dụng cụ) nên cần ô cao hơn —
+// nếu thiếu, flex-col sẽ bóp tên bài (tên bị cắt mất) và làm chữ chồi ra
+// ngoài ô.
+export const NODE_W = 176;
+export const NODE_H = 150;
 export const GAP_X = 80;
 export const GAP_Y = 48;
 

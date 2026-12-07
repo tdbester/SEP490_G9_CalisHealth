@@ -922,6 +922,14 @@ export default {
     back: "Quay lại",
     backAria: "Quay lại trang trước",
     documentTitle: "CalisHealth - Khám phá",
+    zoomIn: "Phóng to",
+    zoomOut: "Thu nhỏ",
+    zoomReset: "Đặt lại mức phóng",
+    viewportAria: "Cây bài tập — kéo để di chuyển",
+    panHint: "Kéo vùng trống để di chuyển · Dùng nút +/− để phóng to thu nhỏ",
+    hoverMuscles: "Cơ bắp",
+    hoverEquipment: "Dụng cụ",
+    hoverEquipmentMissing: "Bạn chưa có dụng cụ này — hãy cập nhật hồ sơ để bỏ cảnh báo.",
   },
 
   profile: {
