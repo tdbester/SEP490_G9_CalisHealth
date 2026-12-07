@@ -22,6 +22,8 @@
  * (`scripts/verify-demo-scoring.mjs`) nap duoc truc tiep.
  */
 
+import { SCORING_TUNING } from "./trackingTuning.js";
+
 /** Hang tuyet doi cua e. */
 const LN2 = Math.LN2;
 
@@ -59,7 +61,11 @@ export function scoreJoint(measured, target, tolerance) {
 /**
  * Gop diem cac thanh phan theo trong so.
  *
- * @param {Array<{score: number, weight: number}>} components
+ * Thanh phan danh dau `isOutlier` (khớp lạc, lech qua 2 lan dung sai) bi
+ * LOAI khoi phep tinh diem: 1 khớp lạc khong nen keo tut ca rep xuong 0. Van
+ * ghi nhan de bao loi tu the.
+ *
+ * @param {Array<{score: number, weight: number, isOutlier?: boolean}>} components
  * @returns {number} 0..100
  */
 export function weightedScore(components) {
@@ -67,6 +73,7 @@ export function weightedScore(components) {
   let weightedSum = 0;
   let totalWeight = 0;
   for (const component of components) {
+    if (component?.isOutlier) continue;
     const weight = Number(component?.weight);
     if (!Number.isFinite(weight) || weight <= 0) continue;
     const score = Number(component?.score);
@@ -98,8 +105,11 @@ export function normalizeWeights(weights) {
  *
  * 15 do = nguong dung chung cua he thong: lech 15 do voi demo van duoc coi la
  * "dat" mot nua diem.
+ *
+ * Gia tri lay tu `SCORING_TUNING.defaultTolerance` (xem `utils/trackingTuning.js`)
+ * de moi noi sua duoc ngay 1 cho tat ca bai.
  */
-const DEFAULT_TOLERANCE = 15;
+const DEFAULT_TOLERANCE = SCORING_TUNING.defaultTolerance;
 
 /**
  * Trong so mac dinh khi khong co `form_rules`.
@@ -119,13 +129,16 @@ const DEFAULT_WEIGHT = 1;
  * @param {object} options.target - { KNEE: soDo, ... } goc do cua demo
  * @param {Array} options.rules - danh sach rule tu server ({ joint, weight, tolerance })
  *        Neu rong/bo qua -> tu dong dung rule mac dinh cho moi khop co mat.
+ * @param {string} [options.primaryJoint] - khop chinh cua bai (biên độ ROM lớn
+ *        nhất trong demo). Khớp này được nhân trọng số lớn hơn.
  * @returns {{score: number, details: object[]}}
  */
-export function scoreRep({ measured, target, rules }) {
+export function scoreRep({ measured, target, rules, primaryJoint }) {
   const details = [];
   const list = Array.isArray(rules) ? rules : [];
   // Khong co rule -> dung danh sach khop co mat o ca hai phia, trong so bang nhau.
   const effectiveRules = list.length ? list : buildDefaultRules(measured, target);
+  const primary = primaryJoint ? String(primaryJoint).toUpperCase() : null;
   for (const rule of effectiveRules) {
     const joint = String(rule?.joint || "").toUpperCase();
     if (!joint) continue;
@@ -133,15 +146,29 @@ export function scoreRep({ measured, target, rules }) {
     const targetValue = target?.[joint];
     if (measuredValue == null || targetValue == null) continue;
     const tolerance = Number(rule?.tolerance) > 0 ? Number(rule.tolerance) : DEFAULT_TOLERANCE;
-    const weight = Number(rule?.weight) > 0 ? Number(rule.weight) : DEFAULT_WEIGHT;
+    const baseWeight = Number(rule?.weight) > 0 ? Number(rule.weight) : DEFAULT_WEIGHT;
+    // Khớp chính (khop "di chuyen" cua bai) quan trong nhat -> nhan them
+    // trong so. Cac khop phu chi la thong tin bo sung.
+    const weight = primary && joint === primary
+      ? baseWeight * SCORING_TUNING.primaryJointWeight
+      : baseWeight;
     const score = scoreJoint(measuredValue, targetValue, tolerance);
+    const deviation = Math.abs(measuredValue - targetValue);
+    // Khop "lac" (lech qua xa) khong nen keo tut ca rep -> lo khoi phep tinh
+    // diem, van ghi nhan de bao loi tu the.
+    // Chi ap dung khi biet khop chinh (khop phu lech qua xa thi bo; khop chinh
+    // thi luon giu).
+    const isOutlier = !!primary
+      && joint !== primary
+      && deviation > SCORING_TUNING.outlierFactor * tolerance;
     details.push({
       joint,
       score,
       weight,
       measured: measuredValue,
       target: targetValue,
-      deviation: Math.abs(measuredValue - targetValue),
+      deviation,
+      isOutlier,
     });
   }
   return { score: weightedScore(details), details };
@@ -192,9 +219,10 @@ export function aggregateRepScores(repScores) {
  * @param {Array} options.demoRep - { [joint]: { topAngle, bottomAngle, avgAngle } }
  * @param {Array} options.rules - danh sach rule tu server
  * @param {string} options.phase - "top" | "bottom" | "avg" (chon moc so sanh)
+ * @param {string} [options.primaryJoint] - khop chinh cua bai (nhan trong so lon hon)
  * @returns {{score: number, details: object[]}}
  */
-export function scoreRepAgainstDemo({ userAngles, demoRep, rules, phase = "avg" }) {
+export function scoreRepAgainstDemo({ userAngles, demoRep, rules, phase = "avg", primaryJoint }) {
   const measured = {};
   for (const item of Array.isArray(userAngles) ? userAngles : []) {
     const joint = String(item?.joint || "").toUpperCase();
@@ -214,7 +242,7 @@ export function scoreRepAgainstDemo({ userAngles, demoRep, rules, phase = "avg" 
     target[joint.toUpperCase()] = value;
   }
 
-  return scoreRep({ measured, target, rules });
+  return scoreRep({ measured, target, rules, primaryJoint });
 }
 
 /**
@@ -235,7 +263,7 @@ export function aggregateSetScore({ repScores, demoScore }) {
 }
 
 /** Khoang cach DTW chuan hoa ma cang lon thi diem cang thap. */
-export const DTW_REFERENCE_DISTANCE = 0.35;
+export const DTW_REFERENCE_DISTANCE = SCORING_TUNING.dtwReferenceDistance;
 
 /**
  * Diem cua MOT KHOANG CACH DTW (gia tri "distance" cua `compareTrajectories`).
@@ -285,10 +313,10 @@ export function scoreFromDistance(distance, tolerance = DTW_REFERENCE_DISTANCE) 
  * @param {number} options.tolerance - khoang cach DTW co chap
  * @returns {number} 0..100
  */
-export function combineScores({ angleScore, distance, dtwWeight = 0.4, tolerance = DTW_REFERENCE_DISTANCE }) {
+export function combineScores({ angleScore, distance, dtwWeight = SCORING_TUNING.dtwWeight, tolerance = DTW_REFERENCE_DISTANCE }) {
   const angle = Number.isFinite(angleScore) ? Math.max(0, Math.min(100, angleScore)) : 0;
   if (distance == null || !Number.isFinite(distance)) return angle;
   const dtw = scoreFromDistance(distance, tolerance);
-  const weight = dtwWeight >= 0 && dtwWeight <= 1 ? dtwWeight : 0.4;
+  const weight = dtwWeight >= 0 && dtwWeight <= 1 ? dtwWeight : SCORING_TUNING.dtwWeight;
   return Math.max(0, Math.min(100, angle * (1 - weight) + dtw * weight));
 }

@@ -101,6 +101,16 @@ console.log("\n[3] BAI TO CHAY: cach CU (chi so voi rep 0) bo loi that su");
 function checkEveryPositionCounts(demoReps, label) {
   const failedOld = [];
   const failedNew = [];
+  /**
+   * Mô phỏng đúng bug gốc: dung sai 15 độ + ngưỡng sạch 60 điểm.
+   *
+   * Hiện tại hệ thống đã nới dung sai lên 22 độ và hạ ngưỡng sạch xuống 55
+   * -> "cách cũ" (chỉ so với rep 0) cũng pass. Test này vẫn phải chứng minh
+   * được NGUYÊN NHÂN gốc là do chỉ so với MỘT rep, nên dùng lại đúng tham số
+   * của thời điểm phát hiện bug.
+   */
+  const legacyRules = TRACKED_JOINTS.map((joint) => ({ joint, weight: 1, tolerance: 15 }));
+  const legacyCleanScore = 60;
   for (const demoRep of demoReps) {
     // Goc do THUC cua vi tri do (tu frame tho cua demo), khong phai goc avg.
     const frame = fixture.frames.find(
@@ -113,9 +123,10 @@ function checkEveryPositionCounts(demoReps, label) {
     const vsRep0 = scoreRepAgainstDemo({
       userAngles: TRACKED_JOINTS.map((j) => ({ joint: j, angle: measured[j] })),
       demoRep: demoReps[0].joints,
+      rules: legacyRules,
       phase: "avg",
     });
-    if (!vsRep0.details.length || vsRep0.score < CLEAN_JOINT_SCORE) {
+    if (!vsRep0.details.length || vsRep0.score < legacyCleanScore) {
       failedOld.push(demoRep.repIndex);
     }
 

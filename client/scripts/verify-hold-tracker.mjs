@@ -88,6 +88,12 @@ loadModule("../src/hooks/usePoseDetection.js", {
   midpoint: true,
 });
 
+// Nap utils/trackingTuning.js (nguong tap trung cho ca he thong).
+loadModule("../src/utils/trackingTuning.js", {
+  REP_TUNING: true,
+  SCORING_TUNING: true,
+});
+
 // Nap utils/demoFormIssues.js (nguong + tien ich phat hien loi theo demo).
 loadModule("../src/utils/demoFormIssues.js", {
   buildIssueStat: true,

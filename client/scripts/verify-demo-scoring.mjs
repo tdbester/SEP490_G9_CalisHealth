@@ -295,6 +295,67 @@ check("aggregateSetScore: demo 100 -> giu nguyen",
 check("aggregateSetScore: demo 50 -> nhan voi 0.5",
   scoring.aggregateSetScore({ repScores: [80], demoScore: 50 }), 40, 1e-9);
 
+// --- 4b) Khớp chính + loại khớp lạc (outlier) ------------------------------
+console.log("\n[4b] khớp chính + loại outlier");
+
+const tuning = await load("src/utils/trackingTuning.js");
+
+// Khớp chính được nhân trọng số -> điểm rep cao hơn khi khớp chính chuẩn
+// dù khớp phụ lệch.
+const primaryWeighted = scoring.scoreRep({
+  measured: { KNEE: 100, HIP: 60 },
+  target: { KNEE: 100, HIP: 90 },
+  primaryJoint: "KNEE",
+});
+const noPrimary = scoring.scoreRep({
+  measured: { KNEE: 100, HIP: 60 },
+  target: { KNEE: 100, HIP: 90 },
+});
+checkTrue(
+  "scoreRep: khớp chính được nhân trọng số -> điểm cao hơn",
+  primaryWeighted.score > noPrimary.score,
+  `primary=${primaryWeighted.score} plain=${noPrimary.score}`,
+);
+check(
+  "scoreRep: khớp chính khớp hơn khớp phụ",
+  primaryWeighted.details.find((d) => d.joint === "KNEE").weight
+    > primaryWeighted.details.find((d) => d.joint === "HIP").weight,
+  true,
+);
+
+// Khớp phụ lệch quá 2 × tolerance -> bị đánh dấu outlier (loại khỏi phép
+// tính điểm nhưng vẫn ghi nhận).
+const outlier = scoring.scoreRep({
+  measured: { KNEE: 100, HIP: 30 },
+  target: { KNEE: 100, HIP: 90 },
+  primaryJoint: "KNEE",
+});
+checkTrue(
+  "scoreRep: khớp lạc bi danh dau outlier",
+  outlier.details.find((d) => d.joint === "HIP").isOutlier === true,
+  JSON.stringify(outlier.details),
+);
+checkTrue(
+  "scoreRep: khớp chính khong bao gio bi lo",
+  outlier.details.find((d) => d.joint === "KNEE").isOutlier === false,
+);
+checkTrue(
+  "scoreRep: khớp lạc khong keo tut diem rep",
+  outlier.score > 80,
+  `got ${outlier.score}`,
+);
+
+// weightedScore bỏ qua outlier.
+check(
+  "weightedScore: bo qua thanh phan outlier",
+  scoring.weightedScore([
+    { score: 100, weight: 3 },
+    { score: 0, weight: 1, isOutlier: true },
+  ]),
+  100,
+  1e-9,
+);
+
 // ============================================================
 // 5) utils/demoAnalysis.js (giai doan 6 - phan tich video demo)
 // ============================================================

@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import i18n from "../i18n";
 import { jointAngle3D, normalizeFrame } from "../utils/pose3d";
 import { groupRepsByIndex } from "../utils/demoScoringSession";
+import { REP_TUNING } from "../utils/trackingTuning";
 import {
   buildIssueStat,
   findIssuesFromDetails,
@@ -45,35 +46,54 @@ const t = (key) => i18n.t(key);
  * Nếu thấp hơn, khả năng cao video demo không phải bài đếm rep (ví dụ: bài
  * HOLD, hoặc video quá ngắn) -> không đủ cơ sở để đếm rep.
  */
-const MIN_ROM_DEGREE = 15;
+const MIN_ROM_DEGREE = REP_TUNING.minRomDegree;
 
 /**
  * Số frame liên tiếp phải nằm ở vùng sâu (đáy ROM) để coi là rep "đạt".
  *
- * Camera thường chạy ~30 fps -> ~130ms giữ đáy. Giảm giá trị này khi tần số
+ * Camera thường chạy ~30 fps -> ~100ms giữ đáy. Giảm giá trị này khi tần số
  * lấy mẫu thấp hơn (quay video -> xem `deepFramesRequired`).
  */
-const DEEP_FRAMES_REQUIRED = 4;
+const DEEP_FRAMES_REQUIRED = REP_TUNING.deepFramesRequired;
 
 /**
  * Ngưỡng chuyển pha (tính theo tỉ lệ biên độ ROM).
  *
- * - `TOP_THRESHOLD` (0.8): từ đáy lên tới 80% biên độ -> coi là đã về đỉnh.
+ * - `TOP_THRESHOLD` (0.75): từ đáy lên tới 75% biên độ -> coi là đã về đỉnh.
  * - `DESCENT_THRESHOLD` (0.6): rời khỏi đỉnh -> bắt đầu đi xuống.
- * - `BOTTOM_THRESHOLD` (0.2): xuống tới 20% biên độ -> coi là đáy.
+ * - `BOTTOM_THRESHOLD` (0.3): xuống tới 30% biên độ -> coi là đáy.
  *
  * Vùng giữa (hysteresis) tránh việc rung đầu cơ làm đếm rep sai.
  *
- * Vì sao `DESCENT_THRESHOLD` (0.6) thấp hơn `TOP_THRESHOLD` (0.8):
+ * Vì sao `DESCENT_THRESHOLD` (0.6) thấp hơn `TOP_THRESHOLD` (0.75):
  * nếu chỉ cần lệch khỏi đỉnh một chút là bắt đầu đếm, thì chỉ cần run tay
  * hay đổi tư thế nhẹ cũng sinh ra "rep". Ngưỡng 0.6 đòi hỏi người tập thực sự
  * hạ khớp xuống đáng kể mới coi là một chu kỳ.
+ *
+ * Tất cả ngưỡng nằm trong `utils/trackingTuning.js` -> sửa 1 chỗ cho cả hệ
+ * thống.
  */
-const TOP_THRESHOLD = 0.8;
-const DESCENT_THRESHOLD = 0.6;
-const BOTTOM_THRESHOLD = 0.2;
+const TOP_THRESHOLD = REP_TUNING.topThreshold;
+const DESCENT_THRESHOLD = REP_TUNING.descentThreshold;
+const BOTTOM_THRESHOLD = REP_TUNING.bottomThreshold;
 /** Khi đang ở đáy, phải vượt lên trên ngưỡng này mới tính là đã hồi. */
-const ASCENT_CONFIRM_THRESHOLD = 0.8;
+const ASCENT_CONFIRM_THRESHOLD = REP_TUNING.ascentConfirmThreshold;
+
+/**
+ * He so lam muot EMA tren goc khop chinh.
+ *
+ * 0.6 = can bang: rung 1 frame duoc san bang, dinh/day van duoc toi bang
+ * trong ~2 frame (khong tre pha). Xem `smoothAngle`.
+ */
+const SMOOTHING_ALPHA = REP_TUNING.smoothingAlpha;
+
+/**
+ * Nguong chuyen dong duoc coi la "that" -> snap sang goc moi ngay (khong tre).
+ *
+ * Xem `smoothAngle`: giá trị này phải lớn hơn nhiễu MediaPipe (±2-3 độ) nhưng
+ * nhỏ hơn biên độ ROM của bài (thường 30-90 độ).
+ */
+const SNAP_THRESHOLD = REP_TUNING.snapThreshold;
 
 const PHASE = {
   TOP: "top",
@@ -183,6 +203,42 @@ export function deriveRepProfile(reps) {
 }
 
 /**
+ * Lam muot goc bang bo loc EMA + "snap" (bo loi rung nho, giu chuyen dong lon).
+ *
+ * MediaPipe rung khá mạnh ở các khớp gần camera (+/-2-3 độ). Với biên độ
+ * ROM nho (vd 30 độ) thì rung do du de lam "progress" nhay qua nhay lai cac
+ * nguong -> dem sai rep (1 rep thanh 2, hoac khong dem rep nao).
+ *
+ * Vì sao KHONG dung loc trung vi:
+ *   Loc trung vi loi mất DINH DIEM (dinh va day) — ma dinh/day chinh la thu
+ *   tracker can phat hien de biet da cham day ROM chua.
+ *
+ * Vì sao KHONG dung EMA thuan:
+ *   EMA lam tre pha. Mot rep nhanh (xuong day ROI trong 2-3 frame) se khong
+ *   bao gio cham day ROM -> rep bi tinh la "nông" (khong sach) hoac mat
+ *   luon.
+ *
+ * Giai phap: EMA cho nhung chuyen dong NHO ( rung ), nhưng khi thay doi lon
+ * (> `snapThreshold`) thi "snap" thang sang goc moi — vi day la chuyen dong
+ * that cua nguoi tap, khong phai nhieu.
+ *
+ * @param {number|null} previous - goc da lam muot truoc do
+ * @param {number} current - goc moi do duoc
+ * @param {number} alpha - he so lam muot (0..1)
+ * @param {number} snapThreshold - nguong chuyen dong duoc coi la "that"
+ * @returns {number} goc da lam muot
+ */
+export function smoothAngle(previous, current, alpha = 0.6, snapThreshold = 10) {
+  if (!Number.isFinite(current)) return previous;
+  if (previous == null || !Number.isFinite(previous)) return current;
+  const delta = current - previous;
+  // Chuyen dong lon -> chuyen sang ngay (khong tre).
+  if (Math.abs(delta) > snapThreshold) return current;
+  const a = Math.max(0.05, Math.min(1, alpha));
+  return previous + a * delta;
+}
+
+/**
  * Quy doi goc hien tai ve vi tri trong bien do ROM (0..1).
  *
  * - 1.0 = o dinh ROM (giống moc cao nhat cua demo).
@@ -288,6 +344,8 @@ export default function useRepsTracker({
     targetReps,
     deepFramesRequired,
     capAtTarget,
+    /** Góc khớp chính đã làm mượt (EMA) — dùng để tính vị trí trong ROM. */
+    smoothedAngle: null,
     lastFeedback: "",
     lastFeedbackKey: "",
     feedbackTone: "good",
@@ -335,6 +393,7 @@ export default function useRepsTracker({
       totalFrames: 0,
       setNumber: 1,
       targetReps: newTargetReps ?? previous.targetReps,
+      smoothedAngle: null,
       lastFeedback: "",
       lastFeedbackKey: "",
       feedbackTone: "good",
@@ -388,6 +447,7 @@ export default function useRepsTracker({
       totalFrames: 0,
       setNumber: nextSetNumber,
       targetReps: newTargetReps ?? current.targetReps,
+      smoothedAngle: null,
       lastFeedback: "",
       lastFeedbackKey: "",
       feedbackTone: "good",
@@ -449,6 +509,7 @@ export default function useRepsTracker({
         reps: totalReps,
         cleanReps,
         setReps: 0,
+        smoothedAngle: null,
         setCleanReps: 0,
         setNumber,
         targetReps: target,
@@ -551,9 +612,19 @@ export default function useRepsTracker({
     const { primaryJoint, topAngle, bottomAngle } = current.profile;
 
     // Do goc 3D cua khop chinh (cung don vi voi goc cua demo).
-    const { points } = normalizeFrame(worldLandmarks);
-    const angle = points ? jointAngle3D(points, primaryJoint) : null;
-    if (angle == null || !Number.isFinite(angle)) {
+    //
+    // Tinh tren LANDMARK THO (khong phai `points` da chuan hoa) vi `normalizeFrame`
+    // bo mat `visibility` — ma `jointAngle3D` can visibility de lo ben khong
+    // tin cay. Do la xung quanh hip + chia cho do dai than (phe doi dong nhat)
+    // -> GOC GOC KHONG DOI, nen tinh tren raw van cung ket qua.
+    //
+    // Ben co landmark khong tin cay (visibility thap) bi lo -> goc khong bi
+    // "keo ve" giua hai ben, khong rung. Ca hai ben deu khong tin cay -> null
+    // -> nguoi tap chua vao khung.
+    const rawAngle = Array.isArray(worldLandmarks)
+      ? jointAngle3D(worldLandmarks, primaryJoint)
+      : null;
+    if (rawAngle == null || !Number.isFinite(rawAngle)) {
       // Khong doc duoc khop chinh -> nguoi tap chua vao khung / khong du landmark.
       current.lastFeedbackKey = "member:tracking.feedback.stepIntoFrame";
       current.lastFeedback = t(current.lastFeedbackKey);
@@ -566,6 +637,20 @@ export default function useRepsTracker({
       }));
       return;
     }
+
+    // --- Lam muot goc bang EMA + snap ---------------------------------------
+    // Goc raw cua MediaPipe rung +/-2-3 do. Voi bien do ROM nho (30 do) thi
+    // rung do du de lam "progress" nhay qua nhay lai cac nguong -> dem sai
+    // rep. EMA bo loi rung nhung khong loi dinh/day (khac loc trung vi) nen
+    // tracker van nhan ra duoc thoi diem cham day ROM. Chuyen dong lon (> snap
+    // threshold) thi snap thang — vi day la chuyen dong that, khong phai nhieu.
+    const angle = smoothAngle(
+      current.smoothedAngle,
+      rawAngle,
+      SMOOTHING_ALPHA,
+      SNAP_THRESHOLD,
+    );
+    current.smoothedAngle = angle;
 
     current.totalFrames += 1;
     current.angle = angle;

@@ -16,19 +16,26 @@
  * duoc truc tiep).
  */
 
+import { SCORING_TUNING } from "./trackingTuning.js";
+
 /**
  * Diem toi thieu de mot khop duoc coi la "dat" (khong bi ghi loi).
  *
  * 60 = con trong vung dung chap nhan duoc so voi demo.
+ *
+ * Gia tri lay tu `SCORING_TUNING.cleanJointScore` (xem `utils/trackingTuning.js`)
+ * -> sua 1 cho cho ca he thong.
  */
-export const CLEAN_JOINT_SCORE = 60;
+export const CLEAN_JOINT_SCORE = SCORING_TUNING.cleanJointScore;
 
 /**
  * Diem toi thieu de mot REP duoc coi la "sach".
  *
  * 85 = rep khop demo sat -> dung nguong cua he thong chung.
+ *
+ * Gia tri lay tu `SCORING_TUNING.cleanRepScore` (xem `utils/trackingTuning.js`).
  */
-export const CLEAN_REP_SCORE = 85;
+export const CLEAN_REP_SCORE = SCORING_TUNING.cleanRepScore;
 
 /**
  * Khoa i18n cua nhan loi cho tung khớp.

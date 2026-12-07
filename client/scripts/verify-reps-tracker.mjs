@@ -54,6 +54,9 @@ const load = (file) => import(pathToFileURL(path.join(root, file)).href);
 console.log("\n[1] utils/demoScoring.js (fallback rule khong co form_rules)");
 
 const scoring = await load("src/utils/demoScoring.js");
+const tuning = await load("src/utils/trackingTuning.js");
+const pose3d = await load("src/utils/pose3d.js");
+const { jointAngle3D } = pose3d;
 
 check(
   "buildDefaultRules: tao rule cho moi khop co mat",
@@ -66,9 +69,9 @@ check(
   [1],
 );
 check(
-  "buildDefaultRules: dung sai mac dinh 15 do",
-  scoring.buildDefaultRules({ KNEE: 100 }, { KNEE: 100 })[0].tolerance,
-  15,
+  "buildDefaultRules: dung sai mac dinh theo trackingTuning",
+    scoring.buildDefaultRules({ KNEE: 100 }, { KNEE: 100 })[0].tolerance,
+    tuning.SCORING_TUNING.defaultTolerance,
 );
 
 // Khong truyen `rules` -> tu dung fallback.
@@ -183,7 +186,14 @@ async function loadRepsTracker() {
   // Module phu thuoc: utils/pose3d.js (tinh goc 3D).
   loadInto(context, "src/utils/pose3d.js");
   vm.runInContext(
-    "var jointAngle3D = globalThis.jointAngle3D, normalizeFrame = globalThis.normalizeFrame, TRACKED_JOINTS = globalThis.TRACKED_JOINTS;",
+    "var jointAngle3D = globalThis.jointAngle3D, normalizeFrame = globalThis.normalizeFrame, TRACKED_JOINTS = globalThis.TRACKED_JOINTS, JOINT_TRIADS = globalThis.JOINT_TRIADS;",
+    context,
+  );
+
+  // Module phu thuoc: utils/trackingTuning.js (nguong tap trung).
+  loadInto(context, "src/utils/trackingTuning.js");
+  vm.runInContext(
+    "var REP_TUNING = globalThis.REP_TUNING, SCORING_TUNING = globalThis.SCORING_TUNING;",
     context,
   );
 
@@ -201,22 +211,36 @@ async function loadRepsTracker() {
     context,
   );
 
+  // Module phu thuoc: utils/demoScoring.js (cham diem theo demo).
+  loadInto(context, "src/utils/demoScoring.js");
+  vm.runInContext(
+    "var scoreRep = globalThis.scoreRep, scoreRepAgainstDemo = globalThis.scoreRepAgainstDemo, buildDefaultRules = globalThis.buildDefaultRules, combineScores = globalThis.combineScores;",
+    context,
+  );
+
   // Module chinh.
   loadInto(context, "src/hooks/useRepsTracker.js");
   vm.runInContext(
-    "var deriveRepProfile = globalThis.deriveRepProfile, romProgress = globalThis.romProgress;",
+    "var deriveRepProfile = globalThis.deriveRepProfile, romProgress = globalThis.romProgress, smoothAngle = globalThis.smoothAngle;",
     context,
   );
   return vm.runInContext("globalThis.__default", context);
 }
 
 const useRepsTracker = await loadRepsTracker();
-const { deriveRepProfile, romProgress } = await (async () => {
+const { deriveRepProfile, romProgress, smoothAngle } = await (async () => {
   const context = vm.createContext({ ...sandbox, exports: {}, module: {} });
+  loadInto(context, "src/utils/pose3d.js");
+  loadInto(context, "src/utils/trackingTuning.js");
+  vm.runInContext(
+    "var REP_TUNING = globalThis.REP_TUNING, SCORING_TUNING = globalThis.SCORING_TUNING, JOINT_TRIADS = globalThis.JOINT_TRIADS, jointAngle3D = globalThis.jointAngle3D, normalizeFrame = globalThis.normalizeFrame;",
+    context,
+  );
   loadInto(context, "src/hooks/useRepsTracker.js");
   return {
     deriveRepProfile: vm.runInContext("globalThis.deriveRepProfile", context),
     romProgress: vm.runInContext("globalThis.romProgress", context),
+    smoothAngle: vm.runInContext("globalThis.smoothAngle", context),
   };
 })();
 
@@ -376,6 +400,89 @@ console.log("\n  -- dem rep bang may trang thai");
   // Di chuyen nho trong vung ROM -> khong dem rep.
   feed(tracker, [170, 160, 150, 160, 170]);
   check("di chuyen nho -> khong dem rep", tracker.state.reps, 0);
+}
+
+console.log("\n  -- lam muot goc (EMA + snap)");
+{
+  // Chuyen dong nho (rung) -> duoc lam muot.
+  const smoothed = smoothAngle(100, 102, 0.6, 10);
+  checkTrue(
+    "smoothAngle: rung nho -> lam muot (khong nhay het den goc moi)",
+    smoothed > 100 && smoothed < 102,
+    `got ${smoothed}`,
+  );
+  // Chuyen dong lon (thật) -> snap ngay, khong tre.
+  const snapped = smoothAngle(100, 150, 0.6, 10);
+  check("smoothAngle: chuyen dong lon -> snap ngay", snapped, 150);
+  // Chuyen dong vua -> van dung EMA.
+  const mid = smoothAngle(100, 110, 0.6, 10);
+  check("smoothAngle: chuyen dong vua -> dung EMA", mid, 106, 1e-9);
+  // Frame dau tien -> lay nguyên goc moi.
+  check("smoothAngle: frame dau -> lay nguyen goc moi", smoothAngle(null, 123, 0.6, 10), 123);
+  // Goc khong hop le -> giu goc truoc.
+  check("smoothAngle: goc NaN -> giu goc truoc", smoothAngle(100, NaN, 0.6, 10), 100);
+}
+
+console.log("\n  -- rung khong duoc dem sai thanh nhieu rep");
+{
+  // ROM nho (30 do) + rung +/-2 do quanh vung nguong -> neu khong loc se
+  // nhay qua nhay lai va dem sai. Loc EMA phai giu duoc 1 rep.
+  const tracker = useRepsTracker({
+    demoReference,
+    targetReps: 12,
+    deepFramesRequired: 1,
+  });
+  // Vung nguong cua ROM 100..170: rung 2 do quanh 140 (giua ROM).
+  feed(tracker, [140, 142, 138, 141, 139]);
+  check("rung trong vung giua ROM -> khong dem rep", tracker.state.reps, 0);
+}
+
+console.log("\n  -- frame khong tin cay bi bo");
+{
+  const tracker = useRepsTracker({
+    demoReference,
+    targetReps: 12,
+    deepFramesRequired: 1,
+  });
+  // CA HAI ben cua khop chinh deu khong tin cay -> khong doc duoc goc -> khong
+  // dem rep, bao member buoc vao khung.
+  const lowVis = makeLandmarks(100).map((point, index) => (
+    index >= 23 && index <= 28
+      ? { ...point, visibility: 0.1 }
+      : { ...point, visibility: 1 }
+  ));
+  tracker.onFrame(lowVis, lowVis);
+  check("ca hai ben deu khong tin cay -> khong dem rep", tracker.state.reps, 0);
+  checkTrue(
+    "khong tin cay -> bao buoc vao khung",
+    typeof tracker.state.lastFeedback === "string" && tracker.state.lastFeedback.length > 0,
+  );
+}
+{
+  // MOT ben khong tin cay -> van tinh duoc goc tu ben con lai.
+  // (truoc day goc bi "keo ve" giua hai ben -> nhieu -> sai pha dem rep)
+  const halfVis = makeLandmarks(100).map((point, index) => (
+    index === 23 || index === 25 || index === 27
+      ? { ...point, visibility: 0.1 }
+      : { ...point, visibility: 1 }
+  ));
+  const angle = jointAngle3D(halfVis, "KNEE");
+  checkTrue(
+    "mot ben khong tin cay -> van tinh duoc goc tu ben con lai",
+    angle != null && Number.isFinite(angle),
+    `got ${angle}`,
+  );
+  // CA HAI ben deu khong tin cay -> khong tinh duoc goc.
+  const bothLow = makeLandmarks(100).map((point, index) => (
+    index >= 23 && index <= 28
+      ? { ...point, visibility: 0.1 }
+      : { ...point, visibility: 1 }
+  ));
+  check(
+    "ca hai ben deu khong tin cay -> khong tinh duoc goc",
+    jointAngle3D(bothLow, "KNEE"),
+    null,
+  );
 }
 
 console.log("\n  -- set / lifecycle");

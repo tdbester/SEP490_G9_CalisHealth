@@ -8,6 +8,9 @@
  * (`scripts/verify-demo-scoring.mjs`) nap duoc truc tiep.
  */
 
+/** Nguong visibility toi thieu de tin landmark (0..1). */
+export const MIN_VISIBILITY = 0.5;
+
 /** Chi so landmark BlazePose can dung cho bai tap. */
 export const POSE_INDEX = {
   NOSE: 0,
@@ -119,17 +122,30 @@ export function angle3(a, b, c) {
 /**
  * Goc khop cua mot frame worldLandmarks.
  *
+ * <p>Moi ben (trai/phai) duoc tinh rieng. Ben co landmark khong tin cay
+ * (visibility thap — nguoi tap che nua nguoi, gan camera, ngoai khung) thi
+ * BI BO, dung ben con lai. Neu van tinh ca hai ben thi goc bi "keo ve" giua
+ * hai ben -> nhieu -> gay sai pha dem rep.
+ *
  * @param {Array} worldLandmarks - 33 diem 3D cua MediaPipe
  * @param {string} joint - ten khop (KNEE | HIP | ELBOW | ...)
+ * @param {number} [minVisibility] - nguong visibility toi thieu (0..1)
  * @returns {number|null} goc do, null khi thieu diem can thiet
  */
-export function jointAngle3D(worldLandmarks, joint) {
+export function jointAngle3D(worldLandmarks, joint, minVisibility = MIN_VISIBILITY) {
   const triads = JOINT_TRIADS[joint];
   if (!triads) return null;
   if (!Array.isArray(worldLandmarks) || worldLandmarks.length < 29) return null;
 
   const angles = [];
   for (const [a, b, c] of triads) {
+    const points = [worldLandmarks[a], worldLandmarks[b], worldLandmarks[c]];
+    // Landmark KHONG co visibility (vi du duong duoc luu tu server) van duoc
+    // tin — chi bo khi co gia tri va thap hon nguong.
+    const unreliable = points.some(
+      (point) => point?.visibility != null && point.visibility < minVisibility,
+    );
+    if (unreliable) continue;
     const angle = angle3(worldLandmarks[a], worldLandmarks[b], worldLandmarks[c]);
     if (angle != null && Number.isFinite(angle)) angles.push(angle);
   }

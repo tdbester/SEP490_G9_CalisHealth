@@ -301,6 +301,25 @@ async function loadTracker(fileName) {
     context,
   );
 
+  // Module phu thuoc: utils/trackingTuning.js (nguong tap trung).
+  const tuningSource = readFileSync(
+    path.join(root, "src/utils/trackingTuning.js"),
+    "utf8",
+  );
+  vm.runInContext(
+    tuningSource
+      .replace(/import\s+\{[^}]+\}\s+from\s+"[^"]+";/g, "")
+      .replace(/import\s+\w+\s+from\s+"[^"]+";/g, "")
+      .replace(/export const (\w+) =/g, "globalThis.$1 =")
+      .replace(/export function (\w+)\(/g, "globalThis.$1 = function (")
+      .replace(/export default function /g, "globalThis.__tuning = function "),
+    context,
+  );
+  vm.runInContext(
+    "var REP_TUNING = globalThis.REP_TUNING, SCORING_TUNING = globalThis.SCORING_TUNING;",
+    context,
+  );
+
   // Module phu thuoc: utils/demoFormIssues (nguong + tien ich loi theo demo).
   const demoIssuesSource = readFileSync(
     path.join(root, "src/utils/demoFormIssues.js"),

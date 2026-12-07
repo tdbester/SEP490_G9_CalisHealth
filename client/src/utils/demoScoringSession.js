@@ -154,16 +154,76 @@ export function buildDemoPoseMasks(demoFrameGroups, joints = TRACKED_JOINTS) {
  * @param {string[]} options.joints - cac khop can so sanh
  * @returns {object} phien cham diem
  */
+/**
+ * Chon khop chinh cua bai: khop co bien do ROM trung binh LON NHAT qua cac
+ * rep cua demo.
+ *
+ * Khop chinh la khop "di chuyen" cua bai (dau goi cho squat, khuỷu tay cho
+ * push-up...). Noi dung nhieu hon cac khop phu -> khi cham diem, khop chinh
+ * duoc nhan trong so lon hon (xem `SCORING_TUNING.primaryJointWeight`).
+ *
+ * @param {Array} demoReps - ket qua `groupRepsByIndex`
+ * @returns {string|null} ten khop (KNEE | ELBOW | ...)
+ */
+export function pickPrimaryJointFromReps(demoReps) {
+  const byJoint = new Map();
+  for (const rep of Array.isArray(demoReps) ? demoReps : []) {
+    for (const [joint, entry] of Object.entries(rep?.joints || {})) {
+      const name = String(joint || "").toUpperCase();
+      const top = Number(entry?.topAngle);
+      const bottom = Number(entry?.bottomAngle);
+      if (!name || !Number.isFinite(top) || !Number.isFinite(bottom)) continue;
+      if (!byJoint.has(name)) byJoint.set(name, []);
+      byJoint.get(name).push({ topAngle: top, bottomAngle: bottom });
+    }
+  }
+  let primaryJoint = null;
+  let bestRom = -1;
+  for (const [joint, entries] of byJoint.entries()) {
+    const rom =
+      entries.reduce(
+        (sum, entry) => sum + Math.abs(entry.topAngle - entry.bottomAngle),
+        0,
+      ) / entries.length;
+    if (rom > bestRom) {
+      bestRom = rom;
+      primaryJoint = joint;
+    }
+  }
+  return primaryJoint;
+}
+
+/**
+ * Tao phien cham diem theo demo.
+ *
+ * @param {object} options
+ * @param {object} options.reference - du lieu tu server
+ *        (`{ hasReference, demoScore, reps, frames }`)
+ * @param {Array} options.rules - form rules tu server (lay `weight` + `tolerance`)
+ * @param {string[]} options.joints - cac khop can so sanh
+ * @param {string} [options.primaryJoint] - khop chinh cua bai. Neu bo trong ->
+ *        suy ra tu `reference.reps` (khop co bien do ROM lon nhat).
+ * @returns {object} phien cham diem
+ */
 export function createDemoScoringSession({
   reference,
   rules,
   joints = TRACKED_JOINTS,
+  primaryJoint: primaryJointOption = null,
 } = {}) {
   const demoReps = groupRepsByIndex(reference?.reps);
   // Frame tho cua demo (dung cho DTW) — server tra kèm theo `repIndex`.
   const demoFrameGroups = groupFramesByRepIndex(reference?.frames);
   const enabled = !!reference?.hasReference && demoReps.length > 0;
   const demoScore = reference?.demoScore ?? null;
+  /**
+   * Khop chinh cua bai — nhan trong so lon hon khi cham diem.
+   *
+   * Uu tien gia tri truyen vao (tracker da suy ra cung cach) -> tranh 2 noi
+   * tinh khac nhau.
+   */
+  const primaryJoint = primaryJointOption
+    || (enabled ? pickPrimaryJointFromReps(demoReps) : null);
   /** Co the so sanh duong cong khong (demo da luu frame tho chua?). */
   const hasTrajectory = demoFrameGroups.some((group) => group.frames.length > 1);
 
@@ -202,6 +262,7 @@ export function createDemoScoringSession({
         demoRep: target,
         rules,
         phase: "avg",
+        primaryJoint,
       });
       if (!result.details.length) continue;
       if (!best || result.score > best.score) best = result;
@@ -320,6 +381,7 @@ export function createDemoScoringSession({
       demoRep: demoRep.joints,
       rules,
       phase: "avg",
+      primaryJoint,
     });
     if (!result.details.length) {
       lastRepDetails = null;
