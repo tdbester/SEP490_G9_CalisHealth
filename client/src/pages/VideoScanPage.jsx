@@ -45,6 +45,24 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
   const targetReps = state?.reps ?? 12;
   const targetSeconds = state?.durationSeconds ?? 30;
   const sets = state?.sets ?? 3;
+  /** Số set đã quét xong ở các video trước của CÙNG bài tập. */
+  const priorSets = useMemo(
+    () => (Array.isArray(state?.priorSets) ? state.priorSets : []),
+    [state?.priorSets],
+  );
+  /** Video đã gửi trước đó: { fingerprint, setCount } để phát hiện gửi trùng. */
+  const priorSubmissions = useMemo(
+    () => (Array.isArray(state?.priorSubmissions) ? state.priorSubmissions : []),
+    [state?.priorSubmissions],
+  );
+  /**
+   * Gửi lại một video đã dùng: tiến độ của video đó bị gỡ và thay bằng kết
+   * quả lần quét mới thay vì cộng dồn thêm set.
+   */
+  const [replaced, setReplaced] = useState(null);
+  const effectivePriorSets = replaced ? replaced.sets : priorSets;
+  const effectivePriorSubmissions = replaced ? replaced.submissions : priorSubmissions;
+  const [pendingDuplicate, setPendingDuplicate] = useState(null);
   /** Các bài còn lại trong buổi tập (nếu có). */
   const nextExercises = useMemo(
     () => (Array.isArray(state?.nextExercises) ? state.nextExercises : []),
@@ -179,13 +197,14 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       const reached = isHold
         ? current?.setComplete || current?.overTime
         : current?.setReps >= targetReps;
-      if (reached) {
+      // Đã đủ số set của bài thì không nhận thêm set từ phần video còn lại.
+      if (reached && scanSetsRef.current.length < sets) {
         flushSync(() => commitScanSet(videoSeconds));
         // Seed the new hold with the boundary timestamp so no interval is lost.
         if (isHold) flushSync(() => onHoldFrame(landmarks, timestamp, worldLandmarks));
       }
     },
-    [isHold, onHoldFrame, onRepsFrame, targetSeconds, targetReps, commitScanSet],
+    [isHold, onHoldFrame, onRepsFrame, targetSeconds, targetReps, commitScanSet, sets],
   );
 
   const { status: modelStatus, error: modelError, progress, framesScanned, scan, cancel } =
@@ -216,9 +235,30 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       setObjectUrl(URL.createObjectURL(picked));
       setDuration(0);
       setPhase("pick");
+      // Video đã gửi trước đó -> xin xác nhận trước khi quét lại.
+      const duplicate = effectivePriorSubmissions.find(
+        (item) => item.fingerprint === fileFingerprint(picked),
+      );
+      setReplaced(null);
+      setPendingDuplicate(duplicate || null);
     },
-    [objectUrl, t, modelStatus, cancel],
+    [objectUrl, t, modelStatus, cancel, effectivePriorSubmissions],
   );
+
+  /** Member xác nhận quét lại video đã dùng -> thay kết quả cũ của video đó. */
+  const confirmDuplicate = useCallback(() => {
+    const duplicate = pendingDuplicate;
+    if (duplicate) {
+      const setCount = Math.max(0, Math.min(duplicate.setCount || 0, effectivePriorSets.length));
+      setReplaced({
+        sets: effectivePriorSets.slice(0, effectivePriorSets.length - setCount),
+        submissions: effectivePriorSubmissions.filter(
+          (item) => item.fingerprint !== duplicate.fingerprint,
+        ),
+      });
+    }
+    setPendingDuplicate(null);
+  }, [pendingDuplicate, effectivePriorSets, effectivePriorSubmissions]);
 
   const onDrop = useCallback(
     (event) => {
@@ -253,7 +293,7 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
   const startScan = useCallback(async () => {
     if (!file || phase === "scanning" || phase === "saving") return;
     finishStartedRef.current = false;
-    scanSetsRef.current = [];
+    scanSetsRef.current = [...effectivePriorSets];
     setStartedAtRef.current = 0;
     finalizedScanRef.current = null;
     lastMeasurementRef.current = { angle: null, primaryJoint: null };
@@ -287,7 +327,7 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     // Finalize once before network I/O: retrying a failed save must reuse the
     // same scores, because getSetResults consumes the demo scoring buffers.
     if (!finalizedScanRef.current) {
-      commitScanSet(duration, false);
+      if (scanSetsRef.current.length < sets) commitScanSet(duration, false);
       const issueStats = isHold ? getHoldIssueStats() : getIssueStats();
       const formIssues = Array.from(new Set([
         ...(isHold ? getHoldFormIssues() : getFormIssues()),
@@ -299,6 +339,16 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       };
     }
     const { setResults: validSets, issueStats, formIssues, angle, primaryJoint } = finalizedScanRef.current;
+    // Video không ghi nhận thêm set nào -> không lưu, cho member chọn video khác.
+    if (validSets.length <= effectivePriorSets.length) {
+      finishStartedRef.current = false;
+      finalizedScanRef.current = null;
+      toast.error(t("member.videoScanPage.noSetDetected", {
+        defaultValue: vi ? "Không ghi nhận được hiệp nào trong video này. Hãy thử video khác." : "No set was detected in this video. Try another video.",
+      }));
+      setPhase("pick");
+      return;
+    }
     // Weight by measured work so a short partial set cannot outweigh a full set.
     const scoredSets = validSets.filter((set) => Number.isFinite(set.formScore));
     const scoreWeight = (set) => isHold ? set.totalSeconds : set.totalReps;
@@ -317,10 +367,14 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     );
     const invalid = Math.max(0, total - valid);
     const computedAccuracy = total > 0 ? Math.round((valid / total) * 100) : 0;
+    // Chưa đủ số set của bài -> giữ tiến độ, member quét tiếp video cho set kế.
+    const needsMoreSets = validSets.length < sets;
 
     // Gửi lên server để lưu session và mở khóa progression rules.
+    // Chỉ gửi khi đã đủ set của bài: server chấm tiến trình theo đúng danh sách
+    // set nhận được, gửi lẻ từng video sẽ đánh giá thiếu khối lượng.
     let serverAccuracy = null;
-    if (validSets.length > 0 && exerciseCode) {
+    if (!needsMoreSets && validSets.length > 0 && exerciseCode) {
       try {
         const response = await trackingApi.submitExerciseResult({
           exerciseCode,
@@ -363,13 +417,22 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
 
     setPhase("done");
 
+    // Danh sách video đã gửi (thay thế mục cũ nếu quét lại cùng video).
+    const submission = { fingerprint: fileFingerprint(file), setCount: validSets.length - effectivePriorSets.length };
     const videoReview = {
       ...state,
+      priorSets: effectivePriorSets,
+      priorSubmissions: [
+        ...effectivePriorSubmissions.filter((item) => item.fingerprint !== submission.fingerprint),
+        submission,
+      ],
       exerciseCode, exerciseName, category: isHold ? "HOLD" : "REPS",
       sets, reps: targetReps, durationSeconds: targetSeconds,
       nextExercises, valid, invalid, totalCount: total,
       accuracy: finalAccuracy, formScore, setResults: validSets, angle, primaryJoint,
       formIssues, issueStats, videoDuration: duration,
+      // Màn kết quả video dùng để quyết định cho quét tiếp hay sang bài khác.
+      needsMoreSets, completedSets: validSets.length, targetSets: sets,
     };
     try { sessionStorage.setItem("calishealth.workout.videoReview", JSON.stringify(videoReview)); } catch { /* Route state still carries this review. */ }
     navigate("/session/rest", { state: { videoReview } });
@@ -389,7 +452,12 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     nextExercises,
     navigate,
     state,
+    sets,
+    effectivePriorSets,
+    effectivePriorSubmissions,
+    file,
     t,
+    vi,
   ]);
 
   // Khi quét xong -> tự lưu kết quả rồi mở màn kết quả.
@@ -490,6 +558,7 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
                     || phase === "save-error"
                     || isScanning
                     || modelStatus === "loading"
+                    || pendingDuplicate != null
                     || (!isHold && !canTrackReps)
                   }
                   onClick={startScan}
@@ -509,6 +578,26 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
               Bài REPS chưa có video demo -> KHÔNG quét được (không có gốc để
               suy ra khớp chính + biên độ ROM).
             */}
+            {pendingDuplicate && (
+              <div className="vs-progress" role="alert">
+                <p className="vs-progress-text">
+                  {t("member.videoScanPage.duplicateVideo", {
+                    defaultValue: vi
+                      ? "Video này đã được gửi cho hiệp trước. Quét lại sẽ thay kết quả cũ của video đó."
+                      : "This video was already submitted for an earlier set. Rescanning replaces that video's old result.",
+                  })}
+                </p>
+                <div className="vs-actions">
+                  <button type="button" className="vs-btn vs-btn--ghost" onClick={() => setPendingDuplicate(null)}>
+                    {t("member.videoScanPage.duplicateCancel", { defaultValue: vi ? "Huỷ" : "Cancel" })}
+                  </button>
+                  <button type="button" className="vs-btn vs-btn--primary" onClick={confirmDuplicate}>
+                    {t("member.videoScanPage.duplicateConfirm", { defaultValue: vi ? "Vẫn quét lại" : "Rescan anyway" })}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {!isHold && !canTrackReps && (
               <p className="vs-progress-text">
                 {t("member.tracking.demoRequiredTitle")}
@@ -571,6 +660,15 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       </main>
     </div>
   );
+}
+
+/**
+ * Dấu vân tay nhẹ của video: tên + kích thước + thời điểm sửa.
+ * Không đọc toàn bộ file 500 MB chỉ để so sánh.
+ */
+function fileFingerprint(file) {
+  if (!file) return "";
+  return `${file.name}|${file.size}|${file.lastModified}`;
 }
 
 /**
