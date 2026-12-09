@@ -17,7 +17,24 @@ export default function VideoResultReview({ review }) {
   const setResults = Array.isArray(review.setResults) ? review.setResults : [];
   const unit = review.category === "HOLD" ? text("giây", "seconds") : text("lần", "reps");
   const redo = () => navigate(`/exercises/${encodeURIComponent(review.exerciseCode)}`, {
-    state: { ...review, reopenUpload: true, preserveWorkout: true },
+    // Quay lại đúng tiến độ trước video này để lần tải lại thay thế các set của nó.
+    state: {
+      ...review,
+      priorSets: Array.isArray(review.priorSets) ? review.priorSets : [],
+      priorSubmissions: Array.isArray(review.priorSubmissions) ? review.priorSubmissions : [],
+      reopenUpload: true,
+      preserveWorkout: true,
+    },
+  });
+  /** Còn thiếu set -> quay lại màn bài tập và mở popup tải video cho set kế. */
+  const continueSets = () => navigate(`/exercises/${encodeURIComponent(review.exerciseCode)}`, {
+    state: {
+      ...review,
+      priorSets: setResults,
+      priorSubmissions: Array.isArray(review.priorSubmissions) ? review.priorSubmissions : [],
+      reopenUpload: true,
+      preserveWorkout: true,
+    },
   });
   const advance = () => navigate(`/exercises/${encodeURIComponent(next.exerciseCode)}`, {
     state: {
@@ -67,9 +84,21 @@ export default function VideoResultReview({ review }) {
         </section>
         <aside className="rc-panel">
           <p className="rc-panel-label">{text("Tiếp tục buổi tập", "Continue your workout")}</p>
-          {next && <section className="rc-next"><div><p className="rc-next-label">{text("Bài tập tiếp theo", "Up next")}</p><h2 className="rc-next-title">{next.exerciseName}</h2></div></section>}
+          <p className="vr-help" role="status">
+            {text(
+              `Đã hoàn thành ${review.completedSets ?? setResults.length}/${review.targetSets ?? review.sets ?? "?"} hiệp`,
+              `Completed ${review.completedSets ?? setResults.length}/${review.targetSets ?? review.sets ?? "?"} sets`,
+            )}
+          </p>
+          {review.needsMoreSets ? (
+            <button type="button" className="rc-skip-btn" onClick={continueSets}>
+              {text(`Tải video cho hiệp ${setResults.length + 1}`, `Upload video for set ${setResults.length + 1}`)}
+            </button>
+          ) : (
+            next && <section className="rc-next"><div><p className="rc-next-label">{text("Bài tập tiếp theo", "Up next")}</p><h2 className="rc-next-title">{next.exerciseName}</h2></div></section>
+          )}
           <button type="button" className="rc-redo-btn" onClick={redo}>{text("Làm lại · Tải video khác", "Redo · Upload another video")}</button>
-          {next && <button type="button" className="rc-skip-btn" onClick={advance}>{text("Bài tập tiếp theo", "Next exercise")}</button>}
+          {!review.needsMoreSets && next && <button type="button" className="rc-skip-btn" onClick={advance}>{text("Bài tập tiếp theo", "Next exercise")}</button>}
           <button type="button" className="rc-end-btn" onClick={() => navigate("/session/result")}>{text("Kết thúc buổi tập", "End workout")}</button>
         </aside>
       </main>

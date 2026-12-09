@@ -348,6 +348,10 @@ export default function ExerciseDetailPreview() {
             category, sets, reps, durationSeconds: hold, restSeconds: rest,
             index: state?.index, total: state?.total,
             nextExercises: state?.nextExercises || [],
+            // Các set đã quét bằng video trước đó của cùng bài.
+            priorSets: Array.isArray(state?.priorSets) ? state.priorSets : [],
+            // Video đã gửi trước đó (phát hiện gửi trùng).
+            priorSubmissions: Array.isArray(state?.priorSubmissions) ? state.priorSubmissions : [],
           }}
         />
       )}
