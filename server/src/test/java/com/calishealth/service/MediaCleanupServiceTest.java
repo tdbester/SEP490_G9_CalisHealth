@@ -754,6 +754,68 @@ class MediaCleanupServiceTest {
     }
 
     @Test
+    @DisplayName("reconcile: file doi ca public_id va doi ten -> gan lai link qua version")
+    void reconcileRelinksCloudinaryFileFoundByVersion() {
+        MediaFile row = file(1L, "https://cdn/old/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+        row.setUploadedAt(LocalDateTime.now().minusDays(2));
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        // The file changed its public id, so the name no longer matches, but the version does.
+        CloudFile renamed = new CloudFile("calishealth/trash/exercise-demos/b.mp4",
+                "https://cdn/new/b.mp4", 2048, "mp4", MediaFile.DEMO_VIDEO,
+                LocalDateTime.now().minusDays(1), null, "1795962827");
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key2", renamed)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
+        when(storage.cloudinaryKey("https://cdn/new/b.mp4")).thenReturn(Optional.of("key2"));
+        when(storage.findRenamedFile(eq("https://cdn/old/a.mp4"), anyLong(), any()))
+                .thenReturn(Optional.empty());
+        when(storage.findFileByVersion(eq("https://cdn/old/a.mp4"), anyLong(), any()))
+                .thenReturn(Optional.of(renamed));
+        when(registry.register(anyString(), any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(file(2L, "https://cdn/new/b.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO));
+
+        service.reconcile();
+
+        assertEquals(MediaFile.ACTIVE, row.getStatus());
+        assertEquals("https://cdn/new/b.mp4", row.getFileUrl());
+        verify(jdbc).update("UPDATE exercises SET video_url = ? WHERE video_url = ?",
+                "https://cdn/new/b.mp4", "https://cdn/old/a.mp4");
+        verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?",
+                "https://cdn/old/a.mp4");
+    }
+
+    @Test
+    @DisplayName("reconcile: file doi public_id -> khong tao them dong trung")
+    void reconcileDoesNotRegisterDuplicateForRenamedFile() {
+        MediaFile row = file(1L, "https://cdn/old/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+        row.setUploadedAt(LocalDateTime.now().minusDays(2));
+        row.setSizeBytes(2048);
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        // The listing holds the same file under its new public id: the version and the size are the
+        // same, so it is the same file and not a new upload that needs a row of its own.
+        CloudFile renamed = new CloudFile("calishealth/trash/exercise-demos/b.mp4",
+                "https://cdn/new/b.mp4", 2048, "mp4", MediaFile.DEMO_VIDEO,
+                LocalDateTime.now().minusDays(1), null, "1795962827");
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key2", renamed)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
+        lenient().when(storage.cloudinaryKey("https://cdn/new/b.mp4")).thenReturn(Optional.of("key2"));
+        when(storage.cloudinaryVersionOf("https://cdn/old/a.mp4")).thenReturn(Optional.of("1795962827"));
+        lenient().when(storage.cloudinaryVersionOf("https://cdn/new/b.mp4")).thenReturn(Optional.of("1795962827"));
+        when(storage.findRenamedFile(eq("https://cdn/old/a.mp4"), anyLong(), any()))
+                .thenReturn(Optional.of(renamed));
+
+        service.reconcile();
+
+        verify(registry, never()).register(anyString(), any(), anyLong(), anyString(), anyString(),
+                any(), any(), any(), any());
+    }
+
+    @Test
     @DisplayName("reconcile: khong co file nao -> khong lam gi")
     void reconcileWithNoFiles() {
         when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of());

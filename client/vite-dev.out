@@ -1,0 +1,116 @@
+﻿
+> calishealth@0.1.0 dev
+> vite --port 5173 --strictPort
+
+
+  VITE v5.4.21  ready in 1506 ms
+
+  Γ₧£  Local:   http://localhost:5173/
+  Γ₧£  Network: use --host to expose
+5:00:02 PM [vite] hmr update /src/pages/storage/UploadLimitsTab.jsx, /src/styles/global.css
+5:00:10 PM [vite] page reload src/i18n/locales/vi/storage.js
+5:00:17 PM [vite] page reload src/i18n/locales/en/storage.js
+5:45:42 PM [vite] page reload src/i18n/locales/en/member.js
+5:45:42 PM [vite] page reload src/i18n/locales/vi/member.js
+5:45:42 PM [vite] hmr update /src/pages/ProfilePage.jsx, /src/styles/global.css
+5:45:42 PM [vite] hmr update /src/components/schedule/ScheduleAccessGuard.jsx, /src/styles/global.css
+5:45:42 PM [vite] hmr update /src/styles/global.css, /src/pages/ExerciseDetailPreview.jsx, /src/pages/PoseTrackingPage.jsx, /src/pages/DailyWorkoutPlan.jsx, /src/pages/CalisthenicsExerciseTreePage.jsx, /src/components/survey/TrainingPlanPreviewModal.jsx, /src/pages/WorkoutExercisesModal.jsx
+5:45:42 PM [vite] hmr update /src/pages/DailyWorkoutPlan.jsx, /src/styles/global.css
+5:45:42 PM [vite] hmr update /src/pages/MainDashboard.jsx, /src/styles/global.css
+5:45:42 PM [vite] hmr update /src/pages/WorkoutExercisesModal.jsx, /src/styles/global.css
+5:45:42 PM [vite] hmr update /src/pages/ScheduleSuggestionPage.css
+5:45:42 PM [vite] hmr update /src/pages/PoseTrackingPage.css
+5:45:42 PM [vite] hmr update /src/pages/WorkoutExercisesModal.css
+7:24:15 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:24:18 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:24:22 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:24:26 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:24:33 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:30:27 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:30:36 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:30:44 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:31:13 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:31:18 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:32:26 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:37:44 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:37:49 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:37:55 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:38:48 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:39:03 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:43:28 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:43:36 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:43:43 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:44:14 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:44:55 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:46:50 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:46:58 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:53:34 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/RestCountdownPage.jsx, /src/components/session/VoiceToggleButton.jsx
+7:53:38 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/RestCountdownPage.jsx, /src/components/session/VoiceToggleButton.jsx
+7:53:45 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/RestCountdownPage.jsx, /src/components/session/VoiceToggleButton.jsx
+7:53:51 PM [vite] hmr update /src/components/session/SessionTopbar.jsx, /src/styles/global.css
+7:53:54 PM [vite] hmr update /src/components/session/SessionTopbar.jsx, /src/styles/global.css
+7:53:58 PM [vite] hmr update /src/components/session/SessionTopbar.css
+7:55:45 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:55:49 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:55:56 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:56:11 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:56:15 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+7:56:20 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:56:26 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:56:30 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:56:51 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:56:59 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:57:03 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:57:14 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:57:19 PM [vite] hmr update /src/pages/FormCorrectionPage.jsx, /src/styles/global.css
+7:57:31 PM [vite] hmr update /src/pages/FormCorrectionPage.css
+7:57:41 PM [vite] page reload src/i18n/locales/en/member.js
+7:57:51 PM [vite] page reload src/i18n/locales/vi/member.js
+7:58:49 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+7:58:59 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+7:59:08 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+7:59:33 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+7:59:41 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+7:59:44 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+7:59:50 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+8:00:25 PM [vite] hmr update /src/pages/ExerciseResultPage.jsx, /src/styles/global.css
+8:00:30 PM [vite] page reload src/i18n/locales/en/member.js
+8:00:43 PM [vite] page reload src/i18n/locales/vi/member.js
+8:00:55 PM [vite] hmr update /src/pages/ExerciseResultPage.css
+8:01:01 PM [vite] hmr update /src/pages/PoseTrackingPage.jsx, /src/styles/global.css
+8:01:18 PM [vite] hmr update /src/pages/PoseTrackingPage.jsx, /src/styles/global.css
+8:01:21 PM [vite] page reload src/i18n/locales/vi/member.js
+8:01:39 PM [vite] page reload src/i18n/locales/en/member.js
+8:02:44 PM [vite] hmr update /src/pages/PoseTrackingPage.jsx, /src/styles/global.css
+8:07:09 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:11:43 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:12:48 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:16:55 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:17:20 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:18:19 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:18:19 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:18:19 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:18:19 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:18:50 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:28:10 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/RestCountdownPage.jsx, /src/components/session/VoiceToggleButton.jsx
+8:28:40 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/RestCountdownPage.jsx, /src/components/session/VoiceToggleButton.jsx
+8:28:55 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/RestCountdownPage.jsx, /src/components/session/VoiceToggleButton.jsx
+8:28:57 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/RestCountdownPage.jsx, /src/components/session/VoiceToggleButton.jsx
+8:31:42 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:32:31 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+8:32:35 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+9:57:24 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+9:58:15 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+10:06:39 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+10:08:46 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+10:08:56 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+10:11:49 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+10:26:08 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+10:28:26 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+11:09:50 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+11:10:31 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+11:15:16 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+11:17:57 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+11:28:45 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+11:32:00 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx
+11:36:27 PM [vite] hmr update /src/styles/global.css, /src/pages/PoseTrackingPage.jsx, /src/pages/VideoScanPage.jsx

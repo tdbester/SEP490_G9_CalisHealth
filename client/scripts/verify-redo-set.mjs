@@ -59,6 +59,7 @@ const {
   aggregateFormScore,
   aggregateCounts,
   aggregateCleanRate,
+  plannedCompletion,
 } = setResultsModule;
 
 console.log("  -- normalizeSet");
@@ -205,6 +206,26 @@ check(
   "khong mau -> null",
   aggregateCleanRate([], false),
   null,
+);
+check(
+  "planned HOLD completion includes skipped sets in denominator",
+  plannedCompletion({ isHold: true, sets: 3, durationSeconds: 30, setResults: [{ setNumber: 1, cleanSeconds: 20 }, { setNumber: 2, cleanSeconds: 30 }] }),
+  56,
+);
+check(
+  "planned REPS completion uses all planned sets",
+  plannedCompletion({ sets: 3, reps: 12, setResults: [{ setNumber: 1, cleanReps: 8 }, { setNumber: 2, cleanReps: 10 }] }),
+  50,
+);
+check(
+  "extra volume cannot compensate for skipped set",
+  plannedCompletion({ isHold: true, sets: 3, durationSeconds: 30, setResults: [{ setNumber: 1, cleanSeconds: 60 }] }),
+  33,
+);
+check(
+  "latest redo result replaces earlier result for the set",
+  plannedCompletion({ isHold: true, sets: 3, durationSeconds: 30, setResults: [{ setNumber: 1, cleanSeconds: 10 }, { setNumber: 1, cleanSeconds: 30 }] }),
+  33,
 );
 
 check(
@@ -451,7 +472,9 @@ check(
 );
 check(
   "tracking: truyen redoSetNumber cho tracker",
-  trackingPage.includes("restore(saved, config.reps, nextSetNumber, redoSetNumber)"),
+  trackingPage.includes(
+    "restore(saved, config.reps, nextSetNumber, redoSetNumber, issueSnapshot)",
+  ),
   true,
 );
 

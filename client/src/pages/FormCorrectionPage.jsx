@@ -2,10 +2,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
+import ListAltRoundedIcon from "@mui/icons-material/ListAltRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
 import formCorrectionApi from "../api/formCorrection";
 import { libraryApi } from "../api/client";
 import demoReferenceApi from "../api/demoReference";
+import { translateIssueList } from "../utils/demoFormIssues";
+import { readWorkoutQueue } from "../utils/workoutResults";
+import {
+  TRACKING_SESSION_KEYS,
+  buildExerciseDetailState,
+  buildTrackingState,
+  buildWorkoutExerciseList,
+  describeExerciseVolume,
+  normalizeExerciseItem as normalizeExercise,
+} from "../utils/retrySession";
 import "./FormCorrectionPage.css";
 
 /**
@@ -53,6 +66,10 @@ function metricLabel(stat, t) {
       return t("member.correction.jointElbow");
     case "SHOULDER":
       return t("member.correction.jointTorso");
+    case "WRIST":
+      return t("member.correction.jointWrist");
+    case "ANKLE":
+      return t("member.correction.jointAnkle");
     default:
       return joint.charAt(0) + joint.slice(1).toLowerCase();
   }
@@ -78,11 +95,17 @@ function formatMetric(stat, t) {
 /**
  * Tên góc đo dùng trong dòng mô tả chi tiết.
  *
+ * Tên khớp PHẢI được dịch — trước đây hàm này trả về chuỗi thô ("hip")
+ * khiến màn "Sửa tư thế" hiện lẫn tiếng Việt (nhãn) và tiếng Anh (tên khớp).
+ *
  * @param {object} stat
+ * @param {(key: string) => string} t
  * @returns {string}
  */
-function measuredAngleName(stat) {
-  return (stat.joint || "joint").toLowerCase();
+function measuredAngleName(stat, t) {
+  const joint = (stat.joint || "").toUpperCase();
+  if (!joint) return t("member.correction.jointOther");
+  return metricLabel(stat, t);
 }
 
 /**
@@ -94,7 +117,7 @@ function measuredAngleName(stat) {
 function formatDetail(stat, t) {
   const sign = stat.direction === "min" ? "≥" : "≤";
   return t("member.correction.detailAvg", {
-    angle: measuredAngleName(stat),
+    angle: measuredAngleName(stat, t),
     value: stat.measured,
     sign,
     target: stat.target,
@@ -123,7 +146,13 @@ function metricPositionClass(item) {
  * @param {string[]} activeJoints - các khớp đang bị lỗi (để tô đỏ)
  */
 function PoseFigure({ activeJoints = [], ariaLabel }) {
-  const isActive = (joint) => activeJoints.includes(joint);
+  // Chu hoa danh sach khop -> so sanh khong phan biet hoa thuong.
+  const active = new Set(
+    (Array.isArray(activeJoints) ? activeJoints : [])
+      .map((joint) => String(joint || "").toUpperCase())
+      .filter(Boolean),
+  );
+  const isActive = (joint) => active.has(String(joint || "").toUpperCase());
 
   return (
     <svg
@@ -169,6 +198,10 @@ function PoseFigure({ activeJoints = [], ariaLabel }) {
           { joint: "SHOULDER", side: "right", cx: 112, cy: 76 },
           { joint: "ELBOW", side: "left", cx: 42, cy: 150 },
           { joint: "ELBOW", side: "right", cx: 126, cy: 150 },
+          { joint: "WRIST", side: "left", cx: 52, cy: 196 },
+          { joint: "WRIST", side: "right", cx: 116, cy: 196 },
+          { joint: "ANKLE", side: "left", cx: 44, cy: 412 },
+          { joint: "ANKLE", side: "right", cx: 124, cy: 412 },
         ].map((point) => {
           const isProblem = isActive(point.joint) && point.side !== "right";
           const color = isProblem ? "#fb7185" : "#34d399";
@@ -259,25 +292,42 @@ export default function FormCorrectionPage() {
     return targets;
   }, [demoReference]);
 
-  /** Các khớp đang bị lỗi -> server dùng để ưu tiên bước sửa đúng lỗi. */
+  /**
+   * Các khớp đang bị lỗi -> server dùng để ưu tiên bước sửa đúng lỗi.
+   *
+   * Lấy từ `issueStats` (có số liệu đo chi tiết). Nếu tracker không lưu được
+   * số liệu đo (bài cũ / luồng upload video) thì FALLBACK sang
+   * `formIssues` — trước đây chỉ đọc `issueStats` nên `failedJoints` rỗng
+   * dù màn hình vẫn hiện lỗi -> server không biết cần ưu tiên mẹo nào.
+   */
   const failedJoints = useMemo(
     () =>
       Array.from(
         new Set(
-          (Array.isArray(state?.issueStats) ? state.issueStats : [])
-            .map((stat) => stat.joint)
+          (issueStats.length > 0
+            ? issueStats.map((stat) => stat.joint)
+            : formIssues
+          )
             .filter(Boolean)
             .map((joint) => joint.toUpperCase()),
         ),
       ),
-    [state?.issueStats],
+    [issueStats, formIssues],
   );
+
+  /**
+   * Member có bị ghi nhận lỗi tư thế hay không.
+   *
+   * Quyết định việc server có trả về bước "cách khắc phục" hay không: có lỗi
+   * mới có bước sửa. Xem `FormCorrectionService.buildTips`.
+   */
+  const hasIssues = issueStats.length > 0 || formIssues.length > 0;
 
   useEffect(() => {
     if (!exerciseCode) return undefined;
     let cancelled = false;
     formCorrectionApi
-      .getPlan(exerciseCode, failedJoints)
+      .getPlan(exerciseCode, failedJoints, hasIssues)
       .then((data) => {
         if (!cancelled) setPlan(data);
       })
@@ -287,19 +337,22 @@ export default function FormCorrectionPage() {
     return () => {
       cancelled = true;
     };
-  }, [exerciseCode, failedJoints]);
+  }, [exerciseCode, failedJoints, hasIssues]);
 
   /**
    * Danh sách lỗi hiển thị.
    *
    * Ưu tiên số liệu đo chi tiết; nếu tracker chưa lưu được (bài cũ) thì dựng
-   * từ danh sách tên lỗi để màn vẫn có nội dung.
+   * từ danh sách mã khớp để màn vẫn có nội dung.
+   *
+   * Lỗi lưu theo MÃ KHỚP ("KNEE") -> nhãn được dịch tại chỗ theo ngôn ngữ
+   * đang chọn, không bị "đóng băng" theo ngôn ngữ lúc member vừa tập.
    */
   const issues = useMemo(() => {
     if (issueStats.length > 0) {
       return issueStats.map((stat) => ({
         key: stat.key,
-        title: stat.label,
+        title: metricLabel(stat, t),
         detail: formatDetail(stat, t),
         joint: stat.joint,
         measured: stat.measured,
@@ -308,15 +361,14 @@ export default function FormCorrectionPage() {
         unit: stat.unit,
       }));
     }
-    return formIssues.map((label, index) => ({
+    return translateIssueList(formIssues, t).map((label, index) => ({
       key: `issue-${index}`,
       title: label,
       detail: t("member.correction.detectedFallback"),
-      joint: "",
+      joint: String(formIssues[index] || "").toUpperCase(),
       measured: null,
       target: null,
-    }));
-  }, [issueStats, formIssues, t]);
+    }));  }, [issueStats, formIssues, t]);
 
   /** Các khớp đang bị lỗi -> dùng tô đỏ trên hình minh hoạ. */
   const activeJoints = useMemo(
@@ -324,41 +376,176 @@ export default function FormCorrectionPage() {
     [issues],
   );
 
-  /** Các bước sửa lấy từ server. */
+  /**
+   * Các bước sửa lấy từ server.
+   *
+   * Server trả kèm khoá i18n (`key`) cho mỗi bước -> hiển thị đúng ngôn ngữ
+   * đang chọn. Nếu không có khoá (server cũ) -> dùng `title`/`detail` do
+   * server trả về (tiếng Anh) làm fallback.
+   */
   const howToFix = useMemo(() => {
-    const tips = plan?.howToFix ?? [];
-    return tips.slice(0, MAX_TIPS);
-  }, [plan]);
+    const tips = Array.isArray(plan?.howToFix) ? plan.howToFix : [];
+    return tips.slice(0, MAX_TIPS).map((tip) => ({
+      key: tip.key || "",
+      title: tip.key ? t(`member.correction.tips.${tip.key}.title`) : tip.title,
+      detail: tip.key ? t(`member.correction.tips.${tip.key}.detail`) : tip.detail,
+    }));
+  }, [plan, t]);
 
   /**
-   * Tập lại bài này -> đi thẳng vào màn đếm reps/hồi để làm lại.
+   * Tập lại -> mở menu 2 lựa chọn.
    *
-   * Cấu hình (sets/reps/giây) lấy lại từ thư viện bài tập vì màn kết quả
-   * không mang theo cấu hình buổi tập.
+   * <p>Trước đây nút bấm thẳng vào màn đếm rep, mất luôn danh sách bài còn
+   * lại của buổi tập. Nay member chọn được:
+   * <ol>
+   *   <li>Tập lại bài này từ đầu (xoá sạch set đã tập).</li>
+   *   <li>Chọn bài khác trong buổi tập -> sang màn CHI TIẾT bài tập đó.</li>
+   * </ol>
    */
-  const retryExercise = useCallback(async () => {
+  const [retryOpen, setRetryOpen] = useState(false);
+
+  /**
+   * Danh sách bài của buổi tập mà member có thể chọn.
+   *
+   * <p>Gồm bài ĐANG TẬP (đứng đầu) + các bài còn lại trong buổi. Nguồn:
+   * `queue` (ghi lại khi mở buổi tập từ kế hoạch ngày); nếu không có thì
+   * dùng `nextExercises` do màn tracking truyền xuống.
+   */
+  const workoutExercises = useMemo(
+    () =>
+      buildWorkoutExerciseList({
+        current: {
+          exerciseCode,
+          exerciseName,
+          category: state?.category,
+          sets: state?.sets,
+          reps: state?.reps,
+          durationSeconds: state?.durationSeconds,
+          restSeconds: state?.restSeconds,
+        },
+        queue: readWorkoutQueue(),
+        nextExercises: state?.nextExercises,
+      }),
+    [exerciseCode, exerciseName, state],
+  );
+
+  /** Bài đang tập nằm ở vị trí nào trong buổi (1-based). */
+  const currentIndex = useMemo(() => {
+    const index = workoutExercises.findIndex(
+      (item) => item.exerciseCode === exerciseCode,
+    );
+    return index >= 0 ? index + 1 : 1;
+  }, [workoutExercises, exerciseCode]);
+
+  /** Tổng số bài của buổi tập. */
+  const workoutTotal = Math.max(workoutExercises.length, Number(state?.total) || 1);
+
+  /**
+   * Xoá sạch dữ liệu set của lần tập trước.
+   *
+   * <p>Không xoá thì màn tập nạp lại set đã hoàn thành và lỗi form cũ ->
+   * member tập lại nhưng điểm vẫn tính từ lần cũ.
+   */
+  const clearTrackingSession = useCallback(() => {
+    try {
+      TRACKING_SESSION_KEYS.forEach((key) => sessionStorage.removeItem(key));
+    } catch {
+      // Bộ nhớ đầy / private mode -> không quan trọng.
+    }
+  }, []);
+
+  /**
+   * Lựa chọn 1 — tập lại bài này từ đầu (hiệp 1).
+   */
+  const restartCurrentExercise = useCallback(() => {
     if (!exerciseCode) {
       navigate("/session/result", { replace: true });
       return;
     }
-    try {
-      const exercise = await libraryApi.exercise(exerciseCode);
-      navigate("/session/tracking", {
-        replace: true,
-        state: {
+    clearTrackingSession();
+    navigate("/session/tracking", {
+      state: buildTrackingState(
+        {
           exerciseCode,
-          exerciseName: exercise.name || exerciseName,
-          category: exercise.category || "REPS",
-          sets: exercise.defaultSets ?? DEFAULT_SETS,
-          reps: exercise.defaultReps ?? DEFAULT_REPS,
-          durationSeconds: exercise.duration ?? DEFAULT_HOLD_SECONDS,
+          exerciseName,
+          category: state?.category,
+          sets: state?.sets,
+          reps: state?.reps,
+          durationSeconds: state?.durationSeconds,
+          restSeconds: state?.restSeconds,
         },
+        {
+          index: currentIndex,
+          total: workoutTotal,
+          nextExercises: workoutExercises.slice(currentIndex),
+        },
+      ),
+    });
+  }, [
+    navigate,
+    exerciseCode,
+    exerciseName,
+    state,
+    currentIndex,
+    workoutTotal,
+    workoutExercises,
+    clearTrackingSession,
+  ]);
+
+  /**
+   * Lựa chọn 2 — chọn 1 bài trong buổi tập rồi qua màn CHI TIẾT bài tập.
+   *
+   * <p>Không vào thẳng màn tập: member cần xem demo + hướng dẫn trước khi
+   * bắt đầu (giống hệt luồng mở bài từ kế hoạch ngày).
+   *
+   * @param {object} exercise - bài member chọn
+   * @param {number} index - vị trí bài đó trong buổi (0-based)
+   */
+  const openWorkoutExercise = useCallback(
+    (exercise, index) => {
+      const item = normalizeExercise(exercise);
+      if (!item) return;
+      navigate(`/exercises/${encodeURIComponent(item.exerciseCode)}`, {
+        state: buildExerciseDetailState(item, {
+          index: index + 1,
+          total: workoutTotal,
+          nextExercises: workoutExercises.slice(index + 1),
+        }),
       });
-    } catch {
-      // Không lấy được cấu hình -> vẫn cho member vào màn chi tiết bài tập.
-      navigate(`/exercises/${encodeURIComponent(exerciseCode)}`, { replace: true });
-    }
-  }, [navigate, exerciseCode, exerciseName]);
+    },
+    [navigate, workoutTotal, workoutExercises],
+  );
+
+  /**
+   * Lựa chọn 2b — lấy cấu hình đầy đủ của bài từ thư viện rồi mới mở.
+   *
+   * <p>Bài trong buổi tập đã có cấu hình (sets/reps) nhưng bài custom của
+   * member không có trong API công khai -> fallback sang dữ liệu đã có.
+   */
+  const openWorkoutExerciseWithDetail = useCallback(
+    async (exercise, index) => {
+      const item = normalizeExercise(exercise);
+      if (!item) return;
+      try {
+        const detail = await libraryApi.exercise(item.exerciseCode);
+        openWorkoutExercise(
+          {
+            ...item,
+            exerciseName: item.exerciseName || detail.name || "",
+            category: item.category || detail.category || "REPS",
+            sets: item.sets ?? detail.defaultSets ?? undefined,
+            reps: item.reps ?? detail.defaultReps ?? undefined,
+            durationSeconds: item.durationSeconds ?? detail.duration ?? undefined,
+          },
+          index,
+        );
+      } catch {
+        // Không lấy được chi tiết -> vẫn mở màn chi tiết bài bằng dữ liệu có sẵn.
+        openWorkoutExercise(item, index);
+      }
+    },
+    [openWorkoutExercise],
+  );
 
   /** Bỏ qua và tiếp tục -> quay lại màn kết quả. */
   const skipAndContinue = useCallback(() => {
@@ -434,6 +621,18 @@ export default function FormCorrectionPage() {
               {t("member.correction.issuesFound", { count: issues.length })}
             </p>
 
+            {/* Chú giải màu — member cần biết nào là khớp đạt, nào cần sửa. */}
+            <ul className="fc-legend">
+              <li className="fc-legend-item">
+                <span className="fc-legend-dot is-ok" aria-hidden="true" />
+                {t("member.correction.legendOk")}
+              </li>
+              <li className="fc-legend-item">
+                <span className="fc-legend-dot is-bad" aria-hidden="true" />
+                {t("member.correction.legendIssue")}
+              </li>
+            </ul>
+
             <div className="fc-metrics">
               {issues.map((item) => (
                 <span
@@ -465,7 +664,9 @@ export default function FormCorrectionPage() {
                 <ul className="fc-demo-list">
                   {demoTargets.map((target) => (
                     <li key={target.joint} className="fc-demo-item">
-                      <span className="fc-demo-joint">{target.joint}</span>
+                      <span className="fc-demo-joint">
+                        {metricLabel({ joint: target.joint }, t)}
+                      </span>
                       <span className="fc-demo-angle">
                         {t("member.correction.demoTargetAngle", {
                           avg: target.avgAngle ?? "—",
@@ -501,34 +702,43 @@ export default function FormCorrectionPage() {
               )}
             </section>
 
-            {/* Bước sửa. */}
-            <section className="fc-card fc-card--fix">
-              <h2 className="fc-fix-title">{t("member.correction.howToFixSteps")}</h2>
-              {howToFix.length > 0 ? (
-                <ol className="fc-steps">
-                  {howToFix.map((tip, index) => (
-                    <li key={`${tip.title}-${index}`} className="fc-step">
-                      <span className="fc-step-num" aria-hidden="true">
-                        {index + 1}
-                      </span>
-                      <div className="fc-step-body">
-                        <p className="fc-step-title">{tip.title}</p>
-                        {tip.detail ? (
-                          <p className="fc-step-detail">{tip.detail}</p>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="fc-empty">
-                  {t("member.correction.emptyFix")}
-                </p>
-              )}
-            </section>
+            {/* Bước sửa.
+                Chỉ hiện khi THỰC SỰ có lỗi tư thế. Khi không có lỗi, hiện
+                "cách khắc phục" là vô nghĩa và mâu thuẫn với dòng "không ghi
+                nhận vấn đề" ngay phía trên. */}
+            {hasIssues ? (
+              <section className="fc-card fc-card--fix">
+                <h2 className="fc-fix-title">{t("member.correction.howToFixSteps")}</h2>
+                {howToFix.length > 0 ? (
+                  <ol className="fc-steps">
+                    {howToFix.map((tip, index) => (
+                      <li key={`${tip.title}-${index}`} className="fc-step">
+                        <span className="fc-step-num" aria-hidden="true">
+                          {index + 1}
+                        </span>
+                        <div className="fc-step-body">
+                          <p className="fc-step-title">{tip.title}</p>
+                          {tip.detail ? (
+                            <p className="fc-step-detail">{tip.detail}</p>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="fc-empty">
+                    {t("member.correction.emptyFix")}
+                  </p>
+                )}
+              </section>
+            ) : null}
 
             {/* Hành động. */}
-            <button type="button" className="fc-btn fc-btn--retry" onClick={retryExercise}>
+            <button
+              type="button"
+              className="fc-btn fc-btn--retry"
+              onClick={() => setRetryOpen(true)}
+            >
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path
                   d="M16 10a6 6 0 1 1-1.8-4.3M16 3v4h-4"
@@ -546,6 +756,124 @@ export default function FormCorrectionPage() {
           </div>
         </div>
       </main>
+
+      {/* ------------------------------------------------- menu "Tập lại" */}
+      {retryOpen ? (
+        <div
+          className="fc-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("member.correction.retryExercise")}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setRetryOpen(false);
+          }}
+        >
+          <div className="fc-sheet">
+            <div className="fc-sheet-head">
+              <h2 className="fc-sheet-title">{t("member.correction.retryTitle")}</h2>
+              <button
+                type="button"
+                className="fc-sheet-close"
+                aria-label={t("member.correction.retryClose")}
+                onClick={() => setRetryOpen(false)}
+              >
+                <CloseRoundedIcon sx={{ fontSize: 20 }} />
+              </button>
+            </div>
+
+            {/* Lựa chọn 1 — tập lại bài này từ đầu. */}
+            <button
+              type="button"
+              className="fc-option"
+              onClick={() => {
+                setRetryOpen(false);
+                restartCurrentExercise();
+              }}
+            >
+              <span className="fc-option-icon" aria-hidden="true">
+                <ReplayRoundedIcon sx={{ fontSize: 20 }} />
+              </span>
+              <span className="fc-option-body">
+                <span className="fc-option-title">
+                  {t("member.correction.retryRestart")}
+                </span>
+                <span className="fc-option-sub">
+                  {exerciseName}
+                  {" · "}
+                  {describeExerciseVolume(
+                    {
+                      exerciseCode,
+                      exerciseName,
+                      category: state?.category,
+                      sets: state?.sets,
+                      reps: state?.reps,
+                      durationSeconds: state?.durationSeconds,
+                    },
+                    t,
+                  )}
+                </span>
+                <span className="fc-option-hint">
+                  {t("member.correction.retryRestartHint")}
+                </span>
+              </span>
+            </button>
+
+            {/* Lựa chọn 2 — chọn bài khác trong buổi tập. */}
+            {workoutExercises.length > 1 ? (
+              <div className="fc-option-group">
+                <div className="fc-option-group-head">
+                  <span className="fc-option-icon" aria-hidden="true">
+                    <ListAltRoundedIcon sx={{ fontSize: 20 }} />
+                  </span>
+                  <span className="fc-option-body">
+                    <span className="fc-option-title">
+                      {t("member.correction.retryPickExercise")}
+                    </span>
+                    <span className="fc-option-hint">
+                      {t("member.correction.retryPickExerciseHint")}
+                    </span>
+                  </span>
+                </div>
+                <ul className="fc-pick-list">
+                  {workoutExercises.map((item, index) => {
+                    const isCurrent = item.exerciseCode === exerciseCode;
+                    return (
+                      <li key={item.exerciseCode}>
+                        <button
+                          type="button"
+                          className={`fc-pick-item ${isCurrent ? "is-current" : ""}`}
+                          onClick={() => {
+                            setRetryOpen(false);
+                            openWorkoutExerciseWithDetail(item, index);
+                          }}
+                        >
+                          <span className="fc-pick-name">{item.exerciseName || item.exerciseCode}</span>
+                          <span className="fc-pick-meta">
+                            {describeExerciseVolume(item, t)}
+                          </span>
+                          {isCurrent ? (
+                            <span className="fc-pick-tag">
+                              {t("member.correction.retryCurrentTag")}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              className="fc-sheet-cancel"
+              onClick={() => setRetryOpen(false)}
+            >
+              {t("member.correction.retryCancel")}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

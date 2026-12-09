@@ -10,7 +10,9 @@
  * thái "hôm nay đã tập chưa".
  */
 
-/** Key lưu tiến độ kế hoạch ngày. */
+import { ensureWorkoutStorageOwner } from "./workoutStorage.js";
+
+/** Key lưu tiến độ kế hoạch ngày (tách riêng theo tài khoản và ngày). */
 const DAILY_PROGRESS_KEY = "calishealth.daily.plan.progress";
 
 /** Khoá ngày theo giờ local (YYYY-MM-DD) — múi giờ khác UTC vẫn đúng ngày. */
@@ -30,7 +32,10 @@ function emptyProgress(day) {
 export function readDailyPlanProgress(date = new Date()) {
   const day = dailyProgressDayKey(date);
   try {
-    const raw = JSON.parse(sessionStorage.getItem(DAILY_PROGRESS_KEY) || "null");
+    const owner = ensureWorkoutStorageOwner();
+    if (!owner) return emptyProgress(day);
+    const key = `${DAILY_PROGRESS_KEY}:${encodeURIComponent(owner)}:${day}`;
+    const raw = JSON.parse(sessionStorage.getItem(key) || "null");
     if (!raw || raw.date !== day) return emptyProgress(day);
     return {
       date: day,
@@ -47,7 +52,10 @@ export function readDailyPlanProgress(date = new Date()) {
 /** Ghi tiến độ xuống sessionStorage. */
 function writeDailyPlanProgress(progress) {
   try {
-    sessionStorage.setItem(DAILY_PROGRESS_KEY, JSON.stringify(progress));
+    const owner = ensureWorkoutStorageOwner();
+    if (!owner) return;
+    const key = `${DAILY_PROGRESS_KEY}:${encodeURIComponent(owner)}:${progress.date}`;
+    sessionStorage.setItem(key, JSON.stringify(progress));
   } catch {
     // Bộ nhớ đầy / private mode -> bỏ qua, màn vẫn chạy được.
   }

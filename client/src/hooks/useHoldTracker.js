@@ -9,7 +9,7 @@
  *    sánh trực tiếp với tư thế của demo (góc khớp 3D) -> frame đó đúng tư thế
  *    hay không. Không còn công thức / dải góc hard-code.
  *  - `cleanSeconds` = số giây giữ ĐÚNG tư thế; `dirtySeconds` = số giây giữ
- *    sai tư thế. Set chỉ được coi là đạt khi `cleanSeconds >= targetSeconds`.
+ *    sai tư thế. Set được coi là đạt khi đạt tối thiểu 70% thời gian mục tiêu ở tư thế sạch.
  *
  * Hook này thuần tuý về logic, không gọi camera.
  */
@@ -19,10 +19,10 @@ import i18n from "../i18n";
 import { POSE_LANDMARKS, angleBetween, midpoint } from "./usePoseDetection";
 import {
   buildIssueStat,
-  CLEAN_JOINT_SCORE,
   findIssuesFromDetails,
   issueLabelKeyOf,
   mergeIssueStat,
+  normalizeJoint,
 } from "../utils/demoFormIssues";
 
 /** Dịch chuỗi phản hồi / lỗi form theo ngôn ngữ hiện tại. */
@@ -46,10 +46,13 @@ const MAX_TIME_RATIO = 1.5;
 /**
  * Điểm tối thiểu để một frame được coi là "giữ đúng tư thế".
  *
- * Cùng ngưỡng với khớp bị ghi lỗi (`CLEAN_JOINT_SCORE`): frame đúng tư thế
- * là frame mà các khớp đều còn trong vùng dung chấp nhận được so với demo.
+ * Ngưỡng riêng cho HOLD, áp dụng lên điểm tổng hợp của frame so với demo.
+ * Dùng hysteresis 45/40 và khoảng xác nhận ngắn để giảm chập chờn.
  */
-const CLEAN_FRAME_SCORE = CLEAN_JOINT_SCORE;
+const CLEAN_FRAME_SCORE = 40;
+const HOLD_CLEAN_TARGET_RATIO = 0.7;
+const HOLD_CLEAN_START_SCORE = 45;
+const HOLD_CLEAN_HYSTERESIS_SECONDS = 0.4;
 
 /**
  * Nguong lech hong so voi duong than (chu hoa theo chieu dai than) de coi la vong lung.
@@ -173,6 +176,10 @@ function isHipPiked(deviation) {
 /**
  * Ghi nhan loi form cua set dang chay — suy ra tu do lech so voi demo.
  *
+ * Loi duoc luu THEO MA KHOP ("KNEE", "HIP"...) chu khong phai chuoi da dich ->
+ * khi member doi ngon ngu giua buoi tap, man "Sua tu the" van hien thi dung
+ * ngon ngu moi.
+ *
  * @param {object} current - ref hien tai cua tracker
  * @param {Array} details - chi tiet do lech tu `demoSession.scoreFrame()`
  */
@@ -181,8 +188,7 @@ function recordDemoIssues(current, details) {
   const formIssues = getSetFormIssues(current);
   const issueStats = getSetIssueStats(current);
   for (const detail of issues) {
-    const label = t(issueLabelKeyOf(detail.joint));
-    formIssues.add(label);
+    formIssues.add(normalizeJoint(detail.joint));
     mergeIssueStat(issueStats, buildIssueStat(detail));
   }
 }
@@ -254,6 +260,9 @@ export default function useHoldTracker({
     hipDeviation: null,
     /** Timestamp của frame cuối — dùng để tính delta thời gian. */
     lastTimestamp: null,
+    cleanActive: false,
+    cleanStartSeconds: 0,
+    cleanDropSeconds: 0,
     /**
      * Lỗi form và số liệu đo TÁCH THEO TỪNG SET (key = số thứ tự set).
      *
@@ -299,6 +308,9 @@ export default function useHoldTracker({
     /** Lệch của hông so với đường thân vai -> cổ chân — phân biệt võng lưng / vồng hông. */
     hipDeviation: null,
       lastTimestamp: null,
+      cleanActive: false,
+      cleanStartSeconds: 0,
+      cleanDropSeconds: 0,
       setStartedAt: Date.now(),
       // Loi form duoc luu theo tung set -> reset xoa het phan dem cua bai moi.
       setFormIssues: new Map(),
@@ -363,6 +375,9 @@ export default function useHoldTracker({
       lastFeedbackKey: "",
       feedbackTone: "good",
       lastTimestamp: null,
+      cleanActive: false,
+      cleanStartSeconds: 0,
+      cleanDropSeconds: 0,
       setStartedAt: Date.now(),
     };
     setState({
@@ -392,8 +407,10 @@ export default function useHoldTracker({
    * @param {number} [redoSetNumber] - số thứ tự set đang được TẬP LẠI (nếu
    *        có). Lỗi form của lần tập cũ ở set này bị xoá để lần tập mới
    *        ghi đè hoàn toàn.
+   * @param {Object} [issueSnapshot] - snapshot lỗi form theo từng set (xem
+   *        `getIssueSnapshot`) -> nạp lại lỗi của các set trước đã qua màn nghỉ
    */
-  const restore = useCallback((completedSets, newSetNumber, redoSetNumber) => {
+  const restore = useCallback((completedSets, newSetNumber, redoSetNumber, issueSnapshot) => {
     const sets = Array.isArray(completedSets) ? completedSets : [];
     const current = ref.current;
     // Set number không vượt quá maxSets.
@@ -403,6 +420,33 @@ export default function useHoldTracker({
     if (redoSetNumber != null) {
       current.setFormIssues.delete(redoSetNumber);
       current.setIssueStats.delete(redoSetNumber);
+    }
+
+    // Nap lai loi form cua cac set truoc (da di qua man nghi).
+    //
+    // Luon XOA map loi cu truoc do truoc khi nap: khi doi bai tap
+    // (`restore([], ...)`) thi loi cua bai truoc khong duoc mang sang bai moi.
+    current.setFormIssues.clear();
+    current.setIssueStats.clear();
+
+    // Khong co buoc nay thi loi cua set truoc bi mat khi man tracking bi
+    // unmount sang man nghi -> man "Sua tu the" khong thay loi nao.
+    if (issueSnapshot && typeof issueSnapshot === "object") {
+      Object.entries(issueSnapshot).forEach(([snapshotSet, data]) => {
+        const snapshotKey = Number(snapshotSet);
+        if (!Number.isFinite(snapshotKey)) return;
+        // Set dang "lam lai" -> ban tap moi se ghi de, khong nap lai.
+        if (snapshotKey === redoSetNumber) return;
+        const issues = Array.isArray(data?.issues) ? data.issues : [];
+        const stats = Array.isArray(data?.stats) ? data.stats : [];
+        if (issues.length === 0) return;
+        current.setFormIssues.set(snapshotKey, new Set(issues));
+        const statMap = new Map();
+        stats.forEach((item) => {
+          if (item?.key) statMap.set(item.key, { ...item });
+        });
+        current.setIssueStats.set(snapshotKey, statMap);
+      });
     }
 
     // Reset phien cham diem theo demo (giai doan 7) — buffer frame cua lan giu
@@ -422,6 +466,9 @@ export default function useHoldTracker({
       lastFeedbackKey: "",
       feedbackTone: "good",
       lastTimestamp: null,
+      cleanActive: false,
+      cleanStartSeconds: 0,
+      cleanDropSeconds: 0,
     };
     setState({
       holdSeconds: 0,
@@ -512,6 +559,53 @@ export default function useHoldTracker({
   );
 
   /**
+   * Snapshot loi form theo tung set (de song sot qua man nghi).
+   *
+   * <p>Tracker giu loi trong `useRef` -> khi member sang man nghi, man tracking
+   * bi UNMOUNT -> lan sau quay lai la mot instance MOI -> `ref` moi rong ->
+   * loi cua cac set truoc bi MAT. Bam "Xem huong dan sua tu the" se khong
+   * thay loi nao, trong khi man ket qua van bao co loi.
+   *
+   * @returns {Object<string, {issues: string[], stats: object[]}>}
+   */
+  const getIssueSnapshot = useCallback(() => {
+    /** @type {Object<string, {issues: string[], stats: object[]}>} */
+    const snapshot = {};
+    ref.current.setFormIssues.forEach((setIssues, setNumber) => {
+      const issues = [...setIssues];
+      if (issues.length === 0) return;
+      const stats = [];
+      ref.current.setIssueStats.get(setNumber)?.forEach((item) => {
+        stats.push({ ...item });
+      });
+      snapshot[String(setNumber)] = { issues, stats };
+    });
+    return snapshot;
+  }, []);
+
+  /**
+   * Nap lai snapshot loi form (sau khi quay tu man nghi).
+   *
+   * @param {Object<string, {issues: string[], stats: object[]}>} snapshot
+   */
+  const applyIssueSnapshot = useCallback((snapshot) => {
+    if (!snapshot || typeof snapshot !== "object") return;
+    Object.entries(snapshot).forEach(([setNumber, data]) => {
+      const key = Number(setNumber);
+      if (!Number.isFinite(key)) return;
+      const issues = Array.isArray(data?.issues) ? data.issues : [];
+      const stats = Array.isArray(data?.stats) ? data.stats : [];
+      if (issues.length === 0) return;
+      ref.current.setFormIssues.set(key, new Set(issues));
+      const statMap = new Map();
+      stats.forEach((item) => {
+        if (item?.key) statMap.set(item.key, { ...item });
+      });
+      ref.current.setIssueStats.set(key, statMap);
+    });
+  }, []);
+
+  /**
    * Xử lý một frame landmark.
    * @param {Array} landmarks - 33 điểm từ MediaPipe (2D)
    * @param {number} timestamp - thời điểm frame (performance.now())
@@ -526,6 +620,9 @@ export default function useHoldTracker({
     if (!landmarks || landmarks.length < 29) {
       // Không thấy người -> đồng hồ dừng, yêu cầu bước vào khung hình.
       current.lastTimestamp = null;
+      current.cleanActive = false;
+      current.cleanStartSeconds = 0;
+      current.cleanDropSeconds = 0;
       current.lastFeedbackKey = "member:tracking.feedback.stepIntoFrame";
       current.lastFeedback = t(current.lastFeedbackKey);
       current.feedbackTone = "warn";
@@ -558,6 +655,9 @@ export default function useHoldTracker({
 
     if (!hasBody) {
       current.lastTimestamp = null;
+      current.cleanActive = false;
+      current.cleanStartSeconds = 0;
+      current.cleanDropSeconds = 0;
       current.lastFeedbackKey = "member:tracking.feedback.stepIntoFrame";
       current.lastFeedback = t(current.lastFeedbackKey);
       current.feedbackTone = "warn";
@@ -594,14 +694,29 @@ export default function useHoldTracker({
     // cua demo. Khong co demo -> KHONG cham duoc (khong dung cong thuc thay
     // the) -> frame duoc coi la chua bi cham diem.
     const frameResult = current.demoSession?.scoreFrame(worldLandmarks);
-    const isCorrectForm = frameResult
-      ? frameResult.score >= CLEAN_FRAME_SCORE
-      : false;
+    // Reset on missing scoring data; never award clean time without a demo score.
+    if (!frameResult || !Number.isFinite(frameResult.score)) {
+      current.cleanActive = false;
+      current.cleanStartSeconds = 0;
+      current.cleanDropSeconds = 0;
+    } else if (!current.cleanActive) {
+      current.cleanStartSeconds = frameResult.score >= HOLD_CLEAN_START_SCORE
+        ? (current.cleanStartSeconds || 0) + delta : 0;
+      if (current.cleanStartSeconds >= 0.3) current.cleanActive = true;
+    } else {
+      current.cleanDropSeconds = frameResult.score < CLEAN_FRAME_SCORE
+        ? (current.cleanDropSeconds || 0) + delta : 0;
+      if (current.cleanDropSeconds > HOLD_CLEAN_HYSTERESIS_SECONDS) {
+        current.cleanActive = false;
+        current.cleanStartSeconds = 0;
+      }
+    }
+    const isCorrectForm = !!frameResult && current.cleanActive;
 
     // --- Tich luy thoi gian theo form --------------------------------------
     // Chi thoi gian giu DUNG tu the moi dem vao `cleanSeconds`.
-    // Set duoc coi la dat muc tieu khi `cleanSeconds` du chu khong phai khi
-    // tong thoi gian giu du chung.
+    // Set HOLD đạt khi thời gian sạch đạt 70% mục tiêu; tổng thời gian vẫn
+    // tiếp tục được theo dõi để giữ nguyên giới hạn timeout.
     if (frameResult) {
       if (isCorrectForm) {
         current.cleanSeconds += delta;
@@ -632,7 +747,8 @@ export default function useHoldTracker({
                 : "member:tracking.feedback.braceCore")
           : "member:tracking.feedback.braceCore";
       tone = "warn";
-    } else if (current.cleanSeconds < current.targetSeconds) {
+    } else if (current.holdSeconds + 1e-6 < current.targetSeconds
+      || current.cleanSeconds + 1e-6 < Math.ceil(current.targetSeconds * HOLD_CLEAN_TARGET_RATIO)) {
       feedbackKey = "member:tracking.feedback.holdSteady";
       tone = "good";
     } else {
@@ -655,8 +771,10 @@ export default function useHoldTracker({
     // Chưa có demo -> null (chưa chấm được), KHÔNG dùng điểm giả định.
     const demoSetScore = current.demoSession?.peekHoldPoseScore();
 
-    // Set dat muc tieu khi da giu DU thoi gian DUNG tu the.
-    const setComplete = current.cleanSeconds >= current.targetSeconds;
+    // Đủ thời lượng giữ tổng và ít nhất 70% thời lượng mục tiêu được ghi nhận sạch.
+    const requiredCleanSeconds = current.targetSeconds * HOLD_CLEAN_TARGET_RATIO;
+    const setComplete = current.holdSeconds + 1e-6 >= current.targetSeconds
+      && current.cleanSeconds + 1e-6 >= Math.ceil(requiredCleanSeconds);
 
     // Canh bao khi da giu qua lau ma tu the van chua dung.
     const overTime = !setComplete
@@ -689,5 +807,9 @@ export default function useHoldTracker({
     getSetResults,
     getFormIssues,
     getIssueStats,
+    /** Snapshot loi form theo tung set (de song sot qua man nghi). */
+    getIssueSnapshot,
+    /** Nap lai snapshot loi form khi quay tu man nghi. */
+    applyIssueSnapshot,
   };
 }

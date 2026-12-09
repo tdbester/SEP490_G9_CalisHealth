@@ -164,7 +164,7 @@ check(
 );
 check(
   "member khoi phuc set bang restore(...)",
-  trackingPage.includes("restore(saved, config.reps, nextSetNumber, redoSetNumber)"),
+  /restore\(\s*saved,\s*config\.reps,\s*nextSetNumber,\s*redoSetNumber/.test(trackingPage),
   true,
 );
 
@@ -236,19 +236,25 @@ check(
 );
 
 // `restore()` la ham khoi phuc set moi -> phai reset phien cham diem.
-const repsRestore = repsSource.slice(
-  repsSource.indexOf("const restore = useCallback"),
-  repsSource.indexOf("const restore = useCallback") + 1600,
-);
+//
+// Cửa sổ cắt phải đủ rộng để bao trọn thân hàm `restore` (nó dài hơn 1600
+// ký tự vì có khối nạp lại snapshot lỗi form theo từng set) — nếu không,
+// `demoSession.reset()` nằm ngoài cửa sổ sẽ bị báo FAIL giả.
+const restoreBody = (source) => {
+  const start = source.indexOf("const restore = useCallback");
+  const end = source.indexOf("const restore = useCallback", start + 1);
+  const nextSection = source.indexOf("\n  /**", start + 40);
+  const stop = end > start ? end : nextSection > start ? nextSection : start + 8000;
+  return source.slice(start, stop);
+};
+
+const repsRestore = restoreBody(repsSource);
 check(
   "reps: restore() reset phien cham diem demo",
   /demoSession\??\.reset\(\)/.test(repsRestore),
   true,
 );
-const holdRestore = holdSource.slice(
-  holdSource.indexOf("const restore = useCallback"),
-  holdSource.indexOf("const restore = useCallback") + 1600,
-);
+const holdRestore = restoreBody(holdSource);
 check(
   "hold: restore() reset phien cham diem demo",
   /demoSession\??\.reset\(\)/.test(holdRestore),

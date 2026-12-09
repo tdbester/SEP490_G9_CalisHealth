@@ -412,6 +412,33 @@ export default {
     formTipNoDemo: "This exercise has no demo video to compare against yet — form score appears once it is added.",
     demoRequiredTitle: "This exercise needs a demo video before reps can be counted.",
     voiceDefault: "Your left knee is caving in — push it outward.",
+    /**
+     * Thông báo khi máy chưa có giọng đọc tiếng Anh.
+     *
+     * <p>App tự dùng giọng do server sinh sẵn nên member vẫn nghe được tiếng
+     * Anh đúng, không cần cài đặt gì.
+     */
+    voiceMissingTitle: "Using a CalisHealth voice",
+    voiceMissingBody:
+      "This device has no English voice installed, so the coach uses a server-generated voice to guide you. Nothing to install — if you prefer your system voice, add an English voice in Settings › Time & Language › Language & region › Language options › Speech.",
+    /**
+     * Thông báo khi máy KHÔNG có giọng và server CŨNG không sinh được audio.
+     *
+     * <p>Trường hợp xấu nhất: không có nguồn phát âm nào -> app dùng giọng mặc
+     * định của trình duyệt (đọc tiếng Anh bằng giọng khác, phát âm sai).
+     */
+    voiceNoSourceTitle: "No English voice on this device",
+    voiceNoSourceBody:
+      "This device has no English voice and the server can't generate one either, so the coach falls back to your browser's default voice — pronunciation may be off. Add an English voice in Settings › Time & Language › Language & region › Language options › Speech for a better experience.",
+    /**
+     * Thông báo khi máy KHÔNG có giọng nhưng SERVER ĐÃ SẴN SÀNG tạo audio.
+     *
+     * <p>Trạng thái BÌNH THƯỜNG của phần lớn máy Windows mới: không cần cài
+     * gì, voice coach vẫn nói đúng chuẩn nhờ audio server sinh.
+     */
+    voiceServerTitle: "Using a CalisHealth voice",
+    voiceServerBody:
+      "This device has no English voice installed, so the coach uses a server-generated voice to guide you — nothing to install at all. If you'd rather hear your system voice, add an English voice in Settings › Time & Language › Language & region › Language options › Speech.",
     modelLoading: "Loading AI pose model…",
     startingCamera: "Starting camera…",
     cameraBlocked: "Camera access was blocked. Allow it in your browser settings.",
@@ -451,6 +478,8 @@ export default {
     noHoldRecorded: "No hold time recorded — skipping to the next step.",
     noRepsRecorded: "No reps recorded — skipping to the next step.",
     restFor: "Rest for {{seconds}} seconds.",
+    /** Voice coach báo hiệp vừa hoàn thành (GĐ1). */
+    setCompleteVoice: "Set {{set}} complete.",
     restHintContinue: "Rest {{seconds}}s, then continue",
     restHintNextSet: "Rest {{seconds}}s, then start set {{set}}",
     anatomyTitle: "Muscle anatomy",
@@ -630,7 +659,8 @@ export default {
     verdictPassed: "Passed! {count} form issue{plural} to improve",
     verdictFailed: "Not passed yet — {count} form issue{plural} to improve",
     passThreshold: "Pass threshold: {threshold}% accuracy",
-    labelCleanSeconds: "Clean seconds",
+    labelCleanSeconds: "Clean hold time (seconds)",
+    plannedCompletion: "Clean completion",
     labelUncleanSeconds: "Unclean seconds",
     labelTotalSeconds: "Total seconds",
     labelValidReps: "Valid reps",
@@ -639,8 +669,12 @@ export default {
     exercisesCompleted: "Exercises completed",
     formIssuesDetected: "{count} form issue{plural} detected",
     noFormIssues: "No form issues — keep it up.",
+    /** Buổi tập không có số liệu nào để đánh giá (không hiện 0% như thật). */
+    noDataToJudge: "No reps recorded in this session — nothing to judge yet.",
     viewFormCorrection: "View form correction",
     correctionNote: "You can review form correction even above {threshold}%",
+    /** Buổi tập không có lỗi tư thế nào -> không hiện nút mở màn "Sửa tư thế". */
+    noCorrectionNeeded: "No form issues were detected in this session — no correction needed.",
     backToLibrary: "Back to library",
     backToPlan: "Back to today's plan",
   },
@@ -671,6 +705,15 @@ export default {
       "Keep the tempo slow and hold the correct position at the bottom of each rep.",
     retryExercise: "Retry exercise",
     skipContinue: "Skip & continue",
+    /** Menu "Retry" — restart this exercise or pick another one from the workout. */
+    retryTitle: "Retry",
+    retryClose: "Close",
+    retryRestart: "Retry this exercise from the start",
+    retryRestartHint: "Back to set 1 — your last attempt is cleared.",
+    retryPickExercise: "Pick another exercise from this workout",
+    retryPickExerciseHint: "Watch the demo and the steps before you start.",
+    retryCurrentTag: "Just trained",
+    retryCancel: "Cancel",
     figureAria: "Pose illustration with the joints that need correction",
     defaultExerciseName: "Exercise",
     noExerciseToCorrect: "No exercise to correct yet — finish a workout first.",
@@ -678,6 +721,105 @@ export default {
     jointTorso: "Torso",
     jointKnee: "Knee",
     jointElbow: "Elbow",
+    jointWrist: "Wrist",
+    jointAnkle: "Ankle",
+    jointOther: "Body",
+    /** Chú giải màu trên hình minh hoạ tư thế. */
+    legendOk: "Correct",
+    legendIssue: "Needs correction",
+    /**
+     * Các bước sửa form (server trả khoá i18n tương ứng).
+     *
+     * Khoá: `joint.<KHỚP>.<n>`, `tempo.<n>`, `hold.<n>`.
+     */
+    tips: {
+      joint: {
+        KNEE: {
+          0: {
+            title: "Push knees outward along your toes",
+            detail: "Track each knee over the middle of your foot during the whole rep.",
+          },
+          1: {
+            title: "Widen your stance a little and push your feet apart",
+            detail: "A slightly wider stance gives your knees room to travel outward.",
+          },
+        },
+        HIP: {
+          0: {
+            title: "Squeeze glutes as you stand",
+            detail: "Drive through your heels so your hips do not shoot up too early.",
+          },
+          1: {
+            title: "Sit between your hips, not on them",
+            detail: "Imagine sitting back into a bench behind you to hit the depth target.",
+          },
+        },
+        ELBOW: {
+          0: {
+            title: "Tuck your elbows closer to your ribs",
+            detail: "Keep the upper arm almost parallel to your torso.",
+          },
+          1: {
+            title: "Point your elbows down and back",
+            detail: "That keeps the shoulders away from your ears at the hardest position.",
+          },
+        },
+        SHOULDER: {
+          0: {
+            title: "Keep your shoulders down and away from your ears",
+            detail: "A rounded back shifts the load onto the wrong joints.",
+          },
+          1: {
+            title: "Brace your core before every rep",
+            detail: "A stable trunk keeps the shoulders stacked over the hips.",
+          },
+        },
+        WRIST: {
+          0: {
+            title: "Stack your wrists directly under your shoulders",
+            detail: "Shift your weight slightly forward instead of leaning in.",
+          },
+          1: {
+            title: "Warm up your wrists before the set",
+            detail: "Slow wrist circles keep the joint mobile under load.",
+          },
+        },
+        ANKLE: {
+          0: {
+            title: "Keep your weight on the balls of your feet",
+            detail: "Let your heels float instead of lifting the whole foot.",
+          },
+          1: {
+            title: "Keep your heels closer to the floor",
+            detail: "Raised heels tilt the knees forward and break the alignment.",
+          },
+        },
+      },
+      tempo: {
+        0: {
+          title: "Lower slowly for 3 seconds, thighs parallel",
+          detail: "A slow eccentric keeps the joints inside the target range.",
+        },
+        1: {
+          title: "Pause for a second at the hardest position",
+          detail: "The pause lets the AI tracker confirm your depth before you push up.",
+        },
+      },
+      hold: {
+        0: {
+          title: "Keep your body in one straight line",
+          detail: "Your head, spine and heels should form a single line from the side.",
+        },
+        1: {
+          title: "Squeeze your glutes to stop your hips from sagging",
+          detail: "Tighten the glutes so the pelvis stays level with the shoulders.",
+        },
+        2: {
+          title: "Push the floor away with your hands",
+          detail: "Spread the fingers and press through the palms to keep the upper back stable.",
+        },
+      },
+    },
     metricInward: "{{label}} {{value}}° inward",
     metricTarget: "{{label}} {{value}}° · target {{sign}} {{target}}°",
     metricScore: "{{label}} {{value}}/100 pts",

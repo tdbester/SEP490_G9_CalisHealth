@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const read = (file) => readFileSync(new URL(`../src/utils/${file}`, import.meta.url), 'utf8');
+const context = vm.createContext({});
+vm.runInContext(read('equipment.js').replaceAll('export ', '') + '\n' + read('equipmentChecker.js').replace(/^import .*;$/m, '').replaceAll('export ', ''), context);
+const check = context.findMissingEquipment;
+assert.equal(check([{ exerciseCode: 'A', equipment: 'BODYWEIGHT_ONLY' }], []).length, 0);
+assert.equal(check([{ exerciseCode: 'A', equipment: 'Pull-up bar' }], ['PULL_UP_BAR']).length, 0);
+assert.equal(check([{ exerciseCode: 'A', equipment: 'RINGS' }], ['PULL_UP_BAR']).length, 1);
+assert.equal(check([{ exerciseCode: 'A', equipment: 'BODYWEIGHT_ONLY', requiredEquipment: 'RINGS', adapted: true }], []).length, 0);
+assert.equal(check([{ exerciseCode: 'A', equipment: 'DIP_BARS' }, { exerciseCode: 'B', equipment: 'RINGS' }], ['DIP_BARS']).map((row) => row.exerciseCode).join(','), 'B');
+console.log('PASS equipment check: bodyweight, aliases, missing equipment, adapted exercise and multi-exercise workout');

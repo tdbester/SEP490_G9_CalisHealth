@@ -410,6 +410,35 @@ export default {
     formTipNoDemo: "Bài này chưa có video demo để so sánh — điểm tư thế sẽ có sau khi quản trị viên cập nhật.",
     demoRequiredTitle: "Bài tập này cần video demo thì mới đếm được số lần.",
     voiceDefault: "Đầu gối trái của bạn đang lún vào trong — hãy đẩy ra ngoài.",
+    /**
+     * Thông báo khi máy chưa có giọng đọc tiếng Việt.
+     *
+     * <p>App tự dùng giọng do server sinh sẵn nên member vẫn nghe được tiếng
+     * Việt đúng, không cần cài đặt gì. Thông báo này chỉ để giải thích vì sao
+     * giọng nghe hơi khác giọng mặc định của hệ điều hành.
+     */
+    voiceMissingTitle: "Đang dùng giọng đọc của CalisHealth",
+    voiceMissingBody:
+      "Máy bạn chưa cài giọng tiếng Việt nên hệ thống dùng giọng do máy chủ tạo ra để hướng dẫn bạn. Bạn không cần cài thêm gì — nếu muốn nghe giọng mặc định của hệ điều hành, hãy cài giọng tiếng Việt trong Settings › Time & Language › Language & region › Language options › Speech.",
+    /**
+     * Thông báo khi máy KHÔNG có giọng và server CŨNG không sinh được audio.
+     *
+     * <p>Đây là trường hợp xấu nhất: không có nguồn phát âm tiếng Việt nào ->
+     * app dùng giọng mặc định của trình duyệt (đọc tiếng Việt bằng giọng tiếng
+     * Anh, phát âm sai) -> phải hướng dẫn member cài giọng.
+     */
+    voiceNoSourceTitle: "Máy chưa có giọng đọc tiếng Việt",
+    voiceNoSourceBody:
+      "Máy bạn không có giọng tiếng Việt và máy chủ cũng chưa sẵn sàng tạo giọng nói, nên hệ thống tạm dùng giọng mặc định của trình duyệt — nghĩa là phát âm có thể chưa chuẩn. Hãy cài giọng tiếng Việt trong Settings › Time & Language › Language & region › Language options › Speech để nghe chuẩn hơn.",
+    /**
+     * Thông báo khi máy KHÔNG có giọng nhưng SERVER ĐÃ SẴN SÀNG tạo audio.
+     *
+     * <p>Đây là trạng thái BÌNH THƯỜNG của phần lớn máy Windows mới: không cần
+     * cài gì, voice coach vẫn nói tiếng Việt đúng chuẩn nhờ audio server sinh.
+     */
+    voiceServerTitle: "Đang dùng giọng đọc của CalisHealth",
+    voiceServerBody:
+      "Máy bạn chưa cài giọng tiếng Việt, nên hệ thống dùng giọng do máy chủ tạo ra để hướng dẫn bạn — bạn không cần cài thêm gì cả. Nếu muốn nghe giọng mặc định của hệ điều hành, hãy cài giọng tiếng Việt trong Settings › Time & Language › Language & region › Language options › Speech.",
     modelLoading: "Đang tải mô hình tư thế AI...",
     startingCamera: "Đang khởi động camera...",
     cameraBlocked: "Quyền truy cập camera đã bị chặn. Hãy cho phép trong cài đặt trình duyệt.",
@@ -449,6 +478,8 @@ export default {
     noHoldRecorded: "Chưa ghi nhận thời gian giữ — chuyển sang bước tiếp theo.",
     noRepsRecorded: "Chưa ghi nhận lần tập nào — chuyển sang bước tiếp theo.",
     restFor: "Nghỉ {{seconds}} giây.",
+    /** Voice coach báo hiệp vừa hoàn thành (GĐ1). */
+    setCompleteVoice: "Hiệp {{set}} hoàn thành.",
     restHintContinue: "Nghỉ {{seconds}} giây, rồi tiếp tục",
     restHintNextSet: "Nghỉ {{seconds}} giây, rồi bắt đầu hiệp {{set}}",
     anatomyTitle: "Giải phẫu cơ",
@@ -627,20 +658,25 @@ export default {
     titleLabel: "Kết quả buổi tập",
     exerciseCompleted: "đã hoàn thành {count} bài tập",
     accuracyLabel: "Độ chính xác",
-    verdictPassed: "Đạt! Có {count} vấn đề tư thế{plural} cần cải thiện",
-    verdictFailed: "Chưa đạt — có {count} vấn đề tư thế{plural} cần cải thiện",
+    verdictPassed: "Đạt! Có {count} vấn đề tư thế cần cải thiện",
+    verdictFailed: "Chưa đạt — có {count} vấn đề tư thế cần cải thiện",
     passThreshold: "Ngưỡng đạt: {threshold}% độ chính xác",
-    labelCleanSeconds: "Giây đạt chuẩn",
+    labelCleanSeconds: "Thời gian đạt chuẩn (giây)",
+    plannedCompletion: "Hoàn thành đạt chuẩn",
     labelUncleanSeconds: "Giây chưa đạt",
     labelTotalSeconds: "Tổng số giây",
     labelValidReps: "Lần đạt chuẩn",
     labelInaccurateReps: "Lần chưa chuẩn",
     labelTotalReps: "Tổng số lần",
     exercisesCompleted: "Bài tập đã hoàn thành",
-    formIssuesDetected: "phát hiện {count} vấn đề tư thế{plural}",
+    formIssuesDetected: "phát hiện {count} vấn đề tư thế",
     noFormIssues: "Không có vấn đề tư thế — cố gắng phát huy.",
+    /** Buổi tập không có số liệu nào để đánh giá (không hiện 0% như thật). */
+    noDataToJudge: "Buổi tập chưa ghi nhận lần tập nào — chưa có gì để đánh giá.",
     viewFormCorrection: "Xem hướng dẫn sửa tư thế",
     correctionNote: "Bạn vẫn có thể xem hướng dẫn sửa tư thế kể cả khi trên {threshold}%",
+    /** Buổi tập không có lỗi tư thế nào -> không hiện nút mở màn "Sửa tư thế". */
+    noCorrectionNeeded: "Không phát hiện lỗi tư thế trong buổi tập này — không cần hướng dẫn sửa.",
     backToLibrary: "Quay lại thư viện",
     backToPlan: "Quay lại kế hoạch hôm nay",
   },
@@ -672,6 +708,15 @@ export default {
       "Giữ nhịp độ chậm và giữ đúng tư thế ở đáy mỗi lần tập.",
     retryExercise: "Tập lại bài này",
     skipContinue: "Bỏ qua & tiếp tục",
+    /** Menu "Tập lại" — cho chọn tập lại bài này hoặc chọn bài khác trong buổi. */
+    retryTitle: "Tập lại",
+    retryClose: "Đóng",
+    retryRestart: "Tập lại bài này từ đầu",
+    retryRestartHint: "Bắt đầu lại từ hiệp 1, xoá kết quả lần tập vừa rồi.",
+    retryPickExercise: "Chọn bài khác trong buổi tập",
+    retryPickExerciseHint: "Xem demo và hướng dẫn trước khi bắt đầu.",
+    retryCurrentTag: "Bài vừa tập",
+    retryCancel: "Huỷ",
     figureAria: "Hình minh hoạ tư thế với các khớp cần sửa",
     defaultExerciseName: "Bài tập",
     noExerciseToCorrect: "Chưa có bài tập nào để sửa — hãy hoàn thành một buổi tập trước.",
@@ -679,6 +724,105 @@ export default {
     jointTorso: "Thân",
     jointKnee: "Gối",
     jointElbow: "Khuỷu",
+    jointWrist: "Cổ tay",
+    jointAnkle: "Cổ chân",
+    jointOther: "Cơ thể",
+    /** Chú giải màu trên hình minh hoạ tư thế. */
+    legendOk: "Đạt",
+    legendIssue: "Cần sửa",
+    /**
+     * Các bước sửa form (server trả khoá i18n tương ứng).
+     *
+     * Khoá: `joint.<KHỚP>.<n>`, `tempo.<n>`, `hold.<n>`.
+     */
+    tips: {
+      joint: {
+        KNEE: {
+          0: {
+            title: "Đẩy đầu gối ra ngoài theo hướng ngón chân",
+            detail: "Giữ đầu gối nằm trên giữa bàn chân trong suốt lần tập.",
+          },
+          1: {
+            title: "Mở rộng chân ra một chút và ấn hai bàn chân ra",
+            detail: "Tư thế mở chân rộng hơn một chút giúp đầu gối có chỗ di chuyển ra ngoài.",
+          },
+        },
+        HIP: {
+          0: {
+            title: "Siết mông khi đứng lên",
+            detail: "Đẩy qua gót chân để hông không bị nhấc lên quá sớm.",
+          },
+          1: {
+            title: "Ngồi giữa hai hông, không ngồi lên hông",
+            detail: "Hãy tưởng tượng bạn ngồi lùi ra ghế phía sau để đạt đúng độ sâu.",
+          },
+        },
+        ELBOW: {
+          0: {
+            title: "Kéo khuỷu tay sát vào sườn",
+            detail: "Giữ phần trên cánh tay gần song song với thân người.",
+          },
+          1: {
+            title: "Hướng khuỷu tay xuống và ra sau",
+            detail: "Cách đó giữ vai cách xa tai khi bạn ở vị trí khó nhất.",
+          },
+        },
+        SHOULDER: {
+          0: {
+            title: "Giữ vai thấp, cách xa tai",
+            detail: "Lưng cong về phía trước sẽ dồn tải trọng sang các khớp sai.",
+          },
+          1: {
+            title: "Siết cơ lõi trước mỗi lần tập",
+            detail: "Thân ổn định giúp vai luôn nằm thẳng hàng với hông.",
+          },
+        },
+        WRIST: {
+          0: {
+            title: "Xếp cổ tay thẳng dưới vai",
+            detail: "Dồn trọng lượng nhẹ về phía trước thay vì nghiêng người vào.",
+          },
+          1: {
+            title: "Khởi động cổ tay trước hiệp tập",
+            detail: "Xoay cổ tay chậm giúp khớp luôn linh hoạt khi chịu tải.",
+          },
+        },
+        ANKLE: {
+          0: {
+            title: "Dồn trọng lượng lên phần trước bàn chân",
+            detail: "Để gót chân hơi nhấc thay vì nhấc cả bàn chân lên.",
+          },
+          1: {
+            title: "Giữ gót chân sát mặt đất hơn",
+            detail: "Gót chân nhấc cao làm đầu gối nghiêng ra trước và phá vỡ đường thẳng.",
+          },
+        },
+      },
+      tempo: {
+        0: {
+          title: "Hạ xuống chậm trong 3 giây, đùi song song",
+          detail: "Hạ chậm giữ các khớp nằm trong khoảng mục tiêu.",
+        },
+        1: {
+          title: "Dừng một giây ở vị trí khó nhất",
+          detail: "Khoảng dừng giúp bộ theo dõi AI xác nhận độ sâu trước khi bạn đẩy lên.",
+        },
+      },
+      hold: {
+        0: {
+          title: "Giữ cơ thể thẳng thành một đường",
+          detail: "Đầu, cột sống và gót chân nên tạo thành một đường thẳng khi nhìn từ bên.",
+        },
+        1: {
+          title: "Siết mông để hông không tụt",
+          detail: "Siết mông để khung chậu giữ ngang với vai.",
+        },
+        2: {
+          title: "Đẩy sàn đi bằng hai bàn tay",
+          detail: "Xòe các ngón tay và ấn vào lòng bàn tay để giữ phần lưng trên ổn định.",
+        },
+      },
+    },
     metricInward: "{{label}} lệch vào trong {{value}}°",
     metricTarget: "{{label}} {{value}}° · mục tiêu {{sign}} {{target}}°",
     metricScore: "{{label}} {{value}}/100 điểm",

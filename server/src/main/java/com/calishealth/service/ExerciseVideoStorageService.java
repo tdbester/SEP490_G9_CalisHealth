@@ -267,6 +267,31 @@ public class ExerciseVideoStorageService {
     /** Resource type and public id of a file on this app's Cloudinary account. */
     private record CloudinaryAsset(String resourceType, String publicId) {}
 
+    /**
+     * The version of a file on Cloudinary, read from its URL.
+     *
+     * <p>A rename on Cloudinary keeps the version, so the version tells which file a dead URL once
+     * pointed at. It is the one value that survives a move between folders, which is what makes it
+     * possible to find a file that only changed its public id.
+     */
+    private Optional<String> cloudinaryVersion(String mediaUrl) {
+        if (mediaUrl == null || !cloudinaryEnabled() || !mediaUrl.startsWith("http")) return Optional.empty();
+        String marker = "://res.cloudinary.com/" + cloudName + "/";
+        int start = mediaUrl.indexOf(marker);
+        if (start < 0) return Optional.empty();
+        String rest = mediaUrl.substring(start + marker.length());
+        int slash = rest.indexOf('/');
+        if (slash < 0) return Optional.empty();
+        String afterType = rest.substring(slash + 1);
+        if (!afterType.startsWith("upload/")) return Optional.empty();
+        String version = afterType.substring("upload/".length());
+        int slashAfter = version.indexOf('/');
+        if (slashAfter < 0) return Optional.empty();
+        version = version.substring(0, slashAfter);
+        if (!version.matches("v\\d+")) return Optional.empty();
+        return Optional.of(version.substring(1));
+    }
+
     private Optional<CloudinaryAsset> cloudinaryAsset(String mediaUrl) {
         if (mediaUrl == null || !cloudinaryEnabled() || !mediaUrl.startsWith("http")) return Optional.empty();
         String marker = "://res.cloudinary.com/" + cloudName + "/";
@@ -284,6 +309,16 @@ public class ExerciseVideoStorageService {
     /** "{resource_type}/{public_id}" of a URL on this app's Cloudinary account; empty for any other URL. */
     public Optional<String> cloudinaryKey(String mediaUrl) {
         return cloudinaryAsset(mediaUrl).map(asset -> asset.resourceType() + "/" + asset.publicId());
+    }
+
+    /**
+     * The version of a file on Cloudinary, read from a URL of this app's account.
+     *
+     * <p>Empty for any other URL. The version survives a rename, so it identifies a file even when
+     * its public id no longer exists.
+     */
+    public Optional<String> cloudinaryVersionOf(String mediaUrl) {
+        return cloudinaryVersion(mediaUrl);
     }
 
     /**
@@ -469,7 +504,14 @@ public class ExerciseVideoStorageService {
 
     /** A file found in the app's Cloudinary folders by {@link #listCloudinaryFiles()}. */
     public record CloudFile(String key, String url, long sizeBytes, String format, String category,
-                            LocalDateTime uploadedAt, Integer durationSeconds) {}
+                            LocalDateTime uploadedAt, Integer durationSeconds, String version) {
+
+        /** A file whose version is not known, e.g. a file that was read from a test double. */
+        public CloudFile(String key, String url, long sizeBytes, String format, String category,
+                         LocalDateTime uploadedAt, Integer durationSeconds) {
+            this(key, url, sizeBytes, format, category, uploadedAt, durationSeconds, null);
+        }
+    }
 
     /**
      * The files of the account that could be the file behind a URL whose public id is gone.
@@ -512,6 +554,49 @@ public class ExerciseVideoStorageService {
     }
 
     /**
+     * The file of the account that has the same version as the file behind a URL.
+     *
+     * <p>A rename on Cloudinary keeps the version of the file, so the version is the one value that
+     * still points at the same file after it changed its public id. A file that was moved to the
+     * trash folder and back, or that was renamed by an admin, is found again this way, so a live
+     * exercise never loses its video because of a rename.
+     *
+     * <p>The size has to match as well: the version alone is not enough, because a file that was
+     * replaced by a new upload keeps the version of the old file in the URL of the row.
+     *
+     * @param mediaUrl the URL of the file, whose public id no longer exists
+     * @param sizeBytes the size the registry knows for the file
+     * @param files the files of the account, read once by the caller
+     * @return the file that matches, empty when nothing matches
+     */
+    public Optional<CloudFile> findFileByVersion(String mediaUrl, long sizeBytes,
+                                                 Map<String, CloudFile> files) {
+        Optional<CloudinaryAsset> asset = cloudinaryAsset(mediaUrl);
+        if (asset.isEmpty()) return Optional.empty();
+        Optional<String> version = cloudinaryVersion(mediaUrl);
+        if (version.isEmpty()) return Optional.empty();
+        List<CloudFile> matches = files.values().stream()
+                .filter(file -> version.get().equals(file.version()))
+                .filter(file -> file.sizeBytes() == sizeBytes)
+                .toList();
+        // Only a single match is a safe answer: two files of the same version are not a match.
+        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+    }
+
+    /**
+     * The file of the account that has the same version as the file behind a URL.
+     *
+     * @param mediaUrl the URL of the file, whose public id no longer exists
+     * @param sizeBytes the size the registry knows for the file
+     * @return the file that matches, empty when nothing matches or Cloudinary is unreachable
+     */
+    public Optional<CloudFile> findFileByVersion(String mediaUrl, long sizeBytes) {
+        Optional<Map<String, CloudFile>> files = listCloudinaryFiles();
+        if (files.isEmpty()) return Optional.empty();
+        return findFileByVersion(mediaUrl, sizeBytes, files.get());
+    }
+
+    /**
      * Every file in the app's Cloudinary folders, by key (see {@link #cloudinaryKey}). Empty when
      * Cloudinary is off or the listing failed, so callers never mistake an outage for missing files.
      *
@@ -548,7 +633,8 @@ public class ExerciseVideoStorageService {
                     String format = item.get("format") == null ? "" : item.get("format").toString();
                     Integer duration = item.get("duration") instanceof Number seconds ? seconds.intValue() : null;
                     files.put(key, new CloudFile(key, item.get("secure_url").toString(), bytes, format,
-                            categoryOfFolder(publicId), parseCloudinaryTime(item.get("created_at")), duration));
+                            categoryOfFolder(publicId), parseCloudinaryTime(item.get("created_at")), duration,
+                            versionOf(item.get("version"))));
                 }
             }
             Object next = page.get("next_cursor");
@@ -581,6 +667,13 @@ public class ExerciseVideoStorageService {
         int slash = publicId.lastIndexOf('/');
         if (slash <= 0) return Optional.empty();
         return Optional.of(publicId.substring(0, slash));
+    }
+
+    /** The version of a file on Cloudinary, as a plain number; empty when it is not known. */
+    private static String versionOf(Object value) {
+        if (value == null) return null;
+        String text = value.toString();
+        return text.matches("\\d+") ? text : null;
     }
 
     private static LocalDateTime parseCloudinaryTime(Object value) {

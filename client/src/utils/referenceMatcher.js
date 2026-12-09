@@ -282,6 +282,276 @@ function frameOrder(frame, fallback = 0) {
   return Number.isFinite(index) ? index : fallback;
 }
 /**
+ * Tim duong cong khop toi uu giua hai chuoi frame (DTW) va tra ve DANH SACH CAP.
+ *
+ * <p>Khac voi `dtwTwoRow` (chi tra ve tong chi phi), ham nay tra ve duong
+ * cong khop de biet frame nao cua chuoi A tuong ung voi frame nao cua chuoi B.
+ * Duong cong nay dung de CHAM DIEM THEO PHA: moi cap (i, j) cho phep so sanh
+ * goc khop tai frame i cua nguoi tap voi goc khop tai frame j cua demo.
+ *
+ * <p>VI SAO CAN: nguoi tap cham hon demo thi cac moc khong trung nhau. So sanh
+ * "goc trung binh cua ca rep" voi "goc trung binh cua demo" cho ket qua lech
+ * lon (nguoi moi xuong sau) dù hinh dang thuc te giong het. Can chinh theo
+ * duong cong cong la cach so sanh cong bang.
+ *
+ * @param {Array<number[]>} a - chuoi vector cua nguoi tap
+ * @param {Array<number[]>} b - chuoi vector cua demo
+ * @param {number[]} [weights] - trong so tung khop
+ * @returns {Array<[number, number]>} danh sach cap `[indexA, indexB]`
+ */
+export function dtwAlignment(a, b, weights = null) {
+  const n = Array.isArray(a) ? a.length : 0;
+  const m = Array.isArray(b) ? b.length : 0;
+  if (!n || !m) return [];
+
+  const stride = m + 1;
+  const dp = new Float64Array((n + 1) * stride).fill(Infinity);
+  dp[0] = 0;
+  for (let i = 1; i <= n; i += 1) {
+    for (let j = 1; j <= m; j += 1) {
+      const cost = frameCost(a[i - 1], b[j - 1], weights);
+      const idx = i * stride + j;
+      dp[idx] = cost + Math.min(dp[idx - 1], dp[idx - stride], dp[idx - stride - 1]);
+    }
+  }
+
+  // Truot nguoc de lay duong cong toi uu.
+  //
+  // Canh "diagonal" la dp[i-1][j-1], "up" la dp[i-1][j], "left" la dp[i][j-1].
+  const path = [];
+  let i = n;
+  let j = m;
+  while (i > 0 && j > 0) {
+    path.push([i - 1, j - 1]);
+    const diag = dp[(i - 1) * stride + (j - 1)];
+    const up = dp[(i - 1) * stride + j];
+    const left = dp[i * stride + (j - 1)];
+    if (diag <= up && diag <= left) {
+      i -= 1;
+      j -= 1;
+    } else if (up <= left) {
+      i -= 1;
+    } else {
+      j -= 1;
+    }
+  }
+  return path.reverse();
+}
+
+/**
+ * Can chinh chuoi frame cua nguoi tap voi mot DOAN bat ky cua chuoi demo
+ * (Subsequence DTW).
+ *
+ * <p>KHAC BIET QUAN TRONG so voi `alignFramesByDtw`:
+ * <ul>
+ *   <li>DTW thuong BAT BUOC khop ca hai dau cua hai chuoi. Chuoi cua nguoi tap
+ *       do TRACKER tach theo chu ky DINH -&gt; DINH, trong khi chuoi demo duoc
+ *       tach theo moc DAY ROM -&gt; DAY ROM. Hai chuoi lech nua chu ky nen DTW
+ *       thuong khong khop duoc -&gt; do lech goc rat lon -&gt; diem rep rut xuong
+ *       ~50 du nguoi tap y het.</li>
+ *   <li>Subsequence DTW cho phep chuoi demo duoc cat theo bat ky doan nao.
+ *       Nho vay nguoi tap cham hon hay nhanh hon demo deu duoc canh chinh dung
+ *       pha, va diem phan anh DUNG hinh dang cua nguoi tap.</li>
+ * </ul>
+ *
+ * @param {Array<number[]>} a - chuoi vector cua nguoi tap (phai duoc bao phu toan bo)
+ * @param {Array<number[]>} b - chuoi vector cua demo (duoc cat tu do)
+ * @param {number[]} [weights] - trong so tung khop
+ * @returns {{path: Array<[number, number]>, cost: number}} duong cong va chi phi
+ */
+export function subsequenceAlignment(a, b, weights = null) {
+  const n = Array.isArray(a) ? a.length : 0;
+  const m = Array.isArray(b) ? b.length : 0;
+  if (!n || !m) return { path: [], cost: Infinity };
+
+  const stride = m + 1;
+  const dp = new Float64Array((n + 1) * stride).fill(Infinity);
+
+  // Demo co the bat dau o BAT KY frame nao -> khoi tao 0 cho ca hang 0.
+  for (let j = 0; j <= m; j += 1) dp[j] = 0;
+  // Nguoi tap phai duoc bao phu toan bo -> cot 0 cua cac hang sau la Infinity.
+  for (let i = 1; i <= n; i += 1) {
+    for (let j = 1; j <= m; j += 1) {
+      const cost = frameCost(a[i - 1], b[j - 1], weights);
+      dp[i * stride + j] = cost + Math.min(
+        dp[(i - 1) * stride + j],
+        dp[i * stride + (j - 1)],
+        dp[(i - 1) * stride + (j - 1)],
+      );
+    }
+  }
+
+  // Demo duoc ket thuc o bat ky frame nao -> chon diem tot nhat tren hang cuoi.
+  let bestJ = 1;
+  let best = Infinity;
+  for (let j = 1; j <= m; j += 1) {
+    const value = dp[n * stride + j];
+    if (value < best) {
+      best = value;
+      bestJ = j;
+    }
+  }
+
+  const path = [];
+  let i = n;
+  let j = bestJ;
+  while (i > 0 && j > 0) {
+    path.push([i - 1, j - 1]);
+    const diag = dp[(i - 1) * stride + (j - 1)];
+    const up = dp[(i - 1) * stride + j];
+    const left = dp[i * stride + (j - 1)];
+    if (diag <= up && diag <= left) {
+      i -= 1;
+      j -= 1;
+    } else if (up <= left) {
+      i -= 1;
+    } else {
+      j -= 1;
+    }
+  }
+  path.reverse();
+  return { path, cost: best };
+}
+
+/**
+ * Can chinh hai danh sach frame theo duong cong SUBSEQUENCE DTW.
+ *
+ * @param {Array} userFrames - frame cua nguoi tap (`{ points }`)
+ * @param {Array} demoFrames - frame cua demo (`{ points }`)
+ * @param {object} [options]
+ * @param {number[]} [options.indices] - chi so khop dung de tinh chi phi
+ * @param {object} [options.weights] - trong so theo ten khop
+ * @returns {Array<{userFrame: object, demoFrame: object}>} cac cap da can chinh
+ */
+export function alignFramesBySubsequenceDtw(userFrames, demoFrames, {
+  indices = TRAJECTORY_JOINT_INDICES,
+  weights = DEFAULT_JOINT_WEIGHTS,
+} = {}) {
+  const user = Array.isArray(userFrames) ? userFrames : [];
+  const demo = Array.isArray(demoFrames) ? demoFrames : [];
+  if (!user.length || !demo.length) return [];
+
+  const userVectors = toVectorSeries(user, indices);
+  const demoVectors = toVectorSeries(demo, indices);
+  if (!userVectors.length || !demoVectors.length) return [];
+
+  const jointWeights = buildJointWeights(weights);
+  const { path } = subsequenceAlignment(userVectors, demoVectors, jointWeights);
+  return path.map(([ui, di]) => ({
+    userFrame: user[ui],
+    demoFrame: demo[di],
+  }));
+}
+
+/**
+ * Can chinh hai danh sach frame theo duong cong DTW -> so sanh theo pha.
+ *
+ * @param {Array} userFrames - frame cua nguoi tap (`{ points }`)
+ * @param {Array} demoFrames - frame cua demo (`{ points }`)
+ * @param {object} [options]
+ * @param {number[]} [options.indices] - chi so khop dung de tinh chi phi
+ * @param {object} [options.weights] - trong so theo ten khop
+ * @returns {Array<{userFrame: object, demoFrame: object}>} cac cap da can chinh
+ */
+export function alignFramesByDtw(userFrames, demoFrames, {
+  indices = TRAJECTORY_JOINT_INDICES,
+  weights = DEFAULT_JOINT_WEIGHTS,
+} = {}) {
+  const user = Array.isArray(userFrames) ? userFrames : [];
+  const demo = Array.isArray(demoFrames) ? demoFrames : [];
+  if (!user.length || !demo.length) return [];
+
+  const userVectors = toVectorSeries(user, indices);
+  const demoVectors = toVectorSeries(demo, indices);
+  if (!userVectors.length || !demoVectors.length) return [];
+
+  const jointWeights = buildJointWeights(weights);
+  const path = dtwAlignment(userVectors, demoVectors, jointWeights);
+  return path.map(([ui, di]) => ({
+    userFrame: user[ui],
+    demoFrame: demo[di],
+  }));
+}
+
+/**
+ * Chuan hoa PHA cua mot chuoi frame (giai doan 8).
+ *
+ * <p>VA SAO CAN: video demo cham hon nguoi tap (demo 12 frame, nguoi tap 6
+ * frame cho CUNG mot chu ky). Neu so sanh truc tiep bang DTW subsequence, DTW
+ * phai phu het 12 frame demo bang 6 frame cua nguoi tap -> chi phi cong don
+ * o cac frame demo thua -> khoang cach DTW to -> diem rep sup (hien tuong
+ * "0% chinh xac").
+ *
+ * <p>Giai phap: RESAMPLE ca hai chuoi ve CUNG so mau theo CHI SO (khong theo
+ * thoi gian) -> hai chuoi luon cung do dai, cung hinh dang, nguoi tap nhanh
+ * hay cham deu duoc so sanh dung pha. Chi can giu nguyen hinh dang (chu ky
+ * dinh -> dinh) la dung.
+ *
+ * @param {Array} frames - chuoi frame (`{ points }`)
+ * @param {number} count - so mau dich chuan hoa
+ * @returns {Array} chuoi frame da resample
+ */
+export function resampleFramesByPhase(frames, count = 32) {
+  const list = (Array.isArray(frames) ? frames : [])
+    .filter((frame) => Array.isArray(frame?.points) && frame.points.length);
+  const target = Math.max(2, Math.floor(count) || 2);
+  if (!list.length) return [];
+  if (list.length === 1) {
+    return [{ points: list[0].points.map((point) => ({ ...point })) }];
+  }
+  const result = [];
+  for (let i = 0; i < target; i += 1) {
+    const pos = (i / (target - 1)) * (list.length - 1);
+    const low = Math.floor(pos);
+    const high = Math.min(list.length - 1, low + 1);
+    const frac = pos - low;
+    if (frac <= 1e-9) {
+      result.push({ points: list[low].points.map((point) => ({ ...point })) });
+      continue;
+    }
+    const a = list[low].points;
+    const b = list[high].points;
+    const points = [];
+    const length = Math.min(a.length, b.length);
+    for (let k = 0; k < length; k += 1) {
+      const ax = Number(a[k]?.x ?? 0);
+      const ay = Number(a[k]?.y ?? 0);
+      const az = Number(a[k]?.z ?? 0);
+      const bx = Number(b[k]?.x ?? 0);
+      const by = Number(b[k]?.y ?? 0);
+      const bz = Number(b[k]?.z ?? 0);
+      points.push({
+        x: ax + (bx - ax) * frac,
+        y: ay + (by - ay) * frac,
+        z: az + (bz - az) * frac,
+        visibility: 1,
+      });
+    }
+    result.push({ points });
+  }
+  return result;
+}
+
+/**
+ * Canh chi PHA (khong phai thoi gian) hai chuoi frame.
+ *
+ * @param {Array} userFrames - chuoi frame cua nguoi tap
+ * @param {Array} demoFrames - chuoi frame cua demo
+ * @param {number} [count] - so mau chuan hoa
+ * @returns {Array<{userFrame: object, demoFrame: object}>} cac cap da can chinh
+ */
+export function alignFramesByPhase(userFrames, demoFrames, count = 32) {
+  const user = resampleFramesByPhase(userFrames, count);
+  const demo = resampleFramesByPhase(demoFrames, count);
+  const length = Math.min(user.length, demo.length);
+  const pairs = [];
+  for (let i = 0; i < length; i += 1) {
+    pairs.push({ userFrame: user[i], demoFrame: demo[i] });
+  }
+  return pairs;
+}
+
+/**
  * So sanh hai quy dao va tra ve khoang cach chuan hoa (0 = giong het).
  *
  * @param {Array} userFrames
@@ -290,15 +560,31 @@ function frameOrder(frame, fallback = 0) {
  * @param {number[]} options.indices - chi so khop
  * @param {object} options.weights - trong so theo ten khop
  * @param {boolean} options.banded - dung DTW co band (nhanh hon)
+ * @param {boolean} options.subsequence - cho phep demo bi cat o bat ky doan
+ *        (xem `subsequenceAlignment`). Dung khi hai chuoi tach rep theo
+ *        hai moc khac nhau (vi du tracker tach theo dinh, demo tach theo day).
+ * @param {boolean} options.normalizePhase - chuan hoa PHA (resample theo chi so)
+ *        truoc khi so sanh. Dung cho so sanh REP: nguoi tap nhanh/cham hon
+ *        demo deu duoc can chinh dung hinh dang (xem `resampleFramesByPhase`).
+ * @param {number} options.phaseSamples - so mau sau khi chuan hoa pha
  * @returns {{distance: number, cost: number, userFrames: number, demoFrames: number}}
  */
 export function compareTrajectories(userFrames, demoFrames, {
   indices = TRAJECTORY_JOINT_INDICES,
   weights = DEFAULT_JOINT_WEIGHTS,
   banded = true,
+  subsequence = false,
+  normalizePhase = false,
+  phaseSamples = 32,
 } = {}) {
-  const user = toVectorSeries(userFrames, indices);
-  const demo = toVectorSeries(demoFrames, indices);
+  const userFramesIn = normalizePhase
+    ? resampleFramesByPhase(userFrames, phaseSamples)
+    : userFrames;
+  const demoFramesIn = normalizePhase
+    ? resampleFramesByPhase(demoFrames, phaseSamples)
+    : demoFrames;
+  const user = toVectorSeries(userFramesIn, indices);
+  const demo = toVectorSeries(demoFramesIn, indices);
   if (!user.length || !demo.length) {
     return { distance: 1, cost: Infinity, userFrames: user.length, demoFrames: demo.length };
   }
@@ -306,6 +592,19 @@ export function compareTrajectories(userFrames, demoFrames, {
   const jointWeights = buildJointWeights(weights);
   const n = user.length;
   const m = demo.length;
+
+  if (subsequence) {
+    // Demo duoc cat tu do -> chi phi chia cho SO CAP tren duong cong
+    // (khong phai n*m) de khong phu thuoc do dai chuoi demo.
+    const { path, cost } = subsequenceAlignment(user, demo, jointWeights);
+    const steps = path.length || 1;
+    return {
+      distance: Math.sqrt(cost / steps),
+      cost,
+      userFrames: n,
+      demoFrames: m,
+    };
+  }
 
   let cost;
   if (banded) {

@@ -65,6 +65,7 @@ public class ProgressionRuleService {
     public static final String STATUS_INACTIVE = "INACTIVE";
     public static final String MEASURE_REPS = "REPS";
     public static final String MEASURE_HOLD = "HOLD";
+    static final double HOLD_CLEAN_TARGET_RATIO = 0.70;
     /** Nguồn buổi tập: member tập bài lẻ / workout trong thư viện. */
     public static final String SOURCE_LIBRARY = "LIBRARY";
     /** Nguồn buổi tập: member tập theo kế hoạch ngày. */
@@ -366,26 +367,27 @@ public class ProgressionRuleService {
     record Outcome(boolean passed, int qualifyingSets, BigDecimal cleanRate, String message) {}
 
     /**
-     * Một set đạt khi có đủ rep sạch (REPS) hoặc đủ giây giữ ĐÚNG tư thế (HOLD). Rule đạt khi có đủ số set đạt và
-     * % clean của cả bài (tổng rep sạch / tổng rep, hoặc tổng giây đúng form / tổng giây) không thấp hơn ngưỡng.
-     *
-     * <p>Với bài HOLD, số giây tính là <b>giây giữ đúng tư thế</b> ({@code cleanSeconds}), không phải tổng
-     * thời gian giữ ({@code totalSeconds}). Lý do: client chấm form theo thời gian, nếu server dùng tổng thời gian
-     * thì member giữ sai tư thế suốt set vẫn bị tính là đạt — lệch với ý nghĩa của {@code cleanSeconds}.
+     * REPS yêu cầu đủ rep sạch mỗi set và tỷ lệ sạch của cả bài đạt minAccuracy.
+     * HOLD yêu cầu đủ tổng thời lượng mỗi set và ít nhất ceil(70% thời lượng mục tiêu) giây sạch.
+     * Với HOLD, tỷ lệ clean/total vẫn được trả về theo số liệu thực tế, nhưng không áp dụng
+     * thêm minAccuracy để tránh phủ định điều kiện hoàn thành của tracker khi giữ thêm giờ.
      */
     static Outcome evaluate(String measureType, int requiredSets, Integer requiredReps, Integer requiredSeconds,
                             BigDecimal minAccuracy, List<SetResultInput> sets) {
         boolean hold = MEASURE_HOLD.equals(measureType);
-        int need = hold ? (requiredSeconds == null ? 0 : requiredSeconds) : (requiredReps == null ? 0 : requiredReps);
+        int required = hold ? (requiredSeconds == null ? 0 : requiredSeconds) : (requiredReps == null ? 0 : requiredReps);
+        int need = hold ? (int) Math.ceil(required * HOLD_CLEAN_TARGET_RATIO) : required;
         int qualifying = (int) sets.stream()
-                .filter(set -> hold ? set.cleanSeconds() >= need : set.cleanReps() >= need)
+                .filter(set -> hold ? set.totalSeconds() >= required && set.cleanSeconds() >= need : set.cleanReps() >= need)
                 .count();
         BigDecimal cleanRate = rate(measureType, sets);
         if (cleanRate == null) {
             return new Outcome(false, qualifying, null, "Not enough samples to judge the form.");
         }
         boolean enoughSets = qualifying >= requiredSets;
-        boolean cleanEnough = minAccuracy == null || cleanRate.compareTo(minAccuracy) >= 0;
+        // HOLD uses the clean-time target per set, matching the tracker even when
+        // a member needs extra time. Keep reporting the actual clean/total rate.
+        boolean cleanEnough = hold || minAccuracy == null || cleanRate.compareTo(minAccuracy) >= 0;
         String unit = hold ? "s" : " clean reps";
         String message;
         if (enoughSets && cleanEnough) {

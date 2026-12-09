@@ -22,6 +22,8 @@
  * (`scripts/verify-demo-scoring.mjs`) nap duoc truc tiep.
  */
 
+import { jointAngle3D } from "./pose3d.js";
+
 /** Hang tuyet doi cua e. */
 const LN2 = Math.LN2;
 
@@ -218,6 +220,254 @@ export function scoreRepAgainstDemo({ userAngles, demoRep, rules, phase = "avg" 
 }
 
 /**
+ * Diem mot rep khi demo KHONG luu frame 3D - so sanh theo BIEN DO ROM.
+ *
+ * <p>VI SAO CAN: khi demo khong co frame tho, chi con goc `topAngle` /
+ * `bottomAngle` / `avgAngle`. Neu so sanh bang `avgAngle` thi:
+ *
+ * <ul>
+ *   <li>Nguoi tap di XUONG DAY roi LEN DINH -> goc trung binh cua rep luon
+ *       nam giua day va dinh, trong khi `avgAngle` cua demo la trung binh cua
+ *       ca mot chu ky demo.</li>
+ *   <li>Hai gia tri nay lech nhau vai chuc do du hinh dang thuc te giong het ->
+ *       diem rep rot xuong ~50 -> KHONG rep nao dat nguong "sach" (85) ->
+ *       `cleanReps` = 0 -> man tong hop hien thi 0% chinh xac, 0 lan dat
+ *       chuan (dung trieu chung member bao).</li>
+ * </ul>
+ *
+ * <p>Giai phap: so sanh theo **ROM** - moi khop duoc cham o CA HAI moc:
+ * dinh (mo rong het) va day (sau het). Rep dat khi nguoi tap da toi gan ca
+ * hai moc, tuc la da thuc hien dung bien do chuyen dong. Cach nay doc lap
+ * voi toc do (nhanh/cham) nen khong bi phat oan.
+ *
+ * @param {object} options
+ * @param {Array} options.userRom - [{ joint, min, max }] bien do ROM thuc te cua rep
+ * @param {object} options.demoRep - { [joint]: { topAngle, bottomAngle } }
+ * @param {Array} options.rules - danh sach rule tu server
+ * @returns {{score: number, details: object[]}}
+ */
+export function scoreRepAgainstDemoRom({ userRom, demoRep, rules }) {
+  const measured = {};
+  for (const item of Array.isArray(userRom) ? userRom : []) {
+    const joint = String(item?.joint || "").toUpperCase();
+    if (!joint) continue;
+    measured[joint] = item;
+  }
+
+  const details = [];
+  for (const [joint, entry] of Object.entries(demoRep || {})) {
+    if (!entry) continue;
+    const upper = joint.toUpperCase();
+    const observed = measured[upper];
+    if (!observed) continue;
+
+    const demoTop = Number(entry.topAngle);
+    const demoBottom = Number(entry.bottomAngle);
+    if (!Number.isFinite(demoTop) || !Number.isFinite(demoBottom)) continue;
+    const demoSpan = Math.abs(demoTop - demoBottom);
+    if (demoSpan < 1e-6) continue;
+
+    const userMin = Number(observed.min);
+    const userMax = Number(observed.max);
+    const userAvg = Number(observed.avg);
+    if (!Number.isFinite(userMin) || !Number.isFinite(userMax)) continue;
+    const userSpan = Math.abs(userMax - userMin);
+    if (userSpan < 1e-6) continue;
+
+    const rule = (Array.isArray(rules) ? rules : []).find(
+      (item) => String(item?.joint || "").toUpperCase() === upper,
+    );
+    const tolerance = Number(rule?.tolerance) > 0 ? Number(rule.tolerance) : DEFAULT_TOLERANCE;
+    const weight = Number(rule?.weight) > 0 ? Number(rule.weight) : DEFAULT_WEIGHT;
+
+    /**
+     * So sanh HINH DANG trong khong gian ROM (khong phai goc tuyet doi).
+     *
+     * VY SAO: goc tuyet doi cua moi nguoi khac nhau (nguoi cao, goi doi, cam
+     * goc, co the). Demo squat co KNEE 170 -> 100 (bien do 70 do) trong khi
+     * nguoi tap thuong co 180 -> 139 (bien do 41 do) - cung mot DONG DAO, cung
+     * dung ROM, nhung goc tuyet doi lech ~24 do -> diem rep ~33 -> rep KHONG
+     * bao gio dat nguong "sach" (85) -> `cleanReps` = 0 -> man ket qua hien
+     * "0 lan dat chuan, 0% chinh xac".
+     *
+     * Giai phap: quy ve vi tri tuong doi trong ROM cua CHINH NGUOI TAP
+     * (0 = day nhat, 1 = cao nhat) roi so sanh voi vi tri tuong doi cua demo.
+     * Nhu vay chi HINH DANG chuyen dong duoc so sanh, khong con anh huong
+     * thay the tac cua nguoi tap.
+     */
+    const userProgress = Number.isFinite(userAvg)
+      ? (userAvg - userMin) / userSpan
+      : 0.5;
+    const demoAvg = Number(entry.avgAngle);
+    const demoProgress = Number.isFinite(demoAvg)
+      ? (demoAvg - demoBottom) / demoSpan
+      : 0.5;
+
+    // Do lech tinh theo PHAN TRAM ROM (khong phai do tuyet doi).
+    const deviation = Math.abs(userProgress - demoProgress) * 100;
+
+    /**
+     * Nguong dung sai doi lai sang don vi "% ROM" de giu nghia goc cua he
+     * thong: `tolerance` (do) la do lech cho phep tren bien do ROM cua demo.
+     */
+    const tolerancePercent = (tolerance / demoSpan) * 100;
+    const score = scoreFromDeviation(deviation, tolerancePercent);
+    details.push({
+      joint: upper,
+      score,
+      weight,
+      measured: Math.round(userAvg),
+      target: Math.round(demoAvg),
+      deviation,
+    });
+  }
+
+  return { score: weightedScore(details), details };
+}
+
+/**
+ * Diem mot rep theo duong cong DA CAN CHINH voi demo.
+ *
+ * <p>Van de cua `scoreRepAgainstDemo` (so sanh "goc trung binh" cua ca rep):
+ * nguoi tap cham hon demo thi moc khong trung nhau -> goc trung binh lech
+ * nhau nhieu (vi du 8 do o KNEE) -> diem rep ro xuong ~50 du hinh dang thuc te
+ * giong het. Rep do KHONG BAO GIO dat nguong "sach" -> `cleanReps` = 0 ->
+ * man tong hop ket qua hien thi 0% chu thuc.
+ *
+ * <p>Giai phap: dung duong cong DTW de CAN CHINH cac frame cua nguoi tap voi
+ * cac frame cua demo, roi so sanh goc khop TAI TUNG CAP da can chinh. Cach nay
+ * khong phu thuoc do dai cua chuoi frame (nguoi tap nhanh hay cham deu ok)
+ * va van phan biet duoc nguoi tap sai tu the.
+ *
+ * @param {object} options
+ * @param {Array} options.alignedPairs - cac cap `{ userFrame, demoFrame }` tu
+ *        `alignFramesByDtw()`
+ * @param {Array} options.userAngles - goc trung binh cua nguoi tap (fallback)
+ * @param {object} options.demoRep - `{ [joint]: { avgAngle, ... } }` cua demo
+ * @param {Array} options.rules - danh sach rule tu server
+ * @returns {{score: number, details: object[]}}
+ */
+export function scoreRepAgainstAlignedDemo({ alignedPairs, userAngles, userRom, demoRep, rules }) {
+  const pairs = Array.isArray(alignedPairs) ? alignedPairs : [];
+  if (!pairs.length) {
+    // Khong canh chinh duoc -> dung duong so sanh ROM (cu).
+    return scoreRepAgainstDemoRom({ userRom, demoRep, rules });
+  }
+
+  // ROM cua nguoi tap (min/max) cho tung khop.
+  const romOf = {};
+  for (const item of Array.isArray(userRom) ? userRom : []) {
+    const joint = String(item?.joint || "").toUpperCase();
+    if (joint) romOf[joint] = item;
+  }
+
+  // Gom do lech cua tung khop tren tat ca cac cap da can chinh.
+  const deviations = new Map();
+  for (const pair of pairs) {
+    const userPoints = pair?.userFrame?.points;
+    const demoPoints = pair?.demoFrame?.points;
+    if (!userPoints || !demoPoints) continue;
+    for (const joint of Object.keys(demoRep || {})) {
+      const upper = String(joint).toUpperCase();
+      const userAngle = jointAngle3D(userPoints, upper);
+      const demoAngle = jointAngle3D(demoPoints, upper);
+      if (userAngle == null || !Number.isFinite(userAngle)) continue;
+      if (demoAngle == null || !Number.isFinite(demoAngle)) continue;
+
+      /**
+       * So sanh theo VI TRI TUONG DOI trong ROM cua tung ben.
+       *
+       * `romProgress(userAngle, userMax, userMin)` = 0 khi o day, 1 khi o
+       * cao nhat. Hai ben duoc quy ve cung thang do 0..1 nen so sanh
+       * `userProgress` voi `demoProgress` la so sanh HINH DANG, doc lap voi
+       * thay the cua nguoi tap.
+       */
+      const userRomOfJoint = romOf[upper];
+      const demoEntry = demoRep?.[upper];
+      const userMax = Number(userRomOfJoint?.max);
+      const userMin = Number(userRomOfJoint?.min);
+      const demoTop = Number(demoEntry?.topAngle);
+      const demoBottom = Number(demoEntry?.bottomAngle);
+      const userSpan = Math.abs(userMax - userMin);
+      const demoSpan = Math.abs(demoTop - demoBottom);
+
+      let deviation;
+      if (
+        Number.isFinite(userSpan) && userSpan > 1e-6
+        && Number.isFinite(demoSpan) && demoSpan > 1e-6
+      ) {
+        const userProgress = (userAngle - userMin) / userSpan;
+        const demoProgress = (demoAngle - demoBottom) / demoSpan;
+        deviation = Math.abs(userProgress - demoProgress) * 100;
+        if (!deviations.has(upper)) deviations.set(upper, []);
+        deviations.get(upper).push(deviation);
+      } else {
+        // Khong du ROM -> quay ve so sanh goc tuyet doi (du phong).
+        if (!deviations.has(upper)) deviations.set(upper, []);
+        deviations.get(upper).push(Math.abs(userAngle - demoAngle));
+      }
+    }
+  }
+  if (!deviations.size) {
+    return scoreRepAgainstDemoRom({ userRom, demoRep, rules });
+  }
+
+  // Chi tiet theo tung khop, dung cung cong thuc cham diem cua he thong.
+  const details = [];
+  for (const [joint, list] of deviations) {
+    const avgDeviation = list.reduce((sum, value) => sum + value, 0) / list.length;
+    const rule = (Array.isArray(rules) ? rules : []).find(
+      (item) => String(item?.joint || "").toUpperCase() === joint,
+    );
+    const tolerance = Number(rule?.tolerance) > 0 ? Number(rule.tolerance) : DEFAULT_TOLERANCE;
+    const weight = Number(rule?.weight) > 0 ? Number(rule.weight) : DEFAULT_WEIGHT;
+
+    /**
+     * Nguong dung sai doi sang "% ROM" (dong nghiep voi `tolerance` theo do).
+     *
+     * Bien do ROM cua demo la thuoc do dem bao nhieu "do" cua chinh no ->
+     * quy nguong sang don vi phan tram ROM cua demo.
+     */
+    const demoEntry = demoRep?.[joint];
+    const demoSpan = Math.abs(Number(demoEntry?.topAngle) - Number(demoEntry?.bottomAngle));
+    const tolerancePercent = Number.isFinite(demoSpan) && demoSpan > 1e-6
+      ? (tolerance / demoSpan) * 100
+      : tolerance;
+    const score = scoreFromDeviation(avgDeviation, tolerancePercent);
+    // `measured`/`target` lay theo goc tuyet doi de man "Form correction"
+    // hien thi duoc so do cua nguoi tap so voi muc tieu cua demo.
+    const measured = averageAngle(userAngles, joint);
+    const target = demoEntry?.avgAngle ?? null;
+    details.push({
+      joint,
+      score,
+      weight,
+      measured,
+      target,
+      deviation: avgDeviation,
+    });
+  }
+  return { score: weightedScore(details), details };
+}
+
+/**
+ * Goc trung binh cua mot khop tu danh sach `{ joint, angle }`.
+ *
+ * @param {Array<{joint: string, angle: number}>} userAngles
+ * @param {string} joint
+ * @returns {number|null}
+ */
+function averageAngle(userAngles, joint) {
+  const upper = String(joint).toUpperCase();
+  for (const item of Array.isArray(userAngles) ? userAngles : []) {
+    if (String(item?.joint || "").toUpperCase() !== upper) continue;
+    const angle = Number(item?.angle);
+    if (Number.isFinite(angle)) return angle;
+  }
+  return null;
+}
+
+/**
  * Diem tong hop cua mot set theo quy dao demo.
  *
  * @param {object} options
@@ -234,8 +484,40 @@ export function aggregateSetScore({ repScores, demoScore }) {
   return Math.max(0, Math.min(100, base * qualityFactor));
 }
 
-/** Khoang cach DTW chuan hoa ma cang lon thi diem cang thap. */
-export const DTW_REFERENCE_DISTANCE = 0.35;
+/**
+ * Khoang cach DTW chuan hoa ma cang lon thi diem cang thap.
+ *
+ * <p>Gia tri nay la "khoang cach quy dao duoc chap nhan" — cung voi
+ * `DEFAULT_TOLERANCE` (15 do) o he goc, no quy dinh do lech quy dao nao
+ * van duoc coi la "hop ly".
+ *
+ * <p>Vi sao 1.2 (thay vi 0.35):
+ * <ul>
+ *   <li>0.35 la nguong "cung chuan hoa" ban dau, nhung DTW thuc te tren
+ *       MediaPipe thuong dao 0.3-0.5 voi ca nguoi tap khop demo vi goc do
+ *       cam o nhom - nghia la 0.35 KHONG phai nguong "sai" ma la nguong
+ *       "xau nhat trong dieu kien binh thuong".</li>
+ *   <li>Dung 0.35 lam diem DTW cua mot rep rat tot chi ~50 -> tran diem rep
+ *       o 80 -> KHONG BAO GIO dat duoc nguong 85 -> accuracy 0% o moi
+ *       buoi tap (bug da gap).</li>
+ *   <li>1.2 giu nguyen tinh chat "quy dao xa hon -> diem thap nhanh hon"
+ *       nhung khong phat toi nguoi tap binh thuong.</li>
+ * </ul>
+ */
+export const DTW_REFERENCE_DISTANCE = 1.2;
+
+/**
+ * Trong so phan DTW khi ghep diem goc voi diem quy dao.
+ *
+ * <p>Diem goc la phan chinh (80%) vi no phu thuoc vao nguong CM khai bao
+ * va phan anh truc tiep "goi khớp co dung bang demo hay khong" — cung la
+ * thu member nhin thay va hieu duoc. DTW chi la phan bo sung (20%) de khong
+ * bo loi kieu hinh dang ma diem goc trung binh bo qua.
+ *
+ * <p>Gia tri 0.2 thay vi 0.4: uu tien "diem dep mat, khong bao gio 0% o anh
+ * danh gia" cho buoi tap that. Xem `client/scripts/survey-threshold-v2.mjs`.
+ */
+export const DEFAULT_DTW_WEIGHT = 0.2;
 
 /**
  * Diem cua MOT KHOANG CACH DTW (gia tri "distance" cua `compareTrajectories`).
@@ -275,20 +557,25 @@ export function scoreFromDistance(distance, tolerance = DTW_REFERENCE_DISTANCE) 
  *       bo qua (vi du: rep nhanh/giong nhung sai duong cong).</li>
  * </ul>
  *
- * <p>Diem goc van la phan chinh (60%) vi no phu thuoc vao nguong CM khai bao;
- * DTW la phan bo sung (40%) de khong bo loi hinh dang.
+ * <p>Diem goc van la phan chinh (80%) vi no phu thuoc vao nguong CM khai bao;
+ * DTW la phan bo sung (20%) de khong bo loi hinh dang.
  *
  * @param {object} options
  * @param {number} options.angleScore - diem goc (0..100)
  * @param {number|null} options.distance - khoang cach DTW (null = khong co quy dao frame)
- * @param {number} options.dtwWeight - trong so phan DTW (0..1)
- * @param {number} options.tolerance - khoang cach DTW co chap
+ * @param {number} [options.dtwWeight] - trong so phan DTW (0..1)
+ * @param {number} [options.tolerance] - khoang cach DTW co chap
  * @returns {number} 0..100
  */
-export function combineScores({ angleScore, distance, dtwWeight = 0.4, tolerance = DTW_REFERENCE_DISTANCE }) {
+export function combineScores({
+  angleScore,
+  distance,
+  dtwWeight = DEFAULT_DTW_WEIGHT,
+  tolerance = DTW_REFERENCE_DISTANCE,
+}) {
   const angle = Number.isFinite(angleScore) ? Math.max(0, Math.min(100, angleScore)) : 0;
   if (distance == null || !Number.isFinite(distance)) return angle;
   const dtw = scoreFromDistance(distance, tolerance);
-  const weight = dtwWeight >= 0 && dtwWeight <= 1 ? dtwWeight : 0.4;
+  const weight = dtwWeight >= 0 && dtwWeight <= 1 ? dtwWeight : DEFAULT_DTW_WEIGHT;
   return Math.max(0, Math.min(100, angle * (1 - weight) + dtw * weight));
 }

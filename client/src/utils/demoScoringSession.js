@@ -19,8 +19,19 @@
  */
 
 import { jointAngle3D, normalizeFrame, TRACKED_JOINTS } from "./pose3d.js";
-import { aggregateSetScore, combineScores, scoreRepAgainstDemo } from "./demoScoring.js";
-import { compareTrajectories, groupFramesByRepIndex } from "./referenceMatcher.js";
+import {
+  aggregateSetScore,
+  combineScores,
+  scoreRepAgainstAlignedDemo,
+  scoreRepAgainstDemo,
+  scoreRepAgainstDemoRom,
+} from "./demoScoring.js";
+import {
+  alignFramesByPhase,
+  compareTrajectories,
+  groupFramesByRepIndex,
+} from "./referenceMatcher.js";
+import { alignDemoRepsToTracker } from "./demoRepAlignment.js";
 
 /**
  * So moc tu the toi da cua demo (dung cho bai HOLD).
@@ -145,6 +156,31 @@ export function buildDemoPoseMasks(demoFrameGroups, joints = TRACKED_JOINTS) {
 }
 
 /**
+ * Suy ra khop chinh cua bai tu cac rep cua demo (bien do ROM lon nhat).
+ *
+ * @param {Array} reps - dong tu API (`{ repIndex, joint, topAngle, bottomAngle }`)
+ * @returns {string|null}
+ */
+export function pickPrimaryJointFromReps(reps) {
+  const grouped = groupRepsByIndex(reps);
+  let best = null;
+  let bestRange = -Infinity;
+  for (const rep of grouped) {
+    for (const [joint, entry] of Object.entries(rep.joints || {})) {
+      const top = Number(entry?.topAngle);
+      const bottom = Number(entry?.bottomAngle);
+      if (!Number.isFinite(top) || !Number.isFinite(bottom)) continue;
+      const range = Math.abs(top - bottom);
+      if (range > bestRange) {
+        bestRange = range;
+        best = joint;
+      }
+    }
+  }
+  return best;
+}
+
+/**
  * Tao phien cham diem theo demo.
  *
  * @param {object} options
@@ -159,9 +195,34 @@ export function createDemoScoringSession({
   rules,
   joints = TRACKED_JOINTS,
 } = {}) {
-  const demoReps = groupRepsByIndex(reference?.reps);
+  /**
+   * Khop chinh cua bai (suy ra tu ROM bien do lon nhat cua demo).
+   *
+   * <p>Dung khop nay de tach lai rep cua demo theo DINH (xem
+   * `alignDemoRepsToTracker`) — buoc bat buoc de so sanh cong bang.
+   */
+  const primaryJoint = pickPrimaryJointFromReps(reference?.reps);
+
+  /**
+   * Quy dao demo da TACH LAI theo dinh de khop voi cach tracker dem rep.
+   *
+   * <p>Neu khong tach duoc (video ngan, khong tim thay dinh) -> dung nguyen
+   * du lieu goc.
+   */
+  const alignedReference = alignDemoRepsToTracker(reference, primaryJoint) || reference;
+
+  const demoReps = groupRepsByIndex(alignedReference?.reps);
   // Frame tho cua demo (dung cho DTW) — server tra kèm theo `repIndex`.
-  const demoFrameGroups = groupFramesByRepIndex(reference?.frames);
+  const demoFrameGroups = groupFramesByRepIndex(alignedReference?.frames);
+  /**
+   * Frame tho GOC cua demo (chua tach lai theo dinh).
+   *
+   * <p>Dung cho bai HOLD: moc tu the phai phu TOAN BO chu ky cua demo (moc
+   * theo frame), khong phai chi cac frame thuoc chu ky "dinh -> dinh" — neu
+   * dung frame da tach lai thi cac frame ngoai chu ky bi mat -> demo frame do
+   * khong con moc nao de so sanh -> "gia tu the" bi cham sai.
+   */
+  const rawFrameGroups = groupFramesByRepIndex(reference?.frames);
   const enabled = !!reference?.hasReference && demoReps.length > 0;
   const demoScore = reference?.demoScore ?? null;
   /** Co the so sanh duong cong khong (demo da luu frame tho chua?). */
@@ -183,7 +244,10 @@ export function createDemoScoringSession({
    * <p>Neu demo khong luu frame tho -> khong co moc frame -> quay ve so voi
    * goc trung binh cua tung rep (phuong an A).
    */
-  const demoPoseMasks = buildDemoPoseMasks(demoFrameGroups, joints);
+  const demoPoseMasks = buildDemoPoseMasks(
+    rawFrameGroups.length ? rawFrameGroups : demoFrameGroups,
+    joints,
+  );
 
   /**
    * So bo goc do cua nguoi tap voi TAT CA cac moc tu the cua demo -> diem tot nhat.
@@ -272,7 +336,55 @@ export function createDemoScoringSession({
   }
 
   /**
-   * Tinh khoang cach DTW giua quy dao nguoi tap va quy dao demo cua cung rep.
+   * Tinh bien do ROM thuc te cua buffer hien tai (min/max goc 3D).
+   *
+   * <p>Dung khi demo KHONG luu frame tho -> khong cham duoc theo duong cong DTW.
+   * Khi do phai so sanh theo BIEN DO (da duoc chieu bao) chu khong phai theo
+   * goc trung binh: goc trung binh cua mot rep luon nam giua day va dinh, nen
+   * so sanh voi \`avgAngle\` cua demo se lech vai chuc do du hinh dang giong
+   * het -> diem rep thap -> \`cleanReps\` = 0 -> man ket qua hien 0%.
+   *
+   * @returns {Array<{joint: string, min: number, max: number}>}
+   */
+  function measureRepRom() {
+    if (!buffer.length) return [];
+    const ranges = new Map();
+    for (const frame of buffer) {
+      for (const joint of joints) {
+        const angle = jointAngle3D(frame.points, joint);
+        if (angle == null || !Number.isFinite(angle)) continue;
+        if (!ranges.has(joint)) {
+          ranges.set(joint, { min: angle, max: angle, sum: angle, count: 1 });
+          continue;
+        }
+        const entry = ranges.get(joint);
+        if (angle < entry.min) entry.min = angle;
+        if (angle > entry.max) entry.max = angle;
+        entry.sum += angle;
+        entry.count += 1;
+      }
+    }
+    return [...ranges.entries()].map(([joint, entry]) => ({
+      joint,
+      min: entry.min,
+      max: entry.max,
+      // Goc trung binh cua rep - dung lam moc giua duoi cua khong gian ROM.
+      avg: entry.sum / entry.count,
+    }));
+  }
+
+  /**
+   * Tinh khoang cach quy dao giua buffer cua nguoi tap va demo.
+   *
+   * <p>Dung SUBSEQUENCE DTW chu khong dung DTW thuong. Ly do:
+   * <ul>
+   *   <li>Chuoi buffer cua nguoi tap duoc tracker tach theo chu ky DINH ->
+   *       DINH, chuoi demo duoc tach theo DAY ROM -> DAY ROM (lech nua chu ky).
+   *       DTW thuong bat buoc khop ca hai dau nen hai chuoi lech nhau -> ket qua
+   *       "khong gioi han" (distance rat lon) -> keo diem rep xuong ~50.</li>
+   *   <li>Subsequence DTW cho phep demo duoc cat o bat ky doan -> hai chuoi
+   *       luon khop duoc dung pha, bat ke nguoi tap nhanh hay cham hon demo.</li>
+   * </ul>
    *
    * @param {number} repIndex - chi so rep thu tu 0-based
    * @param {Array} userFrames - buffer frame cua rep vua ket thuc
@@ -282,7 +394,12 @@ export function createDemoScoringSession({
     if (!hasTrajectory || !userFrames.length) return null;
     const demoFrames = pickDemoFrames(demoFrameGroups, repIndex);
     if (!demoFrames.length) return null;
-    const comparison = compareTrajectories(userFrames, demoFrames);
+    // Chu hoa PHA truoc khi so sanh: nguoi tap nhanh/cham hon demo deu
+    // duoc can chinh dung hinh dang (khong phai dung thoi gian).
+    const comparison = compareTrajectories(userFrames, demoFrames, {
+      subsequence: true,
+      normalizePhase: true,
+    });
     if (!Number.isFinite(comparison.distance)) return null;
     return comparison.distance;
   }
@@ -299,6 +416,8 @@ export function createDemoScoringSession({
       return null;
     }
     const userAngles = measureRepAngles();
+    // Bien do ROM (min/max) cua rep - phai tinh TRUOC khi buffer bi xoa.
+    const userRom = measureRepRom();
     // Buffer duoc giu lai de so sanh duong cong (DTW) truoc khi xoa.
     const userFrames = buffer;
     buffer = [];
@@ -315,12 +434,36 @@ export function createDemoScoringSession({
       return null;
     }
 
-    const result = scoreRepAgainstDemo({
-      userAngles,
-      demoRep: demoRep.joints,
-      rules,
-      phase: "avg",
-    });
+    // Chấm điểm theo đường cong ĐÃ CĂN CHỈNH với demo khi có frame demo.
+    //
+    // VÌ SAO: so sánh "góc trung bình của cả rep" với "góc trung bình của
+    // demo" cho điểm thấp giả khi người tập khác tốc độ demo (người tập
+    // chậm hơn thì các mốc không trùng nhau -> lệch 30+ độ ở KNEE -> điểm
+    // rep ~50, không bao giờ đạt nguồng "sạch" 85 -> `cleanReps` = 0 ->
+    // màn tổng hợp hiển thị 0%).
+    //
+    // Dùng SUBSEQUENCE DTW: chuỗi frame của người tập được tracker tách theo
+    // chu kỳ ĐỈNH -> ĐỈNH, còn chuỗi demo được tách theo mốc ĐÁY ROM ->
+    // ĐÁY ROM (lệch nửa chu kỳ). Subsequence DTW cho phép demo bị cắt ở bất
+    // kỳ đoạn nào nên hai chuỗi luôn khớp được đúng pha, bất kể người tập
+    // nhanh hay chậm hơn demo.
+    const demoFrames = pickDemoFrames(demoFrameGroups, repIndex);
+    const alignedPairs = demoFrames.length
+      ? alignFramesByPhase(userFrames, demoFrames)
+      : [];
+    const result = alignedPairs.length
+      ? scoreRepAgainstAlignedDemo({
+        alignedPairs,
+        userAngles,
+        userRom,
+        demoRep: demoRep.joints,
+        rules,
+      })
+      : scoreRepAgainstDemoRom({
+        userRom,
+        demoRep: demoRep.joints,
+        rules,
+      });
     if (!result.details.length) {
       lastRepDetails = null;
       return null;

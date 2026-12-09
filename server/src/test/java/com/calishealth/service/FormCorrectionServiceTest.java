@@ -57,7 +57,7 @@ class FormCorrectionServiceTest {
     void planRejectsUnknownExercise() {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.plan("EX_1", List.of()))
+        assertThatThrownBy(() -> service.plan("EX_1", List.of(), true))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode())
                         .isEqualTo(HttpStatus.NOT_FOUND));
@@ -69,7 +69,7 @@ class FormCorrectionServiceTest {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of(rule("KNEE")));
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of());
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of(), false);
 
         assertThat(plan.exerciseCode()).isEqualTo("EX_1");
         assertThat(plan.exerciseName()).isEqualTo("Squat");
@@ -84,7 +84,7 @@ class FormCorrectionServiceTest {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of(rule("KNEE")));
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"));
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"), true);
 
         assertThat(plan.howToFix().get(0).title()).isEqualTo("Push knees outward along your toes");
         assertThat(plan.howToFix().get(0).joint()).isEqualTo("KNEE");
@@ -96,7 +96,7 @@ class FormCorrectionServiceTest {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of());
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"));
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"), true);
 
         assertThat(plan.howToFix()).isNotEmpty();
         assertThat(plan.howToFix().get(0).joint()).isEqualTo("KNEE");
@@ -108,7 +108,7 @@ class FormCorrectionServiceTest {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of(rule("KNEE")));
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"));
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"), true);
 
         assertThat(plan.howToFix().get(0).joint()).isEqualTo("KNEE");
         assertThat(plan.howToFix().get(0).title()).isNotBlank();
@@ -120,7 +120,7 @@ class FormCorrectionServiceTest {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Plank", "HOLD")));
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of());
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"));
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"), true);
 
         assertThat(plan.howToFix()).isNotEmpty();
         assertThat(plan.howToFix()).allSatisfy(tip -> assertThat(tip.detail()).isNotBlank());
@@ -133,18 +133,54 @@ class FormCorrectionServiceTest {
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of(
                 rule("KNEE"), rule("HIP")));
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE", "HIP"));
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE", "HIP"), true);
 
         assertThat(plan.howToFix()).hasSizeLessThanOrEqualTo(3);
     }
 
     @Test
-    @DisplayName("plan: khong co rule va khong co loi -> van co meo nhip do")
+    @DisplayName("plan: khong co loi nao -> KHONG tra ve buoc sua")
+    void planReturnsNoTipsWhenNoIssues() {
+        when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
+        when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of());
+
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of(), false);
+
+        // Khong co loi -> khong co gi de "khac phuc" -> danh sach rong.
+        // Nguoc lai man hinh se hien "khong tim thay van de" CHUNG VOI
+        // "cach khac phuc" -> mau thuan.
+        assertThat(plan.howToFix()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("plan: co loi nhung khong co failedJoints -> van co buoc sua")
+    void planStillReturnsTipsWhenIssuesExistWithoutFailedJoints() {
+        when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
+        when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of(rule("KNEE")));
+
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of(), true);
+
+        assertThat(plan.howToFix()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("plan: bai HOLD khong co loi -> khong tra ve buoc sua")
+    void planReturnsNoTipsForHoldExerciseWithoutIssues() {
+        when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Plank", "HOLD")));
+        when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of());
+
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of(), false);
+
+        assertThat(plan.howToFix()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("plan: co loi + khong co rule -> van co meo nhip do")
     void planAlwaysFillsWithTempoTips() {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of());
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of());
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of(), true);
 
         assertThat(plan.howToFix()).isNotEmpty();
         assertThat(plan.howToFix().get(0).title()).isNotBlank();
@@ -157,7 +193,7 @@ class FormCorrectionServiceTest {
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of(
                 rule("KNEE")));
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"));
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of("KNEE"), true);
 
         List<CorrectionTip> tips = plan.howToFix();
         assertThat(tips).hasSizeGreaterThan(1);
@@ -165,12 +201,12 @@ class FormCorrectionServiceTest {
     }
 
     @Test
-    @DisplayName("plan: khong co loi nao -> dung meo theo cac khop dang theo doi")
+    @DisplayName("plan: co loi nhung khong co failedJoints -> dung meo theo khop dang theo doi")
     void planUsesMonitoredJointsWhenNoFailure() {
         when(exercises.findByCode("EX_1")).thenReturn(Optional.of(exercise("EX_1", "Squat", "REPS")));
         when(formRules.findByExerciseCode("EX_1")).thenReturn(List.of(rule("HIP")));
 
-        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of());
+        FormCorrectionPlanResponse plan = service.plan("EX_1", List.of(), true);
 
         assertThat(plan.howToFix()).isNotEmpty();
     }

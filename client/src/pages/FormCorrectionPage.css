@@ -235,6 +235,38 @@
   font-weight: 600;
 }
 
+/* Chú giải màu: xanh = khớp đạt, đỏ = khớp cần sửa. */
+.fc-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted, #b4aedb);
+}
+
+.fc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fc-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.fc-legend-dot.is-ok {
+  background: #34d399;
+}
+
+.fc-legend-dot.is-bad {
+  background: #fb7185;
+}
+
 /* Chip số đo từng lỗi — neo cạnh khớp tương ứng trên hình (Figma). */
 .fc-metrics {
   position: absolute;
@@ -493,6 +525,254 @@
 }
 
 .fc-btn--skip:hover {
+  background: #241c4f;
+}
+
+/* --------------------------------------------------- menu "Tập lại" (sheet) */
+.fc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(5, 4, 14, 0.72);
+  backdrop-filter: blur(4px);
+  animation: fc-fade-in 160ms ease;
+}
+
+.fc-sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 86vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: linear-gradient(
+    160deg,
+    rgba(42, 22, 112, 0.98) 0%,
+    rgba(26, 20, 64, 0.98) 50%,
+    rgba(18, 15, 46, 0.98) 100%
+  );
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  animation: fc-sheet-up 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fc-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fc-sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.fc-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fc-sheet-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.fc-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: rgba(18, 15, 46, 0.9);
+  border: 1px solid #2f2952;
+  color: var(--text-soft);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.fc-sheet-close:hover {
+  border-color: #6d5bd0;
+  background: #1b1440;
+}
+
+/* Lựa chọn (tập lại bài này / nhóm chọn bài). */
+.fc-option,
+.fc-option-group {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(18, 15, 46, 0.72);
+  border: 1px solid #2f2952;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+}
+
+.fc-option {
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.fc-option:hover {
+  border-color: #6d5bd0;
+  background: rgba(35, 26, 78, 0.9);
+}
+
+.fc-option-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+  color: #fff;
+}
+
+.fc-option-group {
+  flex-direction: column;
+  gap: 12px;
+  cursor: default;
+}
+
+.fc-option-group-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+.fc-option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fc-option-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.fc-option-sub {
+  font-size: 13px;
+  color: #d6d1f0;
+  overflow-wrap: anywhere;
+}
+
+.fc-option-hint {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* Danh sách bài trong buổi tập. */
+.fc-pick-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.fc-pick-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: rgba(10, 8, 28, 0.7);
+  border: 1px solid #2b2552;
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.fc-pick-item:hover {
+  border-color: #6d5bd0;
+  background: rgba(30, 22, 70, 0.9);
+}
+
+.fc-pick-item.is-current {
+  border-color: #4b3f86;
+  background: rgba(124, 58, 237, 0.14);
+}
+
+.fc-pick-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.fc-pick-meta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.fc-pick-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.22);
+  border: 1px solid rgba(124, 58, 237, 0.5);
+  color: #c4b5fd;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fc-sheet-cancel {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 2px;
+  border-radius: 12px;
+  background: rgba(18, 15, 46, 0.92);
+  border: 1px solid #4a4270;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.fc-sheet-cancel:hover {
   background: #241c4f;
 }
 

@@ -48,6 +48,50 @@ const t = (key) => i18n.t(key);
 const MIN_ROM_DEGREE = 15;
 
 /**
+ * So frame giu trong "cua so" dung de suy ra bien do ROM thuc te cua nguoi tap.
+ *
+ * <p>1 giay @ 30 fps -> cua so nay dai hon mot chu ky chuyen dong (chuyen
+ * dong lai 1 giay) -> bien do ROM do duoc chín xac.
+ */
+const ROM_WINDOW_FRAMES = 90;
+
+/**
+ * So frame toi thieu de dung bien do trong cua so (thay vi bien do tich luy).
+ *
+ * <p>Cua so qua ngan thi chua du chu ky de uoc luong bien do -> dung bien do
+ * tich luy de co moc chinh xac.
+ */
+const ROM_WINDOW_MIN_FRAMES = 12;
+
+/**
+ * Ty le bien do ROM cua nguoi tap so voi bien do ROM cua demo.
+ *
+ * <p>Bien do (ROM) cua moi nguoi tap KHAC NHAU — nguoi cao, goi doi, cam goc,
+ * co the — nen khong the so sanh goc tuyet doi voi demo. Chi so sanh TONG
+ * RELATIVE giua hai ben:
+ *
+ * <ul>
+ *   <li>Nguoi tap di het bien do cua minh (100%) -> dinh dang dung, du ROM cua
+ *       ho hon cua demo.</li>
+ *   <li>Nguoi tap chi di mot phan -> day la rep NONG.</li>
+ * </ul>
+ *
+ * <p>Do lech biet giua "rep dat chuan" va "rep nong" theo ty le nay:
+ * <ul>
+ *   <li>`MIN_DEPTH_RATIO_COUNT` (0.35) — du de coi la mot REP (co chuyen
+ *       dong that).</li>
+ *   <li>`MIN_DEPTH_RATIO_CLEAN` (0.5) — du de coi la rep DAT CHUAN.</li>
+ * </ul>
+ *
+ * <p>Giu nguyen 0.5 (KHONG ha xuong 0.4): bien do ROM la hai lan song song
+ * cua phan "dat chuan" — nguoi xuong nong 43% ROM van la rep nong, khong
+ * phai rep dat chuan. Ha nguong nay se lam nguoi tap qua dong bien do van
+ * duoc tinh la dat chuan, pha vo y nghia cua chi so.
+ */
+const MIN_DEPTH_RATIO_COUNT = 0.35;
+const MIN_DEPTH_RATIO_CLEAN = 0.5;
+
+/**
  * Số frame liên tiếp phải nằm ở vùng sâu (đáy ROM) để coi là rep "đạt".
  *
  * Camera thường chạy ~30 fps -> ~130ms giữ đáy. Giảm giá trị này khi tần số
@@ -84,6 +128,10 @@ const PHASE = {
 
 /**
  * Chuẩn hóa tên khop (KNEE / Elbow / ... -> KNEE).
+ *
+ * <p>Khai báo cục bộ (không import từ `utils/demoFormIssues`) vì hook này phải
+ * chạy được trong script kiểm thử `scripts/verify-reps-tracker.mjs`, nơi module
+ * được nạp vào sandbox mà không có import thực sự.
  *
  * @param {string} joint
  * @returns {string}
@@ -193,8 +241,35 @@ export function deriveRepProfile(reps) {
  * @param {number} bottomAngle - moc thap nhat cua demo
  * @returns {number|null} null khi khong tinh duoc
  */
-export function romProgress(angle, topAngle, bottomAngle) {
+export function romProgress(angle, topAngle, bottomAngle, adaptive = null) {
   if (angle == null || !Number.isFinite(angle)) return null;
+
+  /**
+   * ROM TU HIEU CHUAN (neu co).
+   *
+   * VY SAO: goc tuyet doi cua moi nguoi khac nhau (nguoi cao, goi doi, cam
+   * goc, co the). Demo squat co KNEE 170 -> 100 (bien do 70 do) trong khi
+   * nguoi tap thuong co 180 -> 139 (bien do 41 do). Neu dung goc cua demo
+   * lam moc, `progress` cua nguoi tap LUON nam giua ~0.3 va ~0.85 -> KHONG
+   * bao gio cham nguong DAY (0.2) -> moi rep roi vao nhanh "len ma khong xuong
+   * du day ROM" -> rep co dem nhung KHONG BAO GIO duoc cong vao `cleanReps`
+   * -> man ket qua hien "0 lan dat chuan, 0% chinh xac" du nguoi tap dung
+   * ky thuat.
+   *
+   * `adaptive` = { min, max } la bien do ROM thuc te cua CHINH nguoi tap
+   * (tu hieu chuan theo chu ky) -> `progress` luon phan bo 0..1 dung theo
+   * bien do cua ho, khong con phu thuoc vao goc cua demo.
+   */
+  if (adaptive) {
+    const adaptiveMin = Number(adaptive.min);
+    const adaptiveMax = Number(adaptive.max);
+    const adaptiveSpan = adaptiveMax - adaptiveMin;
+    if (Number.isFinite(adaptiveSpan) && Math.abs(adaptiveSpan) > 1e-6) {
+      const adaptiveProgress = (angle - adaptiveMin) / adaptiveSpan;
+      return Math.max(0, Math.min(1, adaptiveProgress));
+    }
+  }
+
   if (topAngle == null || bottomAngle == null) return null;
   const span = topAngle - bottomAngle;
   if (!Number.isFinite(span) || Math.abs(span) < 1e-6) return null;
@@ -203,17 +278,54 @@ export function romProgress(angle, topAngle, bottomAngle) {
 }
 
 /**
+ * Lay (hoac tao moi) bo luu loi form cua set dang chay.
+ *
+ * Loi form duoc luu THEO TUNG SET thay vi gop chung, de khi member chon
+ * "lam lai set" thi loi cua lan tap cu o set do bi loai bo va thay bang
+ * lan tap moi.
+ *
+ * @param {object} current - ref hien tai cua tracker
+ * @returns {Map<string, object>} map key -> so lieu do
+ */
+function getSetIssueStats(current) {
+  const setNumber = current.setNumber;
+  if (!current.setIssueStats.has(setNumber)) {
+    current.setIssueStats.set(setNumber, new Map());
+  }
+  return current.setIssueStats.get(setNumber);
+}
+
+/**
+ * Lay (hoac tao moi) tap loi form (ten loi) cua set dang chay.
+ *
+ * @param {object} current - ref hien tai cua tracker
+ * @returns {Set<string>}
+ */
+function getSetFormIssues(current) {
+  const setNumber = current.setNumber;
+  if (!current.setFormIssues.has(setNumber)) {
+    current.setFormIssues.set(setNumber, new Set());
+  }
+  return current.setFormIssues.get(setNumber);
+}
+
+/**
  * Ghi nhan loi form cua rep vua hoan thanh -> suy ra tu do lech so voi demo.
+ *
+ * Loi duoc luu THEO MA KHOP ("KNEE", "HIP"...) chu khong phai chuoi da dich ->
+ * khi member doi ngon ngu giua buoi tap, man "Sua tu the" van hien thi dung
+ * ngon ngu moi.
  *
  * @param {object} current - ref hien tai cua tracker
  * @param {Array} details - chi tiet do lech tu `demoSession.endRep()`
  */
 function recordDemoIssues(current, details) {
   const issues = findIssuesFromDetails(details);
+  const formIssues = getSetFormIssues(current);
+  const issueStats = getSetIssueStats(current);
   for (const detail of issues) {
-    const label = t(issueLabelKeyOf(detail.joint));
-    current.formIssues.add(label);
-    mergeIssueStat(current.issueStats, buildIssueStat(detail));
+    formIssues.add(normalizeJoint(detail.joint));
+    mergeIssueStat(issueStats, buildIssueStat(detail));
   }
 }
 
@@ -293,10 +405,27 @@ export default function useRepsTracker({
     feedbackTone: "good",
     completedSets: [],
     setStartedAt: Date.now(),
-    /** Set cac loi form phat hien — dung cho man "Form correction". */
-    formIssues: new Set(),
-    /** So lieu do chi tiet cua tung loi (key -> {...}). */
-    issueStats: new Map(),
+    /**
+     * CUA SO cua cac goc da quan sat (rolling window) — dung de TU HIEU CHUAN
+     * vi tri trong ROM.
+     *
+     * <p>Xem `romProgress`: goc tuyet doi cua moi nguoi khac nhau (nguoi cao,
+     * goi doi, cam goc) nen dung moc cua demo lam chuan se lam nguoi tap co ROM
+     * hep hon bao gio cham duoc nguong DAY -> moi rep bi tinh la "nong" ->
+     * `cleanReps` = 0.
+     */
+    angleWindow: [],
+    /** Bien do ROM lon nhat da quan sat duoc trong set (tich luy). */
+    romSpan: 0,
+    /**
+     * Set cac loi form phat hien — dung cho man "Form correction".
+     *
+     * Luu THEO TUNG SET (key = so thu tu set) de khi member chon "lam lai
+     * set" thi loi cua lan tap cu o set do bi thay bang lan tap moi.
+     */
+    setFormIssues: new Map(),
+    /** So lieu do chi tiet cua tung loi, tach theo tung set. */
+    setIssueStats: new Map(),
     demoSession,
     profile,
   });
@@ -340,8 +469,10 @@ export default function useRepsTracker({
       feedbackTone: "good",
       completedSets: [],
       setStartedAt: Date.now(),
-      formIssues: new Set(),
-      issueStats: new Map(),
+      setFormIssues: new Map(),
+      setIssueStats: new Map(),
+      angleWindow: [],
+      romSpan: 0,
     };
     setState({
       phase: PHASE.TOP,
@@ -393,6 +524,9 @@ export default function useRepsTracker({
       feedbackTone: "good",
       completedSets: [...current.completedSets, finishedSet],
       setStartedAt: Date.now(),
+      // Set moi -> cua so cua set truoc khong dung.
+      angleWindow: [],
+      romSpan: 0,
     };
     setState({
       phase: PHASE.TOP,
@@ -419,9 +553,11 @@ export default function useRepsTracker({
    * @param {number} [newTargetReps] - so reps muc tieu cua set tiep theo
    * @param {number} [newSetNumber] - so thu tu set thuc te tiep theo
    * @param {number} [redoSetNumber] - set dang lam lai (neu co)
+   * @param {Object} [issueSnapshot] - snapshot loi form theo tung set (xem
+   *        `getIssueSnapshot`) -> nap lai loi cua cac set truoc da qua man nghi
    */
   const restore = useCallback(
-    (completedSets, newTargetReps, newSetNumber, redoSetNumber) => {
+    (completedSets, newTargetReps, newSetNumber, redoSetNumber, issueSnapshot) => {
       const sets = Array.isArray(completedSets) ? completedSets : [];
       const current = ref.current;
       const target = newTargetReps ?? current.targetReps;
@@ -430,11 +566,41 @@ export default function useRepsTracker({
       const setNumber = Math.min(newSetNumber ?? sets.length + 1, maxSets);
 
       // Member chon "lam lai set" -> loi form cua lan tap cu o set do bi xoa.
+      //
+      // Loi duoc luu THEO TUNG SET (key = so thu tu set) -> xoa dung set do.
+      // Truoc day loi luu gop trong 1 Map phang voi key = ten khop ("knee") ->
+      // `delete(redoSetNumber)` xoa nhầm / khong xoa gi ca.
       if (redoSetNumber != null) {
-        current.formIssues = new Set(
-          [...current.formIssues].filter((label) => label !== null),
-        );
-        current.issueStats.delete(redoSetNumber);
+        current.setFormIssues.delete(redoSetNumber);
+        current.setIssueStats.delete(redoSetNumber);
+      }
+
+      // Nap lai loi form cua cac set truoc (da di qua man nghi).
+      //
+      // Luon XOA map loi cu truoc do truoc khi nap: khi doi bai tap
+      // (`restore([], ...)`) thi loi cua bai truoc khong duoc mang sang bai
+      // moi. Snapshot (neu co) la nguon su that duy nhat cho cac set truoc.
+      current.setFormIssues.clear();
+      current.setIssueStats.clear();
+
+      // Khong co buoc nay thi loi cua set truoc bi mat khi man tracking bi
+      // unmount sang man nghi -> man "Sua tu the" khong thay loi nao.
+      if (issueSnapshot && typeof issueSnapshot === "object") {
+        Object.entries(issueSnapshot).forEach(([snapshotSet, data]) => {
+          const snapshotKey = Number(snapshotSet);
+          if (!Number.isFinite(snapshotKey)) return;
+          // Set dang "lam lai" -> ban tap moi se ghi de, khong nap lai.
+          if (snapshotKey === redoSetNumber) return;
+          const issues = Array.isArray(data?.issues) ? data.issues : [];
+          const stats = Array.isArray(data?.stats) ? data.stats : [];
+          if (issues.length === 0) return;
+          current.setFormIssues.set(snapshotKey, new Set(issues));
+          const statMap = new Map();
+          stats.forEach((item) => {
+            if (item?.key) statMap.set(item.key, { ...item });
+          });
+          current.setIssueStats.set(snapshotKey, statMap);
+        });
       }
 
       // Reset phien cham diem theo demo -> buffer frame cua set truoc khong
@@ -457,6 +623,9 @@ export default function useRepsTracker({
         lastFeedbackKey: "",
         feedbackTone: "good",
         setStartedAt: Date.now(),
+        // Set moi -> cua so cua set truoc khong dung.
+        angleWindow: [],
+        romSpan: 0,
       };
       setState({
         phase: PHASE.TOP,
@@ -504,22 +673,107 @@ export default function useRepsTracker({
     return results;
   }, []);
 
-  /** Danh sach loi form phat hien -> dung cho man "Form correction". */
-  const getFormIssues = useCallback(() => [...ref.current.formIssues], []);
+  /**
+   * Danh sach loi form phat hien -> dung cho man "Form correction".
+   *
+   * Gop tu TAT CA cac set — moi set giu loi rieng, nen khi member tap lai
+   * set N thi loi cua lan tap cu o set N bi thay bang loi cua lan tap moi.
+   */
+  const getFormIssues = useCallback(() => {
+    const issues = new Set();
+    ref.current.setFormIssues.forEach((setIssues) => {
+      setIssues.forEach((issue) => issues.add(issue));
+    });
+    return [...issues];
+  }, []);
 
   /**
    * So lieu do chi tiet cua tung loi form.
+   *
+   * Gop theo tung loi: giu gia tri do "xau nhat" va cong don so lan xay ra.
+   * `totalReps` = tong so rep thuc te cua ca bai (khong phai rep cua set
+   * hien tai) de man "Form correction" hien thi dung ty le.
+   *
    * @returns {Array<object>}
    */
   const getIssueStats = useCallback(
-    () =>
-      [...ref.current.issueStats.values()].map((item) => ({
+    () => {
+      const merged = new Map();
+      ref.current.setIssueStats.forEach((setStats) => {
+        setStats.forEach((item, key) => {
+          const existing = merged.get(key);
+          if (!existing) {
+            merged.set(key, { ...item });
+            return;
+          }
+          existing.measured = item.direction === "min"
+            ? Math.min(existing.measured, item.measured)
+            : Math.max(existing.measured, item.measured);
+          existing.target = item.target;
+          existing.occurrences += item.occurrences;
+        });
+      });
+      return [...merged.values()].map((item) => ({
         ...item,
         label: t(issueLabelKeyOf(item.joint)),
         totalReps: ref.current.reps,
-      })),
+      }));
+    },
     [],
   );
+
+  /**
+   * Snapshot loi form theo tung set (de song sot qua man nghi).
+   *
+   * <p>Tracker giu loi trong `useRef` -> khi member sang man nghi, man tracking
+   * bi UNMOUNT -> lan sau quay lai la mot instance MOI -> `ref` moi rong ->
+   * loi cua cac set truoc bi MAT. Bam "Xem huong dan sua tu the" se khong
+   * thay loi nao, trong khi man ket qua van bao co loi.
+   *
+   * <p>Snapshot nay duoc luu vao `sessionStorage` o man tracking va nap lai
+   * khi quay tu man nghi (xem `applyIssueSnapshot`).
+   *
+   * @returns {Object<string, {issues: string[], stats: object[]}>}
+   */
+  const getIssueSnapshot = useCallback(() => {
+    /** @type {Object<string, {issues: string[], stats: object[]}>} */
+    const snapshot = {};
+    ref.current.setFormIssues.forEach((setIssues, setNumber) => {
+      const issues = [...setIssues];
+      if (issues.length === 0) return;
+      const stats = [];
+      ref.current.setIssueStats.get(setNumber)?.forEach((item) => {
+        stats.push({ ...item });
+      });
+      snapshot[String(setNumber)] = { issues, stats };
+    });
+    return snapshot;
+  }, []);
+
+  /**
+   * Nap lai snapshot loi form (sau khi quay tu man nghi).
+   *
+   * <p>Snapshot cua set dang "lam lai" bi bo qua — ban tap moi se ghi de loi
+   * cua set do (xem `restore`).
+   *
+   * @param {Object<string, {issues: string[], stats: object[]}>} snapshot
+   */
+  const applyIssueSnapshot = useCallback((snapshot) => {
+    if (!snapshot || typeof snapshot !== "object") return;
+    Object.entries(snapshot).forEach(([setNumber, data]) => {
+      const key = Number(setNumber);
+      if (!Number.isFinite(key)) return;
+      const issues = Array.isArray(data?.issues) ? data.issues : [];
+      const stats = Array.isArray(data?.stats) ? data.stats : [];
+      if (issues.length === 0) return;
+      ref.current.setFormIssues.set(key, new Set(issues));
+      const statMap = new Map();
+      stats.forEach((item) => {
+        if (item?.key) statMap.set(item.key, { ...item });
+      });
+      ref.current.setIssueStats.set(key, statMap);
+    });
+  }, []);
 
   /**
    * Xu ly mot frame landmark.
@@ -570,8 +824,91 @@ export default function useRepsTracker({
     current.totalFrames += 1;
     current.angle = angle;
 
-    // Vi tri hien tai trong bien do ROM (0 = day nhat, 1 = cao nhat).
-    const progress = romProgress(angle, topAngle, bottomAngle);
+    /**
+     * BO THE DOI ROM cua nguoi tap (tu hieu chuan).
+     *
+     * <p>Ghi nho goc cao nhat / thap nhat da quan sat duoc trong set hien tai.
+     * Mot ca chu ky day du se lam bien do nay "noi" ra, nho do khong dung
+     * dem trong khi nguoi tap moi chi moi hạ khớp.
+     *
+     * <p>CHI dung bo nay khi da quan sat du MOT CHU KY DAY DU (da cham cao
+     * nhat va day) — neu chua du thi van dung moc cua demo de vi tri trong
+     * ROM co y nghia.
+     */
+    /**
+     * CUA SO cua goc da quan sat (rolling window).
+     *
+     * <p>De suy ra bien do ROM THUC TE cua chinh nguoi tap: cua so phai dai
+     * hon mot chu ky chuyen dong (chuyen dong lai 1 giay).
+     */
+    const window = current.angleWindow;
+    window.push(angle);
+    if (window.length > ROM_WINDOW_FRAMES) window.shift();
+
+    // Bien do ROM thuc te cua nguoi tap (trong cua so hien tai).
+    let windowMin = Infinity;
+    let windowMax = -Infinity;
+    for (const value of window) {
+      if (value < windowMin) windowMin = value;
+      if (value > windowMax) windowMax = value;
+    }
+    const windowSpan = windowMax - windowMin;
+
+    /**
+     * Bien do ROM lon nhat da quan sat duoc trong set (TICH LUY).
+     *
+     * <p>Cua so cuon co the bi cat nganh giua chu ky (chu ky dai hon cua so)
+     * -> dung them bien do tich luy de luon co bien do day du nhat.
+     */
+    if (windowSpan > current.romSpan) current.romSpan = windowSpan;
+
+    const userRomSpan = Math.max(windowSpan, current.romSpan);
+
+    /**
+     * Bien do ROM dung de DANH GIA rep.
+     *
+     * <p>Uu tien bien do trong cua so hien tai (phan anh chuyen dong vua roi);
+     * cua so qua ngan (moi bat dau) -> dung bien do tich luy.
+     */
+    const depthSpan = window.length >= ROM_WINDOW_MIN_FRAMES
+      ? windowSpan
+      : userRomSpan;
+
+    /**
+     * Ty le bien do ROM cua nguoi tap so voi demo.
+     *
+     * <p>Bien do ROM cua moi nguoi khac nhau (nguoi cao, goi doi, cam goc) ->
+     * KHONG the so sanh goc tuyet doi voi demo. Chi so sanh TONG RELATIVE:
+     * nguoi tap di het bien do cua minh (100%) -> dinh dang dung du ROM cua ho
+     * hon cua demo; nguoi tap chi di mot phan -> day la rep NONG.
+     *
+     * <p>Do lech biet giua "rep dat chuan" va "rep nong" theo ty le nay:
+     * <ul>
+     *   <li>MIN_DEPTH_RATIO_COUNT (0.35) — du de coi la mot REP (co chuyen
+     *       dong that).</li>
+     *   <li>MIN_DEPTH_RATIO_CLEAN (0.5) — du de coi la rep DAT CHUAN.</li>
+     * </ul>
+     */
+    const demoSpan = Number(current.profile?.romDegree) || 0;
+    const depthRatio = demoSpan > 1e-6 ? depthSpan / demoSpan : 1;
+
+    /** Chuyen dong du day de coi la MOT rep? */
+    const depthCounts = depthRatio >= MIN_DEPTH_RATIO_COUNT;
+    /** Chuyen dong du sau de coi la rep DAT CHUAN? */
+    const depthClean = depthRatio >= MIN_DEPTH_RATIO_CLEAN;
+
+    /**
+     * Vi tri hien tai trong bien do ROM (0 = day nhat, 1 = cao nhat).
+     *
+     * <p>Uu tien moc TU HIEU CHUAN (bien do ROM cua chinh nguoi tap) khi da
+     * quan sat du bien do — nguoi tap co the co goc khop khac demo
+     * (nguoi cao, goi doi, cam goc) nhung van phai dem duoc rep dat chuan.
+     * Chua du bien do -> dung moc cua demo (moc bat buoc ban dau).
+     */
+    const adaptive = windowSpan >= MIN_ROM_DEGREE
+      ? { min: windowMin, max: windowMax }
+      : null;
+    const progress = romProgress(angle, topAngle, bottomAngle, adaptive);
     const isTop = progress != null && progress >= TOP_THRESHOLD;
     const isBottom = progress != null && progress <= BOTTOM_THRESHOLD;
 
@@ -605,16 +942,41 @@ export default function useRepsTracker({
             current.phase = PHASE.BOTTOM;
           }
         } else if (isTop) {
-          // Loi len loi ma khong xuong duoc day ROM -> van dem 1 rep nhung
-          // KHONG sach (khong cham diem).
-          if (!targetReached) {
+          /**
+           * Loi len ma khong giu duoc day ROM.
+           *
+           * <p>Rep van duoc dem (member thay co chuyen dong), nhung "DAT CHUAN"
+           * hay khong phai phu thuoc VI TRI tuyet doi cua demo ma phu thuoc
+           * BIEN DO thuc te cua nguoi tap.
+           *
+           * <p>VI SAO: nguoi tap co ROM hep hon demo (vi du ROM 41 do cua ho
+           * so voi 70 do cua demo) -> `progress` cua ho theo moc demo LUON
+           * nam giua 0.3 va 0.85 -> KHONG bao gio cham nguong DAY (0.2) ->
+           * MOI rep roi vao nhanh nay -> `cleanReps` = 0 -> man ket qua hien
+           * "0 lan dat chuan, 0% chinh xac" du nguoi tap lam dung ky thuat.
+           *
+           * <p>Bien do da duoc ("DAT CHUAN") khi nguoi tap di duoc it nhat
+           * `MIN_DEPTH_RATIO_CLEAN` x bien do ROM cua demo.
+           */
+          const shallowResult = current.demoSession?.endRep();
+          const shallowClean = depthClean && isCleanRep(shallowResult?.score);
+          // Chuyen dong qua nho -> KHONG dem rep (member chi rung / doi tu the).
+          if (!targetReached && depthCounts) {
             current.reps += 1;
             current.setReps += 1;
+            if (shallowClean) {
+              current.cleanReps += 1;
+              current.setCleanReps += 1;
+            }
           }
-          const shallowResult = current.demoSession?.endRep();
           recordDemoIssues(current, shallowResult?.details);
-          feedbackKey = "member:tracking.feedback.shallowRep";
-          tone = "warn";
+          if (shallowClean) {
+            feedbackKey = "member:tracking.feedback.goodRep";
+            tone = "good";
+          } else {
+            feedbackKey = "member:tracking.feedback.shallowRep";
+            tone = "warn";
+          }
           current.phase = PHASE.TOP;
           current.deepFrames = 0;
         }
@@ -625,8 +987,9 @@ export default function useRepsTracker({
         if (progress != null && progress >= ASCENT_CONFIRM_THRESHOLD) {
           // Hoan thanh 1 rep: cham diem so voi demo.
           const repResult = current.demoSession?.endRep();
-          const isClean = isCleanRep(repResult?.score);
-          if (!targetReached) {
+          // Bien do du de dat chuan hay khong (xem MIN_DEPTH_RATIO_CLEAN).
+          const isClean = depthClean && isCleanRep(repResult?.score);
+          if (!targetReached && depthCounts) {
             current.reps += 1;
             current.setReps += 1;
             if (isClean) {
@@ -689,6 +1052,10 @@ export default function useRepsTracker({
     getSetResults,
     getFormIssues,
     getIssueStats,
+    /** Snapshot loi form theo tung set (de song sot qua man nghi). */
+    getIssueSnapshot,
+    /** Nap lai snapshot loi form khi quay tu man nghi. */
+    applyIssueSnapshot,
     /** Bai tap co video demo de dem rep khong? */
     canTrack,
     /** Ho so ROM suy ra tu demo (null khi chua co demo). */

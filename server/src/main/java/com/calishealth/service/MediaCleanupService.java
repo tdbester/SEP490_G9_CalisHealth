@@ -274,8 +274,17 @@ public class MediaCleanupService {
             // in Cleanup as ORPHANED. Fresh files are skipped: an app upload may not be registered yet.
             Set<String> knownKeys = rows.keySet().stream().map(storage::cloudinaryKey)
                     .flatMap(Optional::stream).collect(Collectors.toSet());
+            // A file that only changed its public id keeps its version and its size, so it is the same
+            // file as the row that holds the old URL. Without this check every rename would add a
+            // second row for the same file, and the registry would fill up with duplicates.
+            Set<String> knownFingerprints = rows.values().stream()
+                    .map(file -> fingerprint(storage.cloudinaryVersionOf(file.getFileUrl()).orElse(null),
+                            file.getSizeBytes()))
+                    .flatMap(Optional::stream)
+                    .collect(Collectors.toSet());
             for (CloudFile cloud : cloudFiles.get().values()) {
                 if (knownKeys.contains(cloud.key()) || cloud.uploadedAt().isAfter(now.minusMinutes(10))) continue;
+                if (fingerprint(cloud.version(), cloud.sizeBytes()).filter(knownFingerprints::contains).isPresent()) continue;
                 MediaFile file = registry.register(cloud.url(), null, cloud.sizeBytes(), cloud.category(),
                         cloud.format(), null, null, cloud.uploadedAt(), cloud.durationSeconds());
                 rows.put(cloud.url(), file);
@@ -291,9 +300,13 @@ public class MediaCleanupService {
         boolean massMissing = isMassDeletion(missingCandidates, rows);
         if (massMissing) {
             log.error("{} of the {} file(s) of Cloudinary look gone at once: this run is stopped so no "
-                    + "exercise loses its media. The listing of Cloudinary is probably wrong.", 
+                    + "exercise loses its media. The listing of Cloudinary is probably wrong.",
                     missingCandidates.size(), cloudRowsCount(rows));
         }
+        // The files that look gone are kept: their links are not cleared, so nothing is lost. The
+        // list is logged as one line instead of one line per file, so a broken listing does not
+        // flood the log with a hundred warnings.
+        List<String> keptMissing = new ArrayList<>();
 
         Set<String> diskUrls = onDisk.stream().map(StoredFile::url).collect(Collectors.toSet());
         for (MediaFile file : rows.values()) {
@@ -303,13 +316,17 @@ public class MediaCleanupService {
             boolean recent = file.getUploadedAt() != null && file.getUploadedAt().isAfter(now.minusMinutes(10));
             boolean missingInCloud = cloudListingUsable && cloudKey.isPresent() && !recent
                     && !cloudFiles.get().containsKey(cloudKey.get());
-            if (missingInCloud) {
-                // The file may only have been moved to another folder of the account: the public id
-                // changes with the move, so the old URL is dead even though the file is still there.
-                // The file is looked up by its name and its size before it is called missing, so a
-                // rename never takes the video of a live exercise away.
+            if (missingInCloud && !massMissing) {
+                // The file may only have been moved to another folder of the account, or renamed:
+                // the public id changes with that, so the old URL is dead even though the file is
+                // still there. The file is looked up by its version and its size before it is called
+                // missing, so a rename never takes the video of a live exercise away.
                 String oldUrl = file.getFileUrl();
                 Optional<CloudFile> renamed = storage.findRenamedFile(oldUrl, file.getSizeBytes(), cloudFiles.get());
+                if (renamed.isEmpty()) {
+                    // The version survives a rename, so it finds a file whose name changed as well.
+                    renamed = storage.findFileByVersion(oldUrl, file.getSizeBytes(), cloudFiles.get());
+                }
                 if (renamed.isPresent()) {
                     String newUrl = renamed.get().url();
                     log.info("Media file {} was moved to {}; the links are updated", oldUrl, newUrl);
@@ -330,6 +347,12 @@ public class MediaCleanupService {
                 }
                 continue;
             }
+            if (missingInCloud) {
+                // L2: the file looks gone, but too many files look gone at once. The row keeps its
+                // links, so nothing is lost; the next run with a good listing decides.
+                keptMissing.add(file.getFileUrl());
+                continue;
+            }
             if (managedHere && !diskUrls.contains(file.getFileUrl())) {
                 file.setStatus(MediaFile.PURGED);
                 file.setReason("File missing from storage");
@@ -348,6 +371,30 @@ public class MediaCleanupService {
             }
             registry.applyReferenceState(file, state, "Not linked to any exercise", now);
         }
+
+        if (!keptMissing.isEmpty()) {
+            // One line for the whole group: a hundred lines of the same warning help nobody.
+            log.warn("{} media file(s) are not in the listing of Cloudinary and are kept until the "
+                    + "listing is trustworthy again: {}", keptMissing.size(), summarise(keptMissing));
+        }
+    }
+
+    /** The first few files of a group, so one log line stays readable. */
+    private String summarise(List<String> urls) {
+        int shown = Math.min(urls.size(), 3);
+        String head = String.join(", ", urls.subList(0, shown));
+        return urls.size() > shown ? head + " and " + (urls.size() - shown) + " more" : head;
+    }
+
+    /**
+     * The mark that identifies a file of Cloudinary: its version and its size.
+     *
+     * <p>A rename on Cloudinary keeps both, so the mark of a file does not change when it only moved
+     * to another folder or got another name. Two files of the same account never share it.
+     */
+    private Optional<String> fingerprint(String version, Long sizeBytes) {
+        if (version == null || version.isBlank() || sizeBytes == null || sizeBytes <= 0) return Optional.empty();
+        return Optional.of(version + "/" + sizeBytes);
     }
 
     /**

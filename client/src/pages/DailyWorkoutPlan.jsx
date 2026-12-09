@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Modal from '../components/Modal';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import { memberScheduleApi } from '../api/memberSchedule';
+import { profileApi } from '../api/profile';
 import { equipmentLabel, equipmentNote } from '../utils/equipmentNote';
-import { startWorkoutSession, setWorkoutOrigin } from '../utils/workoutResults';
+import { checkWorkoutEquipment } from '../utils/equipmentChecker';
+import { startWorkoutSession, setWorkoutOrigin, setWorkoutQueue } from '../utils/workoutResults';
 import {
   isDailyPlanCompleted,
   readDailyPlanProgress,
@@ -93,6 +97,20 @@ export default function DailyWorkoutPlan() {
   const [celebrating, setCelebrating] = useState(false);
   /** Tiến độ tập hôm nay (dùng để đánh dấu buổi tập đã xong). */
   const [progress, setProgress] = useState(() => readDailyPlanProgress());
+  const [equipmentModal, setEquipmentModal] = useState(null);
+  const [equipmentChecking, setEquipmentChecking] = useState(false);
+  const equipmentBusy = useRef(false);
+  const equipmentMounted = useRef(true);
+
+  useEffect(() => {
+    equipmentMounted.current = true;
+    return () => { equipmentMounted.current = false; };
+  }, []);
+
+  const closeEquipmentModal = () => {
+    equipmentBusy.current = false;
+    setEquipmentModal(null);
+  };
 
   const load = useCallback(() => {
     let cancelled = false;
@@ -142,6 +160,20 @@ export default function DailyWorkoutPlan() {
     // Luôn ghi nhớ nơi bắt đầu và buổi tập đang thực hiện: màn kết quả cuối
     // buổi quay lại "/plan" và đánh dấu buổi tập này là đã hoàn thành.
     setWorkoutOrigin('/plan');
+    // Ghi lại TOAN BO danh sach bai cua buoi tap vao session storage.
+    // Màn "Sua tu the" can danh sach nay de member chon "tap lai bai khac
+    // trong buoi tap" (di qua man chi tiet) ma van giu dung thu tu buoi tap.
+    setWorkoutQueue(
+      (workout.exercises || []).map((item) => ({
+        exerciseCode: item.exerciseCode,
+        exerciseName: item.exerciseName,
+        category: item.category,
+        sets: item.sets,
+        reps: item.reps,
+        durationSeconds: item.durationSeconds,
+        restSeconds: item.restSeconds,
+      })),
+    );
     setActiveDailyWorkout(
       workout.workoutCode,
       (workout.exercises || []).map((item) => item.exerciseCode),
@@ -171,12 +203,40 @@ export default function DailyWorkoutPlan() {
     });
   };
 
-  /**
-   * Start workout: vào bài đầu tiên của buổi tập hôm nay.
-   */
+  const verifyAndContinue = async (workout, continuation) => {
+    if (equipmentBusy.current) return;
+    equipmentBusy.current = true;
+    setEquipmentChecking(true);
+    try {
+      const profile = await profileApi.get();
+      const missing = checkWorkoutEquipment(workout, profile?.member?.availableEquipment);
+      if (!equipmentMounted.current) return;
+      if (missing.length) {
+        setEquipmentModal({ workout, continuation, missing, verificationFailed: false });
+      } else {
+        equipmentBusy.current = false;
+        continuation();
+      }
+    } catch {
+      if (equipmentMounted.current) {
+        setEquipmentModal({ workout, continuation, missing: [], verificationFailed: true });
+      }
+    } finally {
+      if (equipmentMounted.current) setEquipmentChecking(false);
+    }
+  };
+
+  /** Start workout: vào bài đầu tiên của buổi tập hôm nay. */
   const startWorkout = (workout) => {
     if (!workout.exercises?.length) return;
-    openExercise(workout, workout.exercises[0], 0);
+    verifyAndContinue(workout, () => openExercise(workout, workout.exercises[0], 0));
+  };
+
+  const continueFromEquipmentModal = () => {
+    const pending = equipmentModal;
+    equipmentBusy.current = false;
+    setEquipmentModal(null);
+    pending?.continuation();
   };
   const header = (
     <div className="plan-header">
@@ -434,7 +494,8 @@ export default function DailyWorkoutPlan() {
                     type="button"
                     key={`${workout.workoutCode}-${exercise.exerciseCode}`}
                     className={`exercise-card${exercise.equipmentMissing ? ' is-blocked' : ''}`}
-                    onClick={() => openExercise(workout, exercise, index)}
+                    onClick={() => verifyAndContinue(workout, () => openExercise(workout, exercise, index))}
+                    disabled={equipmentChecking}
                   >
                     <span className="exercise-icon">
                       <svg viewBox="0 0 24 24">
@@ -477,7 +538,7 @@ export default function DailyWorkoutPlan() {
                 type="button"
                 className="start-button"
                 onClick={() => startWorkout(workout)}
-                disabled={workout.exercises.length === 0}
+                disabled={workout.exercises.length === 0 || equipmentChecking}
               >
                 {progress.completed.includes(workout.workoutCode)
                   ? t('member.plan.replayWorkout')
@@ -486,6 +547,46 @@ export default function DailyWorkoutPlan() {
             </div>
           </section>
           ))
+        )}
+
+        {equipmentModal && (
+          <Modal
+            title={equipmentModal.verificationFailed
+              ? t('member.plan.equipmentVerifyTitle', { defaultValue: locale === 'vi-VN' ? 'Không thể xác minh dụng cụ' : 'Unable to verify equipment' })
+              : t('member.plan.equipmentWarningTitle', { defaultValue: locale === 'vi-VN' ? 'Thiếu dụng cụ để bắt đầu' : 'Equipment needed before you start' })}
+            onClose={closeEquipmentModal}
+            width={520}
+          >
+            <p>
+              {equipmentModal.verificationFailed
+                ? t('member.plan.equipmentVerifyText', { defaultValue: locale === 'vi-VN' ? 'Không thể kiểm tra hồ sơ dụng cụ lúc này. Bạn có thể tiếp tục hoặc quay lại.' : 'We could not verify your equipment right now. You can explicitly continue or go back.' })
+                : t('member.plan.equipmentWarningText', { defaultValue: locale === 'vi-VN' ? 'Các bài tập hiển thị sau đây cần dụng cụ bạn chưa có:' : 'These displayed exercises need equipment you do not have:' })}
+            </p>
+            {!equipmentModal.verificationFailed && (
+              <ul className="equipment-modal-list">
+                {equipmentModal.missing.map((item) => (
+                  <li key={item.exerciseCode}>
+                    <strong>{item.exerciseName}</strong>
+                    <span>{equipmentLabel(item.equipment, t)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p>
+              {t('member.plan.equipmentEditPrefix', { defaultValue: locale === 'vi-VN' ? 'Bạn có thể ' : 'You can ' })}
+              <Link className="daily-plan-link" to="/schedule" onClick={closeEquipmentModal}>
+                {t('member.plan.equipmentEditLink', { defaultValue: locale === 'vi-VN' ? 'chỉnh sửa dụng cụ trong lịch' : 'edit equipment in your schedule' })}
+              </Link>.
+            </p>
+            <div className="equipment-modal-actions">
+              <button type="button" className="equipment-modal-back mdl-secondary" onClick={closeEquipmentModal}>
+                {t('member.plan.equipmentBack', { defaultValue: locale === 'vi-VN' ? 'Quay lại' : 'Back' })}
+              </button>
+              <button type="button" className="equipment-modal-continue mdl-primary" onClick={continueFromEquipmentModal}>
+                {t('member.plan.equipmentContinue', { defaultValue: locale === 'vi-VN' ? 'Tiếp tục' : 'Continue' })}
+              </button>
+            </div>
+          </Modal>
         )}
       </div>
     </div>

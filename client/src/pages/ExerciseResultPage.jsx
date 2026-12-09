@@ -5,8 +5,11 @@ import { toast } from "react-toastify";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
 import AiSupportModal from "../components/session/AiSupportModal";
-import { readWorkoutResults, readWorkoutOrigin, clearWorkoutOrigin } from "../utils/workoutResults";
+import { readWorkoutResults, readWorkoutOrigin, clearWorkoutOrigin, clearWorkoutQueue } from "../utils/workoutResults";
 import { completeActiveDailyWorkout } from "../utils/dailyPlanProgress";
+import { translateIssueList } from "../utils/demoFormIssues";
+import { stopSpeaking } from "../utils/voiceSpeech";
+import { aggregateCounts, plannedCompletion } from "../utils/setResults";
 import "./ExerciseResultPage.css";
 
 /** Ngưỡng đạt của bài tập — Figma hiển thị "Pass threshold: 70% accuracy". */
@@ -80,17 +83,29 @@ export default function ExerciseResultPage() {
     const empty = { valid: 0, invalid: 0, total: 0 };
     const reps = { ...empty };
     const hold = { ...empty };
-    const formIssues = Array.from(
+    /**
+     * Lỗi form được lưu theo MÃ KHỚP ("KNEE", "HIP"...) -> dịch tại chỗ theo
+     * ngôn ngữ đang chọn. Trước đây chuỗi đã dịch sẵn được lưu -> khi member
+     * đổi ngôn ngữ giữa buổi tập, màn kết quả hiện lẫn hai ngôn ngữ.
+     */
+    const issueCodes = Array.from(
       new Set(exerciseResults.flatMap((item) => item.formIssues || [])),
     );
+    const formIssues = translateIssueList(issueCodes, t);
 
     let counted = 0;
     let valid = 0;
 
     for (const item of exerciseResults) {
       const target = item.isHold ? hold : reps;
-      const itemValid = item.validCount || 0;
-      const itemInvalid = item.invalidCount || 0;
+      const counts = Array.isArray(item.setResults) ? aggregateCounts(item.setResults) : null;
+      const itemValid = counts
+        ? (item.isHold ? counts.cleanSeconds : counts.cleanReps)
+        : Number(item.validCount) || 0;
+      const itemTotal = counts
+        ? (item.isHold ? counts.totalSeconds : counts.totalReps)
+        : Number(item.totalCount ?? (itemValid + (Number(item.invalidCount) || 0)));
+      const itemInvalid = Math.max(0, itemTotal - itemValid);
       target.valid += itemValid;
       target.invalid += itemInvalid;
       target.total += itemValid + itemInvalid;
@@ -105,6 +120,8 @@ export default function ExerciseResultPage() {
       reps,
       hold,
       formIssues,
+      /** Mã khớp của các lỗi (dùng để truyền sang màn "Sửa tư thế"). */
+      issueCodes,
       exerciseCount: exerciseResults.length,
       /** Có bài REPS trong buổi tập (dùng để chọn đơn vị hiển thị). */
       hasRepsExercises,
@@ -114,8 +131,15 @@ export default function ExerciseResultPage() {
       hasReps: reps.total > 0,
       hasHold: hold.total > 0,
       accuracy: counted > 0 ? Math.round((valid / counted) * 100) : 0,
+      /**
+       * Buổi tập có số liệu thật hay không.
+       *
+       * Không có số liệu -> không hiển thị "0%" (nghe như đạt 0% chứ không
+       * phải "chưa có gì để đánh giá") -> hiện thông báo riêng.
+       */
+      hasData: counted > 0,
     };
-  }, [exerciseResults]);
+  }, [exerciseResults, t]);
 
   const passed = metrics.accuracy >= PASS_THRESHOLD;
   const ringOffset = RING_CIRCUMFERENCE * (1 - toRatio(metrics.accuracy));
@@ -138,13 +162,7 @@ export default function ExerciseResultPage() {
         };
 
   /** Nhóm số liệu chính hiển thị (ưu tiên nhóm có dữ liệu thực). */
-  const primary = metrics.hasReps
-    ? metrics.reps
-    : metrics.hasHold
-      ? metrics.hold
-      : metrics.hasRepsExercises
-        ? metrics.reps
-        : metrics.hold;
+  const primary = metrics.hasRepsExercises ? metrics.reps : metrics.hold;
 
   /**
    * Quay lại nơi member bắt đầu buổi tập.
@@ -162,11 +180,26 @@ export default function ExerciseResultPage() {
    */
   useEffect(() => {
     if (origin !== "/plan") return;
-    completeActiveDailyWorkout(exerciseResults.map((item) => item.exerciseCode));
+    completeActiveDailyWorkout(exerciseResults.filter((item) => item.totalCount > 0).map((item) => item.exerciseCode));
   }, [origin, exerciseResults]);
+
+  /**
+   * DỪNG GIỌNG khi vào màn kết quả.
+   *
+   * <p>Màn kết quả KHÔNG có voice coach, nhưng câu đang đọc ở màn trước (màn
+   * tập / màn nghỉ) có thể còn trong hàng đợi của Web Speech API hoặc đang bay
+   * từ server -> nghe như voice coach đọc lặp trên màn này. Dừng ngay khi
+   * vào màn để chắc chắn im lặng.
+   */
+  useEffect(() => {
+    stopSpeaking();
+  }, []);
 
   const backToPlan = useCallback(() => {
     clearWorkoutOrigin();
+    // Xoá danh sách bài của buổi tập -> buổi sau mở từ kế hoạch sẽ có
+    // danh sách mới, không còn bài của buổi cũ.
+    clearWorkoutQueue();
     navigate(origin);
   }, [navigate, origin]);
 
@@ -188,6 +221,40 @@ export default function ExerciseResultPage() {
     )[0];
   }, [exerciseResults]);
 
+  /**
+   * Bài tập THỰC SỰ có lỗi tư thế -> dùng cho màn "Sửa tư thế".
+   *
+   * <p>Vì sao không dùng `focusExercise` cho màn sửa tư thế:
+   * `focusExercise` chọn theo ACCURACY (% rep đạt chuẩn) — nhưng độ chính xác
+   * thấp KHÔNG đồng nghĩa với "sai tư thế" (member có thể rep nông nhưng
+   * tư thế vẫn đúng; hoặc rep đạt nhưng gối hơi lệch).
+   *
+   * <p>Trước đây màn kết quả hiện lỗi tư thế GỘP của mọi bài trong buổi
+   * tập, nhưng nút "Xem hướng dẫn sửa tư thế" lại mở bài có accuracy thấp
+   * nhất — nếu bài đó không có lỗi thì màn "Sửa tư thế" hiện 0 vấn đề dù
+   * màn kết quả vừa báo có lỗi -> mâu thuẫn.
+   *
+   * <p>Cách chọn: bài có nhiều lỗi nhất (có số liệu đo chi tiết được ưu tiên),
+   * nếu hòng thì lấy bài có accuracy thấp hơn.
+   */
+  const exerciseWithIssues = useMemo(() => {
+    const withIssues = exerciseResults.filter(
+      (item) => (item.issueStats?.length || 0) > 0 || (item.formIssues?.length || 0) > 0,
+    );
+    if (withIssues.length === 0) return null;
+    return [...withIssues].sort((left, right) => {
+      // Ưu tiên bài có số liệu đo chi tiết (hiển thị được góc đo trên hình).
+      const statDiff =
+        (right.issueStats?.length || 0) - (left.issueStats?.length || 0);
+      if (statDiff !== 0) return statDiff;
+      // Cùng số lỗi -> lấy bài có accuracy thấp nhất.
+      return (left.accuracy ?? 0) - (right.accuracy ?? 0);
+    })[0];
+  }, [exerciseResults]);
+
+  /** Buổi tập có lỗi tư thế nào để sửa hay không. */
+  const hasFormIssues = exerciseWithIssues != null;
+
   /** Mở hộp thoại "Ask AI Support". */
   const askAiSupport = useCallback(() => {
     setAiOpen(true);
@@ -200,19 +267,27 @@ export default function ExerciseResultPage() {
    * đó hiển thị đúng góc đo, ngưỡng mục tiêu và số rep bị lỗi.
    */
   const openFormCorrection = useCallback(() => {
-    if (!focusExercise) {
+    if (!exerciseWithIssues) {
       toast.error(t("member.correction.noExerciseToCorrect"));
       return;
     }
     navigate("/session/correction", {
       state: {
-        exerciseCode: focusExercise.exerciseCode,
-        exerciseName: focusExercise.exerciseName,
-        formIssues: focusExercise.formIssues ?? [],
-        issueStats: focusExercise.issueStats ?? [],
+        exerciseCode: exerciseWithIssues.exerciseCode,
+        exerciseName: exerciseWithIssues.exerciseName,
+        // Mã khớp (chưa dịch) -> màn "Sửa tư thế" dịch theo ngôn ngữ đang chọn.
+        formIssues: exerciseWithIssues.formIssues ?? [],
+        issueStats: exerciseWithIssues.issueStats ?? [],
+        // Cấu hình bài (số hiệp / số lần / giây giữ) -> màn "Sửa tư thế" mở
+        // lại bài đúng cấu hình buổi tập thay vì mặc định của thư viện.
+        category: exerciseWithIssues.category,
+        sets: exerciseWithIssues.sets,
+        reps: exerciseWithIssues.reps,
+        durationSeconds: exerciseWithIssues.durationSeconds,
+        restSeconds: exerciseWithIssues.restSeconds,
       },
     });
-  }, [navigate, focusExercise]);
+  }, [navigate, exerciseWithIssues, t]);
 
   return (
     <div className="rs-page">
@@ -277,23 +352,35 @@ export default function ExerciseResultPage() {
                 />
               </svg>
               <div className="rs-ring-center">
-                <p className="rs-ring-value">{metrics.accuracy}%</p>
+                {metrics.hasData ? (
+                  <p className="rs-ring-value">{metrics.accuracy}%</p>
+                ) : (
+                  <p className="rs-ring-value is-empty">--</p>
+                )}
                 <p className="rs-ring-label">{t("member.result.accuracyLabel")}</p>
               </div>
             </div>
 
-            <p className={`rs-verdict${passed ? " is-pass" : " is-fail"}`}>
-              {t(
-                passed ? "member.result.verdictPassed" : "member.result.verdictFailed",
-                {
-                  count: metrics.formIssues.length,
-                  plural: metrics.formIssues.length === 1 ? "" : "s",
-                },
-              )}
-            </p>
-            <p className="rs-threshold">
-              {t("member.result.passThreshold", { threshold: PASS_THRESHOLD })}
-            </p>
+            {metrics.hasData ? (
+              <>
+                <p className={`rs-verdict${passed ? " is-pass" : " is-fail"}`}>
+                  {t(
+                    passed ? "member.result.verdictPassed" : "member.result.verdictFailed",
+                    {
+                      count: metrics.formIssues.length,
+                      plural: metrics.formIssues.length === 1 ? "" : "s",
+                    },
+                  )}
+                </p>
+                <p className="rs-threshold">
+                  {t("member.result.passThreshold", { threshold: PASS_THRESHOLD })}
+                </p>
+              </>
+            ) : (
+              <p className="rs-verdict is-empty">
+                {t("member.result.noDataToJudge")}
+              </p>
+            )}
           </section>
 
           {/* --------------------------------------- cột phải: thống kê */}
@@ -331,9 +418,20 @@ export default function ExerciseResultPage() {
             {/* Buổi tập trộn cả bài REPS và bài HOLD -> hiển thị thêm số giây
                 của nhóm bài HOLD để không trộn đơn vị đo. */}
             {metrics.hasRepsExercises && metrics.hasHoldExercises && (
+              <>
+                <div className="rs-stat-row">
+                  <section className="rs-card rs-card--stat">
+                    <p className="rs-stat-value is-valid">{metrics.hold.valid}s</p>
+                    <p className="rs-stat-label">{t("member.result.labelCleanSeconds")}</p>
+                  </section>
+                  <section className="rs-card rs-card--stat">
+                    <p className="rs-stat-value is-invalid">{metrics.hold.invalid}s</p>
+                    <p className="rs-stat-label">{t("member.result.labelUncleanSeconds")}</p>
+                  </section>
+                </div>
               <section className="rs-card rs-card--total">
                 <div className="rs-card-row">
-                  <p className="rs-card-label">{labels.total}</p>
+                  <p className="rs-card-label">{t("member.result.labelTotalSeconds")}</p>
                   <p className="rs-total-value">{metrics.hold.total}</p>
                 </div>
                 <div className="rs-bar">
@@ -349,6 +447,7 @@ export default function ExerciseResultPage() {
                   />
                 </div>
               </section>
+              </>
             )}
 
             {/* Danh sách bài đã tập trong buổi này. */}
@@ -356,18 +455,21 @@ export default function ExerciseResultPage() {
               <section className="rs-card rs-card--exercises">
                 <p className="rs-card-title">{t("member.result.exercisesCompleted")}</p>
                 <ul className="rs-exercise-list">
-                  {exerciseResults.map((item) => (
+                  {exerciseResults.map((item) => {
+                    const completion = plannedCompletion(item);
+                    return (
                     <li key={item.exerciseCode} className="rs-exercise-item">
                       <span className="rs-exercise-name">{item.exerciseName}</span>
                       <span
                         className={`rs-exercise-score${
-                          (item.accuracy ?? 0) >= PASS_THRESHOLD ? " is-pass" : " is-fail"
+                          completion != null && completion >= PASS_THRESHOLD ? " is-pass" : " is-fail"
                         }`}
                       >
-                        {item.accuracy ?? 0}%
+                        {t("member.result.plannedCompletion")}: {completion == null ? "--" : `${completion}%`}
                       </span>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               </section>
             )}
@@ -414,25 +516,33 @@ export default function ExerciseResultPage() {
               </svg>
             </button>
 
-            <button
-              type="button"
-              className="rs-btn rs-btn--correction"
-              onClick={openFormCorrection}
-            >
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path
-                  d="M10 5v7M10 15.5v.5"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
-              {t("member.result.viewFormCorrection")}
-            </button>
+            {/* Nút mở màn "Sửa tư thế".
+                Chỉ hiện khi buổi tập THỰC SỰ có lỗi tư thế — nếu không có lỗi
+                thì màn sửa tư thế sẽ hiện 0 vấn đề, mâu thuẫn với thông điệp
+                "không có vấn đề tư thế" ngay phía trên. */}
+            {hasFormIssues ? (
+              <button
+                type="button"
+                className="rs-btn rs-btn--correction"
+                onClick={openFormCorrection}
+              >
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path
+                    d="M10 5v7M10 15.5v.5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
+                {t("member.result.viewFormCorrection")}
+              </button>
+            ) : null}
 
             <p className="rs-note">
-              {t("member.result.correctionNote", { threshold: PASS_THRESHOLD })}
+              {hasFormIssues
+                ? t("member.result.correctionNote", { threshold: PASS_THRESHOLD })
+                : t("member.result.noCorrectionNeeded")}
             </p>
           </div>
         </div>
@@ -452,7 +562,7 @@ export default function ExerciseResultPage() {
         onClose={() => setAiOpen(false)}
         exerciseCode={focusExercise?.exerciseCode}
         exerciseName={focusExercise?.exerciseName}
-        formIssues={focusExercise?.formIssues ?? []}
+        formIssues={metrics.formIssues}
         accuracy={focusExercise?.accuracy ?? null}
         source={focusExercise?.source ?? "camera"}
       />

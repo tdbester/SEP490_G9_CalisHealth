@@ -6,8 +6,11 @@
  * người dùng vừa đăng nhập / đăng xuất. Ta bắn sự kiện này để chúng
  * nạp lại dữ liệu theo đúng vai trò hiện tại.
  */
+import { ensureWorkoutStorageOwner } from "./workoutStorage.js";
+
 export const AUTH_SESSION_CHANGED = "calishealth:auth-session-changed";
 
 export function notifyAuthSessionChanged() {
+  ensureWorkoutStorageOwner();
   window.dispatchEvent(new CustomEvent(AUTH_SESSION_CHANGED));
 }

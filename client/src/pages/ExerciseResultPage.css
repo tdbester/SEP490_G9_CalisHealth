@@ -163,6 +163,17 @@
   color: var(--invalid);
 }
 
+/* Chưa có số liệu -> không hiện 0% như thật, hiện "--" + thông báo riêng. */
+.rs-ring-value.is-empty {
+  color: #8b82b8;
+}
+
+.rs-verdict.is-empty {
+  color: #b4acdc;
+  font-size: 15px;
+  font-weight: 500;
+}
+
 .rs-threshold {
   margin: 6px 0 0;
   font-size: 12.5px;

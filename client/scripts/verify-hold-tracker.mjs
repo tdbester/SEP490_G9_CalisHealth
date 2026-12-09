@@ -6,9 +6,9 @@
  * - Khong co demo -> `formScore = null` (chua cham duoc), khong dung cong thuc.
  * - Co demo -> tung frame duoc so sanh truc tiep voi tu the cua demo
  *   (`demoSession.scoreFrame`).
- *   - Frame "dung tu the" khi diem >= CLEAN_FRAME_SCORE (60).
- *   - `cleanSeconds` = tong thoi gian giu DUNG tu the.
- *   - Set dat muc tieu khi `cleanSeconds >= targetSeconds`.
+ *   - Vào trạng thái sạch ở 45 điểm ổn định 0,3s; duy trì ở 40 điểm.
+ *   - `cleanSeconds` = thời gian được tracker ghi nhận sạch.
+ *   - Set đạt khi đủ thời lượng tổng và ceil(70% mục tiêu) giây sạch.
  */
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -284,10 +284,12 @@ t = tracker({ targetSeconds: 5, demoSession: makeDemoSession({ score: 40, detail
 feed(t, 140, 20, 100, { hipDrop: 0.05 });
 const issues = t.getFormIssues();
 check("ghi nhan loi khi lech so voi demo", issues.length, 1);
+// Loi form luu theo MA KHOP (chua dich) -> man "Sua tu the" dich lai theo
+// ngon ngu dang chon, nen doi ngon ngu giua buoi tap khong bi "dong bang".
 check(
-  "loi theo khớp HIP",
+  "loi luu theo ma khớp HIP",
   issues[0],
-  "member:tracking.formIssues.jointHip",
+  "HIP",
 );
 const stats = t.getIssueStats();
 check("co so lieu do loi", stats.length, 1);
@@ -336,6 +338,33 @@ t = tracker({ targetSeconds: 5, demoSession: makeDemoSession({ score: 40 }) });
 feed(t, 172, 100); // 10s giu sai -> > 5 * 1.5 = 7.5s
 check("giu qua lau => overTime = true", t.state.overTime, true);
 check("giu qua lau => setComplete = false", t.state.setComplete, false);
+
+// --- 13. 70% clean target, full hold duration, and hysteresis -------------
+let score = 60;
+const changingDemo = makeDemoSession();
+changingDemo.scoreFrame = () => ({ score, details: [] });
+t = tracker({ targetSeconds: 10, demoSession: changingDemo });
+feed(t, 172, 76);
+check("70% clean must not finish before full duration", t.state.setComplete, false);
+score = 10;
+feed(t, 172, 30);
+check("full duration with 70% clean qualifies", t.state.setComplete, true);
+score = 60;
+t.reset(10);
+feed(t, 172, 10);
+score = 41;
+const cleanBefore = t.state.cleanSeconds;
+feed(t, 172, 10);
+check("score 41 maintains an established clean hold", t.state.cleanSeconds > cleanBefore + 0.9, true);
+score = 10;
+feed(t, 172, 10);
+const afterDrop = t.state.cleanSeconds;
+feed(t, 172, 10);
+check("persistent bad form stops clean time", t.state.cleanSeconds, afterDrop);
+t.onFrame([], 10000);
+score = 41;
+feed(t, 172, 10);
+check("lost body resets clean entry threshold", t.state.cleanSeconds, afterDrop);
 
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} test passed`);
