@@ -17,6 +17,13 @@ import { CM } from "../theme-content";
 /** Thứ trong tuần theo thứ tự tự nhiên — bit 0..6 trong weekdayMask. */
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
+/**
+ * Số phút ước tính cho một buổi tập — CỐ ĐỊNH 4 mức, giống hệt Daily Training
+ * Plan Template và câu hỏi khảo sát "How long is each training session?".
+ * 60 = "60 minutes or more".
+ */
+const ESTIMATED_MINUTES_OPTIONS = [15, 30, 45, 60];
+
 /** Nhãn i18n của từng thứ. */
 const WEEKDAY_LABEL_KEYS = {
   MON: "weekdayMon",
@@ -102,7 +109,7 @@ export default function WeeklyRhythmRuleBuilderPage() {
   const canSave = Boolean(level) && matchesCount
     && daysPerWeek >= 1 && daysPerWeek <= 7
     && durationWeeks >= 1 && durationWeeks <= 52
-    && minutesPerSession >= 10 && minutesPerSession <= 180;
+    && ESTIMATED_MINUTES_OPTIONS.includes(minutesPerSession);
 
   return (
     <Box sx={{ maxWidth: 980, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2.5, sm: 3 } }}>
@@ -140,34 +147,83 @@ export default function WeeklyRhythmRuleBuilderPage() {
       ) : (
         <Card sx={{ p: { xs: 2, sm: 3 }, mt: 2.5, bgcolor: "rgba(19,10,39,0.55)", border: `1px solid ${CM.border}` }}>
           <Stack spacing={3}>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+            {/* Lưới 6 cột ở desktop:
+                Hàng 1 -> Level / Goal / Training sessions per week (mỗi ô 2 cột).
+                Hàng 2 -> Estimated minutes / Plan length in weeks (mỗi ô 3 cột = 50/50). */}
+            <Box
+              sx={{
+                display: "grid",
+                gap: { xs: 1.75, sm: 2 },
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  sm: "repeat(2, minmax(0, 1fr))",
+                  md: "repeat(6, minmax(0, 1fr))",
+                },
+                alignItems: "stretch",
+              }}
+            >
               <TextField
-                select fullWidth label={t("contentManager.rhythmRules.formLevel")}
+                select
+                fullWidth
+                label={t("contentManager.rhythmRules.formLevel")}
                 value={level} onChange={(event) => setLevel(event.target.value)}
                 error={!level}
                 helperText={!level ? t("contentManager.rhythmRules.requiredLevel") : " "}
+                sx={{ gridColumn: { xs: "1 / -1", sm: "auto", md: "span 2" } }}
               >
                 {(activeLevels.length ? activeLevels : levels).map((name) => (
                   <MenuItem key={name} value={name}>{name}</MenuItem>
                 ))}
               </TextField>
               <TextField
-                select fullWidth label={t("contentManager.rhythmRules.formGoal")}
+                select
+                fullWidth
+                label={t("contentManager.rhythmRules.formGoal")}
                 value={goal} onChange={(event) => setGoal(event.target.value)}
+                helperText=" "
+                sx={{ gridColumn: { xs: "1 / -1", sm: "auto", md: "span 2" } }}
               >
                 <MenuItem value="HEALTH">{t("contentManager.detail.goal_health")}</MenuItem>
                 <MenuItem value="SKILLS">{t("contentManager.detail.goal_skills")}</MenuItem>
               </TextField>
-            </Stack>
-
-            <TextField
-              select fullWidth label={t("contentManager.rhythmRules.formDaysPerWeek")}
-              value={daysPerWeek} onChange={(event) => setDaysPerWeek(Number(event.target.value))}
-            >
-              {[1, 2, 3, 4, 5, 6, 7].map((value) => (
-                <MenuItem key={value} value={value}>{value}</MenuItem>
-              ))}
-            </TextField>
+              <TextField
+                select
+                fullWidth
+                label={t("contentManager.rhythmRules.formDaysPerWeek")}
+                value={daysPerWeek} onChange={(event) => setDaysPerWeek(Number(event.target.value))}
+                helperText=" "
+                sx={{ gridColumn: { xs: "1 / -1", sm: "auto", md: "span 2" } }}
+              >
+                {[1, 2, 3, 4, 5, 6, 7].map((value) => (
+                  <MenuItem key={value} value={value}>
+                    {t("contentManager.detail.dayCount", { count: value })}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                fullWidth
+                label={t("contentManager.rhythmRules.formMinutesPerSession")}
+                value={minutesPerSession} onChange={(event) => setMinutesPerSession(Number(event.target.value))}
+                helperText=" "
+                sx={{ gridColumn: { xs: "1 / -1", sm: "auto", md: "span 3" } }}
+              >
+                {ESTIMATED_MINUTES_OPTIONS.map((value) => (
+                  <MenuItem key={value} value={value}>
+                    {t(`contentManager.detail.estimatedMinutes_${value}`)}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                type="number"
+                fullWidth
+                label={t("contentManager.rhythmRules.formDurationWeeks")}
+                value={durationWeeks} onChange={(event) => setDurationWeeks(Number(event.target.value))}
+                inputProps={{ min: 1, max: 52 }}
+                helperText=" "
+                sx={{ gridColumn: { xs: "1 / -1", sm: "auto", md: "span 3" } }}
+              />
+            </Box>
 
             <Box>
               <Typography variant="subtitle2" sx={{ mb: 0.5, color: "#fff" }}>
@@ -176,28 +232,50 @@ export default function WeeklyRhythmRuleBuilderPage() {
               <Typography variant="caption" sx={{ color: CM.textDim, display: "block", mb: 1.5 }}>
                 {t("contentManager.rhythmRules.weekdaysHint", { count: daysPerWeek })}
               </Typography>
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              {/* 7 o ngay trong tuan, deu nhau. Label co the co lai de "Wednesday"
+                  khong tran ra ngoai o (tranh de chong chu khi o rong). */}
+              <Box
+                sx={{
+                  display: "grid",
+                  gap: { xs: 0.75, sm: 1 },
+                  gridTemplateColumns: {
+                    xs: "repeat(2, minmax(0, 1fr))",
+                    sm: "repeat(4, minmax(0, 1fr))",
+                    md: "repeat(7, minmax(0, 1fr))",
+                  },
+                }}
+              >
                 {WEEKDAYS.map((day) => {
                   const checked = picked.includes(day);
                   return (
                     <FormControlLabel
                       key={day}
                       value={day}
-                      control={<Checkbox checked={checked} onChange={() => toggleDay(day)} color="secondary" />}
+                      control={<Checkbox checked={checked} onChange={() => toggleDay(day)} color="secondary" size="small" />}
                       label={t(`contentManager.rhythmRules.${WEEKDAY_LABEL_KEYS[day]}`)}
                       sx={{
                         m: 0,
-                        px: 1.25,
-                        py: 0.4,
+                        minWidth: 0,
+                        px: { xs: 0.75, sm: 1 },
+                        py: 0.5,
+                        gap: 0.5,
+                        justifyContent: "center",
                         border: `1px solid ${checked ? CM.violet : CM.border}`,
                         borderRadius: 2,
                         bgcolor: checked ? "rgba(139,92,246,0.14)" : "transparent",
-                        "& .MuiFormControlLabel-label": { color: checked ? "#fff" : CM.textMuted, fontSize: 14 },
+                        "& .MuiFormControlLabel-label": {
+                          color: checked ? "#fff" : CM.textMuted,
+                          fontSize: { xs: 13, sm: 13.5 },
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        },
                       }}
                     />
                   );
                 })}
-              </Stack>
+              </Box>
               {!matchesCount && (
                 <Alert severity="warning" sx={{ mt: 1.5 }}>
                   {t("contentManager.rhythmRules.pickExactDays", { count: daysPerWeek, selected: selectedCount })}
@@ -205,32 +283,51 @@ export default function WeeklyRhythmRuleBuilderPage() {
               )}
             </Box>
 
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-              <TextField
-                type="number" fullWidth label={t("contentManager.rhythmRules.formDurationWeeks")}
-                value={durationWeeks} onChange={(event) => setDurationWeeks(Number(event.target.value))}
-                inputProps={{ min: 1, max: 52 }}
-              />
-              <TextField
-                type="number" fullWidth label={t("contentManager.rhythmRules.formMinutesPerSession")}
-                value={minutesPerSession} onChange={(event) => setMinutesPerSession(Number(event.target.value))}
-                inputProps={{ min: 10, max: 180 }}
-              />
-            </Stack>
-
-            <FormControlLabel
-              control={<Checkbox checked={active} onChange={(event) => setActive(event.target.checked)} color="secondary" />}
-              label={t("contentManager.rhythmRules.formActive")}
-              sx={{ "& .MuiFormControlLabel-label": { color: CM.textMuted } }}
-            />
-
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems="center">
+            {/* Hang thao tac: chip ngay + nut Active o ben trai, Cancel/Save o ben phai. */}
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={1.5}
+              alignItems={{ xs: "stretch", sm: "center" }}
+              sx={{ pt: 0.5 }}
+            >
               <Chip
                 icon={<CalendarMonthRoundedIcon />}
                 label={picked.map((day) => t(`contentManager.rhythmRules.${WEEKDAY_LABEL_KEYS[day]}`)).join(", ")}
                 variant="outlined"
-                sx={{ color: CM.textMuted }}
+                sx={{ color: CM.textMuted, alignSelf: { xs: "flex-start", sm: "auto" }, maxWidth: "100%" }}
               />
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 0.75,
+                  px: 1.25,
+                  py: 0.4,
+                  borderRadius: 2,
+                  border: `1px solid ${active ? CM.violet : CM.border}`,
+                  bgcolor: active ? "rgba(139,92,246,0.14)" : "transparent",
+                  alignSelf: { xs: "flex-start", sm: "auto" },
+                }}
+              >
+                <Checkbox
+                  checked={active}
+                  onChange={(event) => setActive(event.target.checked)}
+                  color="secondary"
+                  size="small"
+                  sx={{ p: 0.25 }}
+                />
+                <Typography
+                  sx={{
+                    color: active ? "#fff" : CM.textMuted,
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    whiteSpace: "nowrap",
+                    userSelect: "none",
+                  }}
+                >
+                  {t("contentManager.rhythmRules.formActive")}
+                </Typography>
+              </Box>
               <Box sx={{ flex: 1 }} />
               <Button
                 variant="outlined" component={RouterLink} to={CONTENT_PATHS.rhythmRules}

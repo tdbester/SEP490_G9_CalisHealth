@@ -24,6 +24,8 @@ import java.time.LocalDateTime;
  * @param defaultReps số lần mặc định
  * @param defaultDuration số giây mặc định (cho bài HOLD)
  * @param createdAt  thời điểm member đánh dấu sao
+ * @param locked     bài tập đang bị khoá trong Exercise Tree với member này —
+ *                   member chưa mở khoá được nên không tập được (null = không xác định)
  */
 public record FavoriteItemResponseDTO(
         Long id,
@@ -41,5 +43,6 @@ public record FavoriteItemResponseDTO(
         Integer defaultSets,
         Integer defaultReps,
         Integer defaultDuration,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        Boolean locked
 ) {}

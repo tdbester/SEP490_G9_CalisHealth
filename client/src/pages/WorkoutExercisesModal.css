@@ -175,6 +175,198 @@
   color: #6f6599;
 }
 
+/* ---- Nút 3 chấm + menu chọn hướng đổi bài ---- */
+
+.exercises-modal__menu-wrap {
+  position: relative;
+  flex: none;
+}
+
+.exercises-modal__menu-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(160, 140, 255, 0.3);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbbff2;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.exercises-modal__menu-btn:hover,
+.exercises-modal__menu-btn.is-open {
+  background: rgba(120, 100, 255, 0.28);
+  border-color: rgba(160, 140, 255, 0.55);
+}
+
+.exercises-modal__menu-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.exercises-modal__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 130, 255, 0.3);
+  background: #1c1440;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+.exercises-modal__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #e6e0ff;
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.exercises-modal__menu-item:hover {
+  background: rgba(120, 100, 255, 0.22);
+}
+
+.exercises-modal__menu-item.is-easier {
+  color: #9fd6b4;
+}
+
+.exercises-modal__menu-item.is-harder {
+  color: #f0b6a0;
+}
+
+/* Menu "Quay lại bài gốc" — member đã đổi bài thì có thể quay về bài gốc. */
+.exercises-modal__menu-item.is-original {
+  color: #bfe0ff;
+  border-bottom: 1px solid rgba(150, 130, 255, 0.18);
+  margin-bottom: 2px;
+  padding-bottom: 10px;
+}
+
+/* Option bài GỐC trong hộp thoại gợi ý — bấm là quay lại, không phải pick up. */
+.exercises-modal__option.is-original-node {
+  border-color: rgba(120, 200, 255, 0.55);
+  background: rgba(90, 160, 255, 0.14);
+}
+
+/* ---- Hộp thoại gợi ý bài thay thế ---- */
+
+.exercises-modal__confirm-box.is-swap {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: min(70vh, 560px);
+  display: flex;
+  flex-direction: column;
+  border-color: rgba(150, 130, 255, 0.34);
+}
+
+.exercises-modal__confirm-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbbff2;
+  cursor: pointer;
+}
+
+.exercises-modal__confirm-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.exercises-modal__confirm-box.is-swap .exercises-modal__confirm-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 34px;
+  color: #ffffff;
+}
+
+.exercises-modal__confirm-box.is-swap .exercises-modal__confirm-text {
+  color: #b0a4dd;
+}
+
+/* Danh sách bài gợi ý: cuộn được, mỗi bài một dòng phẳng. */
+.exercises-modal__confirm-box.is-swap .exercises-modal__options {
+  flex: 1;
+  overflow-y: auto;
+  margin: 14px 0 0;
+}
+
+.exercises-modal__option-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(120, 200, 255, 0.16);
+  color: #9dd4ff;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* Bài cần dụng cụ member chưa có -> vẫn chọn được nhưng gắn cảnh báo. */
+.exercises-modal__option-warning {
+  order: 10;
+  flex: 1 0 100%;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #fcd34d;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.exercises-modal__option.is-equipment-blocked {
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+/* Không tìm thấy bài phù hợp. */
+.exercises-modal__no-match {
+  margin: 16px 0 4px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.exercises-modal__no-match-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fcd34d;
+}
+
+.exercises-modal__no-match-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #b0a4dd;
+}
+
 /* ---- Cây progression: node cha -> node con, thụt theo độ sâu ---- */
 
 .exercises-modal__tree {
@@ -267,6 +459,62 @@
 .exercises-modal__tree-root .exercises-modal__option-name {
   font-weight: 600;
   min-width: 0;
+}
+
+/* Gốc cây khi member đã thay bài: nút bấm để quay lại bài GỐC trong workout. */
+.exercises-modal__option.is-original {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(160, 140, 255, 0.6);
+  background: rgba(120, 100, 255, 0.08);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.exercises-modal__option.is-original:hover:not(:disabled) {
+  background: rgba(120, 100, 255, 0.22);
+  border-color: rgba(180, 160, 255, 0.85);
+}
+
+.exercises-modal__option.is-original:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.exercises-modal__option.is-original .exercises-modal__option-meta.is-original {
+  color: #b7a8ff;
+  font-weight: 600;
+}
+
+.exercises-modal__option.is-original .exercises-modal__option-equipment {
+  color: #8d84b8;
+}
+
+/* Node bài GỐC nằm trong nhánh "khó hơn" — bấm để quay lại bài gốc. */
+.exercises-modal__option.is-original-node {
+  border-color: rgba(120, 200, 255, 0.55);
+  background: rgba(90, 160, 255, 0.14);
+}
+
+.exercises-modal__option.is-original-node:hover:not(:disabled) {
+  border-color: rgba(140, 210, 255, 0.9);
+  background: rgba(90, 160, 255, 0.24);
+}
+
+.exercises-modal__option-current.is-original {
+  color: #bfe0ff;
 }
 
 .exercises-modal__option {

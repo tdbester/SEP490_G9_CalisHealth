@@ -82,6 +82,10 @@ export default {
     toggleFailed: "Không cập nhật được yêu thích. Vui lòng thử lại.",
     loadFailed: "Không tải được danh sách yêu thích.",
     couldNotStart: "Mục này chưa thể bắt đầu tập.",
+    /** Bài hệ thống chưa mở khoá trong Cây bài tập -> không tập được. */
+    exerciseLocked:
+      "Bài tập này đang bị khoá trong Cây bài tập. Hãy hoàn thành bài tiền kiện để mở khoá rồi tập.",
+    exerciseLockedBadge: "Đang khoá",
     addAria: "Thêm {title} vào yêu thích",
     removeAria: "Xoá {title} khỏi yêu thích",
   },
@@ -197,7 +201,7 @@ export default {
     tipDefault: "Mẹo: kéo buổi tập đã xếp để di chuyển, hoặc thả lại vào danh sách để xoá.",
     // ---- pop-up danh sách bài tập của buổi tập ----
     exercisesTitle: "Bài tập trong buổi tập",
-    exercisesSubtitle: "Bấm vào một bài để xem cây progression: bài dễ hơn để hạ độ khó, bài khó hơn để pick up (bài khó hơn đang khoá và cần bạn xác nhận cảnh báo).",
+    exercisesSubtitle: "Bấm nút ⋮ ở một bài để giảm độ khó hoặc tăng độ khó — hệ thống chỉ gợi ý những bài bạn đã mở khoá trong cây progression.",
     exercisesEmpty: "Buổi tập này chưa có bài nào.",
     exercisesLoading: "Đang tải danh sách bài tập...",
     exercisesLoadFailed: "Không tải được danh sách bài tập của buổi tập.",
@@ -208,7 +212,26 @@ export default {
     lockedBadge: "Đang khoá",
     currentVersion: "Đang tập",
     originalVersion: "Bài gốc",
+    restoreOriginalTitle: "Bấm để quay lại bài gốc trong buổi tập",
+    restoreOriginalSucceeded: "Đã chuyển lại về bài gốc.",
+    restoreOriginalFailed: "Không chuyển lại được bài gốc.",
+    restoreOriginal: "Quay lại bài gốc",
     treeDistance: "{count} bậc",
+    // ---- đổi bài: menu 3 chấm + hộp thoại gợi ý ----
+    swapMenu: "Đổi bài tập",
+    swapMenuEasier: "Giảm độ khó",
+    swapMenuHarder: "Tăng độ khó",
+    swapMenuNoOption: "Không có bài nào phù hợp",
+    swapDialogTitleEasier: "Chọn bài dễ hơn",
+    swapDialogTitleHarder: "Chọn bài khó hơn",
+    swapDialogSubtitle: "Thay cho {name} — chỉ hiện bài bạn đã mở khoá trong cây progression.",
+    swapNoMatchTitle: "Không tìm thấy bài phù hợp",
+    swapNoMatchHint:
+      "Trong cây progression chưa có bài nào bạn đã mở khoá. Hãy tập bài gốc, hoặc hoàn thành bài tiền kiện để mở khoá bài mới.",
+    swapMissingEquipment: "Bạn chưa có {equipment} — hãy cập nhật hồ sơ để bỏ cảnh báo này.",
+    swapChoose: "Chọn bài này",
+    swapLevelUp: "Cao hơn {count} bậc",
+    swapLevelDown: "Thấp hơn {count} bậc",
     harderWarningTitle: "Cảnh báo bài tập khó hơn",
     harderWarning: "Nếu tập khó hơn thì sẽ quá sức và có thể khiến người tập chấn thương, có thực sự muốn tập hay không?",
     harderWarningCancel: "Không, để nguyên",
@@ -252,6 +275,8 @@ export default {
       "Chưa có kế hoạch gợi ý cho bạn, nên chưa thể tự động xây dựng lịch. Hãy làm khảo sát trình độ trước.",
     autoBuildPastMismatch:
       "Ngày {dates} đã trôi qua và lịch tập của bạn đang lệch so với gợi ý, nên không thể tự động điền lại. Bạn cần tự kéo các bài tập còn lại vào những ngày còn trống trong tuần.",
+    autoBuildPastMismatchNotice:
+      "Ngày {dates} đã trôi qua và lịch của bạn lệch so với gợi ý, nên phần đó không thể tự động điền. Các buổi còn lại vẫn được dồn sang những ngày trống phía sau.",
     autoBuildLimitReached:
       "Tuần này đã đủ {max} ngày tập theo kế hoạch. Bạn có thể kéo lại các bài tập trong tuần để đổi chỗ.",
     /**
@@ -905,6 +930,14 @@ export default {
     back: "Quay lại",
     backAria: "Quay lại trang trước",
     documentTitle: "CalisHealth - Khám phá",
+    zoomIn: "Phóng to",
+    zoomOut: "Thu nhỏ",
+    zoomReset: "Đặt lại mức phóng",
+    viewportAria: "Cây bài tập — kéo để di chuyển",
+    panHint: "Kéo vùng trống để di chuyển · Dùng nút +/− để phóng to thu nhỏ",
+    hoverMuscles: "Cơ bắp",
+    hoverEquipment: "Dụng cụ",
+    hoverEquipmentMissing: "Bạn chưa có dụng cụ này — hãy cập nhật hồ sơ để bỏ cảnh báo.",
   },
 
   profile: {
@@ -1196,6 +1229,10 @@ export default {
     browseFile: "Chọn tệp",
     startWorkout: "Bắt đầu tập",
     openVideoAria: "Mở video hướng dẫn {{name}}",
+    /** Bài đang khoá trong Cây bài tập -> không tập được. */
+    exerciseLocked:
+      "Bài tập này đang bị khoá trong Cây bài tập. Hãy hoàn thành bài tiền kiện để mở khoá rồi tập.",
+    exerciseLockedBadge: "Đang khoá",
   },
 
   /** Form tạo / sửa bài tập & workout cá nhân (Member). */
@@ -1715,6 +1752,7 @@ export default {
       sessionsPerWeek: "{{count}} buổi / tuần",
       perSession: "{{duration}} / buổi",
       weeklyRhythm: "Nhịp tập trong tuần",
+      exerciseCount: "{{count}} bài tập",
       starting: "Đang bắt đầu…",
       startPlan: "Bắt đầu kế hoạch tập của tôi",
       previewPlan: "Xem trước kế hoạch tập",

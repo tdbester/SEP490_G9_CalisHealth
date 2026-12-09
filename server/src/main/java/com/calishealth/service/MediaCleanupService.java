@@ -303,7 +303,7 @@ public class MediaCleanupService {
             boolean recent = file.getUploadedAt() != null && file.getUploadedAt().isAfter(now.minusMinutes(10));
             boolean missingInCloud = cloudListingUsable && cloudKey.isPresent() && !recent
                     && !cloudFiles.get().containsKey(cloudKey.get());
-            if (missingInCloud && !massMissing) {
+            if (missingInCloud) {
                 // The file may only have been moved to another folder of the account: the public id
                 // changes with the move, so the old URL is dead even though the file is still there.
                 // The file is looked up by its name and its size before it is called missing, so a
@@ -328,13 +328,6 @@ public class MediaCleanupService {
                     // Only for Cloudinary: its listing is trusted, while a missing disk file may just be a changed storage dir.
                     clearReferences(file.getFileUrl());
                 }
-                continue;
-            }
-            if (missingInCloud) {
-                // L2: the file looks gone, but too many files look gone at once. The row keeps its
-                // links, so nothing is lost; the next run with a good listing decides.
-                log.warn("Media file {} is not in the listing of Cloudinary; it is kept until the "
-                        + "listing is trustworthy again", file.getFileUrl());
                 continue;
             }
             if (managedHere && !diskUrls.contains(file.getFileUrl())) {

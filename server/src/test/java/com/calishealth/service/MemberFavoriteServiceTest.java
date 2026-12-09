@@ -12,6 +12,7 @@ import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.MemberFavoriteRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.repository.WorkoutRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,8 +33,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,9 +47,20 @@ class MemberFavoriteServiceTest {
     @Mock private UserRepository users;
     @Mock private ExerciseRepository exercises;
     @Mock private WorkoutRepository workouts;
+    @Mock private ExerciseUnlockService unlockService;
     @InjectMocks private MemberFavoriteService service;
 
     private static final String EMAIL = "member@example.test";
+
+    /**
+     * Mặc định không bài nào bị khoá — các test riêng sẽ tự mock lại khi cần.
+     * Dùng `lenient` vì test không đụng tới yêu thích bài tập sẽ không gọi hàm này.
+     */
+    @BeforeEach
+    void defaultNoLockedExercises() {
+        lenient().when(unlockService.lockedExerciseIds(anyCollection(), anyLong()))
+                .thenReturn(java.util.Set.of());
+    }
 
     private static User member() {
         User user = new User();
@@ -335,6 +349,48 @@ class MemberFavoriteServiceTest {
                 .thenReturn(List.of(exercise(1L, "Plank", true, true, "hold")));
 
         assertEquals("HOLD", service.list(EMAIL).get(0).category());
+    }
+
+    @Test
+    @DisplayName("Bài hệ thống đang khoá trong Cây bài tập -> trả cờ locked để client chặn tập")
+    void listMarksLockedSystemExercise() {
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(member()));
+        when(favorites.findAllByMemberId(7L)).thenReturn(List.of(
+                favorite(10L, MemberFavorite.ItemType.SYSTEM_EXERCISE, 1L, LocalDateTime.now())));
+        when(exercises.findAllById(List.of(1L)))
+                .thenReturn(List.of(exercise(1L, "Muscle-up", true, true, "REPS")));
+        when(unlockService.lockedExerciseIds(List.of(1L), 7L)).thenReturn(java.util.Set.of(1L));
+
+        FavoriteItemResponseDTO item = service.list(EMAIL).get(0);
+
+        assertTrue(item.locked());
+    }
+
+    @Test
+    @DisplayName("Bài hệ thống đã mở khoá -> locked false")
+    void listMarksUnlockedSystemExercise() {
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(member()));
+        when(favorites.findAllByMemberId(7L)).thenReturn(List.of(
+                favorite(10L, MemberFavorite.ItemType.SYSTEM_EXERCISE, 1L, LocalDateTime.now())));
+        when(exercises.findAllById(List.of(1L)))
+                .thenReturn(List.of(exercise(1L, "Push-up", true, true, "REPS")));
+
+        assertFalse(service.list(EMAIL).get(0).locked());
+    }
+
+    @Test
+    @DisplayName("Bài của Member tự tạo -> không có khoá trong Cây bài tập nên locked false")
+    void listNeverLocksMemberOwnedExercise() {
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(member()));
+        when(favorites.findAllByMemberId(7L)).thenReturn(List.of(
+                favorite(10L, MemberFavorite.ItemType.MEMBER_EXERCISE, 2L, LocalDateTime.now())));
+        when(exercises.findAllById(List.of(2L)))
+                .thenReturn(List.of(exercise(2L, "My move", false, true, "REPS")));
+
+        // Bài của Member không nằm trong Cây bài tập nên service KHÔNG hỏi trạng thái
+        // khoá cho nó -> luôn tập được.
+        assertFalse(service.list(EMAIL).get(0).locked());
+        verify(unlockService, never()).lockedExerciseIds(anyCollection(), anyLong());
     }
 
     @Test

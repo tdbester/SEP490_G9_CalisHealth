@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getExerciseTree } from "../api/library";
@@ -7,6 +7,7 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { GAP_X, GAP_Y, NODE_H, NODE_W, layoutChain, rootsOf } from "../exerciseTreeLayout";
 import { routeEdges } from "../exerciseTreeRouting";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
+import ExerciseTreeHoverCard from "./ExerciseTreeHoverCard";
 
 function normalizeExerciseName(value) {
   return String(value || "")
@@ -53,6 +54,18 @@ export default function CalisthenicsExerciseTreePage() {
   const [treeResponse, setTreeResponse] = useState(null);
   const [treeError, setTreeError] = useState("");
   const [treeLoading, setTreeLoading] = useState(true);
+
+  // Zoom + kéo để xem cây: cây bài tập rộng hơn màn hình nên member cần
+  // phóng to/thu nhỏ và kéo vùng trống để xem toàn bộ.
+  const [zoom, setZoom] = useState(1);
+  const [dragging, setDragging] = useState(false);
+  const viewportRef = useRef(null);
+  const dragState = useRef(null);
+  /** Ngưỡng px để phân biệt "bấm" và "kéo". */
+  const DRAG_THRESHOLD = 5;
+  const ZOOM_MIN = 0.5;
+  const ZOOM_MAX = 2;
+  const ZOOM_STEP = 0.15;
 
   // Keep document title synced
   useEffect(() => {
@@ -253,6 +266,104 @@ export default function CalisthenicsExerciseTreePage() {
   const selectedEquipmentLabel = equipmentLabel(selectedTreeItem?.node?.equipment, t);
   const selectedEquipmentNote = equipmentNote(selectedTreeItem?.node?.equipment, t);
 
+  /** Thu phóng cây, giữ tâm vùng nhìn. */
+  const applyZoom = useCallback((nextZoom) => {
+    const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nextZoom));
+    setZoom(clamped);
+  }, []);
+
+  const zoomIn = useCallback(() => applyZoom(zoom + ZOOM_STEP), [applyZoom, zoom]);
+  const zoomOut = useCallback(() => applyZoom(zoom - ZOOM_STEP), [applyZoom, zoom]);
+  const resetZoom = useCallback(() => setZoom(1), []);
+
+  // Keo vung trong de cuon cay. Chi coi la keo khi chuot di qua DRAG_THRESHOLD
+  // px, neu khong click vao o bai tap van chon duoc bai.
+  const onPointerDown = useCallback((event) => {
+    if (event.button !== 0 || event.pointerType === "touch") return;
+    const el = viewportRef.current;
+    if (!el) return;
+    dragState.current = {
+      x: event.clientX,
+      y: event.clientY,
+      left: el.scrollLeft,
+      top: el.scrollTop,
+      moved: false,
+      id: event.pointerId,
+    };
+  }, []);
+
+  const onPointerMove = useCallback((event) => {
+    const state = dragState.current;
+    const el = viewportRef.current;
+    if (!state || !el) return;
+    const dx = event.clientX - state.x;
+    const dy = event.clientY - state.y;
+    if (!state.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!state.moved) {
+      state.moved = true;
+      setDragging(true);
+      // Keo canvas thi an popup xem nhanh di (vi tri no se lech).
+      setHovered(null);
+      el.setPointerCapture(state.id);
+    }
+    el.scrollLeft = state.left - dx;
+    el.scrollTop = state.top - dy;
+  }, []);
+
+  const endDrag = useCallback(() => {
+    const el = viewportRef.current;
+    const state = dragState.current;
+    if (state?.moved && el?.hasPointerCapture(state.id)) {
+      el.releasePointerCapture(state.id);
+    }
+    // Giu co moved toi sau su kien click de chan click ngay sau khi keo.
+    setTimeout(() => {
+      dragState.current = null;
+    }, 0);
+    setDragging(false);
+  }, []);
+
+  const onClickCapture = useCallback((event) => {
+    if (dragState.current?.moved) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  }, []);
+
+  // Popup xem nhanh: hover node -> hien card chi tiet kem nut "Xem bai tap".
+  // Node nam trong cay co transform scale nen popup render qua portal (fixed).
+  const [hovered, setHovered] = useState(null);
+  const hoverTimer = useRef(null);
+
+  const showHover = useCallback((node, element) => {
+    if (hoverTimer.current) {
+      clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+    if (!element) return;
+    setHovered({ node, anchorEl: element });
+  }, []);
+
+  const hideHover = useCallback((delay = 260) => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => {
+      setHovered(null);
+      hoverTimer.current = null;
+    }, delay);
+  }, []);
+
+  const cancelHideHover = useCallback(() => {
+    if (hoverTimer.current) {
+      clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+  }, []);
+
+  // Don dep timer khi unmount.
+  useEffect(() => () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+  }, []);
+
   const handleNodeClick = (node) => {
     setExerciseFilter(node.name);
     setContextExerciseId(String(node.id));
@@ -266,13 +377,25 @@ export default function CalisthenicsExerciseTreePage() {
     setSelectedCode(node.code || null);
   };
 
-  const handleViewExercise = () => {
-    const exercise = selectedTreeItem?.node;
+  /** Mo trang chi tiet bai tap. Truyen exercise qua state de trang chi tiet render
+   *  dung noi dung ngay tu dau (khong nhay qua bai mac dinh khi API con chua tra). */
+  const navigateToExercise = (exercise) => {
     if (!exercise) return;
-    const slug =
-        exercise.id ||
-        exercise.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    navigate(`/library/exercise/${slug}`);
+    navigate(`/library/exercise/${exercise.id || exercise.code}`, {
+      state: {
+        exercise: {
+          id: exercise.id,
+          code: exercise.code,
+          name: exercise.name,
+          level: exercise.difficulty,
+          targetMuscle: exercise.targetMuscle,
+        },
+      },
+    });
+  };
+
+  const handleViewExercise = () => {
+    navigateToExercise(selectedTreeItem?.node);
   };
 
   /**
@@ -302,22 +425,28 @@ export default function CalisthenicsExerciseTreePage() {
           scrollbar-color: #806bb8 #211a3c;
           scrollbar-gutter: stable;
         }
-        .exercise-tree-scroll::-webkit-scrollbar {
-          height: 8px;
+        .exercise-tree-viewport {
+          scrollbar-width: thin;
+          scrollbar-color: #806bb8 #211a3c;
+          scrollbar-gutter: stable;
         }
-        .exercise-tree-scroll::-webkit-scrollbar-track {
+        .exercise-tree-viewport::-webkit-scrollbar {
+          height: 8px;
+          width: 8px;
+        }
+        .exercise-tree-viewport::-webkit-scrollbar-track {
           background: #211a3c;
           border-radius: 999px;
         }
-        .exercise-tree-scroll::-webkit-scrollbar-thumb {
+        .exercise-tree-viewport::-webkit-scrollbar-thumb {
           background: #806bb8;
           border: 2px solid #211a3c;
           border-radius: 999px;
         }
-        .exercise-tree-scroll::-webkit-scrollbar-thumb:hover {
+        .exercise-tree-viewport::-webkit-scrollbar-thumb:hover {
           background: #a78bfa;
         }
-        .exercise-tree-scroll::-webkit-scrollbar-button {
+        .exercise-tree-viewport::-webkit-scrollbar-button {
           display: none;
         }
       `}</style>
@@ -387,10 +516,46 @@ export default function CalisthenicsExerciseTreePage() {
             </div>
           </div>
 
+          {chain?.items.length > 0 && (
+            <p className="mt-3 text-right text-[11px] text-slate-500">
+              {t("member.exerciseTree.panHint")}
+            </p>
+          )}
         </div>
 
         {/* Member uses the same progression layout and edge routing as Content Manager. */}
-        <section className="exercise-tree-scroll rounded-2xl border border-[#382b68] bg-[#171133] p-6 mt-5 relative shadow-2xl overflow-x-auto">
+        <section className="exercise-tree-scroll rounded-2xl border border-[#382b68] bg-[#171133] p-6 mt-5 relative shadow-2xl">
+          {/* Nut phong to / thu nho — cay bai tap rong hon man hinh. */}
+          {chain?.items.length > 0 && (
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-1 rounded-full border border-[#51427f] bg-[#0c0820]/90 p-1 shadow-lg">
+              <button
+                type="button"
+                onClick={zoomOut}
+                disabled={zoom <= ZOOM_MIN}
+                aria-label={t("member.exerciseTree.zoomOut")}
+                className="w-7 h-7 grid place-items-center rounded-full border-0 bg-transparent text-[#c4b5fd] text-lg leading-none cursor-pointer disabled:opacity-40 disabled:cursor-default hover:bg-[#261c4b] hover:text-white transition-colors"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onClick={resetZoom}
+                aria-label={t("member.exerciseTree.zoomReset")}
+                className="min-w-[52px] h-7 px-2 rounded-full border-0 bg-transparent text-[#c4b5fd] text-[11px] font-semibold cursor-pointer hover:bg-[#261c4b] hover:text-white transition-colors"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={zoomIn}
+                disabled={zoom >= ZOOM_MAX}
+                aria-label={t("member.exerciseTree.zoomIn")}
+                className="w-7 h-7 grid place-items-center rounded-full border-0 bg-transparent text-[#c4b5fd] text-lg leading-none cursor-pointer disabled:opacity-40 disabled:cursor-default hover:bg-[#261c4b] hover:text-white transition-colors"
+              >
+                +
+              </button>
+            </div>
+          )}
           {treeLoading && <p className="mb-4 text-sm text-slate-400">{t("member.exerciseTree.loading")}</p>}
           {treeError && (
               <p role="alert" className="mb-4 rounded-lg border border-amber-900/70 bg-amber-950/40 px-4 py-3 text-sm text-amber-300">
@@ -402,12 +567,36 @@ export default function CalisthenicsExerciseTreePage() {
                 {t("member.exerciseTree.empty")}
               </p>
           )}
-          {chain?.items.length > 0 && <div className="mx-auto" style={{ width: `${treeWidth}px` }}>
+          {chain?.items.length > 0 && (
             <div
-                className="relative select-none"
+              ref={viewportRef}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onClickCapture={onClickCapture}
+              onDragStart={(event) => event.preventDefault()}
+              aria-label={t("member.exerciseTree.viewportAria")}
+              className="exercise-tree-viewport overflow-auto"
+              style={{
+                cursor: dragging ? "grabbing" : "grab",
+                userSelect: "none",
+                maxHeight: "70vh",
+              }}
+            >
+            <div
+                className="mx-auto"
+                style={{
+                  width: `${treeWidth * zoom}px`,
+                  height: `${treeHeight * zoom}px`,
+                }}
+            >
+            <div
+                className="relative select-none origin-top-left"
                 style={{
                   width: `${treeWidth}px`,
                   height: `${treeHeight}px`,
+                  transform: `scale(${zoom})`,
                 }}
             >
             {/* SVG Connection Lines & Arrows */}
@@ -461,6 +650,10 @@ export default function CalisthenicsExerciseTreePage() {
                       type="button"
                       key={node.code}
                       onClick={() => handleNodeClick(node)}
+                      onMouseEnter={(event) => showHover(node, event.currentTarget)}
+                      onMouseLeave={() => hideHover()}
+                      onFocus={(event) => showHover(node, event.currentTarget)}
+                      onBlur={() => hideHover(0)}
                       aria-pressed={isSelected}
                       style={{
                         position: "absolute",
@@ -469,7 +662,7 @@ export default function CalisthenicsExerciseTreePage() {
                         width: `${NODE_W}px`,
                         height: `${NODE_H}px`,
                       }}
-                      className={`relative z-10 rounded-2xl p-3.5 flex flex-col justify-between cursor-pointer transition-all select-none ${
+                      className={`relative z-10 rounded-2xl p-3 flex flex-col justify-between gap-1 cursor-pointer transition-all select-none overflow-hidden ${
                           isMastered
                               ? "border-2 border-emerald-500/80 bg-[#131f24] hover:border-emerald-400"
                               : isCurrent
@@ -482,7 +675,7 @@ export default function CalisthenicsExerciseTreePage() {
                       } ${isEquipmentBlocked ? "opacity-55 grayscale-[0.35]" : ""}`}
                   >
                     {/* Status icon + Level badge */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between shrink-0">
                       {isMastered ? (
                           <div className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center text-white shadow-sm flex-shrink-0">
                             <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
@@ -495,7 +688,9 @@ export default function CalisthenicsExerciseTreePage() {
                           </div>
                       ) : isCurrent ? (
                           <div className="w-6 h-6 rounded-full bg-[#643bf6] flex items-center justify-center text-white shadow-sm flex-shrink-0">
-                            <svg className="w-3 h-3 ml-0.5 fill-white" viewBox="0 0 24 24">
+                            {/* Tam giác play có khối lượng thị giác lệch phải nên dịch
+                                sang trái 1.5px cho cân giữa trong hình tròn. */}
+                            <svg className="w-3 h-3 fill-white" viewBox="0 0 24 24" style={{ transform: "translateX(-1.5px)" }}>
                               <path d="M8 5.14v13.72a1 1 0 001.54.84l11-6.86a1 1 0 000-1.68l-11-6.86A1 1 0 008 5.14z" />
                             </svg>
                           </div>
@@ -516,24 +711,27 @@ export default function CalisthenicsExerciseTreePage() {
                   </span>
                     </div>
 
-                    {/* Exercise Name */}
-                    <div className="line-clamp-3 break-words text-xs font-bold text-white text-center tracking-tight leading-snug px-1">
+                    {/* Exercise Name — clamp 3 dòng, không cắt chữ nửa dòng. */}
+                    <div className="line-clamp-3 break-words text-xs font-bold text-white text-center tracking-tight leading-snug px-1 shrink-0">
                       {node.name}
                     </div>
 
                     {/* Difficulty badge */}
-                    <div className="flex justify-center">
-                  <span
-                      className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border capitalize ${getLevelBadgeStyle(node.difficulty)}`}
-                  >
-                    {getLevelLabel(node.difficulty)}
-                  </span>
+                    <div className="flex justify-center shrink-0">
+                      <span
+                          className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border capitalize ${getLevelBadgeStyle(node.difficulty)}`}
+                      >
+                        {getLevelLabel(node.difficulty)}
+                      </span>
                     </div>
 
                     {/* Cảnh báo thiếu dụng cụ */}
                     {isEquipmentBlocked && (
-                      <div className="flex justify-center">
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50">
+                      <div className="flex justify-center shrink-0">
+                        <span
+                            title={equipmentLabel(node.equipment, t)}
+                            className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 truncate max-w-full"
+                        >
                           ⚠ {t("member.exerciseTree.equipmentMissing", {
                             equipment: equipmentLabel(node.equipment, t),
                           })}
@@ -542,10 +740,12 @@ export default function CalisthenicsExerciseTreePage() {
                     )}
 
                     {/* Chú thích dụng cụ của bài trong cây — member cần biết bài
-                        này cần chuẩn bị dụng cụ gì trước khi tập. */}
-                    {equipmentNote(node.equipment, t) && (
-                      <div className="flex justify-center">
-                        <span className="text-[10px] leading-snug text-center text-[#8d84b8] px-1">
+                        này cần chuẩn bị dụng cụ gì trước khi tập.
+                        Bài đã hiện badge cảnh báo thì không cần chú thích nữa
+                        (tránh trùng lặp và tràn ô). */}
+                    {!isEquipmentBlocked && equipmentNote(node.equipment, t) && (
+                      <div className="flex justify-center shrink-0">
+                        <span className="text-[10px] leading-snug text-center text-[#8d84b8] px-1 truncate w-full">
                           {equipmentNote(node.equipment, t)}
                         </span>
                       </div>
@@ -554,7 +754,9 @@ export default function CalisthenicsExerciseTreePage() {
               );
             })}
             </div>
-          </div>}
+            </div>
+            </div>
+          )}
 
           {/* Footer Legend */}
           <div className="mt-8 pt-4 border-t border-[#1e173e] flex items-center justify-between flex-wrap gap-4 text-xs select-none">
@@ -648,6 +850,23 @@ export default function CalisthenicsExerciseTreePage() {
                 </button>
               </div>
             </section>
+        )}
+
+        {/* Popup xem nhanh khi hover node — render qua portal nen khong bi meo theo zoom. */}
+        {hovered && (
+          <ExerciseTreeHoverCard
+            node={hovered.node}
+            anchorEl={hovered.anchorEl}
+            levelNumber={(spots.get(hovered.node.code)?.col ?? 0) + 1}
+            onViewExercise={() => {
+              setSelectedCode(hovered.node.code || null);
+              handleNodeClick(hovered.node);
+              navigateToExercise(hovered.node);
+            }}
+            onMouseEnter={cancelHideHover}
+            onMouseLeave={() => hideHover()}
+            t={t}
+          />
         )}
       </div>
   );

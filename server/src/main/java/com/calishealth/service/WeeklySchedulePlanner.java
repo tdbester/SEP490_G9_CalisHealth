@@ -55,6 +55,9 @@ public class WeeklySchedulePlanner {
     /** So phut mac dinh cho mot buoi tap. */
     private static final int DEFAULT_MINUTES = 30;
 
+    /** Muc phut mac dinh cua template khi member chua chon ("30 minutes"). */
+    private static final int DEFAULT_ESTIMATED_MINUTES = 30;
+
     private final DailyPlanTemplateRepository templates;
     private final WeeklyRhythmRuleRepository rules;
     private final ExerciseRepository exercises;
@@ -90,6 +93,23 @@ public class WeeklySchedulePlanner {
     }
 
     /**
+     * Ke hoach tuan cho mot bo (level, muc tieu, so buoi/tuan, so phut uoc tinh).
+     *
+     * <p>So phut uoc tinh la muc member da chon o khao sat ("How long is each training
+     * session?") — dung de chon DUNG template trong cung cap do + muc tieu.</p>
+     */
+    @Transactional(readOnly = true)
+    public PlanResponse plan(String level, String goal, int daysPerWeek, int estimatedMinutes,
+                              List<String> memberCodes) {
+        DailyPlanTemplate template = pickTemplate(level, goal, daysPerWeek, estimatedMinutes);
+        if (template == null) {
+            return null;
+        }
+        WeeklyRhythmRule rule = pickRule(level, goal, daysPerWeek);
+        return build(template, rule, memberCodes);
+    }
+
+    /**
      * Template active phu hop voi bo (level, muc tieu, so buoi/tuan).
      *
      * <p>Uu tien template co dung so buoi/tuan; khong co thi lay template cung
@@ -98,6 +118,19 @@ public class WeeklySchedulePlanner {
      */
     @Transactional(readOnly = true)
     public DailyPlanTemplate pickTemplate(String level, String goal, int daysPerWeek) {
+        return pickTemplate(level, goal, daysPerWeek, 0);
+    }
+
+    /**
+     * Template active phu hop voi bo (level, muc tieu, so buoi/tuan, so phut uoc tinh).
+     *
+     * <p>Uu tien theo thu tu: dung ca so buoi/tuan VA dung so phut; chi dung so buoi
+     * (va phut gan nhat); roi den so buoi gan nhat nhat.</p>
+     *
+     * @param estimatedMinutes so phut uoc tinh member da chon (0 = chua chon)
+     */
+    @Transactional(readOnly = true)
+    public DailyPlanTemplate pickTemplate(String level, String goal, int daysPerWeek, int estimatedMinutes) {
         if (level == null || level.isBlank()) {
             return null;
         }
@@ -110,20 +143,40 @@ public class WeeklySchedulePlanner {
         if (forLevel.isEmpty()) {
             return null;
         }
-        if (daysPerWeek > 0) {
-            DailyPlanTemplate exact = forLevel.stream()
-                    .filter(item -> item.getDaysPerWeek() == daysPerWeek)
+        List<DailyPlanTemplate> sameDays = daysPerWeek > 0
+                ? forLevel.stream().filter(item -> item.getDaysPerWeek() == daysPerWeek).toList()
+                : List.of();
+        if (sameDays.isEmpty()) {
+            // Khong co template dung so buoi/tuan -> lay template cung cap do + muc tieu
+            // co so buoi/tuan gan nhat.
+            return forLevel.stream()
+                    .min(Comparator.comparingInt((DailyPlanTemplate item) ->
+                                    daysPerWeek <= 0 ? 0 : Math.abs(item.getDaysPerWeek() - daysPerWeek))
+                            .thenComparing(mostRecent()))
+                    .orElse(null);
+        }
+        if (estimatedMinutes > 0) {
+            DailyPlanTemplate exactMinutes = sameDays.stream()
+                    .filter(item -> item.getEstimatedMinutesPerSession() == estimatedMinutes)
                     .min(mostRecent())
                     .orElse(null);
-            if (exact != null) {
-                return exact;
+            if (exactMinutes != null) {
+                return exactMinutes;
             }
+            // Chua co template dung so phut -> lay template gan nhat trong cung bo.
+            return sameDays.stream()
+                    .min(Comparator.comparingInt((DailyPlanTemplate item) ->
+                                    Math.abs(item.getEstimatedMinutesPerSession() - estimatedMinutes))
+                            .thenComparing(mostRecent()))
+                    .orElse(null);
         }
-        return forLevel.stream()
-                .min(Comparator.comparingInt((DailyPlanTemplate item) ->
-                                daysPerWeek <= 0 ? 0 : Math.abs(item.getDaysPerWeek() - daysPerWeek))
-                        .thenComparing(mostRecent()))
+        // Member chua chon so phut -> dung muc mac dinh (30 phut) neu co; khong co
+        // thi lay template moi nhat trong cung so buoi/tuan.
+        DailyPlanTemplate defaultMinutes = sameDays.stream()
+                .filter(item -> item.getEstimatedMinutesPerSession() == DEFAULT_ESTIMATED_MINUTES)
+                .min(mostRecent())
                 .orElse(null);
+        return defaultMinutes != null ? defaultMinutes : sameDays.stream().min(mostRecent()).orElse(null);
     }
 
     /** Rule active cho bo (level, muc tieu, so buoi/tuan); null khi chua co. */
@@ -181,8 +234,12 @@ public class WeeklySchedulePlanner {
 
         int weeks = rule == null || rule.getPlanDurationWeeks() <= 0
                 ? DEFAULT_WEEKS : rule.getPlanDurationWeeks();
-        int minutes = rule == null || rule.getMinutesPerSession() <= 0
-                ? DEFAULT_MINUTES : rule.getMinutesPerSession();
+        // So phut uoc tinh: uoc tinh cua TEMPLATE la chu nguon (Content Manager da
+        // chon muc phut cho template) — rule chi la du phong khi template chua co.
+        int minutes = template.getEstimatedMinutesPerSession() > 0
+                ? template.getEstimatedMinutesPerSession()
+                : (rule == null || rule.getMinutesPerSession() <= 0
+                        ? DEFAULT_MINUTES : rule.getMinutesPerSession());
 
         return new PlanResponse(
                 template.getName(),

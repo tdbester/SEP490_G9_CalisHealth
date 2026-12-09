@@ -218,16 +218,29 @@ export default function SurveyResult() {
             <div className="result-divider" />
 
             <p className="result-rhythm-title">{t("survey.result.weeklyRhythm")}</p>
-            <ul className="result-rhythm">
+            {/* Tên template do Content Manager quản lý + các workout tương ứng của
+                template đó. Mỗi ngày là 1 buổi tập: tên workout + danh sách bài tập. */}
+            {/* Flexbox: các buổi tập tự co giãn để hàng cuối luôn lấp đầy, không lỗ hổng.
+                Modifier --N theo số buổi để chọn số buổi/hàng cân đối nhất. */}
+            <ul className={`result-rhythm result-rhythm--${Math.min(plan.rhythm.length, 7)}`}>
               {plan.rhythm.map((slot) => (
                 <li key={slot.day}>
-                  <span>{slot.day}</span>
-                  <p>{slot.name}</p>
+                  <div className="result-rhythm-head">
+                    <span className="result-rhythm-day">
+                      {t(`survey.weekdays.${slot.day}`)}
+                    </span>
+                    <span className="result-rhythm-count">
+                      {t("survey.result.exerciseCount", {
+                        count: slot.exercises?.length ?? 0,
+                      })}
+                    </span>
+                  </div>
+                  <p className="result-rhythm-workout">{slot.name}</p>
                   {slot.exercises?.length > 0 && (
                     <ul className="result-rhythm-exercises">
                       {slot.exercises.map((exercise) => (
                         <li key={`${slot.day}-${exercise.name}`}>
-                          {exercise.name}
+                          <span className="result-rhythm-exercise-name">{exercise.name}</span>
                           {exercise.detail && <em>{exercise.detail}</em>}
                         </li>
                       ))}
@@ -244,12 +257,12 @@ export default function SurveyResult() {
         <div className="result-actions">
           <button
             type="button"
-            className="survey-btn survey-btn--primary"
-            onClick={handleStartPlan}
+            className="survey-btn survey-btn--ghost"
+            onClick={handleBackToLevelTest}
             disabled={Boolean(busy)}
           >
-            <span>{busy === "start" ? t("survey.result.starting") : t("survey.result.startPlan")}</span>
-            <ArrowRight />
+            <ArrowLeft />
+            <span>{busy === "back" ? t("survey.result.opening") : t("survey.result.backToLevelTest")}</span>
           </button>
           {plan && assessment.showPlanPreview && (
             <button type="button" className="survey-btn survey-btn--ghost" onClick={() => setPreviewOpen(true)}>
@@ -259,12 +272,12 @@ export default function SurveyResult() {
           )}
           <button
             type="button"
-            className="survey-btn survey-btn--ghost"
-            onClick={handleBackToLevelTest}
+            className="survey-btn survey-btn--primary"
+            onClick={handleStartPlan}
             disabled={Boolean(busy)}
           >
-            <ArrowLeft />
-            <span>{busy === "back" ? t("survey.result.opening") : t("survey.result.backToLevelTest")}</span>
+            <span>{busy === "start" ? t("survey.result.starting") : t("survey.result.startPlan")}</span>
+            <ArrowRight />
           </button>
         </div>
 

@@ -113,6 +113,25 @@ export const memberScheduleApi = {
   getSuggestedWeek: () =>
     api.get("/member/schedule/suggested-week").then((res) => res.data),
 
+  /**
+   * Gợi ý xếp lịch tính trên lịch ĐANG HIỂN THỊ của member.
+   *
+   * <p>Gửi kèm lịch tuần đang thấy (kể cả buổi chưa lưu) để backend tính
+   * ngày trên đúng trạng thái màn hình — nếu không, việc member vừa xoá một
+   * buổi sẽ không được phản ánh và bài bị dồn sang ngày khác so với lịch
+   * member vừa xoá.</p>
+   */
+  getSuggestedWeekFor: (entries = []) =>
+    api
+      .post("/member/schedule/suggested-week", {
+        entries: entries.map((entry) => ({
+          date: entry.date,
+          workoutCode: entry.workoutCode,
+          orderInDay: entry.orderInDay ?? 0,
+        })),
+      })
+      .then((res) => res.data),
+
   /** Lưu lịch của tuần hiện tại; các tuần khác trong tháng giữ nguyên. */
   saveWeek: ({ templateCode = null, entries }) =>
     api
@@ -184,6 +203,7 @@ export const memberScheduleApi = {
    * - Bài dễ hơn: bài thay là tiền kiện của bài gốc và phải đã mở khóa.
    * - Bài khó hơn: bài thay là hậu kiện của bài gốc; member phải xác nhận
    *   cảnh báo quá sức / chấn thương bằng `confirmHarder: true`.
+   * - `replacementCode` rỗng = khôi phục bài GỐC (bỏ bài member đã tự thay).
    */
   swapExercise: ({ date, workoutCode, exerciseCode, replacementCode, confirmHarder = false }) =>
     api

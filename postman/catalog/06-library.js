@@ -470,6 +470,150 @@ module.exports = [
     expect: [204],    pathValues: { id: '{{memberExerciseId}}' },
 }),
 
+  // ------------------------------------------- Personal exercise detail
+  E('personal-exercise-detail', 'GET', '/api/v1/library/personal-exercises/{id}', {
+    feature: F, section: 'Member-provided exercise detail', role: ROLE.MEMBER,
+    desc: 'Open the detail of a personal exercise submission of the member',
+    proc: [
+      'Run request "GET /api/v1/library/personal-exercises/{id}" from the Postman collection folder "Library > Member-provided exercise detail"',
+      'Path variable: id = the id of one of the member submissions',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains the title, the description, the guide steps and the target muscle',
+      'Response body contains the moderation status and, when rejected, the rejection reason',
+    ],
+    pre: [...PRE_AUTH, '3. The member has at least one submitted exercise'],
+    expect: [200],    pathValues: { id: '{{memberExerciseId}}' },
+}),
+  E('personal-exercise-detail-other-member', 'GET', '/api/v1/library/personal-exercises/{id}', {
+    feature: F, section: 'Member-provided exercise detail', role: ROLE.MEMBER,
+    desc: 'A member cannot open a personal exercise submitted by another member',
+    proc: [
+      'Run request "GET /api/v1/library/personal-exercises/{id}" from the Postman collection folder "Library > Member-provided exercise detail"',
+      'Path variable: id = a submission owned by a different member',
+    ],
+    exp: [
+      'HTTP 403 Forbidden (or 404 Not Found) is returned',
+      'The response does not disclose the other member\'s submission',
+    ],
+    pre: [...PRE_AUTH, '3. A submission owned by another member exists'],
+    expect: [403, 404],    pathValues: { id: '{{otherMemberExerciseId}}' },
+}),
+
+  // ------------------------------------------- Edit an accepted personal exercise
+  E('personal-exercise-edit-accepted', 'PUT', '/api/v1/library/personal-exercises/{id}/edit', {    feature: F, section: 'Update personal exercise', role: ROLE.MEMBER,
+    desc: 'Edit a personal exercise that has already been accepted by the moderation',
+    proc: [
+      'Run request "PUT /api/v1/library/personal-exercises/{id}/edit" from the Postman collection folder "Library > Update personal exercise"',
+      'Path variable: id = the id of an accepted personal exercise',
+      'Body: form-data — part "data" = the corrected exercise JSON, optionally part "videoFile" and part "anatomyImageFile"',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body reflects the edited exercise values',
+      'The edited exercise is sent back to the moderation queue',
+    ],
+    pre: [
+      ...PRE_AUTH,
+      '3. The member has a personal exercise with the status "APPROVED"',
+    ],
+    form: {
+      data: JSON.stringify({
+        title: 'My handstand hold (edited)',
+        description: 'A personal handstand hold progression for the shoulders and core.',
+        level: 'INTERMEDIATE',
+        guideSteps: ['Kick up against a wall', 'Hold the position for 30 seconds'],
+        targetMuscle: 'SHOULDERS',
+        defaultSets: 3,
+        defaultReps: 10,
+      }),
+    },
+    expect: [200],    pathValues: { id: '{{memberExerciseId}}' },
+}),
+  E('personal-exercise-resubmit', 'PUT', '/api/v1/library/personal-exercises/{id}/resubmit', {
+    feature: F, section: 'Update personal exercise', role: ROLE.MEMBER,
+    desc: 'Resubmit a personal exercise that was rejected by the moderation through the /resubmit alias',
+    proc: [
+      'Run request "PUT /api/v1/library/personal-exercises/{id}/resubmit" from the Postman collection folder "Library > Update personal exercise"',
+      'Path variable: id = the id of a rejected personal exercise',
+      'Body: form-data — part "data" = the corrected exercise JSON, optionally part "videoFile" and part "anatomyImageFile"',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body shows the exercise with the status "PENDING" again',
+      'The exercise appears in the personal exercise list with the status "PENDING"',
+    ],
+    pre: [
+      ...PRE_AUTH,
+      '3. The member has a personal exercise with the status "REJECTED"',
+    ],
+    form: {
+      data: JSON.stringify({
+        title: 'My handstand hold (resubmitted)',
+        description: 'A personal handstand hold progression for the shoulders and core.',
+        level: 'INTERMEDIATE',
+        guideSteps: ['Kick up against a wall', 'Hold the position for 30 seconds'],
+        targetMuscle: 'SHOULDERS',
+        defaultSets: 3,
+        defaultReps: 10,
+      }),
+    },
+    expect: [200],    pathValues: { id: '{{rejectedExerciseId}}' },
+}),
+
+  // ------------------------------------------- Create a legacy member exercise
+  E('legacy-member-exercise-create', 'POST', '/api/library/member-exercises', {
+    feature: F, section: 'Member-provided exercise list', role: ROLE.MEMBER,
+    desc: 'Create a custom exercise through the legacy library endpoint',
+    proc: [
+      'Run request "POST /api/library/member-exercises" from the Postman collection folder "Library > Member-provided exercise list"',
+      'Header: Authorization = "Bearer {{memberToken}}"',
+      'Body: name, muscleGroup, level, category, equipment, sets, repsOrDuration and description',
+    ],
+    exp: [
+      'HTTP 201 Created is returned',
+      'Response body contains the created exercise with its id and the moderation status',
+      'The exercise appears in the member exercise list',
+    ],
+    pre: [...PRE_AUTH],
+    body: {
+      name: 'Wall plank hold',
+      muscleGroup: 'CORE',
+      level: 'BEGINNER',
+      category: 'SKILL',
+      equipment: 'NONE',
+      sets: 3,
+      repsOrDuration: '30s',
+      description: 'A wall plank hold used to build the core endurance.',
+    },
+    expect: [201],
+  }),
+  E('legacy-member-exercise-create-guest-forbidden', 'POST', '/api/library/member-exercises', {
+    feature: F, section: 'Member-provided exercise list', role: ROLE.NONE,
+    desc: 'A guest cannot create a custom exercise',
+    proc: [
+      'Run request "POST /api/library/member-exercises" from the Postman collection folder "Library > Member-provided exercise list"',
+      'Remove the Authorization header',
+    ],
+    exp: [
+      'HTTP 401 Unauthorized is returned',
+      'No exercise is created',
+    ],
+    pre: [...PRE_GUEST],
+    body: {
+      name: 'Guest wall plank hold',
+      muscleGroup: 'CORE',
+      level: 'BEGINNER',
+      category: 'SKILL',
+      equipment: 'NONE',
+      sets: 3,
+      repsOrDuration: '30s',
+      description: 'A guest attempt to create a custom exercise.',
+    },
+    expect: [401],
+  }),
+
   // ------------------------------------------- Custom workout list
   E('library-custom-workouts', 'GET', '/api/v1/library/custom-workouts', {
     feature: F, section: 'Custom workout list', role: ROLE.MEMBER,

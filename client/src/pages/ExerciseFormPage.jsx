@@ -559,24 +559,15 @@ export function ExerciseFields({
                 value={MOVEMENT_GROUP_OPTIONS.includes(movementGroup) ? movementGroup : ""}
                 onChange={(event) => onMovementGroupChange?.(event.target.value)}
                 error={invalid.movementGroup}
-                helperText={
-                  invalid.movementGroup
-                    ? t("contentManager.form.errMovementGroup")
-                    : t("contentManager.form.fieldMovementGroupHint")
-                }
+                helperText={invalid.movementGroup ? t("contentManager.form.errMovementGroup") : undefined}
                 slotProps={{
                   inputLabel: {
                     sx: {
                       position: "static",
                       transform: "none",
-                      maxWidth: "100%",
-                      marginBottom: 6,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      letterSpacing: "0.06em",
-                      textTransform: "uppercase",
-                      color: CM.textMuted,
-                      "&.Mui-focused": { color: CM.violetBright },
+                      mb: 0.75,
+                      fontSize: 12.5,
+                      fontWeight: 600,
                     },
                   },
                 }}

@@ -129,7 +129,9 @@ Request cập nhật thông báo dùng cùng các trường; thông báo `MAINTE
 
 ### Onboarding survey
 
-Collection `D:\doc-caps\api-docs\postman\CalisHealth-Survey.postman_collection.json` cùng environment `D:\doc-caps\api-docs\postman\CalisHealth-Local.postman_environment.json` chứa 63 request có assertion. Hướng dẫn chạy nằm ở [D:\doc-caps\api-docs\postman\README-Survey.md](D:/doc-caps/api-docs/postman/README-Survey.md), còn kiến trúc, cách thêm câu hỏi và cách thêm loại câu hỏi nằm ở [D:\doc-caps\api-docs\survey-engine\survey-engine.md](D:/doc-caps/api-docs/survey-engine/survey-engine.md).
+Bộ Postman trong `postman/collections/` (xem `postman/README.md`) đã bao gồm toàn bộ
+endpoint của survey — `CalisHealth Integration Test` chạy kèm assertion, còn
+`CalisHealth API Reference` dùng để tra cứu nhanh.
 
 - `GET  /api/surveys/{surveyCode}`
 - `POST /api/survey-sessions` · `GET /api/survey-sessions?surveyCode=` · `GET /api/survey-sessions/{id}`
@@ -140,7 +142,7 @@ Collection `D:\doc-caps\api-docs\postman\CalisHealth-Survey.postman_collection.j
 
 ```bash
 cd server
-.\mvnw.cmd test              # 2205 test, cần MySQL đang chạy
+.\mvnw.cmd test              # 2311 test, cần MySQL đang chạy
 ```
 
 Backend dùng **JaCoCo** (`server/pom.xml`):

@@ -86,7 +86,9 @@ public class LevelAssessmentService {
         String goal = profile.getGoals() == null ? null : profile.getGoals().trim();
         // Bai tap duoc dieu chinh theo dung cu member dang co.
         List<String> equipment = EquipmentCodes.parse(profile.getAvailableEquipment());
-        return plans.build(assessment.level().name(), days, goal, null, equipment);
+        // So phut uoc tinh member da chon o khao sat -> chon DUNG template trong cung bo.
+        int minutes = profile.getMinutesPerSession();
+        return plans.build(assessment.level().name(), days, goal, null, equipment, minutes);
     }
 
     /** Kết quả đã chấm của phiên, nếu có. */

@@ -14,7 +14,7 @@ module.exports = [
     desc: 'Login successfully with valid email and password of a verified MEMBER account',
     proc: [
       'Run request "POST /api/auth/login" from the Postman collection folder "Authentication > Login"',
-      'Body: email = "member.calishealth@gmail.com", password = "P@ssword1"',
+      'Body: email = "{{memberEmail}}", password = "{{memberPassword}}"',
       'Send the request without an Authorization header',
     ],
     exp: [
@@ -23,16 +23,52 @@ module.exports = [
       'Response body does NOT contain the plain-text password',
     ],
     pre: [...PRE_GUEST, '3. The account exists, is email-verified (enabled = true) and is not blocked'],
-    body: { email: 'member.calishealth@gmail.com', password: 'P@ssword1' },
+    body: { email: '{{memberEmail}}', password: '{{memberPassword}}' },
     expect: [200],
     tests: ['Response body has a non-empty "token" property', 'Response body "role" equals "MEMBER"'],
+  }),
+  E('auth-login-valid-admin', 'POST', '/api/auth/login', {
+    feature: F, section: 'Login', role: ROLE.NONE,
+    desc: 'Login successfully with valid email and password of an ADMIN account',
+    proc: [
+      'Run request "POST /api/auth/login" from the Postman collection folder "Authentication > Login"',
+      'Body: email = "{{adminEmail}}", password = "{{adminPassword}}"',
+      'Send the request without an Authorization header',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains "token" (JWT), "email", "fullName", "role" = "ADMIN" and "mustChangePassword" = false',
+      'Response body does NOT contain the plain-text password',
+    ],
+    pre: [...PRE_GUEST, '3. The ADMIN account exists, is email-verified (enabled = true) and is not blocked'],
+    body: { email: '{{adminEmail}}', password: '{{adminPassword}}' },
+    expect: [200],
+    tests: ['Response body has a non-empty "token" property', 'Response body "role" equals "ADMIN"'],
+  }),
+  E('auth-login-valid-content-manager', 'POST', '/api/auth/login', {
+    feature: F, section: 'Login', role: ROLE.NONE,
+    desc: 'Login successfully with valid email and password of a CONTENT_MANAGER account',
+    proc: [
+      'Run request "POST /api/auth/login" from the Postman collection folder "Authentication > Login"',
+      'Body: email = "{{contentEmail}}", password = "{{contentPassword}}"',
+      'Send the request without an Authorization header',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body contains "token" (JWT), "email", "fullName", "role" = "CONTENT_MANAGER" and "mustChangePassword" = false',
+      'Response body does NOT contain the plain-text password',
+    ],
+    pre: [...PRE_GUEST, '3. The CONTENT_MANAGER account exists, is email-verified (enabled = true) and is not blocked'],
+    body: { email: '{{contentEmail}}', password: '{{contentPassword}}' },
+    expect: [200],
+    tests: ['Response body has a non-empty "token" property', 'Response body "role" equals "CONTENT_MANAGER"'],
   }),
   E('auth-login-wrong-password', 'POST', '/api/auth/login', {
     feature: F, section: 'Login', role: ROLE.NONE,
     desc: 'Login fails when the password does not match the registered account',
     proc: [
       'Run request "POST /api/auth/login" from the Postman collection folder "Authentication > Login"',
-      'Body: email = "member.calishealth@gmail.com", password = "WrongPass123"',
+      'Body: email = "{{memberEmail}}", password = "WrongPass123"',
       'Send the request',
     ],
     exp: [
@@ -44,8 +80,8 @@ module.exports = [
       'Display error message: "Email or password is incorrect."',
       'No session token is issued, so the member stays on the Log in screen',
     ],
-    pre: [...PRE_GUEST, '3. The account member.calishealth@gmail.com exists and is verified'],
-    body: { email: 'member.calishealth@gmail.com', password: 'WrongPass123' },
+    pre: [...PRE_GUEST, '3. The account of the member exists and is verified'],
+    body: { email: '{{memberEmail}}', password: 'WrongPass123' },
     expect: [401],
     tests: ['Response body does NOT have a "token" property'],
   }),
@@ -74,7 +110,7 @@ module.exports = [
     desc: 'Login request is rejected when the email does not have a valid format',
     proc: [
       'Run request "POST /api/auth/login" from the Postman collection folder "Authentication > Login"',
-      'Body: email = "not-an-email", password = "P@ssword1"',
+      'Body: email = "not-an-email", password = "{{memberPassword}}"',
     ],
     exp: [
       'HTTP 400 Bad Request is returned',
@@ -85,7 +121,7 @@ module.exports = [
       'The email field is highlighted and the member stays on the Log in screen',
     ],
     pre: [...PRE_GUEST],
-    body: { email: 'not-an-email', password: 'P@ssword1' },
+    body: { email: 'not-an-email', password: '{{memberPassword}}' },
     expect: [400],
   }),
   E('auth-login-empty-body', 'POST', '/api/auth/login', {
@@ -157,8 +193,8 @@ module.exports = [
     body: {
       fullName: 'Test Member',
       email: 'newmember.calishealth@gmail.com',
-      password: 'P@ssword1',
-      confirmPassword: 'P@ssword1',
+      password: '{{memberPassword}}',
+      confirmPassword: '{{memberPassword}}',
     },
     expect: [200],
   }),
@@ -167,19 +203,19 @@ module.exports = [
     desc: 'Register is rejected when the email address is already taken',
     proc: [
       'Run request "POST /api/auth/register" from the Postman collection folder "Authentication > Register"',
-      'Body: email = "member.calishealth@gmail.com" (an address that already exists)',
+      'Body: email = "{{memberEmail}}" (an address that already exists)',
     ],
     exp: [
       'HTTP 400 Bad Request is returned',
       'Response body states the email has already been registered',
       'No new user row is created',
     ],
-    pre: [...PRE_GUEST, '3. The email address member.calishealth@gmail.com already exists'],
+    pre: [...PRE_GUEST, '3. The email address of the member already exists'],
     body: {
       fullName: 'Test Member',
-      email: 'member.calishealth@gmail.com',
-      password: 'P@ssword1',
-      confirmPassword: 'P@ssword1',
+      email: '{{memberEmail}}',
+      password: '{{memberPassword}}',
+      confirmPassword: '{{memberPassword}}',
     },
     expect: [400],
   }),
@@ -188,7 +224,7 @@ module.exports = [
     desc: 'Register is rejected when confirmPassword does not match password',
     proc: [
       'Run request "POST /api/auth/register" from the Postman collection folder "Authentication > Register"',
-      'Body: password = "P@ssword1", confirmPassword = "P@ssword2"',
+      'Body: password = "{{memberPassword}}", confirmPassword = "P@ssword2"',
     ],
     exp: [
       'HTTP 400 Bad Request is returned',
@@ -198,7 +234,7 @@ module.exports = [
     body: {
       fullName: 'Test Member',
       email: 'newmember.calishealth@gmail.com',
-      password: 'P@ssword1',
+      password: '{{memberPassword}}',
       confirmPassword: 'P@ssword2',
     },
     expect: [400],
@@ -238,8 +274,8 @@ module.exports = [
     body: {
       fullName: '',
       email: 'newmember.calishealth@gmail.com',
-      password: 'P@ssword1',
-      confirmPassword: 'P@ssword1',
+      password: '{{memberPassword}}',
+      confirmPassword: '{{memberPassword}}',
     },
     expect: [400],
   }),
@@ -313,15 +349,15 @@ module.exports = [
     desc: 'Request a password reset link for an existing email address',
     proc: [
       'Run request "POST /api/auth/forgot-password" from the Postman collection folder "Authentication > Forgot password"',
-      'Body: email = "member.calishealth@gmail.com"',
+      'Body: email = "{{memberEmail}}"',
     ],
     exp: [
       'HTTP 200 OK is returned',
       'Response body message states that, if the email exists, a reset link has been sent',
       'A password reset email containing a token is sent; the token is valid for 30 minutes',
     ],
-    pre: [...PRE_GUEST, '3. The email address member.calishealth@gmail.com is registered'],
-    body: { email: 'member.calishealth@gmail.com' },
+    pre: [...PRE_GUEST, '3. The email address of the member is registered'],
+    body: { email: '{{memberEmail}}' },
     expect: [200],
   }),
   E('auth-forgot-password-nonexistent-email', 'POST', '/api/auth/forgot-password', {
@@ -464,9 +500,30 @@ module.exports = [
     ],
     pre: [...PRE_AUTH, '3. The member knows the current password'],
     body: {
-      oldPassword: 'P@ssword1',
+      oldPassword: '{{memberPassword}}',
       newPassword: 'ChgP@ss1',
       confirmNewPassword: 'ChgP@ss1',
+    },
+    expect: [200],
+  }),
+  E('auth-change-password-restore', 'POST', '/api/auth/change-password', {
+    feature: F, section: 'Reset password', role: ROLE.MEMBER,
+    desc: 'Set the password of the logged-in account back to the value of the environment',
+    proc: [
+      'Run request "POST /api/auth/change-password" from the Postman collection folder "Authentication > Reset password"',
+      'Header: Authorization = "Bearer {{memberToken}}"',
+      'Body: oldPassword = "ChgP@ss1", newPassword / confirmNewPassword = "{{memberPassword}}"',
+    ],
+    exp: [
+      'HTTP 200 OK is returned',
+      'Response body message confirms the password was changed',
+      'The account can log in again with the password of the environment',
+    ],
+    pre: [...PRE_AUTH, '3. The password of the account is currently "ChgP@ss1"'],
+    body: {
+      oldPassword: 'ChgP@ss1',
+      newPassword: '{{memberPassword}}',
+      confirmNewPassword: '{{memberPassword}}',
     },
     expect: [200],
   }),
@@ -504,7 +561,7 @@ module.exports = [
     ],
     pre: [...PRE_GUEST],
     body: {
-      oldPassword: 'P@ssword1',
+      oldPassword: '{{memberPassword}}',
       newPassword: 'ChgP@ss1',
       confirmNewPassword: 'ChgP@ss1',
     },

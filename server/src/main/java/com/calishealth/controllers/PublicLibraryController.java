@@ -48,11 +48,16 @@ public class PublicLibraryController {
      */
     @GetMapping("/exercises/{code}")
     public ExerciseResponse getExercise(@PathVariable String code, Authentication authentication) {
-        ExerciseResponse exercise = exercises.findByCode(code);
-        if (!exercise.active()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found");
+        if (SessionIdentity.isGuest(authentication)) {
+            ExerciseResponse exercise = exercises.findByCode(code);
+            if (!exercise.active()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found");
+            }
+            return exercises.toGuestSafe(exercise);
         }
-        return SessionIdentity.isGuest(authentication) ? exercises.toGuestSafe(exercise) : exercise;
+        // Member đã đăng nhập: kèm cờ `locked` — bài đang khoá trong Exercise Tree
+        // thì member không tập được, client cần biết để chặn ở nút "Bắt đầu tập".
+        return exercises.findByCode(code, authentication.getName());
     }
 
     @GetMapping("/workouts")

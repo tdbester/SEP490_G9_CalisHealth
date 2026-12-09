@@ -24,6 +24,8 @@ const WORKOUTS_PER_PAGE = 6;
 const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 /** Mục tiêu kế hoạch, khớp với câu trả lời khảo sát GOAL_TYPE. */
 const GOAL_OPTIONS = ["HEALTH", "SKILLS"];
+/** Số phút ước tính mỗi buổi — cố định, khớp với khảo sát "How long is each training session?". */
+const ESTIMATED_MINUTES_OPTIONS = [15, 30, 45, 60];
 const panelSx = { p: 2, border: `1px solid ${CM.border}`, borderRadius: "14px", bgcolor: CM.surfaceSoft };
 
 function SectionTitle({ icon: Icon, title, caption }) {
@@ -145,6 +147,7 @@ export default function DailyPlanTemplateBuilderPage() {
     level: existing?.level || activeLevels[0] || "",
     goal: existing?.goal || "HEALTH",
     daysPerWeek: existing?.daysPerWeek ?? 3,
+    estimatedMinutesPerSession: existing?.estimatedMinutesPerSession ?? 30,
     active: existing ? existing.active : true,
     days: Object.fromEntries((existing?.days || []).map((day) => [day.dayNumber, day.workoutCode])),
   };
@@ -208,6 +211,7 @@ export default function DailyPlanTemplateBuilderPage() {
       level: form.level,
       goal: form.goal,
       daysPerWeek: Number(form.daysPerWeek),
+      estimatedMinutesPerSession: Number(form.estimatedMinutesPerSession),
       active: form.active,
       days: dayList.map((day) => ({ dayNumber: day, workoutCode: form.days[day] })),
     });
@@ -236,21 +240,59 @@ export default function DailyPlanTemplateBuilderPage() {
           {touched && errors.map((message) => <Alert key={message} severity="error" sx={{ mb: 1.5 }}>{message}</Alert>)}
 
           <SectionTitle icon={TuneRoundedIcon} title={t("contentManager.detail.planInformation")} caption={t("contentManager.detail.planInformationCaption")} />
-          <Box sx={{ mt: 2, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "2fr minmax(0, 1fr) minmax(0, 1fr)" } }}>
-            <TextField size="small" label={t("contentManager.detail.planName")} value={form.name} onChange={(e) => set({ name: e.target.value })} inputProps={{ maxLength: 60 }} />
+          {/* Lưới 4 cột: tên kế hoạch chiếm 2 cột, mô tả chiếm 2 cột — không còn ô trống lệch nhau. */}
+          <Box
+            sx={{
+              mt: 2,
+              display: "grid",
+              gap: 1.5,
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" },
+              alignItems: "start",
+            }}
+          >
+            <TextField
+              size="small"
+              label={t("contentManager.detail.planName")}
+              value={form.name}
+              onChange={(e) => set({ name: e.target.value })}
+              inputProps={{ maxLength: 60 }}
+              sx={{ gridColumn: { xs: "auto", md: "span 2" } }}
+            />
             <TextField select size="small" label={t("contentManager.detail.level")} value={form.level} onChange={(e) => changeLevel(e.target.value)}>
               {(editing && form.level && !activeLevels.includes(form.level) ? [form.level, ...activeLevels] : activeLevels).map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
             </TextField>
             <TextField select size="small" label={t("contentManager.detail.goal")} value={form.goal} onChange={(e) => changeGoal(e.target.value)}>
               {GOAL_OPTIONS.map((value) => <MenuItem key={value} value={value}>{t(`contentManager.detail.goal_${value.toLowerCase()}`)}</MenuItem>)}
             </TextField>
-          </Box>
-          <Box sx={{ mt: 1.5, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "2fr minmax(0, 1fr) minmax(0, 1fr)" } }}>
             <TextField size="small" select label={t("contentManager.detail.daysPerWeek")} value={form.daysPerWeek} onChange={(e) => changeDays(Number(e.target.value))}>
               {DAY_OPTIONS.map((value) => <MenuItem key={value} value={value}>{t("contentManager.detail.dayCount", { count: value })}</MenuItem>)}
             </TextField>
+            <TextField
+              size="small"
+              select
+              label={t("contentManager.detail.estimatedMinutes")}
+              value={form.estimatedMinutesPerSession}
+              onChange={(e) => set({ estimatedMinutesPerSession: Number(e.target.value) })}
+              helperText={t("contentManager.detail.estimatedMinutesCaption")}
+            >
+              {ESTIMATED_MINUTES_OPTIONS.map((value) => (
+                <MenuItem key={value} value={value}>
+                  {t(`contentManager.detail.estimatedMinutes_${value}`)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              size="small"
+              fullWidth
+              multiline
+              minRows={2}
+              label={t("contentManager.detail.descriptionOptional")}
+              value={form.description}
+              onChange={(e) => set({ description: e.target.value })}
+              inputProps={{ maxLength: 300 }}
+              sx={{ gridColumn: { xs: "auto", md: "span 2" } }}
+            />
           </Box>
-          <TextField size="small" fullWidth multiline minRows={2} label={t("contentManager.detail.descriptionOptional")} value={form.description} onChange={(e) => set({ description: e.target.value })} inputProps={{ maxLength: 300 }} sx={{ mt: 1.5 }} />
 
           <Divider sx={{ borderColor: CM.border, my: 3 }} />
 
