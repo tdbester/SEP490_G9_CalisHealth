@@ -949,6 +949,13 @@ export default {
     unsupportedFormat: "Chỉ hỗ trợ video MP4, MOV hoặc WebM.",
     tooLarge: "Video phải nhỏ hơn hoặc bằng 500 MB.",
     saveFailed: "Không lưu được kết quả quét. Vui lòng thử lại.",
+    cancelScan: "Huỷ quét",
+    noSetDetected:
+      "Không ghi nhận được hiệp nào trong video này. Hãy thử video khác.",
+    duplicateVideo:
+      "Video này đã được gửi cho hiệp trước. Quét lại sẽ thay kết quả cũ của video đó.",
+    duplicateCancel: "Huỷ",
+    duplicateConfirm: "Vẫn quét lại",
     defaultExerciseName: "Bài tập",
   },
 

@@ -946,6 +946,13 @@ export default {
     unsupportedFormat: "Only MP4, MOV or WebM videos are supported.",
     tooLarge: "Video must be 500 MB or smaller.",
     saveFailed: "Couldn't save this scan. Please try again.",
+    cancelScan: "Cancel scan",
+    noSetDetected:
+      "No set was detected in this video. Try another video.",
+    duplicateVideo:
+      "This video was already submitted for an earlier set. Rescanning replaces that video's old result.",
+    duplicateCancel: "Cancel",
+    duplicateConfirm: "Rescan anyway",
     defaultExerciseName: "Exercise",
   },
 
