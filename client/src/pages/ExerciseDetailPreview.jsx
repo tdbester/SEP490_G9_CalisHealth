@@ -8,7 +8,7 @@ import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import CameraCheckModal from "../components/exercise/CameraCheckModal";
 import UploadVideoModal from "../components/exercise/UploadVideoModal";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
-import { startWorkoutSession, setWorkoutOrigin } from "../utils/workoutResults";
+import { startWorkoutSession, setWorkoutOrigin, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeExercisePayload, resolveExerciseCategory } from "../utils/libraryWorkout";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import "./ExerciseDetailPreview.css";
@@ -93,7 +93,20 @@ export default function ExerciseDetailPreview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
-  const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate("/plan"));
+  /**
+   * Quay lại màn trước đó.
+   *
+   * <p>Mở bài từ luồng kết quả video (làm lại / bài tiếp theo) thì màn trước
+   * trong lịch sử là /session/rest -> không quay lại đó. Quay về nơi member
+   * bắt đầu buổi tập (/plan hoặc /library) thay vào đó.</p>
+   */
+  const goBack = () => {
+    if (state?.reopenUpload || state?.preserveWorkout) {
+      navigate(readWorkoutOrigin());
+      return;
+    }
+    navigate(window.history.length > 1 ? -1 : "/plan");
+  };
 
   if (loading || !exercise) {
     return (
