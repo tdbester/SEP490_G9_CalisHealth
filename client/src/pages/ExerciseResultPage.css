@@ -387,6 +387,18 @@
   padding: 0 40px 28px;
   display: flex;
   justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Nút "Về trang chủ" sau khi xong buổi tập. */
+.rs-home-btn {
+  background: #7c5dfa;
+  border-color: #7c5dfa;
+}
+
+.rs-home-btn:hover {
+  background: #6a4ce0;
 }
 
 .rs-back-btn {

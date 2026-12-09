@@ -400,6 +400,14 @@ export default {
     holdOverTime: "Bạn đã giữ quá lâu mà tư thế vẫn chưa đúng. Hãy điều chỉnh tư thế rồi giữ tiếp.",
     pause: "Tạm dừng",
     resume: "Tiếp tục",
+    /** Phân biệt 2 nút: Tạm dừng (ở lại) vs Kết thúc (rời màn). */
+    endExercise: "Kết thúc",
+    pauseHint: "Tạm dừng việc đếm — bấm Tiếp tục để tập tiếp. Phiên tập vẫn được giữ.",
+    resumeHint: "Đang tạm dừng — bấm Tiếp tục để đếm lại số lần / thời gian giữ.",
+    endExerciseConfirmTitle: "Kết thúc bài này?",
+    endExerciseConfirmBody:
+      "Kết quả các hiệp đã tập sẽ được lưu, sau đó bạn rời màn tập. Nếu chỉ muốn nghỉ một chút, hãy dùng nút Tạm dừng.",
+    endExerciseConfirmAction: "Kết thúc và lưu",
     /** Voice coach đọc khi member tạm dừng / tiếp tục. */
     paused: "Đã tạm dừng.",
     resumed: "Tiếp tục bài tập.",
@@ -679,10 +687,12 @@ export default {
     noCorrectionNeeded: "Không phát hiện lỗi tư thế trong buổi tập này — không cần hướng dẫn sửa.",
     backToLibrary: "Quay lại thư viện",
     backToPlan: "Quay lại kế hoạch hôm nay",
+    backToHome: "Về trang chủ",
   },
 
   correction: {
     title: "Sửa tư thế",
+    worstExercise: "Bài cần sửa tư thế nhất: {{name}}",
     whatWentWrong: "Vấn đề gặp phải",
     howToFix: "Cách khắc phục",
     submitCorrection: "Gửi đóng góp",

@@ -94,18 +94,20 @@ export default function ExerciseDetailPreview() {
   }, [code]);
 
   /**
-   * Quay lại màn trước đó.
+   * Quay lại màn vừa thao tác ngay trước đó.
    *
-   * <p>Mở bài từ luồng kết quả video (làm lại / bài tiếp theo) thì màn trước
-   * trong lịch sử là /session/rest -> không quay lại đó. Quay về nơi member
-   * bắt đầu buổi tập (/plan hoặc /library) thay vào đó.</p>
+   * <p>Member mở màn này từ buổi tập (sau khi xong bài trước, hoặc từ màn
+   * nghỉ) -> Back đưa về đúng màn đó để họ không bị mất ngữ cảnh. Các bước
+   * chuyển bài đều dùng `replace` nên không có màn trung gian bị lặp.</p>
+   *
+   * <p>Không có lịch sử (mở thẳng bằng link) -> về nơi bắt đầu buổi tập.</p>
    */
   const goBack = () => {
-    if (state?.reopenUpload || state?.preserveWorkout) {
-      navigate(readWorkoutOrigin());
+    if (window.history.length > 1) {
+      navigate(-1);
       return;
     }
-    navigate(window.history.length > 1 ? -1 : "/plan");
+    navigate(readWorkoutOrigin() || "/plan");
   };
 
   if (loading || !exercise) {

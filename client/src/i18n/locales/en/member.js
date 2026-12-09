@@ -402,6 +402,13 @@ export default {
     holdOverTime: "You have held long enough but your form is still off. Fix your position and keep holding.",
     pause: "Pause",
     resume: "Resume",
+    endExercise: "End",
+    pauseHint: "Counting is paused — press Resume to keep going. Your session is kept.",
+    resumeHint: "Paused — press Resume to count reps / hold time again.",
+    endExerciseConfirmTitle: "End this exercise?",
+    endExerciseConfirmBody:
+      "Your completed sets will be saved and you will leave the tracking screen. If you only need a break, use Pause instead.",
+    endExerciseConfirmAction: "End and save",
     /** Voice coach đọc khi member tạm dừng / tiếp tục. */
     paused: "Paused.",
     resumed: "Resumed.",
@@ -677,10 +684,12 @@ export default {
     noCorrectionNeeded: "No form issues were detected in this session — no correction needed.",
     backToLibrary: "Back to library",
     backToPlan: "Back to today's plan",
+    backToHome: "Back to home",
   },
 
   correction: {
     title: "Form correction",
+    worstExercise: "Needs the most correction: {{name}}",
     whatWentWrong: "What went wrong",
     howToFix: "How to fix it",
     submitCorrection: "Submit correction",
