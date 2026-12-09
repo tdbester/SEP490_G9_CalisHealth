@@ -72,6 +72,14 @@
   font-weight: 700;
 }
 
+/* Bài cần sửa tư thế nhất của buổi tập. */
+.fc-focus {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6b7280;
+}
+
 .fc-help {
   margin-left: auto;
   display: inline-flex;

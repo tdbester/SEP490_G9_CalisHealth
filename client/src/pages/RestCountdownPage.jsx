@@ -161,6 +161,8 @@ function CameraRestCountdownPage() {
     // Dừng giọng đếm ngược trước khi sang màn tracking (màn kia sẽ tự đọc
     // phản hồi mới theo đúng ngôn ngữ đang chọn).
     stopSpeaking();
+    // Hết set cuối của bài: màn tracking vẫn phải chạy để LƯU kết quả bài vừa
+    // tập, rồi nó mở màn CHI TIẾT của bài kế tiếp (không vào thẳng màn tập).
     navigate("/session/tracking", {
       replace: true,
       state: {

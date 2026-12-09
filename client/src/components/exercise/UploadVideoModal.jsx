@@ -63,7 +63,8 @@ export default function UploadVideoModal({ initialFiles = [], onAnalyze, onClose
   const nextId = useRef(0);
   const [items, setItems] = useState([]);
   const [analysisFile, setAnalysisFile] = useState(null);
-  const [busy, setBusy] = useState(false);
+  /** Pha hiện tại của màn quét ("pick" | "scanning" | "saving" | ...). */
+  const [scanPhase, setScanPhase] = useState("pick");
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const mounted = useRef(true);
@@ -113,9 +114,20 @@ export default function UploadVideoModal({ initialFiles = [], onAnalyze, onClose
   const count = items.length;
 
   if (analysisFile) return (
-    <Modal title={t("member.uploadVideo.title")} onClose={busy ? () => {} : onClose} width={900}>
+    // Chỉ chặn đóng khi đang lưu kết quả lên server. Đang quét thì đóng được:
+    // màn quét bị gỡ khỏi màn hình nên vòng quét cũng dừng lại.
+    <Modal
+      title={t("member.uploadVideo.title")}
+      onClose={scanPhase === "saving" ? () => {} : onClose}
+      width={900}
+    >
       <div className="exm-inline-scan">
-        <VideoScanPage initialFile={analysisFile} scanConfig={scanConfig} embedded onBusyChange={setBusy} />
+        <VideoScanPage
+          initialFile={analysisFile}
+          scanConfig={scanConfig}
+          embedded
+          onBusyChange={setScanPhase}
+        />
       </div>
     </Modal>
   );

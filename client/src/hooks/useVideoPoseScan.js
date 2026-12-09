@@ -46,6 +46,8 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
   const loadPromiseRef = useRef(null);
   const onFrameRef = useRef(onFrame);
   const cancelRef = useRef(false);
+  /** Mã lượt quét hiện tại: lượt cũ dừng khi có lượt mới hoặc bị huỷ. */
+  const runIdRef = useRef(0);
   /**
    * Timestamp của lần detect cuối — MediaPipe chế độ VIDEO yêu cầu timestamp
    * tăng đơn điệu trên cùng một instance, kể cả khi member quét lại video khác.
@@ -121,10 +123,16 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
     const video = videoRef.current;
     if (!video) return;
 
+    // Mỗi lần quét một mã lượt: huỷ trong lúc chờ model nạp vẫn có hiệu lực,
+    // vì lượt cũ không được phép đặt lại cờ huỷ của lượt mới.
+    const runId = runIdRef.current + 1;
+    runIdRef.current = runId;
+
     // Chờ model nạp xong (nếu đang nạp) rồi mới quét.
     if (loadPromiseRef.current) {
       await loadPromiseRef.current;
     }
+    if (runIdRef.current !== runId) return;
     const landmarker = landmarkerRef.current;
     if (!landmarker) {
       setError("The AI pose model isn't ready yet. Please retry.");
@@ -156,7 +164,7 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
       if (cancelRef.current) return;
 
       await seekTo(video, time);
-      if (cancelRef.current) return;
+      if (cancelRef.current || runIdRef.current !== runId) return;
 
       // Timestamp phải tăng đơn điệu cho chế độ VIDEO của MediaPipe.
       const timestamp = scanTimestampBase + Math.round(time * 1000);
@@ -187,6 +195,9 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
       await nextTick();
     }
 
+    // Bị huỷ đúng lúc quét xong -> không báo hoàn tất cho lần quét đã bỏ.
+    if (cancelRef.current || runIdRef.current !== runId) return;
+
     // Video cross-origin chua bat CORS -> nem loi o moi frame.
     if (corsError) {
       setError(i18n.t("member:videoScan.crossOriginBlocked"));
@@ -207,6 +218,8 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
   }, [videoRef]);
 
   const cancel = useCallback(() => {
+    // Tăng mã lượt: lần quét đang chờ model hoặc đang chạy đều dừng.
+    runIdRef.current += 1;
     cancelRef.current = true;
     setStatus("idle");
   }, []);

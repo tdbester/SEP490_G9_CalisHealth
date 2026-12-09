@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
 import AiSupportModal from "../components/session/AiSupportModal";
 import { readWorkoutResults, readWorkoutOrigin, clearWorkoutOrigin, clearWorkoutQueue } from "../utils/workoutResults";
@@ -202,6 +203,16 @@ export default function ExerciseResultPage() {
     clearWorkoutQueue();
     navigate(origin);
   }, [navigate, origin]);
+
+  /**
+   * Về trang chủ: dọn trạng thái buổi tập giống nút quay lại, nhưng điều
+   * hướng về "/" thay vì nơi bắt đầu buổi tập.
+   */
+  const backToHome = useCallback(() => {
+    clearWorkoutOrigin();
+    clearWorkoutQueue();
+    navigate("/");
+  }, [navigate]);
 
   /**
    * Màn kết quả chỉ mở MỘT lần — sau bài cuối cùng của buổi tập — nên không
@@ -554,6 +565,11 @@ export default function ExerciseResultPage() {
           {origin === "/library"
             ? t("member.result.backToLibrary")
             : t("member.result.backToPlan")}
+        </button>
+        {/* Buổi tập xong hẳn -> cho member về thẳng trang chủ. */}
+        <button type="button" className="rs-back-btn rs-home-btn" onClick={backToHome}>
+          <HomeRoundedIcon sx={{ fontSize: 18 }} />
+          {t("member.result.backToHome")}
         </button>
       </footer>
 
