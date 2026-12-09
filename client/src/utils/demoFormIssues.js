@@ -19,16 +19,29 @@
 /**
  * Diem toi thieu de mot khop duoc coi la "dat" (khong bi ghi loi).
  *
- * 60 = con trong vung dung chap nhan duoc so voi demo.
+ * 50 = con trong vung dung chap nhan duoc so voi demo. Tuong duong lech goc
+ * ~15 do (cong thuc `100 * e^(-ln2 * dev / 15)`).
+ *
+ * <p>Gia tri 50 thay vi 60 de nhat quyen voi `CLEAN_REP_SCORE`: mot rep dat
+ * chuan thi KHONG nen bi bao loi tu the (tranh man hinh "Sua tu the" bao loi
+ * trong khi man ket qua bao "dat chuan").
  */
-export const CLEAN_JOINT_SCORE = 60;
+export const CLEAN_JOINT_SCORE = 50;
 
 /**
  * Diem toi thieu de mot REP duoc coi la "sach".
  *
- * 85 = rep khop demo sat -> dung nguong cua he thong chung.
+ * <p>60 = nguong du de mot rep khop demo o muc "binh thuong" van duoc tinh la
+ * dat chuan. Xac lap nguong nay bang mo hinh mo phong tren 5 kieu tap
+ * (xuat sac / tot / binh thuong / kem / sai) — xem
+ * `client/scripts/survey-threshold-v2.mjs`.
+ *
+ * <p>QUAN TRONG: nguong 85 + `dtwWeight` 0.4 + `DTW_REFERENCE_DISTANCE` 0.35
+ * tao ra "tran diem" — diem rep toi da 80 < 85 -> KHONG BAO GIO dat duoc ->
+ * accuracy 0% o moi buoi tap. Xem `DTW_REFERENCE_DISTANCE` trong
+ * `utils/demoScoring.js`.
  */
-export const CLEAN_REP_SCORE = 85;
+export const CLEAN_REP_SCORE = 60;
 
 /**
  * Khoa i18n cua nhan loi cho tung khớp.
@@ -73,6 +86,31 @@ export function issueKeyOf(joint) {
  */
 export function issueLabelKeyOf(joint) {
   return JOINT_LABEL_KEYS[normalizeJoint(joint)] || "member:tracking.formIssues.jointOther";
+}
+
+/**
+ * Dich danh sach loi form sang ngon ngu dang chon.
+ *
+ * Loi form duoc LUU THEO MA KHOP ("KNEE", "HIP"...) chu khong phai chuoi da
+ * dich. Nho vay khi member doi ngon ngu giua buoi tap, cac loi da phat hien
+ * van hien thi dung ngon ngu moi (truoc day chuoi da dich san bi giu nguyen
+ * nen man "Sua tu the" hien tieng Viet lan tieng Anh).
+ *
+ * @param {Iterable<string>} issues - danh sach ma khop
+ * @param {(key: string) => string} t - ham dich cua i18n
+ * @returns {string[]} danh sach nhan da dich (giu nguyen thu tu, bo trung)
+ */
+export function translateIssueList(issues, t) {
+  const labels = [];
+  const seen = new Set();
+  for (const issue of Array.isArray(issues) ? issues : []) {
+    if (!issue) continue;
+    const key = issueLabelKeyOf(issue);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    labels.push(t(key));
+  }
+  return labels;
 }
 
 /**

@@ -386,14 +386,15 @@ module.exports = [
     proc: [
       'Run request "GET /api/member/form-correction" from the Postman collection folder "Pose Analysis > Form correction"',
       'Query param: exerciseCode = the exercise to correct',
+      'Query param: hasIssues = true when the AI tracker recorded form issues for that exercise (default false)',
     ],
     exp: [
       'HTTP 200 OK is returned',
       'Response body contains the list of correction tips and the thresholds that were breached',
-      'An empty tip list is returned when the recorded form is already correct',
+      'An empty tip list is returned when hasIssues is false (the recorded form is already correct)',
     ],
     pre: [...PRE_AUTH, '3. The exercise code exists and the member has recorded a session for it'],
-    query: { exerciseCode: 'PULL_UP' },
+    query: { exerciseCode: 'PULL_UP', hasIssues: 'true' },
     expect: [200],
   }),
   E('form-correction-plan-missing-code', 'GET', '/api/member/form-correction', {

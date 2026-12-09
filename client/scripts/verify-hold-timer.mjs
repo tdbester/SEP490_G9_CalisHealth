@@ -44,6 +44,16 @@ const sessionModule = await load("src/utils/demoScoringSession.js");
 const { TRACKED_JOINTS, jointAngle3D } = pose3d;
 const { scoreRepAgainstDemo } = scoring;
 const { CLEAN_JOINT_SCORE } = formIssues;
+
+/**
+ * Nguong ghi loi khop TAI THOI DIEM phat hien bug: 60.
+ *
+ * <p>Luc do `CLEAN_JOINT_SCORE` = 60, cach CU (chi so voi rep 0) that bai o
+ * nhieu vi tri -> dong ho giu dung im. Sau khi ha nguong xuong 50, cach CU
+ * that bai o it vi tri hon, nhung van YEU hon cach MOI -> dung nguong LEGACY
+ * de kiem chung dung nguyen nhan cua bug.
+ */
+const LEGACY_CLEAN_JOINT_SCORE = 60;
 const { createDemoScoringSession, buildDemoPoseMasks } = sessionModule;
 
 let failures = 0;
@@ -115,7 +125,12 @@ function checkEveryPositionCounts(demoReps, label) {
       demoRep: demoReps[0].joints,
       phase: "avg",
     });
-    if (!vsRep0.details.length || vsRep0.score < CLEAN_JOINT_SCORE) {
+    // NGUONG GOC (60) - dung de kiem chung nguyen nhan cua bug: tai thoi diem
+    // bug phat hien, nguong ghi loi khop la 60 nen cach CU that bai o nhieu vi
+    // tri -> dong ho giu dung im. Sau khi ha nguong xuong 50 (CLEAN_JOINT_SCORE
+    // hien tai) cach CU khong con that bai o 0/11 nua, nhung van YEU hon cach
+    // MOI (dien luon 100) -> phai kiem chung bang cach so sanh diem.
+    if (!vsRep0.details.length || vsRep0.score < LEGACY_CLEAN_JOINT_SCORE) {
       failedOld.push(demoRep.repIndex);
     }
 

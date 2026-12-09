@@ -447,6 +447,10 @@ export default {
         label: "Keep deleted files in trash for",
         desc: "Deleted and expired files stay restorable in the trash, then are deleted permanently. Storage is freed only at that point. 0 = delete immediately.",
       },
+      linkedTrashRetentionDays: {
+        label: "Keep files once used by an exercise for",
+        desc: "A file that was a demo video or an anatomy image of an exercise stays in the trash longer, so a wrong clean-up can still be undone. 0 = the same period as any other file.",
+      },
       restoreGraceDays: {
         label: "Protect restored files for",
         desc: "After a file is restored from the trash, auto-cleanup leaves it alone for this long. Admins can still move it to the trash by hand. 0 = only until its original cleanup date.",

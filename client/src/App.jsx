@@ -130,14 +130,14 @@ export default function App() {
         className="!top-0 !right-0 !z-[9999]"
       />
       <FavoritesProvider>
-        <BrowserRouter>
-          <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/verify-email" element={<VerifyEmail />} />
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/verify-reset-password" element={<VerifyResetPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/change-password" element={<ChangePassword />} />
 
           <Route path="/" element={<RoleHomeRoute />} />
@@ -366,17 +366,17 @@ export default function App() {
           path="/profile"
           element={
             <ProtectedRoute>
-              <AdminLayout>
+            <AdminLayout>
                 <ProfilePage />
-              </AdminLayout>
+            </AdminLayout>
             </ProtectedRoute>
           }
         />
         <Route path="/settings" element={<Navigate to="/" replace />} />
 
         <Route path="*" element={<Navigate to="/login" replace />} />
-          </Routes>
-        </BrowserRouter>
+      </Routes>
+    </BrowserRouter>
       </FavoritesProvider>
     </>
   );

@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import BrandLogo from "../BrandLogo";
+import LanguageSwitcher from "../LanguageSwitcher";
 import "./SessionTopbar.css";
 
 /**
@@ -14,6 +15,10 @@ import "./SessionTopbar.css";
  * `brandHref` là đích khi bấm logo (mặc định: dashboard của member).
  * `onBrand` ghi đè hành vi mặc định — dùng ở màn tracking để lưu kết quả
  * buổi tập trước khi rời đi.
+ *
+ * `showLanguageSwitcher` (mặc định true) gắn nút đổi VI/EN vào góc phải
+ * — nhờ đó member có thể đổi ngôn ngữ NGAY TRONG lúc tập (màn tracking,
+ * màn nghỉ, màn kết quả, màn sửa tư thế) mà không phải thoát ra ngoài.
  */
 export default function SessionTopbar({
   onBack,
@@ -21,6 +26,7 @@ export default function SessionTopbar({
   showBack = true,
   brandHref = "/",
   onBrand = null,
+  showLanguageSwitcher = true,
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -78,7 +84,14 @@ export default function SessionTopbar({
         </span>
       </button>
 
-      {right ? <div className="sb-topbar-right">{right}</div> : null}
+      {showLanguageSwitcher || right ? (
+        <div className="sb-topbar-right">
+          {showLanguageSwitcher ? (
+            <LanguageSwitcher className="sb-lang-switcher" />
+          ) : null}
+          {right}
+        </div>
+      ) : null}
     </header>
   );
 }

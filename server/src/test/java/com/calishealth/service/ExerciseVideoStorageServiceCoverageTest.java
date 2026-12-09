@@ -614,6 +614,60 @@ class ExerciseVideoStorageServiceCoverageTest {
         assertThat(service.listCloudinaryFiles()).isEmpty();
     }
 
+    // ------------------------------------------------------------------ findFileByVersion
+
+    @Test
+    @DisplayName("findFileByVersion: doi ca public_id -> tim thay file qua version")
+    void findFileByVersionFindsRenamedFile() {
+        String oldUrl = "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/exercise-demos/old.mp4";
+        ExerciseVideoStorageService.CloudFile moved = new ExerciseVideoStorageService.CloudFile(
+                "video/calishealth/trash/exercise-demos/new.mp4",
+                "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/trash/exercise-demos/new.mp4",
+                2048, "mp4", MediaFile.DEMO_VIDEO, java.time.LocalDateTime.now().minusDays(1), null, "1795962827");
+
+        Optional<ExerciseVideoStorageService.CloudFile> found =
+                service.findFileByVersion(oldUrl, 2048, Map.of(moved.key(), moved));
+
+        assertThat(found).isPresent();
+        assertThat(found.get().key()).isEqualTo("video/calishealth/trash/exercise-demos/new.mp4");
+    }
+
+    @Test
+    @DisplayName("findFileByVersion: bytes khac -> khong tim thay")
+    void findFileByVersionRejectsDifferentSize() {
+        String oldUrl = "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/exercise-demos/old.mp4";
+        ExerciseVideoStorageService.CloudFile moved = new ExerciseVideoStorageService.CloudFile(
+                "video/calishealth/trash/exercise-demos/new.mp4",
+                "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/trash/exercise-demos/new.mp4",
+                9999, "mp4", MediaFile.DEMO_VIDEO, java.time.LocalDateTime.now().minusDays(1), null, "1795962827");
+
+        assertThat(service.findFileByVersion(oldUrl, 2048, Map.of(moved.key(), moved))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("findFileByVersion: hai file cung version -> khong tim thay (khong doan)")
+    void findFileByVersionNeedsSingleMatch() {
+        String oldUrl = "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/exercise-demos/old.mp4";
+        ExerciseVideoStorageService.CloudFile one = new ExerciseVideoStorageService.CloudFile(
+                "video/calishealth/trash/exercise-demos/one.mp4", "https://cdn/one.mp4",
+                2048, "mp4", MediaFile.DEMO_VIDEO, java.time.LocalDateTime.now().minusDays(1), null, "1795962827");
+        ExerciseVideoStorageService.CloudFile two = new ExerciseVideoStorageService.CloudFile(
+                "video/calishealth/trash/exercise-demos/two.mp4", "https://cdn/two.mp4",
+                2048, "mp4", MediaFile.DEMO_VIDEO, java.time.LocalDateTime.now().minusDays(1), null, "1795962827");
+
+        assertThat(service.findFileByVersion(oldUrl, 2048, Map.of(one.key(), one, two.key(), two))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("cloudinaryVersionOf: doc version tu URL, URL khong phai Cloudinary -> rong")
+    void cloudinaryVersionOfReadsVersion() {
+        assertThat(service.cloudinaryVersionOf(
+                "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/exercise-demos/a.mp4"))
+                .contains("1795962827");
+        assertThat(service.cloudinaryVersionOf("https://cdn/local/a.mp4")).isEmpty();
+        assertThat(service.cloudinaryVersionOf(null)).isEmpty();
+    }
+
     // ------------------------------------------------------------------- directories
 
     @Test

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Modal from "../Modal";
+import VideoScanPage from "../../pages/VideoScanPage";
 import "./ExerciseModals.css";
 
 const MAX_BYTES = 500 * 1024 * 1024;
@@ -56,11 +57,13 @@ function validate(file, t) {
  *
  * `onAnalyze(files)` nhận mảng File; việc chạy MediaPipe do component cha xử lý.
  */
-export default function UploadVideoModal({ initialFiles = [], onAnalyze, onClose }) {
+export default function UploadVideoModal({ initialFiles = [], onAnalyze, onClose, scanConfig }) {
   const { t } = useTranslation();
   const inputRef = useRef(null);
   const nextId = useRef(0);
   const [items, setItems] = useState([]);
+  const [analysisFile, setAnalysisFile] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const mounted = useRef(true);
@@ -108,6 +111,14 @@ export default function UploadVideoModal({ initialFiles = [], onAnalyze, onClose
   };
 
   const count = items.length;
+
+  if (analysisFile) return (
+    <Modal title={t("member.uploadVideo.title")} onClose={busy ? () => {} : onClose} width={900}>
+      <div className="exm-inline-scan">
+        <VideoScanPage initialFile={analysisFile} scanConfig={scanConfig} embedded onBusyChange={setBusy} />
+      </div>
+    </Modal>
+  );
 
   return (
     <Modal title={t("member.uploadVideo.title")} titleIcon={UploadIcon} onClose={onClose} width={560}>
@@ -192,7 +203,7 @@ export default function UploadVideoModal({ initialFiles = [], onAnalyze, onClose
         type="button"
         className="mdl-primary"
         disabled={count === 0}
-        onClick={() => onAnalyze?.(items.map((item) => item.file))}
+        onClick={() => scanConfig ? setAnalysisFile(items[0].file) : onAnalyze?.(items.map((item) => item.file))}
       >
         {count > 0 ? t("member.uploadVideo.analyzeVideo") : t("member.uploadVideo.analyzeVideos")}
       </button>

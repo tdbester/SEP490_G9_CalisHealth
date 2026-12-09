@@ -150,13 +150,16 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
     /** Loi WebGL do video cross-origin -> MediaPipe khong doc duoc frame nao. */
     let corsError = null;
 
+    // Preserve video-time spacing when the same model scans another file.
+    const scanTimestampBase = lastTimestampRef.current + 1;
     for (let time = 0; time <= duration; time += SAMPLE_STEP) {
       if (cancelRef.current) return;
 
       await seekTo(video, time);
+      if (cancelRef.current) return;
 
       // Timestamp phải tăng đơn điệu cho chế độ VIDEO của MediaPipe.
-      const timestamp = Math.max(lastTimestampRef.current + 1, Math.round(time * 1000));
+      const timestamp = scanTimestampBase + Math.round(time * 1000);
       try {
         const result = landmarker.detectForVideo(video, timestamp);
         lastTimestampRef.current = timestamp;

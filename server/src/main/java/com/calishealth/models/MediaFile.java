@@ -62,6 +62,15 @@ public class MediaFile {
     @Column(length = 20)
     private String source;
 
+    /**
+     * True when the file was linked to an exercise at least once.
+     *
+     * <p>Such a file is kept in the trash longer than a file that was never used: a wrong cleanup
+     * that removed it can still be undone.
+     */
+    @Column(name = "was_linked", nullable = false)
+    private boolean wasLinked;
+
     @Column(name = "content_hash", length = 64)
     private String contentHash;
 

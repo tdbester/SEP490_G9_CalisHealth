@@ -605,7 +605,7 @@ class AdminStorageServiceTest {
 
         UpdateSettingsRequest request = new UpdateSettingsRequest(
                 60, 6, List.of("mp4", "mov"), List.of("jpg"), 150, 250, 6,
-                30, 24, 14, 7, true, false, 85, 50, 80, 95);
+                30, 24, 14, 30, 7, true, false, 85, 50, 80, 95);
 
         Settings updated = service.updateSettings(ADMIN, request);
 
@@ -622,7 +622,7 @@ class AdminStorageServiceTest {
         stubAdmin();
         UpdateSettingsRequest request = new UpdateSettingsRequest(
                 5, 6, List.of("MP4"), List.of("JPG"), 150, 250, 6,
-                30, 24, 14, 7, true, false, 85, 50, 80, 95);
+                30, 24, 14, 30, 7, true, false, 85, 50, 80, 95);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.updateSettings(ADMIN, request));
@@ -635,7 +635,7 @@ class AdminStorageServiceTest {
         stubAdmin();
         UpdateSettingsRequest request = new UpdateSettingsRequest(
                 60, 6, List.of("MP4"), List.of("JPG"), 150, 250, 6,
-                30, 24, 14, 7, true, false, 85, 50, 90, 80);
+                30, 24, 14, 30, 7, true, false, 85, 50, 90, 80);
 
         assertThrows(ResponseStatusException.class, () -> service.updateSettings(ADMIN, request));
     }
@@ -646,7 +646,7 @@ class AdminStorageServiceTest {
         stubAdmin();
         UpdateSettingsRequest request = new UpdateSettingsRequest(
                 60, 6, List.of("MP4"), List.of("JPG"), 150, 250, 6,
-                30, 24, 14, 7, true, true, 90, 50, 80, 95);
+                30, 24, 14, 30, 7, true, true, 90, 50, 80, 95);
 
         assertThrows(ResponseStatusException.class, () -> service.updateSettings(ADMIN, request));
     }
@@ -657,7 +657,7 @@ class AdminStorageServiceTest {
         stubAdmin();
         UpdateSettingsRequest request = new UpdateSettingsRequest(
                 60, 6, List.of("AVI"), List.of("JPG"), 150, 250, 6,
-                30, 24, 14, 7, true, false, 85, 50, 80, 95);
+                30, 24, 14, 30, 7, true, false, 85, 50, 80, 95);
 
         assertThrows(ResponseStatusException.class, () -> service.updateSettings(ADMIN, request));
     }
@@ -668,7 +668,7 @@ class AdminStorageServiceTest {
         stubAdmin();
         UpdateSettingsRequest request = new UpdateSettingsRequest(
                 60, 6, List.of(), List.of("JPG"), 150, 250, 6,
-                30, 24, 14, 7, true, false, 85, 50, 80, 95);
+                30, 24, 14, 30, 7, true, false, 85, 50, 80, 95);
 
         assertThrows(ResponseStatusException.class, () -> service.updateSettings(ADMIN, request));
     }
@@ -683,7 +683,7 @@ class AdminStorageServiceTest {
 
         UpdateSettingsRequest request = new UpdateSettingsRequest(
                 60, 6, List.of("MP4"), List.of("JPG"), 150, 250, 6,
-                30, 24, 14, 7, true, false, 85, 50, 80, 95);
+                30, 24, 14, 30, 7, true, false, 85, 50, 80, 95);
 
         assertThrows(ResponseStatusException.class, () -> service.updateSettings(ADMIN, request));
     }

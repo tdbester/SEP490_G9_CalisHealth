@@ -11,6 +11,7 @@ import com.calishealth.repository.AssessmentQuestionRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberTrackingRepository;
 import com.calishealth.service.MemberFitnessLevelService;
+import com.calishealth.service.MemberPlanSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class SurveyProfileSyncCoverageTest {
     private AssessmentOptionRepository options;
     private AssessmentQuestionRepository questions;
     private MemberFitnessLevelService fitnessLevelsService;
+    private MemberPlanSettingsService planSettings;
     private SurveyProfileSync sync;
 
     @BeforeEach

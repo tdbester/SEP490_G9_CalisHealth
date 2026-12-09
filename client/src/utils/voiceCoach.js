@@ -13,6 +13,7 @@
  * Trạng thái chỉ được đổi khi member bấm nút bật/tắt, không tự đổi theo màn.
  */
 import { useCallback, useEffect, useState } from "react";
+import { hasVoiceForLang, hasServerVoice, resolveVoiceSource } from "./voiceSpeech";
 
 /** Key lưu trạng thái tắt giọng ("1" = đang tắt, "0" = đang bật). */
 const VOICE_MUTED_KEY = "calishealth.voice.muted";
@@ -81,4 +82,62 @@ export function useVoiceMuted() {
   }, []);
 
   return [muted, toggle];
+}
+
+/**
+ * Hook xác định nguồn phát âm của voice coach cho một ngôn ngữ.
+ *
+ * <p>Ý nghĩa:
+ * <ul>
+ *   <li>`native` — máy đã có giọng đúng ngôn ngữ -> dùng giọng hệ điều hành,
+ *       member không cần làm gì.</li>
+ *   <li>`server` — máy KHÔNG có giọng nhưng server sinh được audio -> app tự
+ *       dùng audio từ server (tiếng Việt đúng chuẩn) -> member KHÔNG CẦN cài
+ *       giọng vào máy.</li>
+ *   <li>`browser` — không có giọng, server cũng không sinh được -> dùng giọng
+ *       mặc định của trình duyệt (phát âm sai) -> cần cài giọng.</li>
+ * </ul>
+ *
+ * @param {string} lang mã ngôn ngữ phát âm (vd: "vi-VN")
+ * @returns {{native: boolean, server: boolean, source: "native"|"server"|"browser"}}
+ */
+export function useVoiceSource(lang) {
+  const [state, setState] = useState(() => ({
+    native: false,
+    server: false,
+    source: "browser",
+  }));
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const resolve = async () => {
+      // Máy có giọng đúng ngôn ngữ -> dừng, không cần gọi server.
+      const native = hasVoiceForLang(lang);
+      if (native) {
+        if (!cancelled) {
+          setState({ native: true, server: false, source: "native" });
+        }
+        return;
+      }
+
+      // Không có giọng -> hỏi server có sinh được audio thay thế không.
+      let server = false;
+      try {
+        server = await hasServerVoice();
+      } catch {
+        server = false;
+      }
+      if (cancelled) return;
+      const source = resolveVoiceSource(false, server);
+      setState({ native: false, server, source });
+    };
+
+    resolve();
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
+
+  return state;
 }

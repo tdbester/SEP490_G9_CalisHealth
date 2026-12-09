@@ -43,13 +43,12 @@ class ProgressionRuleEvaluationTest {
     void holdExercisesAreMeasuredInSecondsPerSet() {
         List<SetResultInput> sets = List.of(hold(40, 36), hold(35, 30)); // 66/75 = 88%
         assertThat(ProgressionRuleService.evaluate("HOLD", 2, null, 30, new BigDecimal("80"), sets).passed()).isTrue();
-        assertThat(ProgressionRuleService.evaluate("HOLD", 2, null, 38, new BigDecimal("80"), sets).passed()).isFalse();
+        assertThat(ProgressionRuleService.evaluate("HOLD", 2, null, 44, new BigDecimal("80"), sets).passed()).isFalse();
     }
 
     @Test
-    void holdSetQualifiesOnCleanSecondsNotTotalSeconds() {
-        // Giữ 40s nhưng chỉ 20s đúng tư thế (cleanSeconds = 20).
-        // Set KHÔNG đạt yêu cầu 30s dù tổng thời gian giữ là 40s.
+    void holdSetNeedsSeventyPercentOfRequiredCleanSecondsNotTotalSeconds() {
+        // Required 30s means at least 21 clean seconds; total held time alone does not qualify.
         List<SetResultInput> sets = List.of(hold(40, 20));
 
         Outcome outcome = ProgressionRuleService.evaluate("HOLD", 1, null, 30, new BigDecimal("80"), sets);
@@ -59,14 +58,37 @@ class ProgressionRuleEvaluationTest {
     }
 
     @Test
-    void holdSetQualifiesWhenCleanSecondsReachTheRequirement() {
-        // Giữ 40s, 32s đúng tư thế -> đạt yêu cầu 30s dù tổng thời gian là 40s.
-        List<SetResultInput> sets = List.of(hold(40, 32));
+    void holdSetQualifiesAtSeventyPercentOfRequiredCleanSeconds() {
+        // A 30s target qualifies at ceil(30 * 0.70) = 21 clean seconds.
+        List<SetResultInput> sets = List.of(hold(30, 21));
 
         Outcome outcome = ProgressionRuleService.evaluate("HOLD", 1, null, 30, new BigDecimal("80"), sets);
 
         assertThat(outcome.qualifyingSets()).isEqualTo(1);
         assertThat(outcome.passed()).isTrue();
+    }
+
+    @Test
+    void holdNeedsFullDurationEvenWithEnoughCleanSeconds() {
+        Outcome outcome = ProgressionRuleService.evaluate("HOLD", 1, null, 30,
+                new BigDecimal("80"), List.of(hold(21, 21)));
+        assertThat(outcome.passed()).isFalse();
+    }
+
+    @Test
+    void holdCanTakeExtraTimeAndStillReportsActualCleanRate() {
+        Outcome outcome = ProgressionRuleService.evaluate("HOLD", 1, null, 30,
+                new BigDecimal("80"), List.of(hold(40, 21)));
+        assertThat(outcome.passed()).isTrue();
+        assertThat(outcome.cleanRate()).isEqualByComparingTo("52.5");
+    }
+
+    @Test
+    void holdRoundsFractionalCleanTargetsUp() {
+        assertThat(ProgressionRuleService.evaluate("HOLD", 1, null, 31,
+                null, List.of(hold(31, 21))).passed()).isFalse();
+        assertThat(ProgressionRuleService.evaluate("HOLD", 1, null, 31,
+                null, List.of(hold(31, 22))).passed()).isTrue();
     }
 
     @Test

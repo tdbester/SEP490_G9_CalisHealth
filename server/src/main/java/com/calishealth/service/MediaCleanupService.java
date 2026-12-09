@@ -40,6 +40,16 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class MediaCleanupService {
+    /**
+     * The smallest number of files that may look gone at once before the run is stopped.
+     *
+     * <p>A handful of deleted files is a normal event. A library that empties in one run is not.
+     */
+    private static final int MISSING_MIN_FILES = 5;
+
+    /** The share of the files of Cloudinary that may look gone before the run is stopped. */
+    private static final double MISSING_RATIO_LIMIT = 0.2;
+
     private final MediaFileRepository media;
     private final StorageSettingsRepository settingsRepository;
     private final MediaRegistryService registry;
@@ -66,17 +76,41 @@ public class MediaCleanupService {
     @Transactional
     public TrashOutcome trash(Collection<Long> ids, User admin) {
         LocalDateTime now = LocalDateTime.now();
-        int trashDays = registry.settings().getTrashRetentionDays();
+        StorageSettings settings = registry.settings();
         List<MediaFile> eligible = media.findAllByIdIn(ids).stream()
                 .filter(file -> file.getCategory() != null && isInactive(file))
                 .toList();
-        if (trashDays == 0) {
-            PurgeOutcome outcome = purgeAll(eligible, now);
-            return new TrashOutcome(List.of(), outcome.purged(), outcome.freedBytes(), ids.size() - outcome.purged().size(), null);
+        List<MediaFile> purgeNow = new ArrayList<>();
+        List<MediaFile> trashed = new ArrayList<>();
+        LocalDateTime purgeAt = null;
+        for (MediaFile file : eligible) {
+            int days = trashDaysFor(file, settings);
+            if (days == 0) {
+                // The trash period is switched off: the file is deleted right away.
+                purgeNow.add(file);
+                continue;
+            }
+            LocalDateTime due = now.plusDays(days);
+            moveToTrash(file, admin, now, due);
+            trashed.add(file);
+            purgeAt = purgeAt == null || due.isAfter(purgeAt) ? due : purgeAt;
         }
-        LocalDateTime purgeAt = now.plusDays(trashDays);
-        eligible.forEach(file -> moveToTrash(file, admin, now, purgeAt));
-        return new TrashOutcome(eligible, List.of(), 0, ids.size() - eligible.size(), purgeAt);
+        PurgeOutcome outcome = purgeAll(purgeNow, now);
+        return new TrashOutcome(trashed, outcome.purged(), outcome.freedBytes(),
+                ids.size() - eligible.size(), purgeAt);
+    }
+
+    /**
+     * How many days the file stays in the trash before it is deleted for good.
+     *
+     * <p>A file that a live exercise used gets the longer period of {@link StorageSettings}:
+     * a wrong clean-up that removed it can still be undone.
+     */
+    private int trashDaysFor(MediaFile file, StorageSettings settings) {
+        if (file.isWasLinked() && settings.getLinkedTrashRetentionDays() > 0) {
+            return settings.getLinkedTrashRetentionDays();
+        }
+        return settings.getTrashRetentionDays();
     }
 
     /**
@@ -166,14 +200,16 @@ public class MediaCleanupService {
 
         int trashed = 0;
         List<MediaFile> toPurge = new ArrayList<>(media.findTrashDue(now));
-        if (settings.getTrashRetentionDays() == 0) {
-            toPurge.addAll(expired);
-        } else {
-            LocalDateTime purgeAt = now.plusDays(settings.getTrashRetentionDays());
-            for (MediaFile file : expired) {
-                moveToTrash(file, null, now, purgeAt);
-                trashed++;
+        for (MediaFile file : expired) {
+            // L3: a file that a live exercise used stays in the trash longer, so a wrong clean-up
+            // can still be undone.
+            int days = trashDaysFor(file, settings);
+            if (days == 0) {
+                toPurge.add(file);
+                continue;
             }
+            moveToTrash(file, null, now, now.plusDays(days));
+            trashed++;
         }
         PurgeOutcome purged = purgeAll(toPurge, now);
 
@@ -223,18 +259,54 @@ public class MediaCleanupService {
 
         // Empty when Cloudinary is off or unreachable: then no Cloudinary row is judged missing.
         Optional<Map<String, CloudFile>> cloudFiles = storage.listCloudinaryFiles();
-        if (cloudFiles.isPresent()) {
+        // L1: an empty listing is not a proof that every file is gone. It is also the answer of a
+        // wrong cloud name, an expired key or a quota problem, and believing it would purge every
+        // file of the account in one run. When the registry still points to Cloudinary, the listing
+        // is not trusted and no file is called missing.
+        boolean cloudListingUsable = cloudFiles.isPresent()
+                && !(cloudFiles.get().isEmpty() && registryPointsToCloudinary(rows));
+        if (cloudFiles.isPresent() && !cloudListingUsable) {
+            log.warn("Cloudinary returned an empty file list while the registry still holds {} file(s): "
+                    + "no file is treated as missing in this run", rows.size());
+        }
+        if (cloudListingUsable) {
             // Files uploaded straight to Cloudinary (not through the app) get a row too, so they show up
             // in Cleanup as ORPHANED. Fresh files are skipped: an app upload may not be registered yet.
             Set<String> knownKeys = rows.keySet().stream().map(storage::cloudinaryKey)
                     .flatMap(Optional::stream).collect(Collectors.toSet());
+            // A file that only changed its public id keeps its version and its size, so it is the same
+            // file as the row that holds the old URL. Without this check every rename would add a
+            // second row for the same file, and the registry would fill up with duplicates.
+            Set<String> knownFingerprints = rows.values().stream()
+                    .map(file -> fingerprint(storage.cloudinaryVersionOf(file.getFileUrl()).orElse(null),
+                            file.getSizeBytes()))
+                    .flatMap(Optional::stream)
+                    .collect(Collectors.toSet());
             for (CloudFile cloud : cloudFiles.get().values()) {
                 if (knownKeys.contains(cloud.key()) || cloud.uploadedAt().isAfter(now.minusMinutes(10))) continue;
+                if (fingerprint(cloud.version(), cloud.sizeBytes()).filter(knownFingerprints::contains).isPresent()) continue;
                 MediaFile file = registry.register(cloud.url(), null, cloud.sizeBytes(), cloud.category(),
                         cloud.format(), null, null, cloud.uploadedAt(), cloud.durationSeconds());
                 rows.put(cloud.url(), file);
             }
         }
+
+        // L2: the files that Cloudinary does not know about are counted before anything is done.
+        // A run where a large share of the files suddenly looks gone is a broken listing, not a
+        // clean-up, so the run is stopped instead of emptying the library.
+        List<MediaFile> missingCandidates = cloudListingUsable
+                ? missingInCloudinary(rows, cloudFiles.get(), now)
+                : List.of();
+        boolean massMissing = isMassDeletion(missingCandidates, rows);
+        if (massMissing) {
+            log.error("{} of the {} file(s) of Cloudinary look gone at once: this run is stopped so no "
+                    + "exercise loses its media. The listing of Cloudinary is probably wrong.",
+                    missingCandidates.size(), cloudRowsCount(rows));
+        }
+        // The files that look gone are kept: their links are not cleared, so nothing is lost. The
+        // list is logged as one line instead of one line per file, so a broken listing does not
+        // flood the log with a hundred warnings.
+        List<String> keptMissing = new ArrayList<>();
 
         Set<String> diskUrls = onDisk.stream().map(StoredFile::url).collect(Collectors.toSet());
         for (MediaFile file : rows.values()) {
@@ -242,15 +314,19 @@ public class MediaCleanupService {
             Optional<String> cloudKey = storage.cloudinaryKey(file.getFileUrl());
             // Fresh uploads may not show up in Cloudinary's listing yet.
             boolean recent = file.getUploadedAt() != null && file.getUploadedAt().isAfter(now.minusMinutes(10));
-            boolean missingInCloud = cloudKey.isPresent() && cloudFiles.isPresent() && !recent
+            boolean missingInCloud = cloudListingUsable && cloudKey.isPresent() && !recent
                     && !cloudFiles.get().containsKey(cloudKey.get());
-            if (missingInCloud) {
-                // The file may only have been moved to another folder of the account: the public id
-                // changes with the move, so the old URL is dead even though the file is still there.
-                // The file is looked up by its name and its size before it is called missing, so a
-                // rename never takes the video of a live exercise away.
+            if (missingInCloud && !massMissing) {
+                // The file may only have been moved to another folder of the account, or renamed:
+                // the public id changes with that, so the old URL is dead even though the file is
+                // still there. The file is looked up by its version and its size before it is called
+                // missing, so a rename never takes the video of a live exercise away.
                 String oldUrl = file.getFileUrl();
                 Optional<CloudFile> renamed = storage.findRenamedFile(oldUrl, file.getSizeBytes(), cloudFiles.get());
+                if (renamed.isEmpty()) {
+                    // The version survives a rename, so it finds a file whose name changed as well.
+                    renamed = storage.findFileByVersion(oldUrl, file.getSizeBytes(), cloudFiles.get());
+                }
                 if (renamed.isPresent()) {
                     String newUrl = renamed.get().url();
                     log.info("Media file {} was moved to {}; the links are updated", oldUrl, newUrl);
@@ -271,6 +347,12 @@ public class MediaCleanupService {
                 }
                 continue;
             }
+            if (missingInCloud) {
+                // L2: the file looks gone, but too many files look gone at once. The row keeps its
+                // links, so nothing is lost; the next run with a good listing decides.
+                keptMissing.add(file.getFileUrl());
+                continue;
+            }
             if (managedHere && !diskUrls.contains(file.getFileUrl())) {
                 file.setStatus(MediaFile.PURGED);
                 file.setReason("File missing from storage");
@@ -280,11 +362,84 @@ public class MediaCleanupService {
             String state = MediaRegistryService.referenceState(references.getOrDefault(file.getFileUrl(), List.of()));
             if (MediaFile.TRASHED.equals(file.getStatus())) {
                 // Safety net: never keep a file in the trash while a live exercise uses it.
-                if (MediaFile.ACTIVE.equals(state)) registry.activate(file);
+                if (MediaFile.ACTIVE.equals(state)) {
+                    // The file is used again, so it is remembered as "was linked".
+                    file.setWasLinked(true);
+                    registry.activate(file);
+                }
                 continue;
             }
             registry.applyReferenceState(file, state, "Not linked to any exercise", now);
         }
+
+        if (!keptMissing.isEmpty()) {
+            // One line for the whole group: a hundred lines of the same warning help nobody.
+            log.warn("{} media file(s) are not in the listing of Cloudinary and are kept until the "
+                    + "listing is trustworthy again: {}", keptMissing.size(), summarise(keptMissing));
+        }
+    }
+
+    /** The first few files of a group, so one log line stays readable. */
+    private String summarise(List<String> urls) {
+        int shown = Math.min(urls.size(), 3);
+        String head = String.join(", ", urls.subList(0, shown));
+        return urls.size() > shown ? head + " and " + (urls.size() - shown) + " more" : head;
+    }
+
+    /**
+     * The mark that identifies a file of Cloudinary: its version and its size.
+     *
+     * <p>A rename on Cloudinary keeps both, so the mark of a file does not change when it only moved
+     * to another folder or got another name. Two files of the same account never share it.
+     */
+    private Optional<String> fingerprint(String version, Long sizeBytes) {
+        if (version == null || version.isBlank() || sizeBytes == null || sizeBytes <= 0) return Optional.empty();
+        return Optional.of(version + "/" + sizeBytes);
+    }
+
+    /**
+     * True when at least one file of the registry points to Cloudinary.
+     *
+     * <p>An empty listing of Cloudinary is normal for an account that never uploaded a file, and
+     * alarming for an account whose files are all in the registry.
+     */
+    private boolean registryPointsToCloudinary(Map<String, MediaFile> rows) {
+        return rows.values().stream().anyMatch(file -> storage.cloudinaryKey(file.getFileUrl()).isPresent());
+    }
+
+    /** The files of the registry that Cloudinary does not know about. */
+    private List<MediaFile> missingInCloudinary(Map<String, MediaFile> rows, Map<String, CloudFile> cloudFiles,
+                                                 LocalDateTime now) {
+        List<MediaFile> missing = new ArrayList<>();
+        for (MediaFile file : rows.values()) {
+            Optional<String> cloudKey = storage.cloudinaryKey(file.getFileUrl());
+            if (cloudKey.isEmpty()) continue;
+            // Fresh uploads may not show up in the listing yet.
+            boolean recent = file.getUploadedAt() != null && file.getUploadedAt().isAfter(now.minusMinutes(10));
+            if (recent) continue;
+            if (cloudFiles.containsKey(cloudKey.get())) continue;
+            missing.add(file);
+        }
+        return missing;
+    }
+
+    /** How many files of the registry live on Cloudinary. */
+    private long cloudRowsCount(Map<String, MediaFile> rows) {
+        return rows.values().stream().filter(file -> storage.cloudinaryKey(file.getFileUrl()).isPresent()).count();
+    }
+
+    /**
+     * True when so many files look gone at once that the listing cannot be right.
+     *
+     * <p>A single deleted file is a normal event and is cleaned up. A large share of the library
+     * disappearing in one run means the listing is broken, and purging on that basis would take
+     * the media of every exercise away.
+     */
+    private boolean isMassDeletion(List<MediaFile> missing, Map<String, MediaFile> rows) {
+        if (missing.size() < MISSING_MIN_FILES) return false;
+        long cloudRows = cloudRowsCount(rows);
+        if (cloudRows <= 0) return false;
+        return missing.size() > cloudRows * MISSING_RATIO_LIMIT;
     }
 
     // ---------------------------------------------------------------------------------

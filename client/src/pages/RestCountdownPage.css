@@ -11,6 +11,18 @@
   font-synthesis: none;
 }
 
+.vr-form { margin: 24px 0; padding: 20px; border: 1px solid #62518e; border-radius: 12px; background: #ffffff08; }
+.vr-form-score { display: block; font-size: 3rem; color: #c4b5fd; }
+.vr-form-score.vr-score-good { color: #86efac; }
+.vr-form-score.vr-score-fair { color: #fcd34d; }
+.vr-form-score.vr-score-low { color: #fb7185; }
+.vr-help { color: #c4bdd8; font-size: 0.875rem; line-height: 1.6; }
+.vr-sets { margin-top: 24px; }
+.vr-table-wrap { overflow-x: auto; }
+.vr-table { width: 100%; border-collapse: collapse; text-align: left; }
+.vr-table th, .vr-table td { padding: 12px 10px; border-bottom: 1px solid #ffffff20; }
+.vr-table th { color: #c4bdd8; font-size: 0.875rem; }
+
 /* ------------------------------------------------------------------ body */
 .rc-body {
   flex: 1;
@@ -214,6 +226,20 @@
   font-weight: 700;
   line-height: 1;
   color: #fff;
+}
+
+/* Tên bài + loại thông số (giống dòng label của màn tracking). */
+.rc-summary-title {
+  margin: 0 0 2px;
+  font-size: 0.8125rem;
+  color: #8b85b8;
+}
+
+/* Dòng phụ "/ 12 reps · Set 1 · 0:45" (giống màn tracking). */
+.rc-summary-sub {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  color: #b4aedb;
 }
 
 .rc-summary-value.is-good {

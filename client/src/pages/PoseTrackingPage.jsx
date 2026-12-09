@@ -12,7 +12,7 @@ import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeSets } from "../utils/setResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
-import { useVoiceMuted } from "../utils/voiceCoach";
+import { useVoiceMuted, useVoiceSource } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { getAnatomyImage } from "../utils/anatomyImages";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
@@ -82,6 +82,15 @@ const COMPLETED_SETS_KEY = "calishealth.tracking.completedSets";
 const LAST_SET_KEY = "calishealth.tracking.lastSet";
 /** Key lưu các lỗi form đã phát hiện — sống sót qua màn nghỉ để màn kết quả có đủ. */
 const FORM_ISSUES_KEY = "calishealth.tracking.formIssues";
+/**
+ * Key lưu snapshot lỗi form THEO TỪNG SET.
+ *
+ * Tracker giữ lỗi trong `useRef` -> khi member sang màn nghỉ, màn tracking bị
+ * unmount -> quay lại là instance mới, `ref` rỗng -> lỗi của các set trước
+ * mất. Snapshot này giữ lại lỗi kèm số liệu đo để nạp lại khi quay từ màn
+ * nghỉ, nhờ đó màn "Sửa tư thế" thấy đúng lỗi đã phát hiện.
+ */
+const ISSUE_SNAPSHOT_KEY = "calishealth.tracking.issueSnapshot";
 
 /** Đọc danh sách lỗi form đã lưu trong phiên. */
 function readFormIssues() {
@@ -90,6 +99,33 @@ function readFormIssues() {
     return Array.isArray(raw) ? raw : [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Đọc snapshot lỗi form theo từng set đã lưu trong phiên.
+ *
+ * @returns {Object<string, {issues: string[], stats: object[]}>}
+ */
+function readIssueSnapshot() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(ISSUE_SNAPSHOT_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Lưu snapshot lỗi form theo từng set vào phiên.
+ *
+ * @param {Object<string, {issues: string[], stats: object[]}>} snapshot
+ */
+function writeIssueSnapshot(snapshot) {
+  try {
+    sessionStorage.setItem(ISSUE_SNAPSHOT_KEY, JSON.stringify(snapshot ?? {}));
+  } catch {
+    // Bộ nhớ đầy / private mode -> bỏ qua, vẫn chạy được.
   }
 }
 
@@ -192,14 +228,42 @@ export default function PoseTrackingPage() {
   /** Cờ đánh dấu "vừa quay lại từ màn nghỉ" — dùng bởi effect khôi phục set. */
   const restReturnRef = useRef(Boolean(location.state?.fromRest));
 
+  const shouldSkipPreparation = Boolean(
+    location.state?.finishWorkout || location.state?.endWorkout,
+  );
   const [cameraState, setCameraState] = useState("loading"); // loading | on | denied | error
+  const [videoReady, setVideoReady] = useState(false);
+  const detectionTimestampRef = useRef(null);
   const [running, setRunning] = useState(true);
+  const [prepRemaining, setPrepRemaining] = useState(() => (
+    shouldSkipPreparation ? 0 : 10
+  ));
+  const [isDocumentVisible, setIsDocumentVisible] = useState(
+    () => typeof document === "undefined" || !document.hidden,
+  );
   const [elapsed, setElapsed] = useState(0);
   // Trạng thái tắt giọng được nhớ trong sessionStorage nên khi chuyển sang màn
   // nghỉ / bài tiếp theo / màn kết quả thì giọng vẫn tắt cho tới khi member
   // bấm nút bật lại.
   const [voiceMuted] = useVoiceMuted();
   const speakEnabled = !voiceMuted;
+  /**
+   * Máy có giọng đọc đúng ngôn ngữ đang chọn không?
+   *
+   * <p>Nếu không có (VD: máy chưa cài giọng vi-VN) thì voice coach đọc bằng
+   * giọng tiếng Anh -> cần cảnh báo member kèm hướng dẫn cài giọng.
+   */
+  const speechLang = currentSpeechLang(i18n.language);
+  /**
+   * Nguồn phát âm của voice coach.
+   *
+   * <p>`native` = máy có giọng đúng ngôn ngữ; `server` = không có giọng nhưng
+   * server sinh được audio (member KHÔNG cần cài gì); `browser` = không có gì
+   * -> dùng giọng mặc định của trình duyệt (phát âm sai).
+   */
+  const voiceSource = useVoiceSource(speechLang);
+  const voiceAvailable = voiceSource.native;
+  const serverVoice = voiceSource.server;
   const [landmarkCount, setLandmarkCount] = useState(0);
   const jointTipRef = useRef(null);
   /** Ảnh anatomy do Content Manager tải lên — nếu lỗi thì fallback sang hình vẽ mặc định. */
@@ -298,6 +362,8 @@ export default function PoseTrackingPage() {
     getSetResults,
     getFormIssues: getRepsFormIssues,
     getIssueStats: getRepsIssueStats,
+    getIssueSnapshot: getRepsIssueSnapshot,
+    applyIssueSnapshot: applyRepsIssueSnapshot,
     canTrack: canTrackReps,
   } = useRepsTracker({
     targetReps: config.reps,
@@ -316,6 +382,8 @@ export default function PoseTrackingPage() {
     getSetResults: getHoldSetResults,
     getFormIssues: getHoldFormIssues,
     getIssueStats: getHoldIssueStats,
+    getIssueSnapshot: getHoldIssueSnapshot,
+    applyIssueSnapshot: applyHoldIssueSnapshot,
   } = useHoldTracker({
     targetSeconds: targetHoldSeconds,
     maxSets: config.sets,
@@ -345,10 +413,12 @@ export default function PoseTrackingPage() {
     // Lỗi form của bài trước không áp dụng cho bài mới.
     try {
       sessionStorage.removeItem(FORM_ISSUES_KEY);
+      sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
     } catch {
       // Không quan trọng.
     }
     setRunning(true);
+    setPrepRemaining(10);
   }, [config.exerciseCode, config.reps, isHold, restoreHold, restore]);
 
   /**
@@ -424,6 +494,15 @@ export default function PoseTrackingPage() {
   useEffect(() => {
     let stream;
     let cancelled = false;
+    setVideoReady(false);
+    setCameraState("loading");
+
+    if (shouldSkipPreparation) {
+      setCameraState("skipped");
+      return () => {
+        cancelled = true;
+      };
+    }
 
     async function start() {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -441,8 +520,10 @@ export default function PoseTrackingPage() {
         }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
+          await videoRef.current.play();
         }
+        if (cancelled) return;
+        setVideoReady(videoRef.current?.readyState >= 2);
         setCameraState("on");
       } catch (err) {
         setCameraState(err?.name === "NotAllowedError" ? "denied" : "error");
@@ -454,7 +535,7 @@ export default function PoseTrackingPage() {
       cancelled = true;
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [shouldSkipPreparation]);
 
   // ------------------------------------------------------------------ voice
   /**
@@ -481,7 +562,9 @@ export default function PoseTrackingPage() {
    * giữa buổi tập, voice coach đọc lại đúng ngôn ngữ mới (chứ không phải
    * chuỗi đã dịch sẵn từ lúc bắt đầu tập).
    */
-  const activeFeedbackKey = isHold ? hold.lastFeedbackKey : reps.lastFeedbackKey;
+  const activeFeedbackKey = prepRemaining > 0
+    ? null
+    : isHold ? hold.lastFeedbackKey : reps.lastFeedbackKey;
   const activeFeedback = activeFeedbackKey
     ? t(activeFeedbackKey)
     : isHold
@@ -493,6 +576,20 @@ export default function PoseTrackingPage() {
     lastSpokenRef.current = activeFeedback;
     speak(activeFeedback);
   }, [activeFeedback, speak]);
+
+  /**
+   * DỪNG GIỌNG khi rời màn tập.
+   *
+   * <p>Không có effect này thì voice coach vẫn đọc tiếp (và đọc lặp) trên màn
+   * kết quả: hàng đợi của Web Speech API + các lời đọc audio từ server đã
+   * gọi xong vẫn còn hiệu lực. Gọi `stopSpeaking()` khi unmount để xoá sạch
+   * hàng đợi và huỷ các lời đọc đang bay.
+   */
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   // ------------------------------------------------------------------ detect
   const handleFrame = useCallback(
@@ -515,20 +612,29 @@ export default function PoseTrackingPage() {
         }
       }
 
+      // Preparation frames are visual-only: no rep/hold/scoring state may move.
+      if (prepRemaining > 0) {
+        detectionTimestampRef.current = null;
+        return;
+      }
       if (isHold) {
+        const previousTimestamp = detectionTimestampRef.current;
+        detectionTimestampRef.current = timestamp;
+        // A paused/hidden interval must not become HOLD time on resume.
+        if (previousTimestamp == null || timestamp - previousTimestamp > 250) return;
         onHoldFrame(landmarks, timestamp, worldLandmarks);
       } else {
         onRepsFrame(landmarks, worldLandmarks);
       }
     },
-    [onRepsFrame, onHoldFrame, isHold],
+    [onRepsFrame, onHoldFrame, isHold, prepRemaining],
   );
 
   const { status: modelStatus, error: modelError, fps } = usePoseDetection(
     videoRef,
-    // Dừng nhận diện khi đang mở popup video demo — member đang xem hướng dẫn
-    // thì không nên cộng thêm frame (và bộ đếm không bị "đứng im" do bỏ khung).
-    running && cameraState === "on" && !showDemoModal,
+    // Keep the preview alive during preparation, but avoid invoking pose
+    // detection until the countdown has completed.
+    running && cameraState === "on" && prepRemaining === 0 && !showDemoModal,
     handleFrame,
   );
 
@@ -553,16 +659,55 @@ export default function PoseTrackingPage() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // ------------------------------------------------------------------ preparation
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return undefined;
+    const onVideoReady = () => setVideoReady(video.readyState >= 2);
+    video.addEventListener("loadedmetadata", onVideoReady);
+    video.addEventListener("canplay", onVideoReady);
+    onVideoReady();
+    return () => {
+      video.removeEventListener("loadedmetadata", onVideoReady);
+      video.removeEventListener("canplay", onVideoReady);
+    };
+  }, [cameraState]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => setIsDocumentVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
+  // The preparation clock only advances when camera and model are ready. It
+  // deliberately shares the pause/modal/visibility gates with tracking.
+  useEffect(() => {
+    if (
+      prepRemaining <= 0
+      || !running
+      || cameraState !== "on"
+      || !videoReady
+      || modelStatus !== "ready"
+      || showDemoModal
+      || !isDocumentVisible
+    ) return undefined;
+    const timer = setInterval(() => {
+      setPrepRemaining((previous) => Math.max(0, previous - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [prepRemaining, running, cameraState, videoReady, modelStatus, showDemoModal, isDocumentVisible]);
+
   // ------------------------------------------------------------------ timer
   useEffect(() => {
-    if (!running) return undefined;
+    if (!running || prepRemaining > 0) return undefined;
     const timer = setInterval(() => setElapsed((prev) => prev + 1), 1000);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, prepRemaining]);
 
   // ------------------------------------------------------------------ actions
   const togglePause = () => {
     setRunning((prev) => {
+      detectionTimestampRef.current = null;
       if (prev) {
         speak(t("member.tracking.paused"));
         return false;
@@ -585,6 +730,7 @@ export default function PoseTrackingPage() {
       sessionStorage.removeItem(COMPLETED_SETS_KEY);
       sessionStorage.removeItem(LAST_SET_KEY);
       sessionStorage.removeItem(FORM_ISSUES_KEY);
+      sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
     } catch {
       // Không quan trọng.
     }
@@ -664,6 +810,10 @@ export default function PoseTrackingPage() {
     const cleanSeconds = sets.reduce((sum, set) => sum + (set.cleanSeconds || 0), 0);
     const formIssues = isHold ? getHoldFormIssues() : getRepsFormIssues();
     // Gộp với lỗi form đã phát hiện ở các set trước (đã đi qua màn nghỉ).
+    //
+    // Lỗi được lưu theo MÃ KHỚP ("KNEE", "HIP"...) chứ không phải chuỗi đã
+    // dịch -> màn kết quả và màn "Sửa tư thế" dịch theo ngôn ngữ đang chọn,
+    // nên member đổi VI/EN giữa buổi tập vẫn thấy nhất quán.
     const mergedIssues = Array.from(
       new Set([...readFormIssues(), ...formIssues]),
     );
@@ -672,6 +822,47 @@ export default function PoseTrackingPage() {
     } catch {
       // Bộ nhớ đầy / private mode -> bỏ qua.
     }
+
+    // Số liệu đo chi tiết của từng lỗi (góc đo đo được vs mục tiêu).
+    let issueStats = isHold ? getHoldIssueStats() : getRepsIssueStats();
+
+    /**
+     * Tracker rỗng nhưng phiên vẫn còn snapshot lỗi -> nạp lại.
+     *
+     * <p>Trường hợp: member F5 ngay tại màn tracking sau khi đã qua màn nghỉ.
+     * Màn tracking remount -> `ref` của tracker rỗng -> `getIssueStats()` trả
+     * về mảng rỗng, trong khi `sessionStorage` vẫn còn snapshot lỗi của các
+     * set đã tập. Nạp lại snapshot để kết quả không bị mất lỗi.
+     */
+    if (issueStats.length === 0) {
+      const snapshot = readIssueSnapshot();
+      const hasSnapshot = Object.values(snapshot).some(
+        (entry) => (entry?.issues?.length || 0) > 0,
+      );
+      if (hasSnapshot) {
+        if (isHold) {
+          applyHoldIssueSnapshot(snapshot);
+        } else {
+          applyRepsIssueSnapshot(snapshot);
+        }
+        issueStats = isHold ? getHoldIssueStats() : getRepsIssueStats();
+      }
+    }
+
+    /**
+     * Đồng bộ 2 nguồn lỗi: `formIssues` (mã khớp) và `issueStats` (đo đạc).
+     *
+     * <p>Chúng PHẢI khớp nhau. Nếu `issueStats` có lỗi mà `formIssues` không
+     * thì màn kết quả báo "không có vấn đề" trong khi màn "Sửa tư thế" hiện lỗi
+     * -> ngược lại của lỗi đang sửa. Vì `issueStats` là nguồn đầy đủ hơn (có cả
+     * tên khớp và số đo), ta dùng nó để suy ra `formIssues` khi thiếu.
+     */
+    const syncedIssues = Array.from(
+      new Set([
+        ...mergedIssues,
+        ...issueStats.map((stat) => stat.joint).filter(Boolean),
+      ]),
+    );
 
     // Accuracy lấy từ server (% clean) nếu gửi được, không thì tính tại client.
     let accuracy = null;
@@ -712,13 +903,22 @@ export default function PoseTrackingPage() {
       exerciseCode: config.exerciseCode,
       exerciseName: config.exerciseName,
       isHold,
+      setResults: sets,
       accuracy: Math.round(accuracy),
       validCount,
       invalidCount: Math.max(0, totalCount - validCount),
       totalCount,
-      formIssues: mergedIssues,
-      issueStats: isHold ? getHoldIssueStats() : getRepsIssueStats(),
+      formIssues: syncedIssues,
+      issueStats,
       source: "camera",
+      // Cấu hình bài -> màn "Sửa tư thế" cần để mở lại bài đúng cấu hình
+      // buổi tập (số hiệp / số lần / thời gian giữ), không phải mặc định
+      // của thư viện.
+      category: config.category,
+      sets: config.sets,
+      reps: config.reps,
+      durationSeconds: config.durationSeconds,
+      restSeconds: config.restSeconds,
     });
 
     return {
@@ -726,7 +926,7 @@ export default function PoseTrackingPage() {
       validCount,
       invalidCount: Math.max(0, totalCount - validCount),
       totalCount,
-      formIssues: mergedIssues,
+      formIssues: syncedIssues,
     };
   }, [isHold, getHoldSetResults, getSetResults,
     getHoldFormIssues, getRepsFormIssues,
@@ -753,6 +953,7 @@ export default function PoseTrackingPage() {
       sessionStorage.removeItem(COMPLETED_SETS_KEY);
       sessionStorage.removeItem(LAST_SET_KEY);
       sessionStorage.removeItem(FORM_ISSUES_KEY);
+      sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
     } catch {
       // Không quan trọng.
     }
@@ -785,6 +986,7 @@ export default function PoseTrackingPage() {
       sessionStorage.removeItem(COMPLETED_SETS_KEY);
       sessionStorage.removeItem(LAST_SET_KEY);
       sessionStorage.removeItem(FORM_ISSUES_KEY);
+      sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
     } catch {
       // Không quan trọng.
     }
@@ -831,6 +1033,10 @@ export default function PoseTrackingPage() {
       : {
           totalReps: reps.setReps,
           cleanReps: reps.setCleanReps,
+          // Số thứ tự hiệp vừa xong — màn nghỉ hiển thị "Set N" giống màn tập.
+          setNumber: currentSetNumber,
+          // Tổng thời gian tập hiệp vừa xong — màn nghỉ hiển thị giống màn tập.
+          elapsedSeconds: elapsed,
           formScore: reps.formScore,
           angle: reps.angle,
           feedback: reps.lastFeedback,
@@ -843,13 +1049,27 @@ export default function PoseTrackingPage() {
       // Bộ nhớ đầy / private mode -> bỏ qua.
     }
 
+    // Lưu snapshot lỗi form theo từng set trước khi rời màn.
+    //
+    // Màn tracking sẽ bị unmount khi sang màn nghỉ -> tracker tạo `ref` mới
+    // rỗng khi quay lại -> lỗi của các set đã tập bị mất hoàn toàn. Nhờ
+    // snapshot này, lỗi được nạp lại và màn "Sửa tư thế" hiện đúng.
+    writeIssueSnapshot(isHold ? getHoldIssueSnapshot() : getRepsIssueSnapshot());
+
     setRunning(false);
-    speak(t("member.tracking.restFor", { seconds: config.restSeconds }));
 
     navigate("/session/rest", {
       state: {
         restSeconds: config.restSeconds,
         exerciseName: config.exerciseName,
+        /**
+         * Voice coach sẽ được MÀN NGHỈ đọc (màn tracking đã bị dọn giọng khi
+         * rời màn) -> câu không bị cắt giữa chừng khi chuyển màn.
+         */
+        announce: {
+          set: currentSetNumber,
+          restSeconds: config.restSeconds,
+        },
         // Số thứ tự set tiếp theo (chưa clamp) — màn nghỉ dùng để biết set
         // vừa xong là set cuối cùng hay không. Bản thân bộ đếm set luôn được
         // chặn ở `config.sets` nên không bao giờ hiện "set 4 of 3".
@@ -903,12 +1123,18 @@ export default function PoseTrackingPage() {
     if (currentSetNumber >= config.sets) return undefined;
 
     autoRestRef.current = true;
+    // Voice coach báo hiệp vừa hoàn thành TRƯỚC khi chuyển màn nghỉ ->
+    // member biết chính xác họ vừa làm xong hiệp nào, không phải đoán.
+    //
+    // Câu này được MÀN NGHỈ đọc (truyền qua `announce`) vì màn tracking sẽ bị
+    // dọn giọng ngay khi rời màn -> nếu đọc ở đây thì câu bị cắt giữa chừng.
+    //
     // Chờ thêm một nhịp để member thấy bộ đếm dừng ở mốc rồi mới chuyển màn.
     const timer = setTimeout(() => {
       startRestRef.current();
     }, AUTO_REST_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [setReachedTarget, running, currentSetNumber, config.sets]);
+  }, [setReachedTarget, running, currentSetNumber, config.sets, speak, t]);
 
   /**
    * Quay lại từ màn nghỉ ngơi -> khôi phục các set đã hoàn thành rồi bắt đầu
@@ -939,10 +1165,20 @@ export default function PoseTrackingPage() {
      */
     const redoSetNumber = location.state?.redoSetNumber ?? null;
 
+    /**
+     * Snapshot lỗi form của các set đã tập (lưu lúc sang màn nghỉ).
+     *
+     * Màn tracking bị unmount khi sang màn nghỉ -> quay lại là instance mới
+     * với `ref` rỗng -> nạp snapshot để khôi phục lỗi (kèm số liệu đo) của
+     * các set trước. Không có bước này thì màn "Sửa tư thế" không thấy lỗi
+     * dù màn kết quả đã báo.
+     */
+    const issueSnapshot = readIssueSnapshot();
+
     if (isHold) {
-      restoreHold(saved, nextSetNumber, redoSetNumber);
+      restoreHold(saved, nextSetNumber, redoSetNumber, issueSnapshot);
     } else {
-      restore(saved, config.reps, nextSetNumber, redoSetNumber);
+      restore(saved, config.reps, nextSetNumber, redoSetNumber, issueSnapshot);
     }
 
     if (location.state?.endWorkout) {
@@ -953,6 +1189,7 @@ export default function PoseTrackingPage() {
           sessionStorage.removeItem(COMPLETED_SETS_KEY);
           sessionStorage.removeItem(LAST_SET_KEY);
           sessionStorage.removeItem(FORM_ISSUES_KEY);
+      sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
         } catch {
           // Không quan trọng.
         }
@@ -968,26 +1205,45 @@ export default function PoseTrackingPage() {
       return;
     }
 
+    setPrepRemaining(shouldSkipPreparation ? 0 : 10);
     setRunning(true);
-  }, [isHold, config.reps, config.sets, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber, location.state?.redoSetNumber, location.state?.finishWorkout, location.state?.endWorkout, submitResults, goToNextExercise, navigate]);
+  }, [isHold, config.reps, config.sets, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber, location.state?.redoSetNumber, location.state?.finishWorkout, location.state?.endWorkout, submitResults, goToNextExercise, navigate, shouldSkipPreparation]);
+
+  const isPreparing = prepRemaining > 0;
+  const prepText = (key, vi, en) => t(key, {
+    defaultValue: i18n.language?.startsWith("vi") ? vi : en,
+  });
 
   const formScore = isHold ? hold.formScore : reps.formScore;
   // Chưa có demo để so sánh -> chưa chấm được (null) -> không hiển thị điểm giả.
-  const hasFormScore = typeof formScore === "number" && Number.isFinite(formScore);
+  const hasFormScore = prepRemaining <= 0
+    && typeof formScore === "number"
+    && Number.isFinite(formScore);
   const formTone = !hasFormScore
     ? "good"
     : formScore >= 80 ? "good" : formScore >= 60 ? "warn" : "bad";
 
   /** Thông số chính: reps cho bài REPS, giây cho bài HOLD. */
   const primaryMetric = useMemo(() => {
+    if (isPreparing) {
+      return {
+        label: prepText("member.tracking.preparing", "Chuẩn bị", "Get ready"),
+        value: "--",
+        sub: prepText("member.tracking.preparingHint", "Bắt đầu sau khi đếm ngược kết thúc", "Starts when the countdown ends"),
+        secondaryLabel: isHold ? t("member.tracking.secondsLeft") : t("member.tracking.repsLeft"),
+        secondaryValue: "--",
+      };
+    }
     if (isHold) {
-      // Đồng hồ đếm thời gian giữ ĐÚNG tư thế (không phải tổng thời gian giữ),
-      // vì set chỉ được tính là đạt khi giữ đúng đủ mốc.
-      const remaining = Math.max(0, targetHoldSeconds - Math.floor(hold.cleanSeconds));
+      // Mục tiêu hiển thị là 70% thời lượng sạch; set vẫn yêu cầu đủ thời lượng giữ tổng.
+      const requiredCleanSeconds = Math.ceil(targetHoldSeconds * 0.7);
+      const remaining = Math.max(0,
+        requiredCleanSeconds - Math.floor(hold.cleanSeconds),
+        targetHoldSeconds - Math.floor(hold.holdSeconds));
       return {
         label: `${config.exerciseName} · Hold`,
         value: formatClock(hold.cleanSeconds),
-        sub: `/ ${targetHoldSeconds}s · Set ${currentSetNumber} · ${formatClock(elapsed)}`,
+        sub: `/ ${requiredCleanSeconds}s ${i18n.language.startsWith("vi") ? "đúng tư thế" : "clean"} · ${formatClock(hold.holdSeconds)}/${targetHoldSeconds}s · Set ${currentSetNumber}`,
         secondaryLabel: t("member.tracking.secondsLeft"),
         secondaryValue: `${remaining}s`,
       };
@@ -1001,7 +1257,7 @@ export default function PoseTrackingPage() {
       secondaryLabel: t("member.tracking.repsLeft"),
       secondaryValue: String(activeRepsLeft),
     };
-  }, [isHold, config.exerciseName, config.reps, hold.cleanSeconds, targetHoldSeconds, currentSetNumber, elapsed, reps.setReps, reps.repsLeft]);
+  }, [isPreparing, isHold, config.exerciseName, config.reps, hold.cleanSeconds, hold.holdSeconds, targetHoldSeconds, currentSetNumber, elapsed, reps.setReps, reps.repsLeft, i18n.language]);
 
   return (
     <div className="pt-page">
@@ -1053,6 +1309,18 @@ export default function PoseTrackingPage() {
             {modelStatus === "loading" && cameraState === "on" && (
               <div className="pt-overlay pt-overlay--soft">
                 <p>{t("member.tracking.modelLoading")}</p>
+              </div>
+            )}
+
+            {isPreparing && cameraState === "on" && videoReady && modelStatus === "ready" && (
+              <div className="pt-preparation" role="status" aria-live="polite">
+                <span className="pt-preparation__label">
+                  {prepText("member.tracking.preparing", "Chuẩn bị", "Get ready")}
+                </span>
+                <strong className="pt-preparation__count">{prepRemaining}</strong>
+                <span className="pt-preparation__hint">
+                  {prepText("member.tracking.preparingHint", "Bắt đầu sau khi đếm ngược kết thúc", "Starts when the countdown ends")}
+                </span>
               </div>
             )}
 
@@ -1163,7 +1431,7 @@ export default function PoseTrackingPage() {
                   ? t("member.tracking.formTipDefault")
                   : t("member.tracking.formTipNoDemo"))}
             </p>
-            {isHold && hold.overTime && (
+            {prepRemaining <= 0 && isHold && hold.overTime && (
               <p className="pt-tip pt-tip--warn">
                 {t("member.tracking.holdOverTime")}
               </p>
@@ -1183,6 +1451,29 @@ export default function PoseTrackingPage() {
             <p className="pt-voice-text">
               {activeFeedback || t("member.tracking.voiceDefault")}
             </p>
+            {/*
+              * Máy chưa cài giọng đọc đúng ngôn ngữ (VD: thiếu vi-VN).
+              *
+              * <p>3 trạng thái:
+              *  - CÓ server TTS -> app dùng audio do server sinh (tiếng Việt đúng
+              *    chuẩn) -> member KHÔNG CẦN cài gì.
+              *  - KHÔNG có server TTS -> app dùng giọng mặc định của trình
+              *    duyệt (phát âm sai chính tả) -> cần hướng dẫn cài giọng.
+              */}
+            {!voiceAvailable && (
+              <p className="pt-voice-warning">
+                <strong>
+                  {serverVoice === false
+                    ? t("member.tracking.voiceNoSourceTitle")
+                    : t("member.tracking.voiceServerTitle")}
+                </strong>
+                <span>
+                  {serverVoice === false
+                    ? t("member.tracking.voiceNoSourceBody")
+                    : t("member.tracking.voiceServerBody")}
+                </span>
+              </p>
+            )}
           </section>
 
           <div className="pt-metrics">
@@ -1191,8 +1482,8 @@ export default function PoseTrackingPage() {
                 {isHold ? t("member.tracking.bodyAngle") : t("member.tracking.jointAngle")}
               </p>
               <p className="pt-metric-value">
-                {isHold ? (hold.bodyAngle ?? "--") : (reps.angle ?? "--")}
-                °
+                {prepRemaining > 0 ? "--" : (isHold ? (hold.bodyAngle ?? "--") : (reps.angle ?? "--"))}
+                {prepRemaining > 0 ? "" : "°"}
               </p>
             </section>
             <section className="pt-metric">

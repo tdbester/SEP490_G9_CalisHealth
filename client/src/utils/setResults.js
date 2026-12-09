@@ -152,6 +152,30 @@ export function aggregateCounts(sets) {
  * @param {boolean} isHold
  * @returns {number|null} 0-100, null khi chưa có mẫu nào
  */
+/** Planned completion: missing sets contribute zero; extra work cannot replace a skipped set. */
+export function plannedCompletion(result = {}) {
+  const count = (value) => Math.max(0, Number(value) || 0);
+  const plannedSets = Math.floor(count(result.sets));
+  const target = count(result.isHold ? result.durationSeconds : result.reps);
+  const denominator = plannedSets * target;
+  if (!denominator) return null;
+  let clean = 0;
+  if (Array.isArray(result.setResults)) {
+    const latest = new Map();
+    result.setResults.forEach((set, index) => {
+      const number = set.setNumber ?? index + 1;
+      if (Number.isInteger(number) && number >= 1 && number <= plannedSets) latest.set(number, set);
+    });
+    for (const set of latest.values()) {
+      clean += Math.min(target, count(result.isHold ? set.cleanSeconds : set.cleanReps));
+    }
+  } else {
+    // Older sessions only stored the aggregate; per-set caps cannot be reconstructed.
+    clean = Math.min(denominator, count(result.validCount));
+  }
+  return Math.round(clean / denominator * 100);
+}
+
 export function aggregateCleanRate(sets, isHold) {
   const { totalReps, cleanReps, totalSeconds, cleanSeconds } = aggregateCounts(sets);
   const total = isHold ? totalSeconds : totalReps;

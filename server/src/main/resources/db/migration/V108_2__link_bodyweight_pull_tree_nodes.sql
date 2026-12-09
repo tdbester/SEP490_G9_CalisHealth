@@ -1,5 +1,5 @@
 -- =====================================================================================
--- V108 — Bổ sung cạnh progression cho các bài PULL bodyweight chưa có node
+-- V108.2 — Bổ sung cạnh progression cho các bài PULL bodyweight chưa có node
 -- =====================================================================================
 -- BỐI CẢNH
 --   V107 thêm 7 bài PULL BODYWEIGHT_ONLY (EX_297..EX_303) và khai báo cây

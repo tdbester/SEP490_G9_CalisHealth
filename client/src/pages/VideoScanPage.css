@@ -1,4 +1,10 @@
 /* VideoScanPage.css — màn quét video để chấm điểm bài tập. */
+.exm-inline-scan .vs-page { min-height: 0; border-radius: 16px; }
+.exm-inline-scan .vs-body { padding: 16px; }
+.exm-inline-scan .vs-grid { grid-template-columns: minmax(0, 1fr); }
+.exm-inline-scan .vs-side { display: none; }
+.exm-inline-scan .vs-video { max-height: 300px; }
+.exm-inline-scan .vs-head { display: none; }
 
 .vs-page {
   --panel: #110e24;

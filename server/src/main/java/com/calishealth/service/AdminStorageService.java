@@ -426,6 +426,7 @@ public class AdminStorageService {
         range("Rejected media retention", r.rejectedRetentionDays(), 7, 90);
         range("Orphaned file grace period", r.orphanGraceHours(), 1, 72);
         range("Trash retention", r.trashRetentionDays(), 0, 30);
+        range("Linked file retention", r.linkedTrashRetentionDays(), 0, 90);
         range("Restored file protection", r.restoreGraceDays(), 0, 30);
         range("Credit guard threshold", r.creditGuardThreshold(), 50, 100);
         range("Total storage quota", r.quotaGb(), 1, 1000);
@@ -460,6 +461,7 @@ public class AdminStorageService {
         s.setRejectedRetentionDays(r.rejectedRetentionDays());
         s.setOrphanGraceHours(r.orphanGraceHours());
         s.setTrashRetentionDays(r.trashRetentionDays());
+        s.setLinkedTrashRetentionDays(r.linkedTrashRetentionDays());
         s.setRestoreGraceDays(r.restoreGraceDays());
         s.setAutoCleanupEnabled(r.autoCleanupEnabled());
         s.setCreditGuardEnabled(r.creditGuardEnabled());
@@ -483,7 +485,7 @@ public class AdminStorageService {
         return new Settings(s.getMaxVideoMb(), s.getMaxImageMb(), s.videoFormatList(), s.imageFormatList(),
                 s.getDemoMaxSeconds(), s.getMemberQuotaMb(), s.getUploadsPerDay(),
                 s.getRejectedRetentionDays(), s.getOrphanGraceHours(),
-                s.getTrashRetentionDays(), s.getRestoreGraceDays(), s.isAutoCleanupEnabled(),
+                s.getTrashRetentionDays(), s.getLinkedTrashRetentionDays(), s.getRestoreGraceDays(), s.isAutoCleanupEnabled(),
                 s.isCreditGuardEnabled(), s.getCreditGuardThreshold(),
                 s.getQuotaGb(), s.getWarningPercent(), s.getCriticalPercent(), used,
                 s.getUpdatedBy() == null ? null : s.getUpdatedBy().getEmail(), s.getUpdatedAt());

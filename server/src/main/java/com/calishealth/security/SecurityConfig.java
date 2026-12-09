@@ -103,6 +103,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/member/form-rules/**").hasAnyRole("MEMBER", "CONTENT_MANAGER", "ADMIN")
                         // Quỹ đạo demo để so sánh khi chấm điểm — member cần đọc.
                         .requestMatchers("/api/member/demo-reference/**").hasAnyRole("MEMBER", "CONTENT_MANAGER", "ADMIN")
+                        // Voice coach sinh giọng nói phía server (khi máy member thiếu giọng).
+                        .requestMatchers("/api/member/voice-coach/**").hasAnyRole("MEMBER", "CONTENT_MANAGER", "ADMIN")
                         // Cấu hình chấm form là việc của Content Manager — member chỉ được đọc.
                         .requestMatchers("/api/content/exercises/*/form-rules/**")
                         .hasAnyRole("CONTENT_MANAGER", "ADMIN")

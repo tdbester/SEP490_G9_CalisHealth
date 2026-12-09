@@ -28,13 +28,18 @@ public class MemberFormCorrectionController {
      * @param exerciseCode mã bài tập
      * @param failedJoints các khớp vừa bị lỗi, phân tách bằng dấu phẩy
      *                   (vd: "KNEE,HIP") — dùng để ưu tiên bước sửa đúng lỗi.
+     * @param hasIssues    member có bị ghi nhận lỗi tư thế hay không.
+     *                   Mặc định {@code false} -> server KHÔNG trả về bước
+     *                   "cách khắc phục" (không có lỗi thì không có gì để
+     *                   khắc phục). Client luôn gửi kèm giá trị này.
      */
     @Operation(summary = "Kế hoạch sửa form của một bài tập",
             description = "Trả về các ngưỡng chấm form đang áp dụng và tối đa 3 bước sửa form")
     @GetMapping
     public FormCorrectionPlanResponse plan(
             @RequestParam String exerciseCode,
-            @RequestParam(required = false) String failedJoints) {
+            @RequestParam(required = false) String failedJoints,
+            @RequestParam(required = false, defaultValue = "false") boolean hasIssues) {
         List<String> joints = List.of();
         if (failedJoints != null && !failedJoints.isBlank()) {
             joints = Arrays.stream(failedJoints.split(","))
@@ -42,6 +47,6 @@ public class MemberFormCorrectionController {
                     .filter(item -> !item.isEmpty())
                     .toList();
         }
-        return formCorrection.plan(exerciseCode, joints);
+        return formCorrection.plan(exerciseCode, joints, hasIssues);
     }
 }

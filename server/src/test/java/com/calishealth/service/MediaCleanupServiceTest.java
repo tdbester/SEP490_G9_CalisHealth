@@ -22,12 +22,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,8 +77,13 @@ class MediaCleanupServiceTest {
     }
 
     private static StorageSettings settings(int trashDays, int restoreDays, boolean autoCleanup) {
+        return settings(trashDays, restoreDays, autoCleanup, trashDays);
+    }
+
+    private static StorageSettings settings(int trashDays, int restoreDays, boolean autoCleanup, int linkedDays) {
         StorageSettings settings = new StorageSettings();
         settings.setTrashRetentionDays(trashDays);
+        settings.setLinkedTrashRetentionDays(linkedDays);
         settings.setRestoreGraceDays(restoreDays);
         settings.setAutoCleanupEnabled(autoCleanup);
         return settings;
@@ -122,6 +129,41 @@ class MediaCleanupServiceTest {
         when(media.findAllByIdIn(List.of(1L))).thenReturn(List.of(file(1L, "u", MediaFile.ORPHANED, null)));
 
         assertTrue(service.trash(List.of(1L), null).trashed().isEmpty());
+    }
+
+    @Test
+    @DisplayName("trash: file da tung gan vao bai tap -> giu lau hon trong thung rac")
+    void trashKeepsLinkedFileLonger() {
+        MediaFile linked = file(1L, "https://cdn/a.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO);
+        linked.setWasLinked(true);
+        when(registry.settings()).thenReturn(settings(7, 3, true, 30));
+        when(media.findAllByIdIn(List.of(1L))).thenReturn(List.of(linked));
+        when(storage.folderOf("https://cdn/a.mp4")).thenReturn(Optional.of("calishealth/exercise-demos"));
+        when(storage.trashFolderFor("calishealth/exercise-demos")).thenReturn("calishealth/trash/exercise-demos");
+        when(storage.moveToFolderKeepingName(anyString(), anyString())).thenReturn(Optional.empty());
+
+        MediaCleanupService.TrashOutcome outcome = service.trash(List.of(1L), null);
+
+        assertEquals(1, outcome.trashed().size());
+        // 30 ngay cho file tung la media cua bai tap, thay vi 7 ngay cua file thuong.
+        assertEquals(LocalDateTime.now().plusDays(30).getDayOfYear(), outcome.purgeAt().getDayOfYear());
+        assertTrue(outcome.purgeAt().isAfter(LocalDateTime.now().plusDays(20)));
+    }
+
+    @Test
+    @DisplayName("trash: file chua tung gan vao bai tap -> dung thoi han thuong")
+    void trashKeepsUnlinkedFileWithNormalPeriod() {
+        MediaFile plain = file(1L, "https://cdn/a.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO);
+        when(registry.settings()).thenReturn(settings(7, 3, true, 30));
+        when(media.findAllByIdIn(List.of(1L))).thenReturn(List.of(plain));
+        when(storage.folderOf("https://cdn/a.mp4")).thenReturn(Optional.of("calishealth/exercise-demos"));
+        when(storage.trashFolderFor("calishealth/exercise-demos")).thenReturn("calishealth/trash/exercise-demos");
+        when(storage.moveToFolderKeepingName(anyString(), anyString())).thenReturn(Optional.empty());
+
+        MediaCleanupService.TrashOutcome outcome = service.trash(List.of(1L), null);
+
+        assertEquals(1, outcome.trashed().size());
+        assertTrue(outcome.purgeAt().isBefore(LocalDateTime.now().plusDays(10)));
     }
 
     @Test
@@ -562,8 +604,8 @@ class MediaCleanupServiceTest {
     }
 
     @Test
-    @DisplayName("reconcile: file da bi xoa tren cloudinary -> danh dau PURGED")
-    void reconcileMarksMissingCloudinaryFileAsPurged() {
+    @DisplayName("reconcile: danh sach cloudinary rong -> KHONG xoa file nao")
+    void reconcileKeepsFilesWhenCloudinaryListingIsEmpty() {
         MediaFile row = file(1L, "https://cdn/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
         row.setUploadedAt(LocalDateTime.now().minusDays(2));
         when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
@@ -575,8 +617,66 @@ class MediaCleanupServiceTest {
 
         service.reconcile();
 
+        // L1: an empty listing is not a proof that the file is gone, so nothing is purged.
+        assertNotEquals(MediaFile.PURGED, row.getStatus());
+        verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?", "https://cdn/a.mp4");
+    }
+
+    @Test
+    @DisplayName("reconcile: file da bi xoa tren cloudinary -> danh dau PURGED")
+    void reconcileMarksMissingCloudinaryFileAsPurged() {
+        MediaFile row = file(1L, "https://cdn/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+        row.setUploadedAt(LocalDateTime.now().minusDays(2));
+        // The listing holds another file, so the listing is trusted and the missing one is real.
+        CloudFile other = new CloudFile("key2", "https://cdn/other.mp4", 2048, "mp4",
+                MediaFile.DEMO_VIDEO, LocalDateTime.now().minusDays(2), null);
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key2", other)));
+        when(storage.resolve("https://cdn/a.mp4")).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/a.mp4")).thenReturn(Optional.of("key1"));
+        when(storage.cloudinaryKey("https://cdn/other.mp4")).thenReturn(Optional.of("key2"));
+        when(registry.register(anyString(), any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(file(2L, "https://cdn/other.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO));
+
+        service.reconcile();
+
         assertEquals(MediaFile.PURGED, row.getStatus());
         verify(jdbc).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?", "https://cdn/a.mp4");
+    }
+
+    @Test
+    @DisplayName("reconcile: nhieu file cung mat mot luc -> dung lai, khong xoa")
+    void reconcileStopsWhenManyFilesLookGoneAtOnce() {
+        List<MediaFile> rows = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            MediaFile row = file((long) i, "https://cdn/a" + i + ".mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+            row.setUploadedAt(LocalDateTime.now().minusDays(2));
+            rows.add(row);
+        }
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(rows);
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        // The listing holds one other file, so the listing is not empty but almost everything is gone.
+        CloudFile other = new CloudFile("keyX", "https://cdn/other.mp4", 2048, "mp4",
+                MediaFile.DEMO_VIDEO, LocalDateTime.now().minusDays(2), null);
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("keyX", other)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        for (int i = 0; i < 10; i++) {
+            when(storage.cloudinaryKey("https://cdn/a" + i + ".mp4")).thenReturn(Optional.of("key" + i));
+        }
+        when(storage.cloudinaryKey("https://cdn/other.mp4")).thenReturn(Optional.of("keyX"));
+        when(registry.register(anyString(), any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(file(99L, "https://cdn/other.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO));
+
+        service.reconcile();
+
+        // L2: 10 of 11 files look gone, so the run is stopped and no link is cleared.
+        for (MediaFile row : rows) {
+            assertNotEquals(MediaFile.PURGED, row.getStatus());
+        }
+        verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?", "https://cdn/a0.mp4");
     }
 
     @Test
@@ -651,6 +751,68 @@ class MediaCleanupServiceTest {
                 "https://cdn/new/a.mp4", "https://cdn/old/a.mp4");
         verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?",
                 "https://cdn/old/a.mp4");
+    }
+
+    @Test
+    @DisplayName("reconcile: file doi ca public_id va doi ten -> gan lai link qua version")
+    void reconcileRelinksCloudinaryFileFoundByVersion() {
+        MediaFile row = file(1L, "https://cdn/old/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+        row.setUploadedAt(LocalDateTime.now().minusDays(2));
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        // The file changed its public id, so the name no longer matches, but the version does.
+        CloudFile renamed = new CloudFile("calishealth/trash/exercise-demos/b.mp4",
+                "https://cdn/new/b.mp4", 2048, "mp4", MediaFile.DEMO_VIDEO,
+                LocalDateTime.now().minusDays(1), null, "1795962827");
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key2", renamed)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
+        when(storage.cloudinaryKey("https://cdn/new/b.mp4")).thenReturn(Optional.of("key2"));
+        when(storage.findRenamedFile(eq("https://cdn/old/a.mp4"), anyLong(), any()))
+                .thenReturn(Optional.empty());
+        when(storage.findFileByVersion(eq("https://cdn/old/a.mp4"), anyLong(), any()))
+                .thenReturn(Optional.of(renamed));
+        when(registry.register(anyString(), any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(file(2L, "https://cdn/new/b.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO));
+
+        service.reconcile();
+
+        assertEquals(MediaFile.ACTIVE, row.getStatus());
+        assertEquals("https://cdn/new/b.mp4", row.getFileUrl());
+        verify(jdbc).update("UPDATE exercises SET video_url = ? WHERE video_url = ?",
+                "https://cdn/new/b.mp4", "https://cdn/old/a.mp4");
+        verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?",
+                "https://cdn/old/a.mp4");
+    }
+
+    @Test
+    @DisplayName("reconcile: file doi public_id -> khong tao them dong trung")
+    void reconcileDoesNotRegisterDuplicateForRenamedFile() {
+        MediaFile row = file(1L, "https://cdn/old/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+        row.setUploadedAt(LocalDateTime.now().minusDays(2));
+        row.setSizeBytes(2048);
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        // The listing holds the same file under its new public id: the version and the size are the
+        // same, so it is the same file and not a new upload that needs a row of its own.
+        CloudFile renamed = new CloudFile("calishealth/trash/exercise-demos/b.mp4",
+                "https://cdn/new/b.mp4", 2048, "mp4", MediaFile.DEMO_VIDEO,
+                LocalDateTime.now().minusDays(1), null, "1795962827");
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key2", renamed)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
+        lenient().when(storage.cloudinaryKey("https://cdn/new/b.mp4")).thenReturn(Optional.of("key2"));
+        when(storage.cloudinaryVersionOf("https://cdn/old/a.mp4")).thenReturn(Optional.of("1795962827"));
+        lenient().when(storage.cloudinaryVersionOf("https://cdn/new/b.mp4")).thenReturn(Optional.of("1795962827"));
+        when(storage.findRenamedFile(eq("https://cdn/old/a.mp4"), anyLong(), any()))
+                .thenReturn(Optional.of(renamed));
+
+        service.reconcile();
+
+        verify(registry, never()).register(anyString(), any(), anyLong(), anyString(), anyString(),
+                any(), any(), any(), any());
     }
 
     @Test

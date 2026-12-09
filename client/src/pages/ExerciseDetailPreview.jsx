@@ -8,7 +8,7 @@ import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import CameraCheckModal from "../components/exercise/CameraCheckModal";
 import UploadVideoModal from "../components/exercise/UploadVideoModal";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
-import { startWorkoutSession } from "../utils/workoutResults";
+import { startWorkoutSession, setWorkoutOrigin, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeExercisePayload, resolveExerciseCategory } from "../utils/libraryWorkout";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import "./ExerciseDetailPreview.css";
@@ -38,7 +38,8 @@ export default function ExerciseDetailPreview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   // null | "video" | "camera" | "upload"
-  const [activeModal, setActiveModal] = useState(null);
+  const [activeModal, setActiveModal] = useState(state?.reopenUpload ? "upload" : null);
+  useEffect(() => { setActiveModal(state?.reopenUpload ? "upload" : null); }, [code, state?.reopenUpload]);
   const closeModal = () => setActiveModal(null);
 
   /**
@@ -53,9 +54,10 @@ export default function ExerciseDetailPreview() {
    * buổi tập lẻ, bắt đầu phiên tích lũy kết quả mới.
    */
   useEffect(() => {
-    if (state?.index) return;
+    if (state?.index || state?.preserveWorkout) return;
     startWorkoutSession();
-  }, [state?.index]);
+    setWorkoutOrigin("/library");
+  }, [state?.index, state?.preserveWorkout]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +93,20 @@ export default function ExerciseDetailPreview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
-  const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate("/plan"));
+  /**
+   * Quay lại màn trước đó.
+   *
+   * <p>Mở bài từ luồng kết quả video (làm lại / bài tiếp theo) thì màn trước
+   * trong lịch sử là /session/rest -> không quay lại đó. Quay về nơi member
+   * bắt đầu buổi tập (/plan hoặc /library) thay vào đó.</p>
+   */
+  const goBack = () => {
+    if (state?.reopenUpload || state?.preserveWorkout) {
+      navigate(readWorkoutOrigin());
+      return;
+    }
+    navigate(window.history.length > 1 ? -1 : "/plan");
+  };
 
   if (loading || !exercise) {
     return (
@@ -325,26 +340,14 @@ export default function ExerciseDetailPreview() {
       {activeModal === "upload" && (
         <UploadVideoModal
           onClose={closeModal}
-          // Chọn file video -> sang màn quét video để hệ thống chấm điểm.
-          onAnalyze={(files) => {
-            const picked = files?.[0];
-            if (!picked) return;
-            closeModal();
-            navigate("/session/scan", {
-              state: {
-                exerciseCode: code,
-                exerciseName: exercise.name,
-                exercise: normalizeExercisePayload(exercise),
-                category,
-                sets,
-                reps,
-                durationSeconds: hold,
-                restSeconds: rest,
-                index: state?.index,
-                total: state?.total,
-                nextExercises: state?.nextExercises || [],
-              },
-            });
+          scanConfig={{
+            exerciseCode: code,
+            exerciseName: exercise.name,
+            exercise: normalizeExercisePayload(exercise),
+            equipment: exerciseEquipment,
+            category, sets, reps, durationSeconds: hold, restSeconds: rest,
+            index: state?.index, total: state?.total,
+            nextExercises: state?.nextExercises || [],
           }}
         />
       )}

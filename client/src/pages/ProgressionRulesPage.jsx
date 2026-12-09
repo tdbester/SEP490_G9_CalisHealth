@@ -461,7 +461,7 @@ export function ProgressionRuleDetailPage() {
       <Box sx={{ px: 2.5, pb: 2.5, display: "grid", gap: 1.25, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" } }}>
         <Detail icon={FitnessCenterRoundedIcon} label={t("contentManager.progressionRules.labelSetsRequired")} value={String(rule.requiredSets)} hint={rule.requiredSets === 1 ? t("contentManager.progressionRules.singleSet") : t("contentManager.progressionRules.consecutiveSets")} />
         <Detail icon={isHold(rule) ? TimerRoundedIcon : RepeatRoundedIcon} label={isHold(rule) ? t("contentManager.progressionRules.labelSecondsPerSet") : t("contentManager.progressionRules.labelRepsPerSet")} value={isHold(rule) ? `${rule.requiredSeconds} ${t("contentManager.progressionRules.unitSeconds")}` : String(rule.requiredReps)} />
-        <Detail icon={VerifiedRoundedIcon} label={t("contentManager.progressionRules.labelMinCleanForm")} value={percent(rule.minAccuracy)} hint={Number(rule.minAccuracy) >= 90 ? t("contentManager.progressionRules.veryStrict") : Number(rule.minAccuracy) >= 75 ? t("contentManager.progressionRules.moderatelyStrict") : t("contentManager.progressionRules.lenient")} />
+        <Detail icon={VerifiedRoundedIcon} label={t("contentManager.progressionRules.labelMinCleanForm")} value={percent(rule.minAccuracy)} hint={Number(rule.minAccuracy) >= 90 ? t("contentManager.progressionRules.veryStrict") : Number(rule.minAccuracy) >= 70 ? t("contentManager.progressionRules.moderatelyStrict") : t("contentManager.progressionRules.lenient")} />
       </Box>
     </Card>
     <RuleTable title={t("contentManager.progressionRules.otherWaysTitle")} caption={t("contentManager.progressionRules.otherWaysCaption", { name: rule.exercise.name })} rules={sameTargetRules} />
@@ -518,7 +518,7 @@ export function ProgressionRuleFormPage() {
     requiredSets: existing ? String(existing.requiredSets) : "3",
     requiredReps: existing?.requiredReps != null ? String(existing.requiredReps) : "10",
     requiredSeconds: existing?.requiredSeconds != null ? String(existing.requiredSeconds) : "30",
-    minAccuracy: existing ? String(Number(existing.minAccuracy)) : "80",
+    minAccuracy: existing ? String(Number(existing.minAccuracy)) : "70",
     status: existing?.status || "ACTIVE",
   };
   const set = (patch) => setDraft({ ...form, ...patch });

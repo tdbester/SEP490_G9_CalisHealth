@@ -31,11 +31,16 @@ public class FormCorrectionDtos {
      * Một bước sửa form.
      *
      * @param joint  khớp mà bước sửa này tác động tới (KNEE | HIP | ELBOW | ...)
+     * @param key    khoá i18n của bước sửa (vd: "joint.KNEE.0", "tempo.0",
+     *               "hold.0") — client dùng khoá này để hiển thị đúng ngôn ngữ
+     *               đang chọn. Rỗng -> client dùng `title`/`detail` do server
+     *               trả về (tiếng Anh).
      * @param title  hành động ngắn (vd: "Push knees outward along your toes")
      * @param detail giải thích thêm cho bước đó
      */
     public record CorrectionTip(
             String joint,
+            String key,
             String title,
             String detail
     ) {}

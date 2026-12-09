@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import SessionTopbar from "../components/session/SessionTopbar";
+import VideoResultReview from "../components/session/VideoResultReview";
+import { ensureWorkoutStorageOwner } from "../utils/workoutStorage";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import { removeSet } from "../utils/setResults";
+import { buildRestSummary } from "../utils/restSummary";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import "./RestCountdownPage.css";
@@ -57,6 +60,16 @@ function formTone(score) {
  * kết quả mới ghi đè kết quả cũ (điểm tổng kết lấy lần tập CUỐI CÙNG).
  */
 export default function RestCountdownPage() {
+  ensureWorkoutStorageOwner();
+  const { state } = useLocation();
+  let review = state?.videoReview;
+  if (!review && !state) {
+    try { review = JSON.parse(sessionStorage.getItem("calishealth.workout.videoReview") || "null"); } catch { /* No stored review. */ }
+  }
+  return review ? <VideoResultReview review={review} /> : <CameraRestCountdownPage />;
+}
+
+function CameraRestCountdownPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -106,6 +119,43 @@ export default function RestCountdownPage() {
       // Bộ nhớ đầy / private mode -> bỏ qua, vẫn chạy được.
     }
   }, [completedSets]);
+
+  /**
+   * DỪNG GIỌNG khi rời màn nghỉ.
+   *
+   * <p>Không có effect này thì câu đếm ngược (và các lời đọc audio từ server
+   * đang bay) vẫn phát trên màn kế tiếp -> voice coach đọc lặp ở màn
+   * kết quả. `stopSpeaking()` xoá hàng đợi đọc và huỷ lời đọc đang chờ.
+   */
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  /**
+   * Voice coach báo "hiệp vừa hoàn thành" + "nghỉ N giây".
+   *
+   * <p>Câu này do màn nghỉ đọc (màn tracking truyền qua `announce`) vì màn
+   * tracking đã dọn giọng ngay khi rời màn -> nếu đọc ở màn tracking thì câu
+   * bị cắt giữa chừng khi chuyển màn.
+   */
+  const announceRef = useRef(null);
+  useEffect(() => {
+    const announce = state?.announce;
+    if (!announce) return undefined;
+    // Chỉ đọc MỘT lần cho mỗi lần nhận thông báo.
+    if (announceRef.current === announce) return undefined;
+    announceRef.current = announce;
+    if (!speakEnabled) return undefined;
+    speakText(t("member.tracking.setCompleteVoice", { set: announce.set }), {
+      lang: currentSpeechLang(i18n.language),
+    });
+    speakText(t("member.tracking.restFor", { seconds: announce.restSeconds }), {
+      lang: currentSpeechLang(i18n.language),
+    });
+    return undefined;
+  }, [state?.announce, speakEnabled, t, i18n.language]);
 
   const goBackToTracking = useCallback(() => {
     // Dừng giọng đếm ngược trước khi sang màn tracking (màn kia sẽ tự đọc
@@ -202,10 +252,31 @@ export default function RestCountdownPage() {
 
   /** Bài HOLD đo theo giây, bài REPS đo theo số lần. */
   const isHold = config.category === "HOLD";
-  const metricValue = isHold
-    ? `${lastSet?.totalSeconds ?? 0}s`
-    : `${lastSet?.cleanReps ?? 0} / ${config.reps ?? 12}`;
-  const metricLabel = isHold ? t("member.rest.holdMetric") : t("member.rest.repsMetric");
+
+  /**
+   * Khối "Tổng kết hiệp vừa rồi".
+   *
+   * Bài REPS: lấy NGUYÊN khối thông số chính của màn tracking
+   * (`Wall Push-up · Reps` / `12` / `/ 12 reps · Set 1 · 0:45`).
+   *
+   * Trước đây màn nghỉ hiện `cleanReps / config.reps` (số rep ĐẠT CHUẨN kỹ
+   * thuật) nên member tập đủ 12 rep vẫn thấy `0 / 12`, lệch với con số mà
+   * màn tracking hiển thị. Giờ lấy đúng `setReps` (tổng rep đếm được).
+   */
+  const summary = useMemo(
+    () =>
+      buildRestSummary({
+        lastSet,
+        config,
+        exerciseName,
+        doneSetNumber,
+      }),
+    [lastSet, config, exerciseName, doneSetNumber],
+  );
+
+  /** Bài HOLD giữ nguyên cách hiển thị cũ (đã ổn). */
+  const metricValue = summary.value;
+  const metricLabel = t(summary.label);
 
   /** Cấu hình bài kế tiếp trong buổi tập (nếu có). */
   const nextExerciseName = state?.nextExerciseName ?? config.exerciseName ?? exerciseName;
@@ -341,8 +412,18 @@ export default function RestCountdownPage() {
           <p className="rc-panel-label">{t("member.rest.lastSetSummary")}</p>
           <section className="rc-summary">
             <div className="rc-summary-item">
-              <p className="rc-summary-value">{metricValue}</p>
-              <p className="rc-summary-label">{metricLabel}</p>
+              {/* Bài REPS chỉ hiển thị nhãn Reps và số lần đếm được. */}
+              {summary.isHold ? (
+                <>
+                  <p className="rc-summary-value">{metricValue}</p>
+                  <p className="rc-summary-label">{metricLabel}</p>
+                </>
+              ) : (
+                <>
+                  <p className="rc-summary-title">Reps</p>
+                  <p className="rc-summary-value">{metricValue}</p>
+                </>
+              )}
             </div>
             <span className="rc-summary-divider" aria-hidden="true" />
             <div className="rc-summary-item">

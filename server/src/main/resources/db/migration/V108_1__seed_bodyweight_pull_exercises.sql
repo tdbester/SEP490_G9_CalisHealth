@@ -1,5 +1,5 @@
 -- =====================================================================================
--- V107 — Thêm bài tập PULL chỉ dùng trọng lượng cơ thể (BODYWEIGHT_ONLY)
+-- V108.1 — Thêm bài tập PULL chỉ dùng trọng lượng cơ thể (BODYWEIGHT_ONLY)
 -- =====================================================================================
 -- BỐI CẢNH
 --   Member khai "chỉ có trọng lượng cơ thể" vẫn thấy trong kế hoạch các bài

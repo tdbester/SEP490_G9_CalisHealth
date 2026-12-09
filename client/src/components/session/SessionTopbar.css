@@ -93,6 +93,24 @@
   gap: 10px;
 }
 
+/* Nút đổi ngôn ngữ trong topbar phiên tập — nền tối, viền tím. */
+.sb-lang-switcher .lang-switcher__button {
+  background: #241a3d;
+  border-color: #3b2a6b;
+  color: #e6e1ff;
+}
+
+.sb-lang-switcher .lang-switcher__button:hover {
+  background: #2e2250;
+  border-color: #7c5dfa;
+  color: #ffffff;
+}
+
+.sb-lang-switcher .lang-switcher__menu {
+  background: #241b3a;
+  border-color: #3b2a6b;
+}
+
 @media (max-width: 768px) {
   .sb-brand-text {
     font-size: 14px;
