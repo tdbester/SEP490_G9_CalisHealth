@@ -186,7 +186,9 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       const videoSeconds = videoRef.current?.currentTime || 0;
       flushSync(() => {
         if (isHold) onHoldFrame(landmarks, timestamp, worldLandmarks);
-        else onRepsFrame(landmarks, worldLandmarks);
+        // Mốc thời gian = thời gian video -> thời gian giữ đáy / khoảng cách
+        // giữa 2 rep ổn định dù quét nhanh hay chậm.
+        else onRepsFrame(landmarks, worldLandmarks, timestamp);
       });
       const current = trackerStateRef.current;
       const angle = isHold ? current?.bodyAngle : current?.angle;

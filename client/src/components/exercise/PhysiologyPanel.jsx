@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { localizeSeed } from "../../utils/seedText";
 
 /**
  * Panel sinh lý vận động (V76) gắn vào trang chi tiết bài tập có sẵn.
@@ -154,7 +155,7 @@ export default function PhysiologyPanel({ physiology }) {
       {p.breathingCue && (
         <div className="mt-3 rounded-xl border border-sky-900/60 bg-sky-950/20 p-3 text-xs text-sky-100">
           <span className="font-semibold">🫁 {t("member.exerciseDetail.physiology.breathing", "Nhịp thở")}: </span>
-          {p.breathingCue}
+          {localizeSeed(p.breathingCue)}
         </div>
       )}
 

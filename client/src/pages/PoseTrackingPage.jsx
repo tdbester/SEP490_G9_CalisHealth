@@ -628,7 +628,9 @@ export default function PoseTrackingPage() {
         if (previousTimestamp == null || timestamp - previousTimestamp > 250) return;
         onHoldFrame(landmarks, timestamp, worldLandmarks);
       } else {
-        onRepsFrame(landmarks, worldLandmarks);
+        // Truyền mốc thời gian để tracker đo thời gian giữ đáy / khoảng cách
+        // giữa 2 rep (không phụ thuộc FPS).
+        onRepsFrame(landmarks, worldLandmarks, timestamp);
       }
     },
     [onRepsFrame, onHoldFrame, isHold, prepRemaining],

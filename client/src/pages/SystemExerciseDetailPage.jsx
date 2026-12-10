@@ -29,6 +29,7 @@ import { CM } from "../theme-content";
 import MediaWithFallback from "../components/common/MediaWithFallback";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
+import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import DemoAnalysisPanel from "../components/exercise/DemoAnalysisPanel";
 import {
   ExerciseFields,
@@ -101,7 +102,7 @@ export function GuideSteps({ guide }) {
   const { t } = useTranslation();
   const steps = String(guide || "")
     .split("\n")
-    .map((step) => step.trim())
+    .map((step) => localizeSeed(step.trim()))
     .filter(Boolean);
   if (steps.length === 0) {
     return (
@@ -609,7 +610,7 @@ function SystemExerciseDetailContent() {
                 <DetailField
                   label={entry.category === "HOLD" ? t("contentManager.detail.duration") : t("contentManager.detail.defaultReps")}
                   value={entry.category === "HOLD"
-                    ? (entry.duration == null ? null : `${entry.duration} sec`)
+                    ? (entry.duration == null ? null : `${entry.duration} ${t("member.catalog.seconds")}`)
                     : entry.defaultReps}
                   full
                 />
@@ -619,7 +620,7 @@ function SystemExerciseDetailContent() {
 
           <Divider sx={{ my: 2.5 }} />
           <Grid container spacing={1.5}>
-            <DetailField label={t("contentManager.detail.description")} value={entry.description} full />
+            <DetailField label={t("contentManager.detail.description")} value={localizeSeed(entry.description)} full />
             <Grid item xs={12}>
               <Box sx={{ border: `1px solid ${CM.border}`, bgcolor: "rgba(19,10,39,0.6)", borderRadius: 1.5, p: 1.75 }}>
                 <Typography variant="caption" sx={{ color: CM.textDim, textTransform: "uppercase", fontSize: 10, fontWeight: 700 }}>

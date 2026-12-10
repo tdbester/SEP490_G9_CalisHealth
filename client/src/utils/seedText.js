@@ -15,7 +15,7 @@
  */
 import enSeed from "../i18n/locales/en/seed.js";
 import viSeed from "../i18n/locales/vi/seed.js";
-import { currentLanguage } from "../i18n";
+import { currentLanguage } from "../i18n/index.js";
 
 const DICTIONARIES = { en: enSeed, vi: viSeed };
 
@@ -59,6 +59,49 @@ const PATTERNS = [
     key: "{{n}} sets · {{rest}}",
     args: ["n", "rest"],
   },
+  /**
+   * Mô tả buổi tập sinh ra từ dữ liệu seed:
+   * "Cardio & Conditioning calisthenics session for Beginner · 3 exercises · about 15 minutes."
+   *
+   * Các phần con (loại bài, cấp độ, nhóm cơ) được dịch tiếp nhờ đệ quy trong
+   * `localizeSeed`, nên không phải khai báo từng tổ hợp.
+   */
+  {
+    regex: /^(.+) calisthenics session for (.+) · (\d+) exercises · about (\d+) minutes\.$/,
+    key: "{{type}} calisthenics session for {{level}} · {{n}} exercises · about {{minutes}} minutes.",
+    args: ["type", "level", "n", "minutes"],
+  },
+  {
+    regex: /^(.+) · (\d+) exercises · about (\d+) minutes\.$/,
+    key: "{{type}} · {{n}} exercises · about {{minutes}} minutes.",
+    args: ["type", "n", "minutes"],
+  },
+  {
+    regex: /^(.+) session for (.+) level · (.+) goal · (\d+) exercises from the Calisthenics progression tree\.$/,
+    key: "{{type}} session for {{level}} level · {{goal}} goal · {{n}} exercises from the Calisthenics progression tree.",
+    args: ["type", "level", "goal", "n"],
+  },
+  {
+    regex: /^(.+) \((.+)\)$/,
+    key: "{{name}} ({{detail}})",
+    args: ["name", "detail"],
+  },
+  {
+    regex: /^(.+) - (\d+) day\/week$/,
+    key: "{{level}} - {{n}} day/week",
+    args: ["level", "n"],
+  },
+  /**
+   * Danh sách ngăn bằng "·" (cấp độ · mục tiêu · nhóm cơ · thời lượng).
+   *
+   * Đặt CUỐI CÙNG vì nó rất rộng: mỗi phần được dịch đệ quy, phần nào không
+   * có trong từ điển thì giữ nguyên -> không làm hỏng chuỗi đã có bản dịch.
+   */
+  {
+    regex: /^([^·]+) · (.+)$/,
+    key: "{{head}} · {{tail}}",
+    args: ["head", "tail"],
+  },
 ];
 
 function dictionary() {
@@ -70,10 +113,12 @@ function dictionary() {
  * @returns {string} bản dịch theo ngôn ngữ hiện tại, hoặc chính `text` nếu
  *   không có bản dịch (ví dụ tên riêng, tên bài tập kỹ thuật).
  */
-export function localizeSeed(text) {
+export function localizeSeed(text, depth = 0) {
   if (typeof text !== "string" || !text) return text;
   const dict = dictionary();
   if (dict[text]) return dict[text];
+  // Guard chong de quy vo han khi mot mau sinh ra chinh chuoi khop no.
+  if (depth >= 3) return text;
   for (const pattern of PATTERNS) {
     const match = pattern.regex.exec(text);
     if (!match) continue;
@@ -81,7 +126,11 @@ export function localizeSeed(text) {
     if (!template) continue;
     return template.replace(/\{\{(\w+)\}\}/g, (token, name) => {
       const index = pattern.args.indexOf(name);
-      return index >= 0 && match[index + 1] != null ? match[index + 1] : token;
+      if (index < 0 || match[index + 1] == null) return token;
+      // Phần được chèn vào (tên bài, nhóm cơ, cấp độ...) cũng cần dịch:
+      // "Cardio & Conditioning · 3 exercises · about 15 minutes." chèn
+      // "Cardio & Conditioning" và số phút, cả hai đều có bản dịch riêng.
+      return localizeSeed(match[index + 1], depth + 1);
     });
   }
   return text;

@@ -21,6 +21,7 @@ import { useFavorites } from "../context/FavoritesContext";
 import OnboardingRedirect from "../components/survey/OnboardingRedirect";
 import { isMemberSession } from "../api/survey";
 import { checkScheduleAccess } from "../utils/scheduleAccess";
+import { localizeSeed } from "../utils/seedText";
 import { toast } from "react-toastify";
 import "./MainDashboard.css";
 
@@ -261,7 +262,7 @@ export default function MainDashboard() {
                 <span className="dash-muscle-icon">
                   <Icon />
                 </span>
-                <span className="dash-muscle-name">{group.name}</span>
+                <span className="dash-muscle-name">{localizeSeed(group.name)}</span>
                 <span className="dash-muscle-count">
                   {t("member.dashboard.exerciseCount", { count: group.count })}
                 </span>
@@ -290,7 +291,7 @@ export default function MainDashboard() {
                 <span className="dash-muscle-icon">
                   <Icon />
                 </span>
-                <span className="dash-muscle-name">{group.name}</span>
+                <span className="dash-muscle-name">{localizeSeed(group.name)}</span>
                 <span className="dash-muscle-count">
                   {t("member.dashboard.workoutCount", { count: group.count })}
                 </span>

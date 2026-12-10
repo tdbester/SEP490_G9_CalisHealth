@@ -66,9 +66,9 @@ check(
   [1],
 );
 check(
-  "buildDefaultRules: dung sai mac dinh 15 do",
+  "buildDefaultRules: dung sai mac dinh 20 do",
   scoring.buildDefaultRules({ KNEE: 100 }, { KNEE: 100 })[0].tolerance,
-  15,
+  20,
 );
 
 // Khong truyen `rules` -> tu dung fallback.
@@ -298,6 +298,18 @@ function feed(tracker, angles) {
 }
 
 /**
+ * Nap chuoi goc kem MOC THOI GIAN (ms) de kiem tra các cổng thời gian.
+ *
+ * @param {object} tracker
+ * @param {Array<[number, number]>} frames - cặp [góc, mốc thời gian ms]
+ */
+function feedTimed(tracker, frames) {
+  for (const [angle, at] of frames) {
+    tracker.onFrame(makeLandmarks(angle), makeLandmarks(angle), at);
+  }
+}
+
+/**
  * Moc demo gia lap: khop chinh KNEE, ROM 100 -> 170.
  */
 const demoReference = {
@@ -376,6 +388,43 @@ console.log("\n  -- dem rep bang may trang thai");
   // Di chuyen nho trong vung ROM -> khong dem rep.
   feed(tracker, [170, 160, 150, 160, 170]);
   check("di chuyen nho -> khong dem rep", tracker.state.reps, 0);
+}
+
+console.log("\n  -- chong dem du rep (co moc thoi gian)");
+{
+  // 3 chu ky day du, moi chu ky ~1 giay -> van dem du 3 rep.
+  const tracker = useRepsTracker({ demoReference, targetReps: 12, deepFramesRequired: 1 });
+  feedTimed(tracker, [
+    [170, 0], [100, 200], [100, 400], [170, 800],
+    [100, 1300], [100, 1500], [170, 1900],
+    [100, 2400], [100, 2600], [170, 3000],
+  ]);
+  check("3 chu ky day du (co thoi gian) -> 3 rep", tracker.state.reps, 3);
+}
+{
+  // Rung lien tuc quanh nguong dinh -> KHONG duoc sinh rep.
+  const tracker = useRepsTracker({ demoReference, targetReps: 12, deepFramesRequired: 1 });
+  feedTimed(tracker, [
+    [170, 0], [168, 40], [170, 80], [167, 120], [170, 160], [169, 200],
+  ]);
+  check("rung quanh dinh -> 0 rep", tracker.state.reps, 0);
+}
+{
+  // Vong 2 chi cach vong 1 360ms (< 600ms) -> cung mot rep, khong dem lan 2.
+  const tracker = useRepsTracker({ demoReference, targetReps: 12, deepFramesRequired: 1 });
+  feedTimed(tracker, [
+    [170, 0], [100, 300], [100, 350], [170, 560],
+    [100, 700], [100, 750], [170, 900],
+  ]);
+  check("2 vong qua nhanh -> 1 rep", tracker.state.reps, 1);
+}
+{
+  // Xuong nong + len ngay lap tuc (chua du thoi gian xuong) -> khong dem.
+  const tracker = useRepsTracker({ demoReference, targetReps: 12, deepFramesRequired: 1 });
+  feedTimed(tracker, [
+    [170, 0], [150, 30], [170, 60],
+  ]);
+  check("xuong nong qua nhanh -> 0 rep", tracker.state.reps, 0);
 }
 
 console.log("\n  -- set / lifecycle");

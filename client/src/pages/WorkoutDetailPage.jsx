@@ -33,6 +33,7 @@ import {
 } from "../components/ContentShared";
 import { CM } from "../theme-content";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import { localizeSeed } from "../utils/seedText";
 import {
   WorkoutFields,
   defaultWorkoutItem,
@@ -452,14 +453,14 @@ export default function WorkoutDetailPage() {
                           fontWeight={600}
                           sx={{ color: "#fff", overflowWrap: "anywhere" }}
                         >
-                          {exercise.name}
+                          {localizeSeed(exercise.name)}
                         </Typography>
                         <Typography
                           variant="caption"
                           display="block"
                           sx={{ color: CM.textDim, overflowWrap: "anywhere" }}
                         >
-                          {exercise.muscleGroup || "—"}
+                          {localizeSeed(exercise.muscleGroup) || "—"}
                         </Typography>
                         <Typography variant="caption" display="block" sx={{ mt: 0.5, color: CM.textMuted }}>
                           {exercise.countBy

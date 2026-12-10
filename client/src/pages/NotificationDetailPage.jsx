@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { useTranslation } from "react-i18next";
 import api from "../api/client";
+import { localizeSeed } from "../utils/seedText";
 import "../styles/notification.css";
 
 const AUDIENCE_LABEL_KEYS = {
@@ -118,9 +119,9 @@ export default function NotificationDetailPage() {
               {status ? status.charAt(0) + status.slice(1).toLowerCase() : t("admin.notifications.detail.unknown")}
             </span>
           </div>
-          <h2 className="mt-4 break-words text-xl font-bold text-white">{notification.title}</h2>
+          <h2 className="mt-4 break-words text-xl font-bold text-white">{localizeSeed(notification.title)}</h2>
           <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[#c5bdd7]">
-            {notification.message}
+            {localizeSeed(notification.message)}
           </p>
         </section>
         <section className="rounded-2xl border border-[#35275e] bg-[#21183c] p-5 sm:p-6">
