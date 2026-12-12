@@ -95,6 +95,28 @@ export default function CloudinaryOptimizationPanel() {
             hint={t("optimization.note")}
             rule={data.deliveryRule}
           />
+
+          {/* Chuỗi transformation là cú pháp của Cloudinary, không phải lỗi hiển thị.
+              Bảng dưới đây giải nghĩa từng tham số để admin đọc được. */}
+          <Box sx={{ mt: 0.5, p: 1.75, borderRadius: "10px", bgcolor: CM.surfaceSoft, border: `1px solid ${CM.border}` }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 600, mb: 1 }}>
+              {t("optimization.legend.title")}
+            </Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2.25, display: "grid", gap: 0.75 }}>
+              {[
+                "optimization.legend.limit",
+                "optimization.legend.width",
+                "optimization.legend.qualityImage",
+                "optimization.legend.qualityVideo",
+                "optimization.legend.codec",
+                "optimization.legend.format",
+              ].map((key) => (
+                <Typography key={key} component="li" sx={{ fontSize: 12, color: CM.textMuted }}>
+                  {t(key)}
+                </Typography>
+              ))}
+            </Box>
+          </Box>
         </Box>
       )}
 

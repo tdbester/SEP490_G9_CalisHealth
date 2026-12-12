@@ -29,7 +29,9 @@ public class SurveyStepManagementDtos {
     public record CreateStepRequest(
             @NotBlank(message = "stepName is required")
             @Size(max = 255, message = "stepName must be at most 255 characters") String stepName,
+            @Size(max = 255, message = "stepNameVi must be at most 255 characters") String stepNameVi,
             @Size(max = 150, message = "description must be at most 150 characters") String description,
+            @Size(max = 150, message = "descriptionVi must be at most 150 characters") String descriptionVi,
             @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,63}$",
                     message = "stepCode must be 2-64 characters: uppercase letters, digits and '_', starting with a letter")
             String stepCode,
@@ -38,7 +40,13 @@ public class SurveyStepManagementDtos {
             List<@NotNull(message = "questions must not contain null") @Valid StepQuestionInput> questions) {
 
         public CreateStepRequest(String stepName, String description, String stepCode, SurveyStep.Type stepType) {
-            this(stepName, description, stepCode, stepType, null);
+            this(stepName, null, description, null, stepCode, stepType, null);
+        }
+
+        /** Tương thích ngược: bước chưa có bản tiếng Việt, tạo kèm câu hỏi. */
+        public CreateStepRequest(String stepName, String description, String stepCode, SurveyStep.Type stepType,
+                List<StepQuestionInput> questions) {
+            this(stepName, null, description, null, stepCode, stepType, questions);
         }
     }
 
@@ -52,11 +60,20 @@ public class SurveyStepManagementDtos {
             @NotNull(message = "revision is required") Integer revision,
             @NotBlank(message = "stepName is required")
             @Size(max = 255, message = "stepName must be at most 255 characters") String stepName,
+            @Size(max = 255, message = "stepNameVi must be at most 255 characters") String stepNameVi,
             @Size(max = 150, message = "description must be at most 150 characters") String description,
+            @Size(max = 150, message = "descriptionVi must be at most 150 characters") String descriptionVi,
             @NotNull(message = "status is required") SurveyStep.Status status,
             @NotNull(message = "questions is required")
             @Size(max = 50, message = "a step can have at most 50 questions")
-            List<@NotNull(message = "questions must not contain null") @Valid StepQuestionInput> questions) {}
+            List<@NotNull(message = "questions must not contain null") @Valid StepQuestionInput> questions) {
+
+        /** Tương thích ngược: bước chưa có bản tiếng Việt. */
+        public UpdateStepRequest(Integer revision, String stepName, String description,
+                SurveyStep.Status status, List<StepQuestionInput> questions) {
+            this(revision, stepName, null, description, null, status, questions);
+        }
+    }
 
     /**
      * 1 câu hỏi của bước.
@@ -83,19 +100,34 @@ public class SurveyStepManagementDtos {
     public record QuestionContentInput(
             @NotBlank(message = "questionText is required")
             @Size(max = 500, message = "questionText must be at most 500 characters") String questionText,
+            @Size(max = 500, message = "questionTextVi must be at most 500 characters") String questionTextVi,
             @Size(max = 1000, message = "question description must be at most 1000 characters") String description,
+            @Size(max = 1000, message = "question descriptionVi must be at most 1000 characters") String descriptionVi,
             @NotBlank(message = "questionType is required")
             @Size(max = 32, message = "questionType must be at most 32 characters") String questionType,
             @Size(max = 32, message = "unit must be at most 32 characters") String unit,
             JsonNode validationRules,
             @Size(max = 50, message = "a question can have at most 50 options")
-            List<@NotNull(message = "options must not contain null") @Valid OptionInput> options) {}
+            List<@NotNull(message = "options must not contain null") @Valid OptionInput> options) {
+
+        /** Tương thích ngược: nội dung câu hỏi chưa có bản tiếng Việt. */
+        public QuestionContentInput(String questionText, String description, String questionType,
+                String unit, JsonNode validationRules, List<OptionInput> options) {
+            this(questionText, null, description, null, questionType, unit, validationRules, options);
+        }
+    }
 
     /** optionCode: lựa chọn đã có của câu hỏi; null = lựa chọn mới (mã tự sinh từ label). */
     public record OptionInput(
             @Size(max = 64, message = "optionCode must be at most 64 characters") String optionCode,
             @NotBlank(message = "option label is required")
-            @Size(max = 255, message = "option label must be at most 255 characters") String label) {}
+            @Size(max = 255, message = "option label must be at most 255 characters") String label,
+            @Size(max = 255, message = "option labelVi must be at most 255 characters") String labelVi) {
+
+        public OptionInput(String optionCode, String label) {
+            this(optionCode, label, null);
+        }
+    }
 
     /** Nút "Continue" trong Preview: kiểm tra thử câu trả lời bằng đúng luật của member, không lưu gì. */
     public record PreviewCheckRequest(
@@ -137,7 +169,10 @@ public class SurveyStepManagementDtos {
             Long id,
             String stepCode,
             String stepName,
+            /** Bản tiếng Việt của tên bước; null = chưa dịch. */
+            String stepNameVi,
             String description,
+            String descriptionVi,
             String stepType,
             String status,
             int position,
@@ -158,6 +193,8 @@ public class SurveyStepManagementDtos {
     public record StepQuestionItem(
             String questionCode,
             String questionText,
+            /** Bản tiếng Việt của câu hỏi; null = chưa dịch. */
+            String questionTextVi,
             String questionType,
             /** Đã tính phần ghi đè của bước (nút "Required"). */
             boolean required,
@@ -173,6 +210,8 @@ public class SurveyStepManagementDtos {
             /** Nhãn ngắn / widget như màn member (vd label "Height"). */
             JsonNode displayConfig,
             String description,
+            /** Bản tiếng Việt của mô tả; null = chưa dịch. */
+            String descriptionVi,
             /** Lựa chọn ACTIVE theo thứ tự (SINGLE_SELECT / MULTIPLE_SELECT). */
             List<OptionResponse> options,
             /** Đã có member trả lời: lựa chọn bị gỡ chỉ bị ẩn, câu trả lời cũ giữ nguyên. */

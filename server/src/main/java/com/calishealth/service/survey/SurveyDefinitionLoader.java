@@ -86,7 +86,8 @@ public class SurveyDefinitionLoader {
             AssessmentQuestion q = link.getQuestion();
             String where = "Question " + q.getQuestionCode();
             QuestionDefinition question = new QuestionDefinition(
-                    q.getId(), q.getQuestionCode(), q.getQuestionText(), q.getDescription(), q.getQuestionType(),
+                    q.getId(), q.getQuestionCode(), q.getQuestionText(), q.getQuestionTextVi(),
+                    q.getDescription(), q.getDescriptionVi(), q.getQuestionType(),
                     link.isEffectivelyRequired(),
                     json(q.getValidationRules(), where + " validation_rules", problems),
                     json(q.getDisplayConfig(), where + " display_config", problems),
@@ -115,7 +116,8 @@ public class SurveyDefinitionLoader {
                 }
                 continue;
             }
-            stepDefinitions.add(new StepDefinition(step.getStepCode(), step.getStepName(), step.getDescription(),
+            stepDefinitions.add(new StepDefinition(step.getStepCode(), step.getStepName(), step.getStepNameVi(),
+                    step.getDescription(), step.getDescriptionVi(),
                     step.getSortOrder(), step.getStatus() == SurveyStep.Status.ACTIVE,
                     questionsByStep.getOrDefault(step.getId(), List.of())));
         }
@@ -129,7 +131,8 @@ public class SurveyDefinitionLoader {
     }
 
     private static OptionDefinition toOption(AssessmentOption o) {
-        return new OptionDefinition(o.getOptionCode(), o.getOptionLabel(), o.getOptionValue(), o.getSortOrder(),
+        return new OptionDefinition(o.getOptionCode(), o.getOptionLabel(), o.getOptionLabelVi(),
+                o.getOptionValue(), o.getSortOrder(),
                 o.getStatus() == ConfigStatus.ACTIVE);
     }
 

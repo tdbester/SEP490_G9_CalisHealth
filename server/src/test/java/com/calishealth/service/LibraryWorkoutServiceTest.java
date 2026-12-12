@@ -9,6 +9,7 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.User;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.models.WorkoutExerciseItem;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -38,6 +39,8 @@ class LibraryWorkoutServiceTest {
     @Mock private UserRepository users;
     @Mock private FitnessLevelRepository fitnessLevels;
     @Mock private ContentNameGuardService contentNameGuard;
+    @Mock private ExerciseUnlockService unlockService;
+    @Mock private DailyPlanTemplateRepository dailyPlanTemplates;
     @InjectMocks private LibraryWorkoutService service;
 
     /** Level do Content Manager cấu hình động, nên test dựng sẵn các level trong fitness_levels. */

@@ -165,6 +165,18 @@ export default {
     videoWidth: "Videos up to {width} px",
     note: "Only applies to media uploaded from now on. Files that are already on Cloudinary stay as they are.",
     consoleHint: "Open the upload settings of Cloudinary",
+
+    // Diễn giải từng tham số của chuỗi transformation, để admin đọc được ý nghĩa
+    // chứ không chỉ thấy một dãy ký tự kỹ thuật.
+    legend: {
+      title: "What each part means",
+      limit: "c_limit: only scale down, never stretch — an image smaller than the limit keeps its original size.",
+      width: "w_1600: the widest side is capped at 1600 px; the other side keeps its ratio.",
+      qualityImage: "q_auto:good: Cloudinary picks a quality level that still looks like the original.",
+      qualityVideo: "q_auto:good: the same quality choice, tuned for video.",
+      codec: "vc_auto: Cloudinary chooses the codec, so a MOV is converted to an MP4 that every browser can play.",
+      format: "f_auto: the browser is sent WebP or AVIF when it supports them, otherwise the original format.",
+    },
   },
 
   // ---- Credit guard ----

@@ -13,6 +13,7 @@ import BackButton from "../components/common/BackButton";
 import WorkoutLogModal from "../components/tracking/WorkoutLogModal";
 import trackingApi from "../api/tracking";
 import { contentText } from "../utils/exerciseLabels";
+import { formatDateShort, formatDuration } from "../utils/duration";
 import "./WorkoutHistory.css";
 
 const todayStr = () => dayjs().format("YYYY-MM-DD");
@@ -26,20 +27,10 @@ function summarize(workouts) {
   return { totalWorkouts: workouts.length, totalMinutes, cleanRepRatio: null, totalHoldSeconds: null };
 }
 
-/** Thời gian giữ của bài HOLD: 45s, 12m 05s, 2h 28m. */
-function formatHold(totalSeconds) {
-  if (totalSeconds >= 3600) {
-    const minutes = Math.round(totalSeconds / 60);
-    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-  }
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  if (!minutes) return `${seconds}s`;
-  return seconds ? `${minutes}m ${String(seconds).padStart(2, "0")}s` : `${minutes}m`;
-}
-
 export default function WorkoutHistory() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Ngày giờ hiển thị theo ngôn ngữ đang chọn: VI -> 12/12/2026, EN -> 12 Dec 2026.
+  const vietnamese = String(i18n.language || "").toLowerCase().startsWith("vi");
   const dateInputRef = useRef(null);
   // Ngày đang xem; không chọn ngày thì luôn là hôm nay
   const [date, setDate] = useState(todayStr);
@@ -92,7 +83,7 @@ export default function WorkoutHistory() {
     { label: t("member.history.statWorkouts"), value: summary.totalWorkouts, icon: FitnessCenterRoundedIcon, tone: "purple" },
     {
       label: t("member.history.statTotalTime"),
-      value: `${Math.round((summary.totalMinutes / 60) * 10) / 10}h`,
+      value: formatDuration(summary.totalMinutes * 60, t),
       icon: AccessTimeRoundedIcon,
       tone: "blue",
     },
@@ -104,7 +95,7 @@ export default function WorkoutHistory() {
     },
     {
       label: t("member.history.statHoldTime"),
-      value: summary.totalHoldSeconds != null ? formatHold(summary.totalHoldSeconds) : "—",
+      value: summary.totalHoldSeconds != null ? formatDuration(summary.totalHoldSeconds, t) : "—",
       icon: TimerRoundedIcon,
       tone: "violet",
     },
@@ -144,14 +135,16 @@ export default function WorkoutHistory() {
       {/* ── Date filter ────────────────────────────────────────── */}
       <div className="wh-toolbar">
         <h2 className="wh-day-title">
-          {isToday ? t("member.history.today") : dayjs(date).format("dddd")}
-          <span>{dayjs(date).format("DD MMM YYYY")}</span>
+          {isToday
+            ? t("member.history.today")
+            : new Date(date).toLocaleDateString(vietnamese ? "vi-VN" : "en-GB", { weekday: "long" })}
+          <span>{formatDateShort(date, vietnamese)}</span>
         </h2>
 
         <div className="wh-filters">
           {!isToday && (
             <span className="wh-date-chip">
-              {dayjs(date).format("DD MMM YYYY")}
+              {formatDateShort(date, vietnamese)}
               <button type="button" aria-label={t("member.history.backToToday")} onClick={() => setDate(todayStr())}>
                 <CloseRoundedIcon />
               </button>
@@ -208,7 +201,7 @@ export default function WorkoutHistory() {
                       </span>
                       <span className="wh-row-info">
                         <span className="wh-row-date">
-                          {dayjs(workout.completedAt).format("DD MMM YYYY · HH:mm")}
+                          {formatDateShort(workout.completedAt, vietnamese)}
                         </span>
                         <span className="wh-row-name">{contentText(workout.name, workout.nameVi)}</span>
                         <span className="wh-row-duration">{t("member.history.durationMinutes", { count: workout.durationMin })}</span>

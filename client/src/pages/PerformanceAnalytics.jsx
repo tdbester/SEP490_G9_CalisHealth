@@ -5,6 +5,7 @@ import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
 import BackButton from "../components/common/BackButton";
 import BarChart from "../components/common/BarChart";
 import trackingApi from "../api/tracking";
+import { formatDuration as formatDurationText } from "../utils/duration";
 import "./PerformanceAnalytics.css";
 
 const RANGE_IDS = ["1M", "3M", "1Y"];
@@ -14,19 +15,14 @@ const QUARTER_MONTHS = { Q1: "Jan – Mar", Q2: "Apr – Jun", Q3: "Jul – Sep"
 
 const VOLUME_METRIC_IDS = ["reps", "hold"];
 
-function formatDuration(totalMinutes) {
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = String(totalMinutes % 60).padStart(2, "0");
-  return `${hours}h ${minutes}m`;
+/** Thời lượng theo ngôn ngữ đang chọn: "1h 32m" / "1 giờ 32 phút". */
+function formatDuration(totalMinutes, t) {
+  return formatDurationText(Math.round((Number(totalMinutes) || 0) * 60), t);
 }
 
-/** Thời gian giữ của bài HOLD: 45s, 3m, 12m 05s, 2h 27m. */
-function formatHold(totalSeconds) {
-  if (totalSeconds >= 3600) return formatDuration(Math.round(totalSeconds / 60));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  if (!minutes) return `${seconds}s`;
-  return seconds ? `${minutes}m ${String(seconds).padStart(2, "0")}s` : `${minutes}m`;
+/** Thời gian giữ của bài HOLD: 45s, 3m, 12m 05s, 2h 27m — theo ngôn ngữ đang chọn. */
+function formatHold(totalSeconds, t) {
+  return formatDurationText(totalSeconds, t);
 }
 
 /** Vòng tiến độ theo phần trăm; percent = null thì hiện "—" (chưa đo). */
@@ -201,11 +197,11 @@ export default function PerformanceAnalytics() {
                     />
                     <div className="pa-reps">
                       <div>
-                        <strong>{formatHold(hold.totalSeconds)}</strong>
+                        <strong>{formatHold(hold.totalSeconds, t)}</strong>
                         <span>{t("member.analytics.totalHoldTime")}</span>
                       </div>
                       <div>
-                        <strong>{formatHold(hold.bestSetSeconds)}</strong>
+                        <strong>{formatHold(hold.bestSetSeconds, t)}</strong>
                         <span>{t("member.analytics.bestHoldSet")}</span>
                       </div>
                     </div>
@@ -246,7 +242,7 @@ export default function PerformanceAnalytics() {
                 </div>
                 <div className="pa-volume-total">
                   <strong>
-                    {showHold ? formatHold(volumeTotal) : volumeTotal.toLocaleString("en-US")}
+                    {showHold ? formatHold(volumeTotal, t) : volumeTotal.toLocaleString("en-US")}
                   </strong>
                   <span>
                     {showHold
@@ -269,7 +265,7 @@ export default function PerformanceAnalytics() {
                       label: b.label,
                       sublabel: QUARTER_MONTHS[b.label.split(" ")[0]],
                       value,
-                      display: showHold ? formatHold(value) : value.toLocaleString("en-US"),
+                      display: showHold ? formatHold(value, t) : value.toLocaleString("en-US"),
                     };
                   })}
                 />
@@ -288,15 +284,15 @@ export default function PerformanceAnalytics() {
                 <dl className="pa-duration-stats">
                   <div>
                     <dt>{t("member.analytics.totalDuration")}</dt>
-                    <dd>{formatDuration(totalMinutes)}</dd>
+                    <dd>{formatDuration(totalMinutes, t)}</dd>
                   </div>
                   <div>
                     <dt>{t("member.analytics.activeTraining")}</dt>
-                    <dd>{formatDuration(data.duration.activeMin)}</dd>
+                    <dd>{formatDuration(data.duration.activeMin, t)}</dd>
                   </div>
                   <div>
                     <dt>{t("member.analytics.restBetweenSets")}</dt>
-                    <dd>{formatDuration(data.duration.restMin)}</dd>
+                    <dd>{formatDuration(data.duration.restMin, t)}</dd>
                   </div>
                 </dl>
               </div>

@@ -1672,6 +1672,7 @@ export default {
     breadcrumb: "Workout history / Workout log",
     listTotalTime: "List total time",
     completedInList: "{{count}} completed in this workout list",
+    completedCount: "{{count}} completed",
     exerciseDetails: "Exercise details",
     totalSets: "Total sets",
     repsOrHoldPerSet: "Reps or hold / set",

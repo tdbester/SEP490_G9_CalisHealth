@@ -24,6 +24,46 @@ function pickStep(maxValue) {
 
 const fmt = (n) => n.toLocaleString("en-US");
 
+/** Tháng viết tắt theo ngôn ngữ đang chọn (Sep -> Th9 khi là tiếng Việt). */
+function monthShort(date, t) {
+  const months = t("date.monthsShort", { returnObjects: true });
+  return Array.isArray(months) ? months[date.getMonth()] : String(date.getMonth() + 1);
+}
+
+/**
+ * Nhãn trục X: một mốc ngày -> "Sep 29" / "29/09"; một khoảng -> "Nov–Jan" / "Th11–Th1".
+ *
+ * <p>Dữ liệu lưu mốc ngày dạng ISO chứ không lưu chuỗi đã format, để đổi ngôn ngữ
+ * là nhãn đổi theo.</p>
+ */
+function axisLabel(point, t, vietnamese) {
+  if (point.from && point.to) {
+    const from = new Date(point.from);
+    const to = new Date(point.to);
+    return vietnamese
+      ? `${monthShort(from, t)}\u2013${monthShort(to, t)}`
+      : `${from.toLocaleDateString("en-US", { month: "short" })}\u2013${to.toLocaleDateString("en-US", { month: "short" })}`;
+  }
+  const date = new Date(point.date);
+  return vietnamese
+    ? date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })
+    : date.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
+}
+
+/** Nhãn tooltip: "Sep 29, 2026" / "29/09/2026", hoặc "Nov 2025–Jan 2026" / "Th11 2025–Th1 2026". */
+function pointTooltip(point, t, vietnamese) {
+  const withYear = (date) => (vietnamese
+    ? `${monthShort(date, t)} ${date.getFullYear()}`
+    : date.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
+  if (point.from && point.to) {
+    return `${withYear(new Date(point.from))}\u2013${withYear(new Date(point.to))}`;
+  }
+  const date = new Date(point.date);
+  return vietnamese
+    ? date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })
+    : date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+}
+
 /**
  * Line chart with area fill. Hover or focus a point to move the tooltip;
  * the last point is highlighted by default.
@@ -31,11 +71,19 @@ const fmt = (n) => n.toLocaleString("en-US");
  * @param {{ points: { label: string, tooltipLabel: string, value: number }[] }} props
  */
 export default function ActivityTrendChart({ points }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const gradientId = useId();
   const [hovered, setHovered] = useState(null);
 
   if (!points.length) return null;
+
+  // Nhãn ngày tính lại mỗi lần render theo ngôn ngữ hiện tại -> đổi EN/VI là đổi ngay.
+  const vietnamese = String(i18n.language || "").toLowerCase().startsWith("vi");
+  const labeled = points.map((point) => ({
+    ...point,
+    label: axisLabel(point, t, vietnamese),
+    tooltipLabel: pointTooltip(point, t, vietnamese),
+  }));
 
   const count = points.length;
   const activeIndex = hovered !== null && hovered < count ? hovered : count - 1;
@@ -79,23 +127,23 @@ export default function ActivityTrendChart({ points }) {
           </defs>
 
           {/* horizontal grid + y labels */}
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={PLOT.left} x2={PLOT.right} y1={yAt(t)} y2={yAt(t)} stroke={AD.grid} />
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={PLOT.left} x2={PLOT.right} y1={yAt(tick)} y2={yAt(tick)} stroke={AD.grid} />
               <text
                 x={PLOT.left - 10}
-                y={yAt(t) + 4}
+                y={yAt(tick) + 4}
                 textAnchor="end"
                 fontSize="12"
                 fill={AD.navText}
               >
-                {t}
+                {tick}
               </text>
             </g>
           ))}
 
           {/* vertical grid + x labels */}
-          {points.map((p, i) => (
+          {labeled.map((p, i) => (
             <g key={p.label}>
               <line x1={xAt(i)} x2={xAt(i)} y1={PLOT.top} y2={PLOT.bottom} stroke={AD.grid} />
               <text x={xAt(i)} y={PLOT.bottom + 23} textAnchor="middle" fontSize="12" fill={AD.navText}>
@@ -127,7 +175,7 @@ export default function ActivityTrendChart({ points }) {
 
           {/* points */}
           {coords.map((c, i) => (
-            <g key={points[i].label}>
+            <g key={labeled[i].label}>
               {i === activeIndex ? (
                 <circle cx={c.x} cy={c.y} r="7" fill={AD.chartPointHighlight} stroke="#fff" strokeWidth="2" />
               ) : (
@@ -141,7 +189,7 @@ export default function ActivityTrendChart({ points }) {
                 tabIndex={0}
                 role="img"
                 aria-label={t("admin.dashboard.pointAria", {
-                  label: points[i].tooltipLabel,
+                  label: labeled[i].tooltipLabel,
                   value: fmt(points[i].value),
                 })}
                 style={{ cursor: "pointer", outline: "none" }}
@@ -164,7 +212,7 @@ export default function ActivityTrendChart({ points }) {
               stroke={AD.logoBoxBorder}
             />
             <text x={tipX + 11} y={tipY + 19} fontSize="11.5" fill={AD.navText}>
-              {points[activeIndex].tooltipLabel}
+              {labeled[activeIndex].tooltipLabel}
             </text>
             <circle cx={tipX + 14.5} cy={tipY + 32} r="3.5" fill={AD.chartLine} />
             <text x={tipX + 25} y={tipY + 36} fontSize="12" fill="#fff">

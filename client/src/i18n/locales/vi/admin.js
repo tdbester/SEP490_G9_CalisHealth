@@ -290,6 +290,8 @@ export default {
     type: "Loại",
     target: "Đối tượng",
     published: "Đã gửi",
+    statusDelivered: "Thành công",
+    statusFailed: "Thất bại",
     empty: "Chưa có thông báo nào.",
     publish: "Gửi thông báo",
     title_label: "Tiêu đề",

@@ -55,6 +55,15 @@ export default function QuestionEditor({ row, position, onChange, onDone }) {
             placeholder={t("contentManager.survey.untitledQuestion")}
             autoFocus={!row.questionCode && !row.title}
           />
+          {/* Bản tiếng Việt: member đọc theo ngôn ngữ đang chọn, trống = dùng bản tiếng Anh. */}
+          <input
+            className="cs-input"
+            value={row.titleVi ?? ""}
+            maxLength={500}
+            aria-label={t("contentManager.survey.questionLabelViAria", { position })}
+            onChange={(e) => update({ titleVi: e.target.value })}
+            placeholder={t("contentManager.survey.questionTextViPlaceholder")}
+          />
         </label>
         <label className="cs-field cs-qe-type">
           <span className="cs-label">{t("contentManager.survey.answerType")}</span>
@@ -84,6 +93,14 @@ export default function QuestionEditor({ row, position, onChange, onDone }) {
           onChange={(e) => update({ description: e.target.value })}
           placeholder={t("contentManager.survey.extraHelpPlaceholder")}
         />
+        <input
+          className="cs-input"
+          value={row.descriptionVi ?? ""}
+          maxLength={1000}
+          aria-label={t("contentManager.survey.descriptionViAria")}
+          onChange={(e) => update({ descriptionVi: e.target.value })}
+          placeholder={t("contentManager.survey.descriptionViPlaceholder")}
+        />
       </label>
 
       {isChoiceType(row.questionType) && (
@@ -109,6 +126,17 @@ export default function QuestionEditor({ row, position, onChange, onDone }) {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") addOption(index);
                   }}
+                />
+                {/* Nhãn tiếng Việt của lựa chọn; trống = member thấy nhãn tiếng Anh. */}
+                <input
+                  className="cs-input"
+                  value={option.labelVi ?? ""}
+                  maxLength={255}
+                  aria-label={t("contentManager.survey.optionViAria", { index: index + 1 })}
+                  placeholder={t("contentManager.survey.optionLabelViPlaceholder")}
+                  onChange={(e) =>
+                    setOptions(row.options.map((o) => (o.key === option.key ? { ...o, labelVi: e.target.value } : o)))
+                  }
                 />
                 <button
                   type="button"

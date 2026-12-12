@@ -58,11 +58,29 @@ public final class WorkoutSpecification {
             WorkoutFilterRequestDTO filter,
             Collection<String> types
     ) {
+        return withSystemFilters(filter, types, List.of());
+    }
+
+    /**
+     * Như {@link #withSystemFilters(WorkoutFilterRequestDTO, Collection)} nhưng loại
+     * trừ thêm các workout trong {@code excludedWorkoutIds}.
+     *
+     * <p>Dùng để ẩn workout thuộc Daily Training Plan khỏi thư viện: chúng chỉ nên
+     * vào được từ kế hoạch ngày. Loại ở tầng SQL để phân trang vẫn đúng tổng số.</p>
+     */
+    public static Specification<WorkoutEntry> withSystemFilters(
+            WorkoutFilterRequestDTO filter,
+            Collection<String> types,
+            Collection<Long> excludedWorkoutIds
+    ) {
         return (root, query, builder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(builder.equal(root.get("source"), "SYSTEM"));
             predicates.add(builder.equal(root.get("templateStatus"), "PUBLISHED"));
             predicates.add(builder.equal(root.get("moderationStatus"), "ACTIVE"));
+            if (excludedWorkoutIds != null && !excludedWorkoutIds.isEmpty()) {
+                predicates.add(builder.not(root.get("id").in(excludedWorkoutIds)));
+            }
             // Workout FLEX hiển thị ở cả tab Health và tab Skill nên type là
             // danh sách (HEALTH) hoặc (SKILL, FLEX).
             predicates.add(root.get("type").in(types.stream()

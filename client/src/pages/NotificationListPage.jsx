@@ -86,11 +86,14 @@ function PaginationBar({ currentPage, totalPages, onPageChange }) {
   );
 }
 
-function formatCreatedAt(value) {
+/** Ngày tạo theo ngôn ngữ đang chọn: VI -> 12/12/2026, EN -> Dec 12, 2026. */
+function formatCreatedAt(value, language) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
+  if (Number.isNaN(date.getTime())) return "—";
+  const vietnamese = String(language || "").toLowerCase().startsWith("vi");
+  return vietnamese
+    ? date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })
     : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
@@ -104,7 +107,7 @@ function getNotificationAudience(notification) {
 }
 
 export default function NotificationListPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [activeType, setActiveType] = useState("ALL");
   const [currentPage, setCurrentPage] = useState(1);
@@ -376,11 +379,11 @@ export default function NotificationListPage() {
                     <td className="px-3 py-3.5 text-center">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-[#10B981]">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                        {t("admin.notifications.published")}
+                        {t("admin.notifications.statusDelivered")}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-xs text-[#d2ccdf]">
-                      {formatCreatedAt(notification.createdAt)}
+                      {formatCreatedAt(notification.createdAt, i18n.language)}
                     </td>
                     <td className="px-3 py-3.5 text-right">
                       <button

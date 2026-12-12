@@ -82,8 +82,8 @@ public class StepQuestionWriter {
         return options.findByQuestionIdInOrderBySortOrderAsc(ids).stream()
                 .filter(o -> o.getStatus() == ConfigStatus.ACTIVE)
                 .collect(Collectors.groupingBy(o -> o.getQuestion().getId(), Collectors.mapping(
-                        o -> new OptionResponse(o.getOptionCode(), o.getOptionLabel(), o.getOptionValue(),
-                                o.getSortOrder()),
+                        o -> new OptionResponse(o.getOptionCode(), o.getOptionLabel(), o.getOptionLabelVi(),
+                                o.getOptionValue(), o.getSortOrder()),
                         Collectors.toList())));
     }
 
@@ -129,14 +129,15 @@ public class StepQuestionWriter {
                             where + "option '" + option.optionCode() + "' does not belong to this question"));
                 }
                 definitions.add(new OptionDefinition(option.optionCode() == null ? "NEW_" + i : option.optionCode(),
-                        label, null, i + 1, true));
+                        label, option.labelVi(), null, i + 1, true));
             }
         }
 
         JsonNode rules = SurveyJson.isNull(content.validationRules())
-                ? SurveyJson.nodes().objectNode() : content.validationRules();
+            ? SurveyJson.nodes().objectNode() : content.validationRules();
         QuestionDefinition definition = new QuestionDefinition(null, code, content.questionText(),
-                content.description(), type, false, rules, null, content.unit(), null, true, definitions);
+                content.questionTextVi(), content.description(), content.descriptionVi(),
+                type, false, rules, null, content.unit(), null, true, definitions);
         handler.get().validateConfig(definition)
                 .forEach(problem -> errors.add(new ErrorItem(stepCode, code, "INVALID_QUESTION_CONFIG", where + problem)));
         return errors;
@@ -162,7 +163,10 @@ public class StepQuestionWriter {
         }
         String type = content.questionType().strip();
         question.setQuestionText(text);
+        // Bản tiếng Việt do admin nhập; để trống = chưa dịch, member thấy bản tiếng Anh.
+        question.setQuestionTextVi(blankToNull(content.questionTextVi()));
         question.setDescription(blankToNull(content.description()));
+        question.setDescriptionVi(blankToNull(content.descriptionVi()));
         question.setQuestionType(type);
         question.setUnit(NUMBER.equals(type) ? blankToNull(content.unit()) : null);
         JsonNode rules = content.validationRules();
@@ -194,6 +198,8 @@ public class StepQuestionWriter {
                 takenCodes.add(option.getOptionCode());
             }
             option.setOptionLabel(input.label().strip());
+            option.setOptionLabelVi(input.labelVi() == null || input.labelVi().isBlank()
+                    ? null : input.labelVi().strip());
             option.setSortOrder(i + 1);
             option.setStatus(ConfigStatus.ACTIVE);
             options.save(option);

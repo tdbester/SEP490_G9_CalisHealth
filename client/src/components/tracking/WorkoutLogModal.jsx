@@ -1,17 +1,11 @@
-import dayjs from "dayjs";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
 import { useTranslation } from "react-i18next";
 import ModalShell from "../common/ModalShell";
 import { contentText } from "../../utils/exerciseLabels";
+import { formatDateShort, formatExerciseDuration, formatMinutes } from "../../utils/duration";
 import "./WorkoutLogModal.css";
-
-function formatExerciseTime(totalSeconds) {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return seconds ? `${minutes}m ${String(seconds).padStart(2, "0")}s` : `${minutes}m`;
-}
 
 /** API trả tổng của bài (mọi set) -> cột "Reps / set" = tổng / số set; bài hold tính giây giữ thay cho rep. */
 function perSet(total, sets) {
@@ -23,7 +17,9 @@ function perSet(total, sets) {
  * status: "loading" khi đang lấy danh sách bài tập từ API chi tiết, "error" khi lấy thất bại.
  */
 export default function WorkoutLogModal({ workout, status = "ready", onClose }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Ngày hoàn thành hiển thị theo ngôn ngữ đang chọn, không dùng chuỗi dayjs cứng.
+  const vietnamese = String(i18n.language || "").toLowerCase().startsWith("vi");
   const exercises = workout?.exercises ?? [];
   const exerciseCount = status === "ready" ? exercises.length : workout?.exerciseCount ?? 0;
   const countLabel = t("member.workoutLog.exerciseCount", { count: exerciseCount });
@@ -36,7 +32,7 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
             <div>
               <span className="wlm-breadcrumb">{t("member.workoutLog.breadcrumb")}</span>
               <span className="wlm-date">
-                {dayjs(workout.completedAt).format("DD MMMM YYYY · HH:mm")}
+                {formatDateShort(workout.completedAt, vietnamese)}
               </span>
               <h2 id="wlm-title" className="wlm-title">{contentText(workout.name, workout.nameVi)}</h2>
             </div>
@@ -51,7 +47,7 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
             </span>
             <div>
               <span className="wlm-total-label">{t("member.workoutLog.listTotalTime")}</span>
-              <strong className="wlm-total-value">{workout.durationMin} min</strong>
+              <strong className="wlm-total-value">{formatMinutes(workout.durationMin, t)}</strong>
               <p className="wlm-total-note">{t("member.workoutLog.completedInList", { count: countLabel })}</p>
             </div>
           </section>
@@ -59,7 +55,7 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
           <section>
             <h3 className="wlm-section-title">{t("member.workoutLog.exerciseDetails")}</h3>
             <div className="wlm-table-head">
-              <span>{countLabel} completed</span>
+              <span>{t("member.workoutLog.completedCount", { count: exerciseCount })}</span>
               <span>{t("member.workoutLog.totalSets")}</span>
               <span>{t("member.workoutLog.repsOrHoldPerSet")}</span>
               <span>{t("member.workoutLog.exerciseTime")}</span>
@@ -88,7 +84,7 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
                     <small>{exercise.hold ? t("member.workoutLog.secHold") : t("member.workoutLog.repsUnit")}</small>
                   </span>
                   <span className="wlm-row-stat wlm-row-time" data-label={t("member.workoutLog.exerciseTime")}>
-                    {formatExerciseTime(exercise.durationSec)}
+                    {formatExerciseDuration(exercise.durationSec, t)}
                   </span>
                 </li>
               ))}

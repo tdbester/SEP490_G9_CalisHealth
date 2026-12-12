@@ -7,6 +7,7 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.User;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.models.WorkoutExerciseItem;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -39,6 +40,7 @@ public class LibraryWorkoutService {
     private final FitnessLevelRepository fitnessLevels;
     private final ContentNameGuardService contentNameGuard;
     private final ExerciseUnlockService unlockService;
+    private final DailyPlanTemplateRepository dailyPlanTemplates;
 
     @Transactional(readOnly = true)
     public PageResponseDTO<WorkoutListItemDTO> getCommunityWorkouts(String memberEmail, WorkoutFilterRequestDTO filter) {
@@ -78,12 +80,17 @@ public class LibraryWorkoutService {
         boolean filterByLock = !ExerciseService.LOCK_STATUS_ALL.equals(lockStatus);
         boolean filterByEquipment = EquipmentFilter.isActive(filter.getEquipment());
 
+        // Workout đang nằm trong Daily Training Plan chỉ vào được từ kế hoạch ngày
+        // (/plan), không hiện trong thư viện của member. Loại ở tầng SQL để phân
+        // trang vẫn đúng tổng số.
+        List<Long> dailyPlanWorkoutIds = dailyPlanTemplates.findScheduledWorkoutIds();
+
         // Lọc dụng cụ hoặc trạng thái khoá đều phải xét trong Java (dữ liệu nằm ở
         // các bài tập của workout), nên lấy toàn bộ workout khớp bộ lọc SQL rồi
         // lọc tiếp rồi mới phân trang.
         if (filterByLock || filterByEquipment) {
             List<WorkoutEntry> candidates = workouts.findAll(
-                    WorkoutSpecification.withSystemFilters(filter, types),
+                    WorkoutSpecification.withSystemFilters(filter, types, dailyPlanWorkoutIds),
                     Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
             Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
             List<WorkoutListItemDTO> all = candidates.stream()
@@ -96,7 +103,7 @@ public class LibraryWorkoutService {
         }
 
         Page<WorkoutEntry> result = workouts.findAll(
-                WorkoutSpecification.withSystemFilters(filter, types),
+                WorkoutSpecification.withSystemFilters(filter, types, dailyPlanWorkoutIds),
                 PageRequest.of(filter.getPage(), filter.getSize(),
                         Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"))));
 

@@ -98,6 +98,26 @@ const PATTERNS = [
     args: ["n"],
   },
   /**
+   * Thông báo hệ thống ghép chuỗi động (tên bài tập, lý do từ chối...) nên
+   * không khớp được từ điển theo nguyên câu. Khai báo mẫu để phần cố định
+   * được dịch còn phần động (tên bài) giữ nguyên.
+   */
+  {
+    regex: /^Exercise "(.+)" is waiting for moderation\.$/,
+    key: 'Exercise "{{name}}" is waiting for moderation.',
+    args: ["name"],
+  },
+  {
+    regex: /^Your exercise submission "(.+)" has been approved!$/,
+    key: 'Your exercise submission "{{name}}" has been approved!',
+    args: ["name"],
+  },
+  {
+    regex: /^Your exercise submission "(.+)" was rejected\. Reason: (.+)$/,
+    key: 'Your exercise submission "{{name}}" was rejected. Reason: {{reason}}',
+    args: ["name", "reason"],
+  },
+  /**
    * Danh sách ngăn bằng "·" (cấp độ · mục tiêu · nhóm cơ · thời lượng).
    *
    * Đặt CUỐI CÙNG vì nó rất rộng: mỗi phần được dịch đệ quy, phần nào không

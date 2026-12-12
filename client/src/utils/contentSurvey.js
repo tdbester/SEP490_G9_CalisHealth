@@ -88,7 +88,7 @@ const newKey = () => `k${++keySeq}`;
 const toText = (value) => (value == null ? "" : String(value));
 const isObject = (value) => value != null && typeof value === "object" && !Array.isArray(value);
 
-export const newOption = (label = "") => ({ key: newKey(), optionCode: null, label });
+export const newOption = (label = "") => ({ key: newKey(), optionCode: null, label, labelVi: "" });
 
 /** Câu hỏi từ API (chi tiết bước hoặc ngân hàng câu hỏi) -> row. */
 export function questionToRow(question) {
@@ -101,9 +101,11 @@ export function questionToRow(question) {
     answered: Boolean(question.answered),
     typeLocked: Boolean(question.typeLocked),
     title,
+    titleVi: question.questionTextVi ?? "",
     originalTitle: title,
     originalText: question.questionText,
     description: question.description ?? "",
+    descriptionVi: question.descriptionVi ?? "",
     questionType: question.questionType,
     unit: question.unit ?? "",
     baseRules: rules,
@@ -112,7 +114,12 @@ export function questionToRow(question) {
     integerOnly: Boolean(rules.integerOnly),
     maxSelections: toText(rules.maxSelections),
     maxLength: toText(rules.maxLength),
-    options: (question.options ?? []).map((o) => ({ key: newKey(), optionCode: o.optionCode, label: o.label })),
+    options: (question.options ?? []).map((o) => ({
+      key: newKey(),
+      optionCode: o.optionCode,
+      label: o.label,
+      labelVi: o.labelVi ?? "",
+    })),
     dirty: false,
   };
 }
@@ -170,12 +177,18 @@ export function rowToInput(row) {
     input.content = {
       // màn member hiện label thay cho questionText: chỉ đổi nội dung khi tiêu đề thật sự đổi
       questionText: title !== row.originalTitle ? title : row.originalText,
+      questionTextVi: row.titleVi?.trim() || null,
       description: row.description.trim() || null,
+      descriptionVi: row.descriptionVi?.trim() || null,
       questionType: row.questionType,
       unit: row.questionType === "NUMBER" ? row.unit.trim() || null : null,
       validationRules: rowRules(row),
       options: isChoiceType(row.questionType)
-        ? row.options.map((o) => ({ optionCode: o.optionCode, label: o.label.trim() }))
+        ? row.options.map((o) => ({
+          optionCode: o.optionCode,
+          label: o.label.trim(),
+          labelVi: o.labelVi?.trim() || null,
+        }))
         : [],
     };
   }

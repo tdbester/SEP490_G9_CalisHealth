@@ -432,15 +432,9 @@ export default function MainDashboard() {
               </div>
               <div>
                 <span className="dash-community-number">
-                  {dashboardData.community.workouts.toLocaleString()}
+                  {Number(dashboardData.community.workouts || 0).toLocaleString()}
                 </span>
                 <span className="dash-community-label">{t("member.dashboard.workouts")}</span>
-              </div>
-              <div>
-                <span className="dash-community-number">
-                  {dashboardData.community.athletes.toLocaleString()}
-                </span>
-                <span className="dash-community-label">{t("member.dashboard.athletes")}</span>
               </div>
             </div>
           )}

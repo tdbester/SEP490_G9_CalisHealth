@@ -165,6 +165,18 @@ export default {
     videoWidth: "Video tối đa {width} px",
     note: "Chỉ áp dụng cho media tải lên từ lúc bật. File đã có trên Cloudinary không bị thay đổi.",
     consoleHint: "Mở cài đặt upload của Cloudinary",
+
+    // Diễn giải từng tham số của chuỗi transformation, để admin đọc được ý nghĩa
+    // thay vì chỉ thấy một dãy ký tự kỹ thuật.
+    legend: {
+      title: "Từng phần có nghĩa là gì",
+      limit: "c_limit: chỉ thu nhỏ, không bao giờ phóng to — ảnh nhỏ hơn mức giới hạn giữ nguyên kích thước.",
+      width: "w_1600: cạnh dài nhất bị chặn ở 1600 px; cạnh còn lại giữ đúng tỉ lệ.",
+      qualityImage: "q_auto:good: Cloudinary tự chọn mức chất lượng mà mắt thường vẫn thấy giống bản gốc.",
+      qualityVideo: "q_auto:good: cách chọn chất lượng tương tự, nhưng tối ưu cho video.",
+      codec: "vc_auto: Cloudinary tự chọn codec, nên file MOV được chuyển thành MP4 mà trình duyệt nào cũng phát được.",
+      format: "f_auto: trình duyệt được gửi WebP hoặc AVIF nếu hỗ trợ, không thì nhận đúng định dạng gốc.",
+    },
   },
 
   // ---- Credit guard ----

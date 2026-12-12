@@ -293,6 +293,8 @@ export default {
     type: "Type",
     target: "Audience",
     published: "Published",
+    statusDelivered: "Success",
+    statusFailed: "Failed",
     empty: "No notification yet.",
     publish: "Publish",
     title_label: "Title",

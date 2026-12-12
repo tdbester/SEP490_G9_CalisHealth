@@ -2,22 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import LibraryAddOutlinedIcon from "@mui/icons-material/LibraryAddOutlined";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import ModalShell from "../common/ModalShell";
 import QuestionEditor from "./QuestionEditor";
 import { contentSurveyApi } from "../../api/contentSurvey";
 import { surveyErrorMessage } from "../../api/survey";
-import { questionLabel } from "../../utils/survey";
 import {
   DESCRIPTION_MAX,
   STATUS_LABELS,
   blankRow,
   errorDetails,
   questionToRow,
-  rangeText,
   rowProblems,
   rowSummary,
   rowToInput,
@@ -37,19 +33,31 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
   const { t } = useTranslation();
   const isCreate = stepId == null;
   const [state, setState] = useState({ status: "idle" }); // loading | ready | error
-  const [form, setForm] = useState({ stepName: "", description: "", status: "DRAFT", questions: [] });
+  const [form, setForm] = useState({
+    stepName: "",
+    stepNameVi: "",
+    description: "",
+    descriptionVi: "",
+    status: "DRAFT",
+    questions: [],
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null); // { text, details, stale }
   const [dragKey, setDragKey] = useState(null);
   const [expandedKey, setExpandedKey] = useState(null);
-  const [picker, setPicker] = useState(null); // { search, items, loading } khi đang Add existing
 
   const load = useCallback(() => {
     setError(null);
-    setPicker(null);
     setExpandedKey(null);
     if (isCreate) {
-      setForm({ stepName: "", description: "", status: "DRAFT", questions: [] });
+      setForm({
+        stepName: "",
+        stepNameVi: "",
+        description: "",
+        descriptionVi: "",
+        status: "DRAFT",
+        questions: [],
+      });
       setState({ status: "ready", step: null });
       return;
     }
@@ -59,7 +67,9 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
       .then(({ step, questions }) => {
         setForm({
           stepName: step.stepName,
+          stepNameVi: step.stepNameVi ?? "",
           description: step.description ?? "",
+          descriptionVi: step.descriptionVi ?? "",
           status: step.status,
           // câu đã tắt không hiện: gửi lại sẽ bật lại liên kết cũ
           questions: questions.filter((q) => q.active).map(questionToRow),
@@ -73,23 +83,6 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
     if (open) load();
   }, [open, load]);
 
-  // Add existing: tải câu hỏi có thể thêm, lọc theo ô tìm kiếm (trễ 250ms)
-  const pickerSearch = picker?.search;
-  useEffect(() => {
-    if (pickerSearch === undefined) return undefined;
-    let active = true;
-    const timer = setTimeout(() => {
-      contentSurveyApi
-        .availableQuestions(stepId, pickerSearch.trim())
-        .then((items) => active && setPicker((p) => p && { ...p, items, loading: false }))
-        .catch((err) => active && setPicker((p) => p && { ...p, items: [], loading: false, error: surveyErrorMessage(err) }));
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [pickerSearch, stepId]);
-
   const set = (field, value) => setForm((f) => ({ ...f, [field]: value }));
   const setQuestions = (update) => setForm((f) => ({ ...f, questions: update(f.questions) }));
   const patchQuestion = (key, patch) => setQuestions((qs) => qs.map((q) => (q.key === key ? { ...q, ...patch } : q)));
@@ -98,7 +91,6 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
     const row = blankRow();
     setQuestions((qs) => [...qs, row]);
     setExpandedKey(row.key);
-    setPicker(null);
   };
 
   const moveQuestion = (targetKey) => {
@@ -129,12 +121,16 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
     setSaving(true);
     setError(null);
     const description = form.description.trim() || null;
+    const descriptionVi = form.descriptionVi.trim() || null;
+    const stepNameVi = form.stepNameVi.trim() || null;
     const questions = form.questions.map(rowToInput);
     try {
       if (isCreate) {
         const { step: created } = await contentSurveyApi.createStep({
           stepName: form.stepName.trim(),
+          stepNameVi,
           description,
+          descriptionVi,
           questions,
         });
         onSaved(t("contentManager.survey.stepCreatedMessage", { name: created.stepName }));
@@ -142,7 +138,9 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
         await contentSurveyApi.updateStep(stepId, {
           revision: state.step.revision,
           stepName: form.stepName.trim(),
+          stepNameVi,
           description,
+          descriptionVi,
           status: form.status,
           questions,
         });
@@ -161,7 +159,6 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
 
   const step = state.step;
   const published = step && step.status !== "DRAFT";
-  const inForm = new Set(form.questions.map((q) => q.questionCode).filter(Boolean));
 
   return (
     <ModalShell
@@ -211,6 +208,15 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
               placeholder={t("contentManager.survey.stepNamePlaceholder")}
               autoFocus={isCreate}
             />
+            {/* Bản tiếng Việt: member đọc theo ngôn ngữ đang chọn, trống = dùng bản tiếng Anh. */}
+            <input
+              className="cs-input"
+              value={form.stepNameVi}
+              maxLength={255}
+              aria-label={t("contentManager.survey.stepNameViAria")}
+              onChange={(e) => set("stepNameVi", e.target.value)}
+              placeholder={t("contentManager.survey.stepNameViPlaceholder")}
+            />
           </label>
 
           <label className="cs-field">
@@ -226,6 +232,15 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
             <span className="cs-counter">
               {form.description.length} / {DESCRIPTION_MAX}
             </span>
+            <textarea
+              className="cs-input cs-textarea"
+              rows={3}
+              value={form.descriptionVi}
+              maxLength={DESCRIPTION_MAX}
+              aria-label={t("contentManager.survey.descriptionViAria")}
+              onChange={(e) => set("descriptionVi", e.target.value)}
+              placeholder={t("contentManager.survey.descriptionViPlaceholder")}
+            />
           </label>
 
           {!isCreate && (
@@ -259,70 +274,12 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
             <div className="cs-questions-head">
               <span className="cs-label cs-label--lg">{t("contentManager.survey.questionsLabel", { count: form.questions.length })}</span>
               <div className="cs-questions-actions">
-                <button
-                  type="button"
-                  className="cs-text-btn"
-                  onClick={() => setPicker(picker ? null : { search: "", items: [], loading: true })}
-                >
-                  <LibraryAddOutlinedIcon />
-                  {picker ? t("contentManager.survey.doneAdding") : t("contentManager.survey.addExisting")}
-                </button>
                 <button type="button" className="cs-text-btn" onClick={addNewQuestion}>
                   <AddRoundedIcon />
                   {t("contentManager.survey.newQuestion")}
                 </button>
               </div>
             </div>
-
-            {picker && (
-              <div className="cs-picker">
-                <label className="cs-picker-search">
-                  <SearchRoundedIcon />
-                  <input
-                    type="search"
-                    placeholder={t("contentManager.survey.searchQuestions")}
-                    maxLength={100}
-                    value={picker.search}
-                    onChange={(e) => setPicker({ ...picker, search: e.target.value, loading: true })}
-                    onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-                    autoFocus
-                  />
-                </label>
-                {picker.loading ? (
-                  <p className="cs-muted cs-pad">{t("contentManager.survey.loadingQuestions")}</p>
-                ) : picker.error ? (
-                  <p className="cs-error">{picker.error}</p>
-                ) : picker.items.length === 0 ? (
-                  <p className="cs-muted cs-pad">{t("contentManager.survey.noQuestionsAvailable")}</p>
-                ) : (
-                  <ul className="cs-picker-list">
-                    {picker.items.map((q) => {
-                      const added = inForm.has(q.questionCode);
-                      return (
-                        <li key={q.questionCode}>
-                          <span>
-                            <strong>{questionLabel(q)}</strong>
-                            <small>
-                              {[typeLabel(q.questionType), rangeText(q.validationRules, q.unit), q.optionCount ? t("contentManager.survey.optionCountLabel", { count: q.optionCount }) : null]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </small>
-                          </span>
-                          <button
-                            type="button"
-                            className="cs-text-btn"
-                            disabled={added}
-                            onClick={() => setQuestions((qs) => [...qs, questionToRow(q)])}
-                          >
-                            {added ? t("contentManager.survey.added") : t("contentManager.survey.add")}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            )}
 
             {form.questions.length === 0 ? (
               <p className="cs-muted cs-pad">

@@ -124,6 +124,18 @@ export default {
     ],
   },
 
+  /** Short duration units (minutes, hours, seconds) for workout history / logs. */
+  duration: {
+    hoursMinutes: "{{hours}}h {{minutes}}m",
+    hours: "{{hours}}h",
+    minutesSeconds: "{{minutes}}m {{seconds}}s",
+    minutes: "{{minutes}} min",
+    seconds: "{{seconds}}s",
+    hoursShort: "{{hours}}h",
+    minutesShort: "{{minutes}}m",
+    secondsShort: "{{seconds}}s",
+  },
+
   nav: {
     dashboard: "Dashboard",
       library: "Library",
