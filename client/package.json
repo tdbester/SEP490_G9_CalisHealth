@@ -23,7 +23,8 @@
     "test:hold-timer": "node scripts/verify-hold-timer.mjs",
     "test:voice": "node scripts/verify-voice-speech.mjs",
     "test:voice:noinstall": "node scripts/verify-voice-no-install.mjs",
-    "test:all": "npm run test:tracker:all && npm run test:redoset && npm run test:demoscoring && npm run test:gd3 && npm run test:demo-integration && npm run test:demo-panel && npm run test:header-layout && npm run test:hold-timer && npm run test:voice && npm run test:voice:noinstall"
+    "test:guide": "node scripts/verify-guide.mjs",
+    "test:all": "npm run test:tracker:all && npm run test:redoset && npm run test:demoscoring && npm run test:gd3 && npm run test:demo-integration && npm run test:demo-panel && npm run test:header-layout && npm run test:hold-timer && npm run test:voice && npm run test:voice:noinstall && npm run test:guide"
   },
   "dependencies": {
     "@emotion/react": "^11.13.3",

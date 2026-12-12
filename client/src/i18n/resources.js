@@ -11,6 +11,7 @@ import enAdmin from "./locales/en/admin.js";
 import enContentManager from "./locales/en/contentManager.js";
 import enStorage from "./locales/en/storage.js";
 import enFormRuleHelp from "./locales/en/formRuleHelp.js";
+import enGuide from "./locales/en/guide.js";
 
 import viCommon from "./locales/vi/common.js";
 import viMember from "./locales/vi/member.js";
@@ -18,6 +19,7 @@ import viAdmin from "./locales/vi/admin.js";
 import viContentManager from "./locales/vi/contentManager.js";
 import viStorage from "./locales/vi/storage.js";
 import viFormRuleHelp from "./locales/vi/formRuleHelp.js";
+import viGuide from "./locales/vi/guide.js";
 
 /** Danh sách namespace đang có — dùng để kiểm tra khi phát triển. */
 export const NAMESPACES = [
@@ -27,6 +29,7 @@ export const NAMESPACES = [
   "contentManager",
   "storage",
   "formRuleHelp",
+  "guide",
 ];
 
 /**
@@ -48,7 +51,7 @@ function flattenCommon(file) {
  * `member.profile.title` / `common.ui.close` / `admin.users.title` tra được
  * đúng chuỗi, bất kể component dùng `useTranslation()` hay `useTranslation("member")`.
  */
-function buildDefaultNamespace({ common, member, admin, contentManager, storage, formRuleHelp }) {
+function buildDefaultNamespace({ common, member, admin, contentManager, storage, formRuleHelp, guide }) {
   const flatCommon = flattenCommon(common);
   return {
     // Các khối dùng không có tiền tố (nav.*, auth.*, date.*, survey.*, ...)
@@ -61,6 +64,7 @@ function buildDefaultNamespace({ common, member, admin, contentManager, storage,
     contentManager,
     storage,
     formRuleHelp,
+    guide,
   };
 }
 
@@ -72,6 +76,7 @@ export const resources = {
     contentManager: enContentManager,
     storage: enStorage,
     formRuleHelp: enFormRuleHelp,
+    guide: enGuide,
     translation: buildDefaultNamespace({
       common: enCommon,
       member: enMember,
@@ -79,6 +84,7 @@ export const resources = {
       contentManager: enContentManager,
       storage: enStorage,
       formRuleHelp: enFormRuleHelp,
+      guide: enGuide,
     }),
   },
   vi: {
@@ -88,6 +94,7 @@ export const resources = {
     contentManager: viContentManager,
     storage: viStorage,
     formRuleHelp: viFormRuleHelp,
+    guide: viGuide,
     translation: buildDefaultNamespace({
       common: viCommon,
       member: viMember,
@@ -95,6 +102,7 @@ export const resources = {
       contentManager: viContentManager,
       storage: viStorage,
       formRuleHelp: viFormRuleHelp,
+      guide: viGuide,
     }),
   },
 };

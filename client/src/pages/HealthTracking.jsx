@@ -227,7 +227,7 @@ export default function HealthTracking() {
       </header>
 
       {/* ── Health score ───────────────────────────────────────── */}
-      <section className="ht-hero">
+      <section className="ht-hero" data-guide="tracking-hero">
         <ScoreGauge score={hasScore ? healthScore.score : null} />
         <div className="ht-hero-info">
           {hasScore && healthScore.changePercent != null && (
@@ -250,7 +250,7 @@ export default function HealthTracking() {
       </section>
 
       {/* ── Body metrics ───────────────────────────────────────── */}
-      <section>
+      <section data-guide="tracking-metrics">
         <header className="ht-section-head">
           <div>
             <h2 className="ht-section-title">{t("member.healthTracking.bodyMetrics")}</h2>
@@ -290,7 +290,7 @@ export default function HealthTracking() {
       </section>
 
       {/* ── BMI by month ───────────────────────────────────────── */}
-      <section className="ht-card ht-bmi">
+      <section className="ht-card ht-bmi" data-guide="tracking-bmi">
         <header className="ht-bmi-head">
           <div>
             <h2 className="ht-section-title">{t("member.healthTracking.bmiByMonth")}</h2>
@@ -325,7 +325,7 @@ export default function HealthTracking() {
       </section>
 
       {/* ── Workout history ────────────────────────────────────── */}
-      <section className="ht-card ht-history">
+      <section className="ht-card ht-history" data-guide="tracking-history">
         <span className="ht-icon-box">
           <HistoryRoundedIcon />
         </span>

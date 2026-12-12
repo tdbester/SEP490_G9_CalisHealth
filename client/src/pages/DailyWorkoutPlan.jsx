@@ -275,7 +275,7 @@ export default function DailyWorkoutPlan() {
     pending?.continuation();
   };
   const header = (
-    <div className="plan-header">
+    <div className="plan-header" data-guide="plan-header">
       {/* Nút quay lại màn lịch tập — member thường vào màn này từ lịch. */}
       <button
         type="button"
@@ -449,8 +449,12 @@ export default function DailyWorkoutPlan() {
         {celebrating ? (
           <DailyPlanCongrats onPreviewPlan={() => setCelebrating(false)} />
         ) : (
-          workouts.map((workout) => (
-          <section key={workout.workoutCode} className="plan-workout">
+          workouts.map((workout, workoutIndex) => (
+          <section
+            key={workout.workoutCode}
+            className="plan-workout"
+            data-guide={workoutIndex === 0 ? "plan-workout" : undefined}
+          >
             <div className="workout-card">
               <h2 className="workout-title">{contentText(workout.workoutName, workout.workoutNameVi)}</h2>
 
@@ -573,6 +577,7 @@ export default function DailyWorkoutPlan() {
               <button
                 type="button"
                 className="start-button"
+                data-guide={workoutIndex === 0 ? "plan-start" : undefined}
                 onClick={() => startWorkout(workout)}
                 disabled={workout.exercises.length === 0 || equipmentChecking}
               >

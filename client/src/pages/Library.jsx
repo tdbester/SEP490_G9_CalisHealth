@@ -130,7 +130,7 @@ export default function Library() {
   return (
     <div className="library-container">
       {/* 2. Tiêu đề trang */}
-      <header className="library-header">
+      <header className="library-header" data-guide="library-header">
         <div>
           <h1 className="library-title">{t("member.library.pageTitle")}</h1>
           <p className="library-description">{t("member.library.pageDescription")}</p>
@@ -158,7 +158,7 @@ export default function Library() {
       )}
 
       {/* 3. Section 1: Exercise (Bài tập) */}
-      <section className="library-section">
+      <section className="library-section" data-guide="library-exercises">
         <h2 className="section-title">{t("member.library.exerciseSection")}</h2>
 
         <div className="section-grid">
@@ -267,7 +267,7 @@ export default function Library() {
       </section>
 
       {/* 4. Section 2: Workout (Giáo án/Buổi tập) */}
-      <section className="library-section">
+      <section className="library-section" data-guide="library-workouts">
         <h2 className="section-title">{t("member.library.workoutSection")}</h2>
 
         <div className="section-grid">

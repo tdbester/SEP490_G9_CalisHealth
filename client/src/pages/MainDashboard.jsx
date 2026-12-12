@@ -211,7 +211,7 @@ export default function MainDashboard() {
       {user?.role === "MEMBER" && <OnboardingRedirect />}
 
       {/* ── Daily Workout Plan ─────────────────────────────────── */}
-      <section className="dash-plan">
+      <section className="dash-plan" data-guide="dashboard-plan">
         <img
           className="dash-plan-image"
           src={workoutPlanImage}
@@ -249,7 +249,7 @@ export default function MainDashboard() {
       </section>
 
       {/* ── Explore ────────────────────────────────────────────── */}
-      <section className="dash-explore">
+      <section className="dash-explore" data-guide="dashboard-explore">
         <header className="dash-section-head">
           <h2 className="dash-section-title">{t("member.dashboard.exploreTitle")}</h2>
           <p className="dash-section-subtitle">
@@ -316,7 +316,7 @@ export default function MainDashboard() {
       </section>
 
       {/* ── Progress & Community ───────────────────────────────── */}
-      <section className="dash-bottom-grid">
+      <section className="dash-bottom-grid" data-guide="dashboard-progress">
         <article className="dash-panel dash-health">
           <header className="dash-panel-head">
             <span className="dash-panel-icon">

@@ -347,6 +347,8 @@ export default {
     streakDays_other: "{{count}} ngày",
     accountAndSettings: "Tài khoản & cài đặt",
     account: "Tài khoản",
+    replayGuide: "Xem lại hướng dẫn",
+    replayScreenGuide: "Xem lại hướng dẫn của màn này",
     openNotifications: "Mở thông báo",
     adminMenu: "Menu quản trị",
     openAdminMenu: "Mở menu quản trị",
