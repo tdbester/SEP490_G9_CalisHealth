@@ -3,7 +3,6 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import LocalFireDepartmentRoundedIcon from "@mui/icons-material/LocalFireDepartmentRounded";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
-import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import LanguageRoundedIcon from "@mui/icons-material/LanguageRounded";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
@@ -29,9 +28,9 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
   const { pathname } = useLocation();
   const topbarRef = useRef(null);
   // Tour của màn đang mở — nút "?" trên Topbar chỉ hiện khi màn này có hướng dẫn.
-  const screenTourId = tourForRoute(pathname);
+  const screenTourId = tourForRoute(pathname, { prefix: true });
   const { t } = useTranslation();
-  const { start: startGuide } = useGuide();
+  const { start: startGuide, tourId } = useGuide();
   const [user, setUser] = useState(null);
   const [currentStreak, setCurrentStreak] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
@@ -238,15 +237,6 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
               <option value="vi">Tiếng Việt</option>
             </select>
           </label>
-          <button
-            type="button"
-            className="topbar-menu-item"
-            role="menuitem"
-            onClick={() => navigateFromPanel("/settings")}
-          >
-            <SettingsOutlinedIcon />
-            <span>{t("nav.settings")}</span>
-          </button>
           {/* Hướng dẫn chỉ có nội dung cho member — vai trò khác không thấy mục này. */}
           {user?.role === "MEMBER" && (
             <button
@@ -280,10 +270,11 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
           <>
             <button
               type="button"
-              className="topbar-streak"
+              className={`topbar-streak${tourId ? " is-guide-locked" : ""}`}
               data-guide="topbar-streak"
               title={t("common.ui.openStreak")}
               aria-label={t("common.ui.openStreak")}
+              disabled={Boolean(tourId)}
               onClick={() => navigateFromPanel("/day-streak")}
             >
               <LocalFireDepartmentRoundedIcon className="topbar-streak-icon" />

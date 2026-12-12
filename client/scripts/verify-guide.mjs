@@ -80,12 +80,15 @@ for (const file of walk(SRC_DIR)) {
   }
 }
 
-// Một số anchor được sinh động từ mảng NAV_ITEMS trong Sidebar.jsx
-// (`data-guide={item.guideId}`), nên đối chiếu được phải đọc danh sách guideId ở đó.
-const sidebarPath = join(SRC_DIR, "components/layout/Sidebar.jsx");
-const sidebarSource = readFileSync(sidebarPath, "utf8");
-for (const match of sidebarSource.matchAll(/guideId:\s*"([^"]+)"/g)) {
-  foundInCode.set(match[1], ["components/layout/Sidebar.jsx (NAV_ITEMS)"]);
+// Một số anchor được sinh động từ các mảng NAV_ITEMS / CONTENT_LINKS / ADMIN_LINKS
+// (`data-guide={item.guideId}`) và từ prop `guideId` của ContentPageHeader, nên
+// đối chiếu được phải đọc các khai báo `guideId` trong code.
+for (const file of walk(SRC_DIR)) {
+  if (file.includes(`${join("src", "guide")}`)) continue;
+  const source = readFileSync(file, "utf8");
+  for (const match of source.matchAll(/guideId[=:]\s*"([^"]+)"/g)) {
+    foundInCode.set(match[1], [`${relative(SRC_DIR, file)} (guideId)`]);
+  }
 }
 
 // Chốt: mọi target khai báo phải tìm được trong code (tĩnh hoặc động).

@@ -27,8 +27,12 @@ import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
+import ListPagination from "../components/ListPagination";
 import { EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
 import { CM } from "../theme-content";
+
+/** Số dòng mỗi trang — giống /admin/users để các bảng phân trang đồng nhất. */
+const PAGE_SIZE = 10;
 
 /** Trạng thái một đơn góp ý. */
 const STATUS = {
@@ -134,6 +138,7 @@ export default function ContentFeedbackPage() {
   const [searchInput, setSearchInput] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [page, setPage] = useState(0);
 
   // Ô tìm kiếm chỉ gửi đi sau khi người dùng bấm Enter / bấm nút tìm.
   useEffect(() => {
@@ -155,6 +160,12 @@ export default function ContentFeedbackPage() {
 
   const data = query.data;
   const items = useMemo(() => (Array.isArray(data?.items) ? data.items : []), [data]);
+  // Đổi bộ lọc thì quay về trang đầu, tránh rơi vào trang trống.
+  useEffect(() => {
+    setPage(0);
+  }, [filter, category, search, fromDate, toDate]);
+  const safePage = Math.min(page, Math.max(0, Math.ceil(items.length / PAGE_SIZE) - 1));
+  const pageItems = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   const hasFilters =
     filter !== "ALL" ||
@@ -181,6 +192,7 @@ export default function ContentFeedbackPage() {
         ]}
         title={t("contentManager.feedback.title")}
         description={t("contentManager.feedback.description")}
+        guideId="cm-feedback-header"
         action={
           <Tooltip title={t("common.ui.refreshAria")}>
             <span>
@@ -234,7 +246,7 @@ export default function ContentFeedbackPage() {
         />
       </Box>
 
-      <Card sx={{ mt: 2.5, overflow: "hidden" }}>
+      <Card sx={{ mt: 2.5, overflow: "hidden" }} data-guide="cm-feedback-list">
         {/* ── Thanh bộ lọc ─────────────────────────────────────── */}
         <Stack
           direction={{ xs: "column", md: "row" }}
@@ -350,6 +362,7 @@ export default function ContentFeedbackPage() {
             }
           />
         ) : (
+          <>
           <TableContainer>
             <Table
               size="small"
@@ -383,7 +396,7 @@ export default function ContentFeedbackPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {items.map((row) => {
+                {pageItems.map((row) => {
                   const meta = STATUS_META[row.status] ?? STATUS_META[STATUS.PENDING];
                   return (
                     <TableRow key={row.id} hover>
@@ -460,6 +473,13 @@ export default function ContentFeedbackPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <ListPagination
+            page={safePage}
+            pageSize={PAGE_SIZE}
+            count={items.length}
+            onPageChange={setPage}
+          />
+          </>
         )}
       </Card>
     </Box>

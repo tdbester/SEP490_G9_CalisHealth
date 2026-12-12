@@ -147,7 +147,7 @@ export default function FavoritesPage() {
   return (
     <div className="favorites-page w-full max-w-6xl mx-auto text-white pb-16">
       {/* ── HEADER ─────────────────────────────────────────────── */}
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4" data-guide="favorites-header">
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
@@ -182,6 +182,7 @@ export default function FavoritesPage() {
       <div
         className="mb-5 flex flex-wrap items-center gap-2 border-b border-[#2a224b]"
         role="tablist"
+        data-guide="favorites-tabs"
         aria-label={t("member.favorites.groupsAria")}
       >
         {tabs.map((tab) => (
@@ -222,7 +223,7 @@ export default function FavoritesPage() {
           ))}
         </div>
       ) : currentTab.items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#231b46] bg-[#120d29] px-6 py-14 text-center">
+        <div className="rounded-2xl border border-dashed border-[#231b46] bg-[#120d29] px-6 py-14 text-center" data-guide="favorites-list">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center text-amber-300/70">
             <StarBadgeIcon className="h-7 w-7" />
           </div>
@@ -239,7 +240,7 @@ export default function FavoritesPage() {
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3" data-guide="favorites-list">
           {currentTab.items.map((item) => (
             <article
               key={`${item.itemType}-${item.itemId}`}

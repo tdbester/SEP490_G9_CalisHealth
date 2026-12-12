@@ -25,14 +25,14 @@ import contentTheme, { CM } from "../../theme-content";
 
 /** Main navigation of the Content Manager area. */
 export const CONTENT_LINKS = [
-  { to: CONTENT_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon },
-  { to: CONTENT_PATHS.exercises, label: "Exercise & Workout", labelKey: "nav.exercises", icon: FitnessCenterRoundedIcon },
-  { to: CONTENT_PATHS.templates, label: "Daily Training Plans", labelKey: "nav.dailyTrainingPlans", icon: EventNoteRoundedIcon },
-  { to: CONTENT_PATHS.rhythmRules, label: "Weekly Rhythm Rules", labelKey: "nav.weeklyRhythmRules", icon: CalendarMonthRoundedIcon },
-  { to: CONTENT_PATHS.equipmentSubstitutions, label: "Equipment Substitutions", labelKey: "nav.equipmentSubstitutions", icon: FitnessCenterRoundedIcon },
-  { to: CONTENT_PATHS.progressionRules, label: "Progression Rules", labelKey: "nav.progressionRules", icon: TrendingUpRoundedIcon },
-  { to: CONTENT_PATHS.levelCriteria, label: "Level Criteria", labelKey: "nav.levelCriteria", icon: RuleRoundedIcon },
-  { to: CONTENT_PATHS.feedback, label: "Feedback", labelKey: "nav.feedback", icon: SupportAgentRoundedIcon },
+  { to: CONTENT_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon, guideId: "nav-cm-dashboard" },
+  { to: CONTENT_PATHS.exercises, label: "Exercise & Workout", labelKey: "nav.exercises", icon: FitnessCenterRoundedIcon, guideId: "nav-cm-exercises" },
+  { to: CONTENT_PATHS.templates, label: "Daily Training Plans", labelKey: "nav.dailyTrainingPlans", icon: EventNoteRoundedIcon, guideId: "nav-cm-templates" },
+  { to: CONTENT_PATHS.rhythmRules, label: "Weekly Rhythm Rules", labelKey: "nav.weeklyRhythmRules", icon: CalendarMonthRoundedIcon, guideId: "nav-cm-rhythm" },
+  { to: CONTENT_PATHS.equipmentSubstitutions, label: "Equipment Substitutions", labelKey: "nav.equipmentSubstitutions", icon: FitnessCenterRoundedIcon, guideId: "nav-cm-equipment" },
+  { to: CONTENT_PATHS.progressionRules, label: "Progression Rules", labelKey: "nav.progressionRules", icon: TrendingUpRoundedIcon, guideId: "nav-cm-progression" },
+  { to: CONTENT_PATHS.levelCriteria, label: "Level Criteria", labelKey: "nav.levelCriteria", icon: RuleRoundedIcon, guideId: "nav-cm-levels" },
+  { to: CONTENT_PATHS.feedback, label: "Feedback", labelKey: "nav.feedback", icon: SupportAgentRoundedIcon, guideId: "nav-cm-feedback" },
 ];
 
 /**

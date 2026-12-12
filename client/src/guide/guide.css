@@ -9,9 +9,15 @@
    ============================================================ */
 
 .guide-scrim {
+  /* Nằm dưới topbar (1300) và sidebar (1200) để các nút tiện ích trên topbar
+     vẫn thao tác được. Sidebar và nút streak được khoá riêng bằng class
+     `is-guide-locked` (xem Sidebar.jsx / Topbar.jsx). */
   z-index: 1080;
   background: rgba(9, 6, 24, 0.72);
   backdrop-filter: blur(1.5px);
+  /* Nuốt mọi thao tác chuột: khi đang hướng dẫn, sidebar / topbar / nội dung
+     trang bên dưới đều không bấm được, chỉ card hướng dẫn nhận được click. */
+  pointer-events: auto;
   /* Không có transition trên background để lớp phủ hiện ngay, tránh nhấp nháy. */
 }
 
@@ -20,12 +26,22 @@
   inset: 0;
 }
 
+/* Khi đang hướng dẫn: chặn sidebar và nút streak, giữ các nút tiện ích khác
+   của topbar (thông báo, ngôn ngữ, avatar) hoạt động bình thường. */
+.sidebar.is-guide-locked,
+.topbar-streak.is-guide-locked,
+.staff-sidebar.is-guide-locked {
+  pointer-events: none;
+}
+
 /* Viền sáng quanh phần tử đang hướng dẫn. */
 .guide-spotlight {
-  z-index: 1081;
-  pointer-events: none;
-  border-radius: 12px;
-  border: 2px solid #a855f7;
+  /* Cùng lớp với card (trên topbar 1300 / sidebar 1200) để viền sáng vẫn nhìn
+     thấy khi target nằm ở topbar hoặc sidebar. */
+  z-index: 1420;
+  /* Chặn cả vùng spotlight: người dùng chỉ đi tiếp bằng nút trên card. */
+  pointer-events: auto;
+  background: transparent;
   box-shadow:
     0 0 0 3px rgba(168, 85, 247, 0.28),
     0 0 28px 6px rgba(168, 85, 247, 0.32);
@@ -38,7 +54,7 @@
 
 /* ------------------------------------------------------------ card */
 .guide-card {
-  z-index: 1082;
+  z-index: 1421;
   box-sizing: border-box;
   padding: 16px 18px 14px;
   border-radius: 16px;
@@ -80,6 +96,10 @@
   align-items: center;
   gap: 8px;
   margin-top: 16px;
+  /* Nhãn tiếng Việt dài hơn tiếng Anh ("Quay lại" / "Bỏ qua"). Nếu card bị đặt
+     ở chỗ hẹp, cho CẢ NÚT xuống dòng thay vì bẻ chữ trong nút. */
+  flex-wrap: wrap;
+  row-gap: 8px;
 }
 
 /* Đẩy nhóm "Quay lại / Tiếp" sang phải, "Bỏ qua" nằm lại bên trái. */
@@ -96,6 +116,10 @@
   cursor: pointer;
   border: 1px solid transparent;
   transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+  /* Không cho nút co lại: co lại là nhãn bị ngắt thành 2 dòng
+     ("Bỏ / qua", "Quay / lại"). */
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .guide-btn--ghost {

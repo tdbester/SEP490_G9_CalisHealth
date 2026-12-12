@@ -44,13 +44,14 @@ export function PageBreadcrumb({ items }) {
   );
 }
 
-export function ContentPageHeader({ breadcrumb, title, description, action }) {
+export function ContentPageHeader({ breadcrumb, title, description, action, guideId }) {
   return (
     <Stack
       direction={{ xs: "column", sm: "row" }}
       spacing={2}
       alignItems={{ xs: "flex-start", sm: "flex-end" }}
       justifyContent="space-between"
+      data-guide={guideId}
     >
       <Box sx={{ minWidth: 0 }}>
         {breadcrumb && <PageBreadcrumb items={breadcrumb} />}

@@ -65,7 +65,7 @@ export default function GuideRunner() {
 
   return (
     <>
-      <GuideOverlay rect={rect} onBackdropClick={() => stop("skipped")} />
+      <GuideOverlay rect={rect} />
       <GuideCard
         step={step}
         rect={rect}

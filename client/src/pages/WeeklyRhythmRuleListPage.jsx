@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Alert, Box, Button, Card, CircularProgress, IconButton, InputAdornment, Menu, MenuItem, Stack,
-  Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
   Tooltip, Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
@@ -17,6 +17,7 @@ import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import "./WorkoutListPage.css";
 
@@ -37,7 +38,10 @@ const BREADCRUMB = [
 /** Thứ trong tuần theo thứ tự tự nhiên — bit 0..6 trong weekdayMask. */
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-const COLUMN_WIDTHS = ["12%", "10%", "10%", "24%", "9%", "11%", "12%", "12%"];
+const COLUMN_WIDTHS = ["16%", "9%", "8%", "24%", "8%", "9%", "13%", "13%"];
+
+/** Số dòng mỗi trang — giống /admin/users để các bảng phân trang đồng nhất. */
+const PAGE_SIZE = 10;
 
 function goalLabel(goal, t) {
   const value = String(goal || "HEALTH").toUpperCase();
@@ -57,7 +61,6 @@ export default function WeeklyRhythmRuleListPage() {
   const [level, setLevel] = useState("all");
   const [goal, setGoal] = useState("all");
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [menu, setMenu] = useState({ anchor: null, rule: null });
   const { levels: levelNames, levelTone } = useLevelNames();
 
@@ -92,8 +95,8 @@ export default function WeeklyRhythmRuleListPage() {
       && (level === "all" || String(item.level || "").toLowerCase() === level)
       && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal));
   }, [rules, search, status, level, goal]);
-  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1));
-  const rows = filtered.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage);
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
+  const rows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
   const closeMenu = () => setMenu({ anchor: null, rule: null });
   const resetPage = (setter) => (event) => { setter(event.target.value); setPage(0); };
   const headSx = {
@@ -109,6 +112,7 @@ export default function WeeklyRhythmRuleListPage() {
 
       <ContentPageHeader
         breadcrumb={BREADCRUMB}
+        guideId="cm-rhythm-header"
         title={t("contentManager.rhythmRules.pageTitle")}
         description={t("contentManager.rhythmRules.pageDescription")}
         action={(
@@ -124,7 +128,7 @@ export default function WeeklyRhythmRuleListPage() {
         <Box sx={enter(160)}><SummaryCard label={t("contentManager.rhythmRules.inactive")} tone="error" count={rules.length - activeCount} detail={t("contentManager.rhythmRules.rules")} /></Box>
       </Box>
 
-      <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
+      <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }} data-guide="cm-rhythm-list">
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
           <TextField
             size="small" fullWidth value={search} onChange={resetPage(setSearch)}
@@ -201,7 +205,9 @@ export default function WeeklyRhythmRuleListPage() {
                         <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
                           <Box className="workout-row-mark" aria-hidden="true"><CalendarMonthRoundedIcon /></Box>
                           <Box sx={{ minWidth: 0, textAlign: "left" }}>
-                            <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere", color: "#fff" }}>{item.level}</Typography>
+                            {/* Tên trình độ không được bẻ giữa từ ("Advanc/ed"): giữ
+                                nguyên một dòng, cột đã được nới rộng cho vừa. */}
+                            <Typography variant="body2" fontWeight={600} sx={{ whiteSpace: "nowrap", color: "#fff" }}>{item.level}</Typography>
                             <Typography variant="caption" sx={{ color: CM.textDim }}>{item.code}</Typography>
                           </Box>
                         </Stack>
@@ -254,12 +260,11 @@ export default function WeeklyRhythmRuleListPage() {
                 </TableBody>
               </Table>
             </TableContainer>
-            <TablePagination
-              component="div" count={filtered.length} page={safePage}
-              onPageChange={(_, next) => setPage(next)} rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={(event) => { setRowsPerPage(parseInt(event.target.value, 10)); setPage(0); }}
-              rowsPerPageOptions={[10, 20, 50]}
-              labelDisplayedRows={({ from, to, count }) => t("contentManager.rhythmRules.showingRows", { from, to, count })}
+            <ListPagination
+              page={safePage}
+              pageSize={PAGE_SIZE}
+              count={filtered.length}
+              onPageChange={setPage}
             />
           </>
         )}

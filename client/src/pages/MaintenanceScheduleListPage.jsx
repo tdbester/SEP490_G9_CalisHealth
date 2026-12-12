@@ -3,8 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import BuildRoundedIcon from "@mui/icons-material/BuildRounded";
-import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import LockRoundedIcon from "@mui/icons-material/LockRounded";
 import LockOpenRoundedIcon from "@mui/icons-material/LockOpenRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
@@ -15,6 +13,7 @@ import api from "../api/client";
 import useUndoDelete from "../hooks/useUndoDelete";
 import notificationToast from "../utils/notificationToast";
 import { apiErrorMessage } from "../utils/apiError";
+import ListPagination from "../components/ListPagination";
 
 const AREA_KEYS = {
   MEMBER_APP_ACCESS: "admin.maintenance.memberApp",
@@ -44,7 +43,7 @@ const STATUS_STYLES = {
   ONGOING: "border-rose-400/40 bg-rose-500/15 text-rose-200",
 };
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 function formatDate(value, locale) {
   if (!value) return "—";
@@ -257,7 +256,7 @@ export default function MaintenanceScheduleListPage() {
 
   return (
     <section className="mx-auto w-full max-w-[1080px] px-4 py-5 font-[var(--font-app)] text-slate-100 sm:px-7 sm:py-6">
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4" data-guide="admin-maintenance-header">
         <div>
           <h1 className="text-[18px] font-bold tracking-tight text-white sm:text-[22px]">{t("admin.maintenance.title")}</h1>
           <p className="mt-1 text-sm text-[#a89bd0]">
@@ -395,7 +394,7 @@ export default function MaintenanceScheduleListPage() {
         </div>
       </section>
 
-      <div className="overflow-hidden rounded-2xl border border-[#29204d] bg-[#15112f]">
+      <div className="overflow-hidden rounded-2xl border border-[#29204d] bg-[#15112f]" data-guide="admin-maintenance-list">
         {loading ? (
           <p className="px-5 py-10 text-center text-sm text-[#a89bd0]" role="status">{t("admin.maintenance.loading")}</p>
         ) : error ? (
@@ -521,39 +520,13 @@ export default function MaintenanceScheduleListPage() {
         )}
       </div>
 
-      {!loading && !error && totalPages > 1 && (
-        <nav className="mt-4 flex items-center justify-center gap-2" aria-label={t("admin.maintenance.pagesAria")}>
-          <button
-            type="button"
-            aria-label={t("admin.maintenance.previousPage")}
-            disabled={page === 0}
-            onClick={() => setPage((current) => Math.max(0, current - 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#302650] bg-[#100d26] text-[#c5bdd7] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />
-          </button>
-          <span className="px-2 text-xs text-[#a89bd0]">
-            {t("admin.maintenance.pageOf", { page: page + 1, total: totalPages, size: PAGE_SIZE })}
-          </span>
-          <button
-            type="button"
-            aria-label={t("admin.maintenance.nextPage")}
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#302650] bg-[#100d26] text-[#c5bdd7] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronRightRoundedIcon sx={{ fontSize: 18 }} />
-          </button>
-        </nav>
-      )}
       {!loading && !error && totalElements > 0 && (
-        <p className="mt-2 text-center text-[11px] text-[#857ba3]">
-          {t("admin.maintenance.showingOf", {
-            from: page * PAGE_SIZE + 1,
-            to: Math.min((page + 1) * PAGE_SIZE, totalElements),
-            total: totalElements,
-          })}
-        </p>
+        <ListPagination
+          page={Math.min(page, Math.max(0, totalPages - 1))}
+          pageSize={PAGE_SIZE}
+          count={totalElements}
+          onPageChange={setPage}
+        />
       )}
 
       {confirmationModal}

@@ -6,12 +6,16 @@ import { useMemo } from "react";
  * Cách làm: 4 khung tối phủ bốn phía quanh vùng sáng (trên / dưới / trái / phải)
  * thay vì dùng SVG mask hay clip-path. Cách này:
  *   - chạy được trên mọi trình duyệt, không lo lỗi clip-path
- *   - vẫn chặn được click ra ngoài vùng sáng (mỗi khung là một lớp chặn)
+ *   - mỗi khung là một lớp chặn click, nên khi đang hướng dẫn người dùng không
+ *     bấm được vào giao diện bên dưới (sidebar, topbar, nội dung trang)
  *   - không cần thêm thư viện
  *
- * @param {{ rect: {top:number,left:number,width:number,height:number}|null, onBackdropClick: Function }} props
+ * `z-index` của lớp phủ nằm TRÊN sidebar (1200) và topbar (1300): hướng dẫn là
+ * chế độ tập trung, chỉ bấm được Bỏ qua / Quay lại / Tiếp trên card.
+ *
+ * @param {{ rect: {top:number,left:number,width:number,height:number}|null }} props
  */
-export default function GuideOverlay({ rect, onBackdropClick }) {
+export default function GuideOverlay({ rect }) {
   // Màn hình không có target (bước chỉ có nội dung) thì phủ tối toàn bộ.
   const pieces = useMemo(() => {
     if (!rect) return null;
@@ -40,19 +44,16 @@ export default function GuideOverlay({ rect, onBackdropClick }) {
             key={piece.key}
             className="guide-scrim"
             style={{ position: "fixed", ...piece.style }}
-            onClick={onBackdropClick}
             aria-hidden="true"
           />
         ))
       ) : (
-        <div
-          className="guide-scrim guide-scrim--full"
-          onClick={onBackdropClick}
-          aria-hidden="true"
-        />
+        <div className="guide-scrim guide-scrim--full" aria-hidden="true" />
       )}
 
-      {/* Viền sáng quanh target — không chặn click để member vẫn bấm được vào đó. */}
+      {/* Viền sáng quanh target. Không cho bấm xuyên qua: khi đang hướng dẫn
+          member chỉ thao tác được với card (Bỏ qua / Quay lại / Tiếp), nếu không
+          bấm nhầm vào target sẽ điều hướng trang và làm tour rơi khỏi màn. */}
       {rect && (
         <div
           className="guide-spotlight"

@@ -16,7 +16,6 @@ import {
   TableCell,
   TableContainer,
   TableHead,
-  TablePagination,
   TableRow,
   TextField,
   Tooltip,
@@ -36,6 +35,9 @@ import { useApiMutation, useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
+
+/** Số dòng mỗi trang — giống /admin/users để các bảng phân trang đồng nhất. */
+const PAGE_SIZE = 10;
 import {
   EQUIPMENT_ALL,
   EQUIPMENT_NONE,
@@ -48,6 +50,7 @@ import {
   SummaryCard,
   formatDate,
 } from "../components/ContentShared";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import { levelLabel } from "../utils/exerciseLabels";
 
@@ -135,7 +138,6 @@ export default function ExerciseListPage() {
   const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = useState(0);
-  const rowsPerPage = 5;
   const [menu, setMenu] = useState({ anchor: null, entry: null });
 
   const statusMutation = useApiMutation(
@@ -197,7 +199,7 @@ export default function ExerciseListPage() {
     });
   }, [entries, search, status, type, level, equipment]);
 
-  const pageEntries = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+  const pageEntries = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   const resetPage = (setter) => (event) => {
     setter(event.target.value);
@@ -218,6 +220,7 @@ export default function ExerciseListPage() {
     >
       <ContentPageHeader
         breadcrumb={BREADCRUMB}
+        guideId="cm-exercises-header"
         title={t("contentManager.exercises.listTitle")}
         description={t("contentManager.exercises.listDescription")}
         action={
@@ -270,7 +273,7 @@ export default function ExerciseListPage() {
         /></Box>
       </Box>
 
-      <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
+      <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }} data-guide="cm-exercises-list">
         <Stack
           direction={{ xs: "column", md: "row" }}
           spacing={1.5}
@@ -520,14 +523,11 @@ export default function ExerciseListPage() {
               </Table>
             </TableContainer>
 
-            <TablePagination
-              component="div"
+            <ListPagination
+              page={page}
+              pageSize={PAGE_SIZE}
               count={filtered.length}
-              page={Math.min(page, Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1))}
-              onPageChange={(_, nextPage) => setPage(nextPage)}
-              rowsPerPage={rowsPerPage}
-              rowsPerPageOptions={[]}
-              labelDisplayedRows={({ from, to, count }) => t("contentManager.exercises.showingRows", { from, to, count })}
+              onPageChange={setPage}
             />
           </>
         )}

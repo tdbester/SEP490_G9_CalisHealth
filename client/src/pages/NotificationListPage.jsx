@@ -222,7 +222,7 @@ export default function NotificationListPage() {
 
   return (
     <section className="notification-module mx-auto w-full max-w-[1440px] text-slate-100">
-      <header className="mb-7">
+      <header className="mb-7" data-guide="admin-notifications-header">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-[18px] font-bold tracking-tight text-white sm:text-[22px]">{t("admin.notifications.title")}</h1>
           <button
@@ -281,7 +281,7 @@ export default function NotificationListPage() {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-[#35275e] bg-[#21183c]">
+      <div className="overflow-x-auto rounded-xl border border-[#35275e] bg-[#21183c]" data-guide="admin-notifications-list">
         <table className="w-full min-w-[1020px] border-collapse text-left">
           <thead className="bg-[#1a1430] text-xs font-semibold uppercase tracking-wider text-[#a89bd0]">
             <tr>

@@ -42,13 +42,13 @@ export const ADMIN_PATHS = {
 
 /** Main navigation of the Admin area. */
 export const ADMIN_LINKS = [
-  { to: ADMIN_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon },
-  { to: ADMIN_PATHS.users, label: "Users", labelKey: "nav.users", icon: PeopleAltRoundedIcon },
-  { to: ADMIN_PATHS.surveys, label: "Survey Management", labelKey: "nav.survey", icon: MenuBookRoundedIcon },
-  { to: ADMIN_PATHS.notifications, label: "Notifications", labelKey: "nav.notifications_admin", icon: NotificationsNoneRoundedIcon },
-  { to: ADMIN_PATHS.storage, label: "Storage", labelKey: "admin.maintenance.storage", icon: StorageRoundedIcon },
-  { to: ADMIN_PATHS.maintenance, label: "Maintenance schedules", labelKey: "nav.maintenance", icon: BuildRoundedIcon },
-  { to: ADMIN_PATHS.feedback, label: "Feedback", labelKey: "admin.feedback.navLabel", icon: SupportAgentRoundedIcon },
+  { to: ADMIN_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon, guideId: "nav-admin-dashboard" },
+  { to: ADMIN_PATHS.users, label: "Users", labelKey: "nav.users", icon: PeopleAltRoundedIcon, guideId: "nav-admin-users" },
+  { to: ADMIN_PATHS.surveys, label: "Survey Management", labelKey: "nav.survey", icon: MenuBookRoundedIcon, guideId: "nav-admin-surveys" },
+  { to: ADMIN_PATHS.notifications, label: "Notifications", labelKey: "nav.notifications_admin", icon: NotificationsNoneRoundedIcon, guideId: "nav-admin-notifications" },
+  { to: ADMIN_PATHS.storage, label: "Storage", labelKey: "admin.maintenance.storage", icon: StorageRoundedIcon, guideId: "nav-admin-storage" },
+  { to: ADMIN_PATHS.maintenance, label: "Maintenance schedules", labelKey: "nav.maintenance", icon: BuildRoundedIcon, guideId: "nav-admin-maintenance" },
+  { to: ADMIN_PATHS.feedback, label: "Feedback", labelKey: "admin.feedback.navLabel", icon: SupportAgentRoundedIcon, guideId: "nav-admin-feedback" },
 ];
 
 /**
