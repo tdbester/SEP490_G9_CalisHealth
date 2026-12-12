@@ -116,8 +116,7 @@ function BmiChart({ records }) {
         baseline={baseline}
         data={records.map((record) => ({
           key: record.month,
-          label: dayjs(record.month).format("MMM"),
-          value: Number(record.bmi),
+          label: dayjs(record.month).format("MMM"),          value: Number(record.bmi),
           display: Number(record.bmi).toFixed(1),
           title: `${dayjs(record.month).format("MMMM YYYY")}: ${Number(record.bmi).toFixed(1)}`,
         }))}
@@ -127,7 +126,8 @@ function BmiChart({ records }) {
 }
 
 export default function HealthTracking() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isEnglish = !String(i18n.language || "vi").toLowerCase().startsWith("vi");
   const navigate = useNavigate();
   const [healthScore, setHealthScore] = useState(SEED?.healthScore ?? null);
   const [metrics, setMetrics] = useState(SEED?.bodyMetrics ?? null);
@@ -195,6 +195,23 @@ export default function HealthTracking() {
 
   const hasScore = healthScore?.score != null && healthScore.score > 0;
 
+  /**
+   * Headline / mô tả của điểm sức khoẻ.
+   *
+   * <p>Server trả chuỗi tiếng Anh hardcode ("Keep pushing forward",
+   * "You are ahead of 50% of people with similar goals."). Backend không có hạ
+   * tầng dịch, nên khi đang ở tiếng Việt ta dùng bản dịch của client và chỉ giữ
+   * chữ từ server cho ngôn ngữ tiếng Anh.</p>
+   */
+  const scoreHeadline = hasScore
+    ? (isEnglish ? healthScore.statusHeadline : null)
+      || t(healthScore.score >= 80 ? "member.healthTracking.greatMomentum" : "member.healthTracking.keepPushing")
+    : (isEnglish ? healthScore?.statusHeadline : null) || t("member.healthTracking.noScoreYet");
+  const scoreDescription = hasScore
+    ? (isEnglish ? healthScore.statusDescription : null)
+      || t("member.healthTracking.aheadOfPeers", { count: healthScore.peerPercentile })
+    : (isEnglish ? healthScore?.statusDescription : null) || t("member.healthTracking.logMetrics");
+
   return (
     <div className="health-tracking">
       {/* ── Nút làm survey cho member chưa hoàn thành (đã bỏ qua lần đầu) ── */}
@@ -219,17 +236,8 @@ export default function HealthTracking() {
               {t("member.healthTracking.thisMonth", { count: healthScore.changePercent })}
             </span>
           )}
-          <h2 className="ht-hero-title">
-            {hasScore
-              ? (healthScore.statusHeadline || t("member.healthTracking.greatMomentum"))
-              : (healthScore?.statusHeadline || t("member.healthTracking.noScoreYet"))}
-          </h2>
-          <p className="ht-hero-text">
-            {hasScore
-              ? (healthScore.statusDescription
-                || t("member.healthTracking.aheadOfPeers", { count: healthScore.peerPercentile }))
-              : (healthScore?.statusDescription || t("member.healthTracking.logMetrics"))}
-          </p>
+          <h2 className="ht-hero-title">{scoreHeadline}</h2>
+          <p className="ht-hero-text">{scoreDescription}</p>
           <button
             type="button"
             className="ht-link ht-link-lg"
@@ -275,7 +283,7 @@ export default function HealthTracking() {
             label={t("member.healthTracking.height")}
             value={metrics?.heightCm}
             unit="cm"
-            note={metrics?.heightNote || t("member.healthTracking.healthyRange")}
+            note={isEnglish ? metrics?.heightNote : null || t("member.healthTracking.healthyRange")}
             onEdit={openUpdate}
           />
         </div>

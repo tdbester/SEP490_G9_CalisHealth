@@ -1,4 +1,7 @@
 import { useTranslation } from "react-i18next";
+import { localizeSeed } from "../../utils/seedText";
+import { localized } from "../../i18n";
+import { contraindicationLabel, riskLabel } from "../../utils/exerciseLabels";
 
 /**
  * Panel sinh lý vận động (V76) gắn vào trang chi tiết bài tập có sẵn.
@@ -20,12 +23,14 @@ function Dots({ value = 0, max = 5 }) {
 
 function RiskBadge({ level }) {
   const v = String(level || "").toUpperCase();
+  // `level` là nhãn đã dịch; màu vẫn dựa trên mã gốc để không phụ thuộc ngôn ngữ.
   const color =
-    v === "HIGH" || v === "SPIKE_RISK"
+    v === "HIGH" || v === "SPIKE_RISK" || v === "CAO" || v === "NGUY CƠ TĂNG VỌT"
       ? "border-red-700/70 bg-red-950/50 text-red-200"
-      : v === "MODERATE" || v === "RAISES"
+      : v === "MODERATE" || v === "RAISES" || v === "TRUNG BÌNH"
         ? "border-amber-700/70 bg-amber-950/40 text-amber-200"
-        : v === "LOW" || v === "NEUTRAL" || v === "LOWERS"
+        : v === "LOW" || v === "NEUTRAL" || v === "LOWERS" || v === "NONE"
+          || v === "THẤP" || v === "TRUNG TÍNH" || v === "KHÔNG ĐÁNG KỂ"
           ? "border-emerald-700/70 bg-emerald-950/40 text-emerald-200"
           : "border-slate-700 bg-slate-800/50 text-slate-300";
   return (
@@ -41,29 +46,8 @@ export default function PhysiologyPanel({ physiology }) {
 
   const p = physiology;
   const rawContra = Array.isArray(p.contraindications) ? p.contraindications : [];
-  // Tương thích ngược: dữ liệu cũ lưu mã code (hypertension, knee_pain...),
-  // dữ liệu mới là tên bệnh do CM tự nhập. Mã cũ được dịch sang nhãn hiển thị.
-  const contra = rawContra.map((entry) => {
-    const text = String(entry ?? "").trim();
-    if (!text) return "";
-    const key = text.toLowerCase();
-    const labelKeyMap = {
-      hypertension: "contentManager.form.physiology.contraindicationsList.hypertension",
-      glaucoma: "contentManager.form.physiology.contraindicationsList.glaucoma",
-      asthma: "contentManager.form.physiology.contraindicationsList.asthma",
-      pregnancy: "contentManager.form.physiology.contraindicationsList.pregnancy",
-      osteoporosis: "contentManager.form.physiology.contraindicationsList.osteoporosis",
-      cardiac_condition: "contentManager.form.physiology.contraindicationsList.cardiac_condition",
-      wrist_pain: "contentManager.form.physiology.contraindicationsList.wrist_pain",
-      elbow_pain: "contentManager.form.physiology.contraindicationsList.elbow_pain",
-      shoulder_pain: "contentManager.form.physiology.contraindicationsList.shoulder_pain",
-      shoulder_impingement: "contentManager.form.physiology.contraindicationsList.shoulder_impingement",
-      knee_pain: "contentManager.form.physiology.contraindicationsList.knee_pain",
-      lower_back_pain: "contentManager.form.physiology.contraindicationsList.lower_back_pain",
-    };
-    if (labelKeyMap[key]) return t(labelKeyMap[key], text);
-    return text;
-  }).filter(Boolean);
+  // Mã chuẩn (hypertension, wrist_pain...) tra từ điển; chữ tự do do CM gõ thì giữ nguyên.
+  const contra = rawContra.map((entry) => contraindicationLabel(entry, t)).filter(Boolean);
   const isVi = String(i18n.language || "vi").toLowerCase().startsWith("vi");
   const tr = (vi, en) => (isVi ? vi : en);
 
@@ -105,7 +89,7 @@ export default function PhysiologyPanel({ physiology }) {
       </div>
 
       {p.physiologyNote && (
-        <p className="mt-3 text-xs text-slate-300 leading-relaxed">{p.physiologyNote}</p>
+        <p className="mt-3 text-xs text-slate-300 leading-relaxed">{localized(p.physiologyNote, p.physiologyNoteVi)}</p>
       )}
 
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -137,7 +121,7 @@ export default function PhysiologyPanel({ physiology }) {
             <RiskBadge level={bpLabel} />
           </div>
           <div className="mt-2 text-[11px] text-slate-400">{t("member.exerciseDetail.physiology.valsalva", "Nguy cơ nín thở (Valsalva)")}</div>
-          <div className="mt-1"><RiskBadge level={p.valsalvaRisk} /></div>
+          <div className="mt-1"><RiskBadge level={riskLabel(p.valsalvaRisk, t)} /></div>
         </div>
 
         <div className="rounded-xl border border-[#2d2254] bg-[#100b26] p-3">
@@ -147,14 +131,14 @@ export default function PhysiologyPanel({ physiology }) {
             <span className="font-semibold text-white">{p.tendonLoad ?? "—"}/5 · {jointLabel || "—"}</span>
           </div>
           <div className="mt-2 text-[11px] text-slate-400">{t("member.exerciseDetail.physiology.gi", "Rủi ro tiêu hoá")}</div>
-          <div className="mt-1"><RiskBadge level={p.giRisk} /></div>
+          <div className="mt-1"><RiskBadge level={riskLabel(p.giRisk, t)} /></div>
         </div>
       </div>
 
       {p.breathingCue && (
         <div className="mt-3 rounded-xl border border-sky-900/60 bg-sky-950/20 p-3 text-xs text-sky-100">
           <span className="font-semibold">🫁 {t("member.exerciseDetail.physiology.breathing", "Nhịp thở")}: </span>
-          {p.breathingCue}
+          {localized(localizeSeed(p.breathingCue), p.breathingCueVi)}
         </div>
       )}
 

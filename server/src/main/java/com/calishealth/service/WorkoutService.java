@@ -158,6 +158,10 @@ public class WorkoutService {
 
         workout.setName(request.name().trim());
         workout.setDescription(request.description().trim());
+        // Ô bản dịch để trống được lưu là null (không phải chuỗi rỗng) để client biết
+        // "chưa có bản dịch" và rơi về tiếng Anh.
+        workout.setNameVi(blankToNull(request.nameVi()));
+        workout.setDescriptionVi(blankToNull(request.descriptionVi()));
         String requestedLevel = resolveLevelName(request.level());
         // Keeping the current level is always allowed; moving a workout to an inactive level is not.
         if (!requestedLevel.equalsIgnoreCase(workout.getLevel())) {
@@ -275,6 +279,8 @@ public class WorkoutService {
         workout.setCode("WO-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
         workout.setName(request.name().trim());
         workout.setDescription(request.description().trim());
+        workout.setNameVi(blankToNull(request.nameVi()));
+        workout.setDescriptionVi(blankToNull(request.descriptionVi()));
         workout.setType(type);
         workout.setSource("SYSTEM");
         workout.setLevel(resolveActiveLevelName(request.level()));
@@ -517,7 +523,18 @@ public class WorkoutService {
                 // -> client toggle đúng kể cả khi level đang inactive.
                 workout.isActive(),
                 isLevelActive(workout.getLevel()),
-                equipmentOf(workout));
+                equipmentOf(workout),
+                workout.getNameVi(),
+                workout.getDescriptionVi());
+    }
+
+    /** Chuỗi rỗng / toàn khoảng trắng -> null, để DB lưu "chưa có bản dịch" thay vì chuỗi rỗng. */
+    private static String blankToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**

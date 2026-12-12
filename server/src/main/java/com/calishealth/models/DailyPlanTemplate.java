@@ -29,8 +29,16 @@ public class DailyPlanTemplate {
     @Column(nullable = false, length = 120)
     private String name;
 
+    /** Bản tiếng Việt của {@link #name}; null khi Content Manager chưa nhập. */
+    @Column(name = "name_vi", length = 120)
+    private String nameVi;
+
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    /** Bản tiếng Việt của {@link #description}; null khi chưa có bản dịch. */
+    @Column(name = "description_vi", columnDefinition = "TEXT")
+    private String descriptionVi;
 
     @Column(nullable = false, length = 30)
     private String level;

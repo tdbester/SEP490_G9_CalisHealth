@@ -607,8 +607,8 @@ public class ExerciseVideoStorageService {
         if (!cloudinaryEnabled()) return Optional.empty();
         Map<String, CloudFile> files = new HashMap<>();
         try {
-            collectCloudinaryFiles("video", folders.root() + "/", files);
-            collectCloudinaryFiles("image", folders.root() + "/", files);
+            collectCloudinaryFiles("video", files);
+            collectCloudinaryFiles("image", files);
             return Optional.of(files);
         } catch (Exception exception) {
             logger.warn("Could not list Cloudinary files", exception);
@@ -616,30 +616,53 @@ public class ExerciseVideoStorageService {
         }
     }
 
-    private void collectCloudinaryFiles(String resourceType, String prefix,
-                                        Map<String, CloudFile> files) throws Exception {
+    /**
+     * Lists every file of one resource type below the app's root folder.
+     *
+     * <p>Uses the Search API ({@code POST /resources/search}) instead of the classic
+     * {@code GET /resources}: on accounts that organise files in folders, the classic listing answers
+     * an empty page for a folder prefix even when the files are there, and an empty page is exactly
+     * what the cleanup job reads as "every file is gone". The Search API indexes folders, so the
+     * assets in the app folder and in its trash folder are all returned. The prefix is filtered here,
+     * because the expression only selects by resource type.
+     */
+    private void collectCloudinaryFiles(String resourceType, Map<String, CloudFile> files) throws Exception {
+        String prefix = folders.root() + "/";
         String cursor = null;
         do {
-            Map<String, Object> options = new HashMap<>(Map.of(
-                    "type", "upload", "resource_type", resourceType, "prefix", prefix, "max_results", 500));
-            if (cursor != null) options.put("next_cursor", cursor);
-            Map<?, ?> page = cloudinary.api().resources(options);
+            com.cloudinary.Search search = cloudinary.search()
+                    .expression("resource_type:" + resourceType)
+                    .maxResults(500);
+            if (cursor != null) search.nextCursor(cursor);
+            Map<?, ?> page = search.execute();
             if (page.get("resources") instanceof List<?> resources) {
                 for (Object resource : resources) {
                     if (!(resource instanceof Map<?, ?> item) || item.get("public_id") == null || item.get("secure_url") == null) continue;
                     String publicId = item.get("public_id").toString();
+                    // Only the files of this app: the account may hold files of other projects too.
+                    if (!publicId.startsWith(prefix)) continue;
                     String key = resourceType + "/" + publicId;
+                    String secureUrl = item.get("secure_url").toString();
                     long bytes = item.get("bytes") instanceof Number number ? number.longValue() : 0;
                     String format = item.get("format") == null ? "" : item.get("format").toString();
                     Integer duration = item.get("duration") instanceof Number seconds ? seconds.intValue() : null;
-                    files.put(key, new CloudFile(key, item.get("secure_url").toString(), bytes, format,
+                    String version = versionOf(item.get("version"));
+                    if (version == null) version = versionFromUrl(secureUrl);
+                    files.put(key, new CloudFile(key, secureUrl, bytes, format,
                             categoryOfFolder(publicId), parseCloudinaryTime(item.get("created_at")), duration,
-                            versionOf(item.get("version"))));
+                            version));
                 }
             }
             Object next = page.get("next_cursor");
             cursor = next == null ? null : next.toString();
         } while (cursor != null);
+    }
+
+    /** The version of a Cloudinary URL ({@code .../upload/v1795962827/...}), or null when it has none. */
+    private static String versionFromUrl(String url) {
+        if (url == null) return null;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("/upload/v(\\d+)/").matcher(url);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     /**
@@ -684,9 +707,28 @@ public class ExerciseVideoStorageService {
         }
     }
 
-    /** True when the file behind the URL is still kept (Cloudinary files are trusted to the registry). */
+    /**
+     * True when the file behind the URL is still kept.
+     *
+     * <p>A Cloudinary URL is not proof on its own: the URL keeps parsing after the asset was moved
+     * to another folder or deleted, so reusing an upload by content hash could hand back the URL of
+     * a file that no longer answers. The asset is asked for by its public id instead, and only a
+     * file Cloudinary still knows counts as stored. A lookup that fails (API down, expired key)
+     * does not count as stored either: the upload is stored again rather than linked to a dead URL.
+     */
     private boolean isStored(String mediaUrl) {
-        return cloudinaryAsset(mediaUrl).isPresent() || resolve(mediaUrl).filter(Files::exists).isPresent();
+        Optional<CloudinaryAsset> asset = cloudinaryAsset(mediaUrl);
+        if (asset.isPresent()) {
+            try {
+                cloudinary.api().resource(asset.get().publicId(),
+                        ObjectUtils.asMap("resource_type", asset.get().resourceType()));
+                return true;
+            } catch (Exception exception) {
+                logger.warn("Cloudinary file {} is not reachable: it is uploaded again instead of reused", mediaUrl);
+                return false;
+            }
+        }
+        return resolve(mediaUrl).filter(Files::exists).isPresent();
     }
 
     private static String copyAndHash(InputStream in, Path destination) throws IOException {

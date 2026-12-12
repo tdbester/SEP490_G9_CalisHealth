@@ -384,6 +384,8 @@ public class MemberFeedbackService {
         notification.setTargetAudience("CONTENT_MANAGER");
         notification.setTitle("New member feedback: " + feedback.getTitle());
         notification.setMessage(feedback.getContent());
+        notification.setTitleVi("Góp ý mới từ thành viên: " + feedback.getTitle());
+        notification.setMessageVi(feedback.getContent());
         notification.setType("UPDATE");
         notification.setStatus("PUBLISHED");
         notifications.save(notification);
@@ -394,6 +396,8 @@ public class MemberFeedbackService {
         notification.setTargetAudience("ADMIN");
         notification.setTitle("Feedback escalated to admin: " + feedback.getTitle());
         notification.setMessage(feedback.getContent());
+        notification.setTitleVi("Góp ý được chuyển lên quản trị viên: " + feedback.getTitle());
+        notification.setMessageVi(feedback.getContent());
         notification.setType("UPDATE");
         notification.setStatus("PUBLISHED");
         notifications.save(notification);
@@ -410,6 +414,10 @@ public class MemberFeedbackService {
         notification.setMessage(feedback.getResolutionNote() == null
                 ? "Feedback \"" + feedback.getTitle() + "\" has been resolved."
                 : feedback.getTitle() + ": " + feedback.getResolutionNote());
+        notification.setTitleVi("Góp ý của bạn đã được xử lý");
+        notification.setMessageVi(feedback.getResolutionNote() == null
+                ? "Góp ý \"" + feedback.getTitle() + "\" đã được xử lý."
+                : feedback.getTitle() + ": " + feedback.getResolutionNote());
         notification.setType("UPDATE");
         notification.setStatus("PUBLISHED");
         notifications.save(notification);
@@ -425,6 +433,10 @@ public class MemberFeedbackService {
         notification.setTitle("Your feedback was not accepted");
         notification.setMessage(feedback.getResolutionNote() == null
                 ? "Feedback \"" + feedback.getTitle() + "\" could not be accepted."
+                : feedback.getTitle() + ": " + feedback.getResolutionNote());
+        notification.setTitleVi("Góp ý của bạn chưa được chấp nhận");
+        notification.setMessageVi(feedback.getResolutionNote() == null
+                ? "Góp ý \"" + feedback.getTitle() + "\" chưa thể được chấp nhận."
                 : feedback.getTitle() + ": " + feedback.getResolutionNote());
         notification.setType("UPDATE");
         notification.setStatus("PUBLISHED");

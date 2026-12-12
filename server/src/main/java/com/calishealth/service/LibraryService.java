@@ -547,7 +547,9 @@ public class LibraryService {
             e.getDifficultyLevel() != null ? e.getDifficultyLevel() : defaultLevelName(),
             details,
             desc,
-            videoUrl
+            videoUrl,
+            e.getNameVi(),
+            e.getDescriptionVi()
         );
     }
 

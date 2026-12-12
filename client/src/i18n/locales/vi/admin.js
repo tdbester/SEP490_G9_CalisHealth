@@ -359,6 +359,12 @@ export default {
     titlePlaceholder: "vd: Thử thách tập luyện ngày lễ",
     messagePlaceholder: "vd: Tập 3 ngày mỗi tuần trong tháng này để nhận huy hiệu.",
     shownHint: "Hiển thị trong chuông thông báo và trang Thông báo.",
+    vietnameseSection: "Bản tiếng Việt (không bắt buộc)",
+    vietnameseHint: "Bỏ trống thì thành viên vẫn đọc được bản tiếng Anh.",
+    titleViLabel: "Tiêu đề tiếng Việt",
+    titleViPlaceholder: "Nhập tiêu đề tiếng Việt",
+    messageViLabel: "Nội dung tiếng Việt",
+    messageViPlaceholder: "Nhập nội dung tiếng Việt",
     typeSection: "Loại",
     typeAnnouncementDesc:
       "Tin tức chung cho mọi thành viên, ví dụ lời chào mừng hoặc một thử thách.",

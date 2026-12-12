@@ -7,6 +7,7 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
+import { contentText } from "../utils/exerciseLabels";
 import { useSystemLevels } from "../useSystemLevels";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
@@ -413,7 +414,7 @@ export default function MemberExerciseListPage() {
                   </div>
                   <div className="exercise-meta">
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <h3 className="exercise-row-name">{item.name}</h3>
+                      <h3 className="exercise-row-name">{contentText(item.name, item.nameVi)}</h3>
                       <span className="member-badge-pill">{t("member.customExercise.customPill")}</span>
                     </div>
                     <p className="exercise-row-details">{detailText}</p>

@@ -7,6 +7,7 @@ import com.calishealth.models.User;
 import com.calishealth.models.UserRole;
 import com.cloudinary.Api;
 import com.cloudinary.Cloudinary;
+import com.cloudinary.Search;
 import com.cloudinary.Uploader;
 import com.cloudinary.api.ApiResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +49,7 @@ class ExerciseVideoStorageServiceCoverageTest {
     private Cloudinary cloudinary;
     private Uploader uploader;
     private Api api;
+    private Search search;
     private ExerciseVideoStorageService service;
     private Path videoDir;
     private Path anatomyDir;
@@ -63,6 +65,12 @@ class ExerciseVideoStorageServiceCoverageTest {
         api = mock(Api.class);
         lenient().when(cloudinary.uploader()).thenReturn(uploader);
         lenient().when(cloudinary.api()).thenReturn(api);
+        // listCloudinaryFiles doc bang Search API (POST /resources/search), khong phai api().resources().
+        search = mock(Search.class);
+        lenient().when(cloudinary.search()).thenReturn(search);
+        lenient().when(search.expression(anyString())).thenReturn(search);
+        lenient().when(search.maxResults(any())).thenReturn(search);
+        lenient().when(search.nextCursor(anyString())).thenReturn(search);
         service = new ExerciseVideoStorageService(
                 videoDir.toString(), anatomyDir.toString(), CLOUD, registry, folders,
                 new CloudinaryOptimizationService(true, 1600, 1280, "auto:good", "auto:good", "", ""),
@@ -596,7 +604,7 @@ class ExerciseVideoStorageServiceCoverageTest {
         ApiResponse apiResponse = mock(ApiResponse.class);
         lenient().when(apiResponse.get("resources")).thenReturn(List.of(resource));
         lenient().when(apiResponse.get("next_cursor")).thenReturn(null);
-        when(api.resources(any(Map.class))).thenReturn(apiResponse);
+        when(search.execute()).thenReturn(apiResponse);
 
         Optional<Map<String, ExerciseVideoStorageService.CloudFile>> files = service.listCloudinaryFiles();
 
@@ -609,7 +617,7 @@ class ExerciseVideoStorageServiceCoverageTest {
     @Test
     @DisplayName("listCloudinaryFiles: Cloudinary bao loi -> rong")
     void listCloudinaryFilesEmptyOnFailure() throws Exception {
-        when(api.resources(any(Map.class))).thenThrow(new RuntimeException("boom"));
+        when(search.execute()).thenThrow(new RuntimeException("boom"));
 
         assertThat(service.listCloudinaryFiles()).isEmpty();
     }

@@ -91,7 +91,7 @@ public class MediaCleanupService {
                 continue;
             }
             LocalDateTime due = now.plusDays(days);
-            moveToTrash(file, admin, now, due);
+            if (!moveToTrash(file, admin, now, due)) continue;
             trashed.add(file);
             purgeAt = purgeAt == null || due.isAfter(purgeAt) ? due : purgeAt;
         }
@@ -208,7 +208,7 @@ public class MediaCleanupService {
                 toPurge.add(file);
                 continue;
             }
-            moveToTrash(file, null, now, now.plusDays(days));
+            if (!moveToTrash(file, null, now, now.plusDays(days))) continue;
             trashed++;
         }
         PurgeOutcome purged = purgeAll(toPurge, now);
@@ -255,6 +255,25 @@ public class MediaCleanupService {
             } catch (IOException exception) {
                 log.warn("Could not register media file {}", stored.path(), exception);
             }
+        }
+
+        // Media that an exercise points at but the registry does not know yet (e.g. the demo videos
+        // inserted by a seed migration, which never went through an upload) gets a row too. Without
+        // one, the file is invisible to the cleanup: it cannot be matched with its Cloudinary asset,
+        // and a later run could trash it while an exercise still shows it.
+        for (Map.Entry<String, List<String>> reference : references.entrySet()) {
+            String url = reference.getKey();
+            if (rows.containsKey(url) || !url.startsWith("http")) continue;
+            Optional<String> cloudKey = storage.cloudinaryKey(url);
+            if (cloudKey.isEmpty()) continue;
+            User uploader = creators.containsKey(url) ? users.findById(creators.get(url)).orElse(null) : null;
+            if (uploader != null && uploader.getRole() != UserRole.MEMBER) uploader = null;
+            String category = url.contains("/exercise-anatomy/") ? MediaFile.ANATOMY_IMAGE : MediaFile.DEMO_VIDEO;
+            MediaFile file = registry.register(url, null, 0L, category,
+                    extensionOf(url), null, uploader, now);
+            if (file == null) continue;
+            file.setReason("Registered from an exercise link");
+            rows.put(url, file);
         }
 
         // Empty when Cloudinary is off or unreachable: then no Cloudinary row is judged missing.
@@ -322,13 +341,18 @@ public class MediaCleanupService {
                 // still there. The file is looked up by its version and its size before it is called
                 // missing, so a rename never takes the video of a live exercise away.
                 String oldUrl = file.getFileUrl();
-                Optional<CloudFile> renamed = storage.findRenamedFile(oldUrl, file.getSizeBytes(), cloudFiles.get());
-                if (renamed.isEmpty()) {
-                    // The version survives a rename, so it finds a file whose name changed as well.
-                    renamed = storage.findFileByVersion(oldUrl, file.getSizeBytes(), cloudFiles.get());
-                }
+                Optional<CloudFile> renamed = findMovedFile(file, cloudFiles.get());
                 if (renamed.isPresent()) {
                     String newUrl = renamed.get().url();
+                    // A file that sits in the trash folder is put back where it came from: pointing the
+                    // exercise at the trash copy would keep the video alive only until the trash expires.
+                    if (isInTrashFolder(newUrl)) {
+                        Optional<String> back = storage.restoreFromTrash(newUrl);
+                        if (back.isPresent()) {
+                            log.info("Media file {} was in the trash; it is restored to {}", oldUrl, back.get());
+                            newUrl = back.get();
+                        }
+                    }
                     log.info("Media file {} was moved to {}; the links are updated", oldUrl, newUrl);
                     replaceReferences(oldUrl, newUrl);
                     file.setFileUrl(newUrl);
@@ -379,6 +403,14 @@ public class MediaCleanupService {
         }
     }
 
+    /** True when the URL points inside the trash folder of the Cloudinary account. */
+    private boolean isInTrashFolder(String url) {
+        String categoryFolder = storage.trashFolderForCategory(MediaFile.DEMO_VIDEO);
+        if (categoryFolder == null) return false;
+        String trashRoot = categoryFolder.replaceAll("/[^/]+$", "") + "/";
+        return storage.folderOf(url).map(folder -> folder.startsWith(trashRoot)).orElse(false);
+    }
+
     /** The first few files of a group, so one log line stays readable. */
     private String summarise(List<String> urls) {
         int shown = Math.min(urls.size(), 3);
@@ -418,9 +450,34 @@ public class MediaCleanupService {
             boolean recent = file.getUploadedAt() != null && file.getUploadedAt().isAfter(now.minusMinutes(10));
             if (recent) continue;
             if (cloudFiles.containsKey(cloudKey.get())) continue;
+            // The file may only have been renamed or moved (to the trash, for example): it keeps its
+            // version and its size, so it is found again and is not counted as gone. Counting it
+            // here would trip the mass-deletion guard and block the restore of exactly those files.
+            if (findMovedFile(file, cloudFiles).isPresent()) continue;
             missing.add(file);
         }
         return missing;
+    }
+
+    /**
+     * The Cloudinary file behind a registry row whose URL no longer exists, found by name, version
+     * and size. A rename keeps the version and the size, so a file that only changed its public id
+     * is still found.
+     */
+    private Optional<CloudFile> findMovedFile(MediaFile file, Map<String, CloudFile> cloudFiles) {
+        Optional<CloudFile> moved = storage.findRenamedFile(file.getFileUrl(), file.getSizeBytes(), cloudFiles);
+        if (moved.isPresent()) return moved;
+        Optional<CloudFile> byVersion = storage.findFileByVersion(file.getFileUrl(), file.getSizeBytes(), cloudFiles);
+        if (byVersion.isPresent()) return byVersion;
+        // A row created from an exercise link has no size yet, so the size check above can never
+        // match it. The version alone is then used, and only when it names a single file.
+        if (file.getSizeBytes() > 0) return Optional.empty();
+        String version = storage.cloudinaryVersionOf(file.getFileUrl()).orElse(null);
+        if (version == null) return Optional.empty();
+        List<CloudFile> matches = cloudFiles.values().stream()
+                .filter(cloud -> version.equals(cloud.version()))
+                .toList();
+        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
     }
 
     /** How many files of the registry live on Cloudinary. */
@@ -448,13 +505,26 @@ public class MediaCleanupService {
         return MediaFile.ORPHANED.equals(file.getStatus()) || MediaFile.REJECTED.equals(file.getStatus());
     }
 
-    private void moveToTrash(MediaFile file, User by, LocalDateTime now, LocalDateTime purgeAt) {
+    /**
+     * Moves a file into the trash folder.
+     *
+     * @return true when the file was moved; false when a live exercise still uses it, so it was
+     *         kept (and reactivated) instead
+     */
+    private boolean moveToTrash(MediaFile file, User by, LocalDateTime now, LocalDateTime purgeAt) {
+        // A file that a live exercise still uses is never moved to the trash, whatever the row
+        // says: a wrong status must not take the demo video away from an exercise.
+        if (MediaFile.ACTIVE.equals(registry.referenceState(file.getFileUrl()))) {
+            registry.activate(file);
+            return false;
+        }
         file.setPreviousStatus(file.getStatus());
         file.setStatus(MediaFile.TRASHED);
         file.setTrashedAt(now);
         file.setTrashedBy(by);
         file.setPurgeAt(purgeAt);
         moveFileToTrash(file);
+        return true;
     }
 
     /**

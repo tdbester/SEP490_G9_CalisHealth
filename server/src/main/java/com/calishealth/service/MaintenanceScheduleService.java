@@ -62,8 +62,19 @@ public class MaintenanceScheduleService {
             "SYSTEM_STORAGE_CDN", "System Storage & CDN",
             "ADMIN_MANAGEMENT_PORTAL", "Admin Management Portal"
     );
+    /** Nhãn khu vực bằng tiếng Việt cho bản dịch thông báo bảo trì. */
+    private static final Map<String, String> AREA_LABELS_VI = Map.of(
+            "MEMBER_APP_ACCESS", "Ứng dụng thành viên",
+            "MEMBER_VIDEO_UPLOADS", "Tải video của thành viên",
+            "AI_POSE_ASSESSMENT", "Chấm điểm tư thế bằng AI",
+            "SYSTEM_STORAGE_CDN", "Lưu trữ & CDN của hệ thống",
+            "ADMIN_MANAGEMENT_PORTAL", "Cổng quản trị"
+    );
     private static final DateTimeFormatter PREVIEW_DATE =
             DateTimeFormatter.ofPattern("MMM d, yyyy hh:mm a", java.util.Locale.ENGLISH);
+    /** Cùng mốc thời gian nhưng theo thứ tự ngày-tháng-năm quen thuộc tiếng Việt. */
+    private static final DateTimeFormatter PREVIEW_DATE_VI =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     private final MaintenanceScheduleRepository schedules;
     private final NotificationRepository notifications;
@@ -206,6 +217,8 @@ public class MaintenanceScheduleService {
             }
             notification.setTitle("Maintenance schedule cancelled");
             notification.setMessage("The scheduled maintenance '" + schedule.getTitle() + "' has been cancelled.");
+            notification.setTitleVi("Lịch bảo trì đã bị hủy");
+            notification.setMessageVi("Buổi bảo trì đã lên lịch '" + schedule.getTitle() + "' đã bị hủy.");
             notification.setType("MAINTENANCE");
             notification.setStatus("PUBLISHED");
             schedule.setNotificationId(notifications.save(notification).getId());
@@ -234,6 +247,8 @@ public class MaintenanceScheduleService {
             Notification reminder = new Notification();
             reminder.setTitle("Maintenance reminder");
             reminder.setMessage("Reminder: " + buildNotificationMessage(schedule));
+            reminder.setTitleVi("Nhắc lịch bảo trì");
+            reminder.setMessageVi("Nhắc bạn: " + buildNotificationMessage(schedule));
             reminder.setType("MAINTENANCE");
             reminder.setStatus("PUBLISHED");
             reminder.setCreatedBy(schedule.getCreatedBy());
@@ -321,6 +336,8 @@ public class MaintenanceScheduleService {
         notification.setTargetAudience("SYSTEM_WIDE");
         notification.setTitle("Scheduled maintenance");
         notification.setMessage(buildNotificationMessage(schedule));
+        notification.setTitleVi("Bảo trì theo lịch");
+        notification.setMessageVi(buildNotificationMessageVi(schedule));
         notification.setType("MAINTENANCE");
         notification.setStatus("PUBLISHED");
     }
@@ -335,6 +352,22 @@ public class MaintenanceScheduleService {
         String window = " from " + schedule.getStartsAt().format(PREVIEW_DATE)
                 + " to " + schedule.getEndsAt().format(PREVIEW_DATE) + ".";
         String optionalMessage = schedule.getMessage();
+        return optionalMessage == null || optionalMessage.isBlank()
+                ? availability + window
+                : optionalMessage + " " + availability + window;
+    }
+
+    private static String buildNotificationMessageVi(MaintenanceSchedule schedule) {
+        List<String> areas = AREA_ORDER.stream()
+                .filter(schedule.getAffectedAreas()::contains)
+                .map(AREA_LABELS_VI::get)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        String affectedAreas = String.join(", ", areas);
+        String window = " từ " + schedule.getStartsAt().format(PREVIEW_DATE_VI)
+                + " đến " + schedule.getEndsAt().format(PREVIEW_DATE_VI) + ".";
+        String optionalMessage = schedule.getMessage();
+        String availability = affectedAreas + " sẽ không dùng được";
         return optionalMessage == null || optionalMessage.isBlank()
                 ? availability + window
                 : optionalMessage + " " + availability + window;

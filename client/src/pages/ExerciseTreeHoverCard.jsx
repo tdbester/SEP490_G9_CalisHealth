@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
+import { contentText } from "../utils/exerciseLabels";
 
 /** Bề rộng popup. */
 const CARD_WIDTH = 304;
@@ -133,7 +134,7 @@ export default function ExerciseTreeHoverCard({
       {/* Header: tên bài + trạng thái */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-sm font-bold text-white leading-snug break-words">{node.name}</p>
+          <p className="text-sm font-bold text-white leading-snug break-words">{contentText(node.name, node.nameVi)}</p>
           <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#2b1d5e] text-violet-100 border border-[#51427f]">
             {t("member.exerciseTree.levelBadge", { level: levelNumber })}
           </span>

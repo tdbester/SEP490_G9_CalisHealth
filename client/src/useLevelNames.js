@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { contentManagerApi } from "./api/contentManager";
 import { useApiQuery } from "./hooks";
+import { setServerLevelNames } from "./utils/levelLabel";
 
 // Easiest level -> hardest level. With 3 levels this gives green / amber / red.
 const GRADIENT_TONES = ["success", "sky", "warning", "orange", "danger"];
@@ -62,6 +63,10 @@ export function useLevelNames() {
       activeLevels: ordered.filter((level) => level.status === "ACTIVE").map(nameOf).filter(Boolean),
       toneMap: buildLevelToneMap(names),
     };
+  }, [data]);
+  // Nạp bản dịch tên level (V118) để `getLevelLabel` tra được cả level do CM tự đặt.
+  useEffect(() => {
+    setServerLevelNames(data?.levels || []);
   }, [data]);
   const levelTone = useCallback(
     (name) => toneMap.get(String(name || "").trim().toLowerCase()) ?? "neutral",

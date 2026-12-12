@@ -24,9 +24,24 @@ public record CreateNotificationRequestDto(
                 regexp = "MEMBER|ALL_MEMBERS|CONTENT_MANAGER|SYSTEM_WIDE|ALL_USERS|GLOBAL",
                 message = "Audience must be MEMBER, CONTENT_MANAGER, or SYSTEM_WIDE"
         )
-        String targetAudience
+        String targetAudience,
+
+        /**
+         * Bản tiếng Việt (tuỳ chọn). CM/Admin nhập tay như nội dung bài tập;
+         * bỏ trống thì member đọc bản tiếng Anh.
+         */
+        @Size(max = 255, message = "Title must not exceed 255 characters")
+        String titleVi,
+
+        String messageVi
 ) {
     public CreateNotificationRequestDto(String title, String message, String type, String status) {
-        this(title, message, type, status, null);
+        this(title, message, type, status, null, null, null);
+    }
+
+    /** Giữ tương thích cho chỗ gọi cũ có truyền `targetAudience` nhưng chưa có bản dịch. */
+    public CreateNotificationRequestDto(
+            String title, String message, String type, String status, String targetAudience) {
+        this(title, message, type, status, targetAudience, null, null);
     }
 }

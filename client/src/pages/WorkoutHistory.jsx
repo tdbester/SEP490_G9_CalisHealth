@@ -12,6 +12,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import BackButton from "../components/common/BackButton";
 import WorkoutLogModal from "../components/tracking/WorkoutLogModal";
 import trackingApi from "../api/tracking";
+import { contentText } from "../utils/exerciseLabels";
 import "./WorkoutHistory.css";
 
 const todayStr = () => dayjs().format("YYYY-MM-DD");
@@ -209,7 +210,7 @@ export default function WorkoutHistory() {
                         <span className="wh-row-date">
                           {dayjs(workout.completedAt).format("DD MMM YYYY · HH:mm")}
                         </span>
-                        <span className="wh-row-name">{workout.name}</span>
+                        <span className="wh-row-name">{contentText(workout.name, workout.nameVi)}</span>
                         <span className="wh-row-duration">{t("member.history.durationMinutes", { count: workout.durationMin })}</span>
                       </span>
                       <span className="wh-row-accuracy">

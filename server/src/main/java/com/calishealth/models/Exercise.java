@@ -34,6 +34,15 @@ public class Exercise {
     @Column(nullable = false, length = 150)
     private String name;
 
+    /**
+     * Bản tiếng Việt của {@link #name}, do content manager nhập.
+     *
+     * <p>Để trống khi chưa có bản dịch: front-end bật tiếng Việt sẽ rơi về bản tiếng Anh,
+     * không bao giờ hiển thị một bản dịch tự sinh.</p>
+     */
+    @Column(name = "name_vi", length = 150)
+    private String nameVi;
+
     @Column(nullable = false, length = 40)
     private String type;
 
@@ -46,8 +55,16 @@ public class Exercise {
     @Column(columnDefinition = "TEXT")
     private String instructions;
 
+    /** Bản tiếng Việt của {@link #instructions}; null khi chưa dịch. */
+    @Column(name = "instructions_vi", columnDefinition = "TEXT")
+    private String instructionsVi;
+
     @Column(name = "execution_steps", columnDefinition = "TEXT")
     private String executionSteps;
+
+    /** Bản tiếng Việt của {@link #executionSteps}; null khi chưa dịch. */
+    @Column(name = "execution_steps_vi", columnDefinition = "TEXT")
+    private String executionStepsVi;
 
     @Column(name = "video_url", length = 1000)
     private String videoUrl;
@@ -194,6 +211,15 @@ public class Exercise {
         this.instructions = description;
     }
 
+    /** Bản tiếng Việt của {@link #getDescription()}; null khi chưa có bản dịch. */
+    public String getDescriptionVi() {
+        return instructionsVi;
+    }
+
+    public void setDescriptionVi(String descriptionVi) {
+        this.instructionsVi = descriptionVi;
+    }
+
     public String getMuscleGroup() {
         List<String> names = muscleGroups.stream()
                 .map(ExerciseMuscleGroup::getMuscleGroup)
@@ -231,6 +257,15 @@ public class Exercise {
 
     public void setGuideSteps(String guideSteps) {
         this.executionSteps = guideSteps;
+    }
+
+    /** Bản tiếng Việt của {@link #getGuideSteps()}; null khi chưa có bản dịch. */
+    public String getGuideStepsVi() {
+        return executionStepsVi;
+    }
+
+    public void setGuideStepsVi(String guideStepsVi) {
+        this.executionStepsVi = guideStepsVi;
     }
 
     public Integer getDefaultDuration() {

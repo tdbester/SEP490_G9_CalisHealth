@@ -71,6 +71,8 @@ public final class MemberScheduleDtos {
     public record PlanInfoResponse(
             String templateCode,
             String templateName,
+            /** Bản tiếng Việt của {@code templateName}; null khi chưa có bản dịch. */
+            String templateNameVi,
             String level,
             int daysPerWeek,
             int year,
@@ -87,7 +89,9 @@ public final class MemberScheduleDtos {
             /** Số thứ tự ngày tập trong tuần (1..daysPerWeek). */
             int dayNumber,
             String workoutCode,
-            String workoutName
+            String workoutName,
+            /** Bản tiếng Việt của {@code workoutName}; null khi chưa có bản dịch. */
+            String workoutNameVi
     ) {}
 
     /**
@@ -219,7 +223,11 @@ public final class MemberScheduleDtos {
             String requiredEquipment,
             boolean adapted,
             boolean equipmentMissing,
-            String adaptReason
+            String adaptReason,
+            /** Bản tiếng Việt của {@code exerciseName}; null khi content manager chưa nhập. */
+            String exerciseNameVi,
+            /** Bản tiếng Việt của {@code originalName}; null khi chưa có bản dịch. */
+            String originalNameVi
     ) {
         /** Bài gốc trong workout (fallback về chính nó khi không có override). */
         public String originalCodeOrSelf() {
@@ -232,7 +240,7 @@ public final class MemberScheduleDtos {
                 int sets, Integer reps, Integer durationSeconds, int restSeconds,
                 String originalCode, String originalName) {
             this(exerciseCode, exerciseName, category, muscleGroup, sets, reps, durationSeconds,
-                    restSeconds, originalCode, originalName, null, null, false, false, null);
+                    restSeconds, originalCode, originalName, null, null, false, false, null, null, null);
         }
     }
     /** Buổi tập đã xếp cho hôm nay; một ngày có thể có nhiều workout. */
@@ -240,6 +248,8 @@ public final class MemberScheduleDtos {
             LocalDate date,
             String workoutCode,
             String workoutName,
+            /** Bản tiếng Việt của {@code workoutName}; null khi chưa có bản dịch. */
+            String workoutNameVi,
             String workoutLevel,
             /** HEALTH | SKILL — tô màu badge giống lịch tháng. */
             String category,

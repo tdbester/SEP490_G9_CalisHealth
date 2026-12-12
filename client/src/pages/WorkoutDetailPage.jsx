@@ -33,6 +33,8 @@ import {
 } from "../components/ContentShared";
 import { CM } from "../theme-content";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import { localizeSeed } from "../utils/seedText";
+import { contentText, levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
 import {
   WorkoutFields,
   defaultWorkoutItem,
@@ -192,6 +194,8 @@ export default function WorkoutDetailPage() {
     setForm({
       name: workout.name || "",
       description: workout.description || "",
+      nameVi: workout.nameVi || "",
+      descriptionVi: workout.descriptionVi || "",
       type: ["HEALTH", "SKILL", "FLEX"].includes(workout.type) ? workout.type : "FLEX",
       level: workout.level || "",
       items: exercises.map((exercise) => ({
@@ -231,6 +235,8 @@ export default function WorkoutDetailPage() {
     saveMutation.mutate({
       name: form.name.trim(),
       description: form.description.trim(),
+      nameVi: form.nameVi?.trim() || null,
+      descriptionVi: form.descriptionVi?.trim() || null,
       type: form.type,
       level: form.level,
       exerciseCodes: form.items.map((item) => item.exerciseCode),
@@ -242,7 +248,7 @@ export default function WorkoutDetailPage() {
     <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2.5, sm: 3 } }}>
       <ContentPageHeader
         breadcrumb={crumb}
-        title={workout.name}
+        title={contentText(workout.name, workout.nameVi)}
         description={t("contentManager.detail.workoutDetailsMeta", { code: workout.code })}
         action={
           <Stack direction="row" spacing={1} flexWrap="wrap">
@@ -312,7 +318,7 @@ export default function WorkoutDetailPage() {
             </Stack>
           ) : (
             <>
-              <Detail label={t("contentManager.detail.description")} value={workout.description} full />
+              <Detail label={t("contentManager.detail.description")} value={contentText(workout.description, workout.descriptionVi)} full />
 
               <Divider sx={{ my: 2.5 }} />
 
@@ -358,7 +364,7 @@ export default function WorkoutDetailPage() {
                                   {item.exerciseName || item.exerciseCode}
                                 </Typography>
                                 <Typography variant="caption" sx={{ color: CM.textDim }}>
-                                  {item.muscleGroup}
+                                  {muscleGroupLabel(item.muscleGroup)}
                                 </Typography>
                                 <Stack
                                   direction="row"
@@ -452,14 +458,14 @@ export default function WorkoutDetailPage() {
                           fontWeight={600}
                           sx={{ color: "#fff", overflowWrap: "anywhere" }}
                         >
-                          {exercise.name}
+                          {localizeSeed(exercise.name)}
                         </Typography>
                         <Typography
                           variant="caption"
                           display="block"
                           sx={{ color: CM.textDim, overflowWrap: "anywhere" }}
                         >
-                          {exercise.muscleGroup || "—"}
+                          {localizeSeed(exercise.muscleGroup) || "—"}
                         </Typography>
                         <Typography variant="caption" display="block" sx={{ mt: 0.5, color: CM.textMuted }}>
                           {exercise.countBy
@@ -489,8 +495,8 @@ export default function WorkoutDetailPage() {
               )}
               <Divider sx={{ my: 2.5 }} />
               <Grid container spacing={1.5}>
-                <Detail icon={LayersRoundedIcon} label={t("contentManager.detail.level")} value={workout.level} />
-                <Detail icon={FitnessCenterRoundedIcon} label={t("contentManager.detail.type")} value={workout.type} />
+                <Detail icon={LayersRoundedIcon} label={t("contentManager.detail.level")} value={levelLabel(workout.level)} />
+                <Detail icon={FitnessCenterRoundedIcon} label={t("contentManager.detail.type")} value={workout.type === "SKILL" ? t("contentManager.form.typeSkill") : t("contentManager.form.typeHealth")} />
               </Grid>
             </>
           )}

@@ -1,7 +1,8 @@
 /* Thanh trên cùng của màn khảo sát: logo CalisHealth + nút đổi ngôn ngữ. */.survey-topbar {
   font-family: var(--font-app);
   width: 100%;
-  max-width: 560px;
+  /* Không đặt max-width riêng: topbar nằm trong `.survey-column` nên thừa hưởng
+     đúng bề rộng của nội dung (420px ở các bước, 760px ở màn Result) và thẳng lề. */
   display: flex;
   align-items: center;
   justify-content: space-between;

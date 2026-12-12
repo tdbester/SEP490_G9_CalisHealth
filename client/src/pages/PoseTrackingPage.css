@@ -46,7 +46,8 @@
   grid-template-columns: minmax(0, 1fr) 316px;
   gap: 24px;
   padding: 24px 40px;
-  align-items: start;
+  /* Hai cột cao bằng nhau: panel phải co giãn theo chiều cao khung camera. */
+  align-items: stretch;
 }
 
 /* ------------------------------------------------------------------ stage */
@@ -55,6 +56,9 @@
   border-radius: 12px;
   overflow: hidden;
   background: linear-gradient(135deg, #2a165f 0%, #1a103f 50%, #120b2e 100%);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .pt-stage-head {
@@ -201,13 +205,20 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  /* Thanh cuộn mảnh để không làm panel rộng thêm khi nội dung dài. */
+  scrollbar-width: thin;
 }
 
 .pt-card {
   border: 1px solid #241d45;
   border-radius: 10px;
   background: #111024;
-  padding: 16px 20px;
+  padding: 14px 16px;
+  /* Cho khối co lại thay vì đẩy panel cao hơn cột trái. */
+  flex-shrink: 0;
 }
 
 .pt-card-row {
@@ -638,5 +649,10 @@
   .pt-body {
     grid-template-columns: minmax(0, 1fr);
     padding: 16px;
+  }
+  /* Một cột: panel không còn phải khớp chiều cao khung camera. */
+  .pt-panel {
+    height: auto;
+    overflow: visible;
   }
 }

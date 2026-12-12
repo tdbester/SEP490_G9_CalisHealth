@@ -43,7 +43,7 @@ const WORKOUT_QUEUE_KEY = "calishealth.workout.queue";
 function readSession() {
   ensureWorkoutStorageOwner();
   try {
-    const raw = JSON.parse(sessionStorage.getItem(WORKOUT_KEY) || "null");
+    const raw = JSON.parse(localStorage.getItem(WORKOUT_KEY) || "null");
     if (raw && typeof raw === "object" && Array.isArray(raw.results)) return raw;
   } catch {
     // Bộ nhớ đầy / private mode -> tạo phiên mới.
@@ -55,7 +55,7 @@ function readSession() {
 function writeSession(session) {
   ensureWorkoutStorageOwner();
   try {
-    sessionStorage.setItem(WORKOUT_KEY, JSON.stringify(session));
+    localStorage.setItem(WORKOUT_KEY, JSON.stringify(session));
   } catch {
     // Bộ nhớ đầy / private mode -> bỏ qua, vẫn chạy được.
   }
@@ -67,7 +67,7 @@ function writeSession(session) {
  * Gọi khi member bấm "Start workout" trên màn "Today's plan".
  */
 export function startWorkoutSession() {
-  try { sessionStorage.removeItem("calishealth.workout.videoReview"); } catch { /* Storage unavailable. */ }
+  try { localStorage.removeItem("calishealth.workout.videoReview"); } catch { /* Storage unavailable. */ }
   writeSession({ id: `w-${Date.now()}`, results: [] });
 }
 
@@ -94,7 +94,7 @@ export function setWorkoutQueue(exercises = []) {
         durationSeconds: item.durationSeconds ?? null,
         restSeconds: item.restSeconds ?? null,
       }));
-    sessionStorage.setItem(WORKOUT_QUEUE_KEY, JSON.stringify(list));
+    localStorage.setItem(WORKOUT_QUEUE_KEY, JSON.stringify(list));
   } catch {
     // Bộ nhớ đầy / private mode -> bỏ qua, màn "Sửa tư thế" vẫn chạy được.
   }
@@ -108,7 +108,7 @@ export function setWorkoutQueue(exercises = []) {
 export function readWorkoutQueue() {
   ensureWorkoutStorageOwner();
   try {
-    const raw = JSON.parse(sessionStorage.getItem(WORKOUT_QUEUE_KEY) || "[]");
+    const raw = JSON.parse(localStorage.getItem(WORKOUT_QUEUE_KEY) || "[]");
     return Array.isArray(raw) ? raw : [];
   } catch {
     return [];
@@ -119,7 +119,7 @@ export function readWorkoutQueue() {
 export function clearWorkoutQueue() {
   ensureWorkoutStorageOwner();
   try {
-    sessionStorage.removeItem(WORKOUT_QUEUE_KEY);
+    localStorage.removeItem(WORKOUT_QUEUE_KEY);
   } catch {
     // Không quan trọng.
   }
@@ -135,7 +135,7 @@ export function clearWorkoutQueue() {
 export function setWorkoutOrigin(path) {
   ensureWorkoutStorageOwner();
   try {
-    sessionStorage.setItem(WORKOUT_ORIGIN_KEY, path || "");
+    localStorage.setItem(WORKOUT_ORIGIN_KEY, path || "");
   } catch {
     // Bộ nhớ đầy / private mode -> bỏ qua, vẫn chạy được.
   }
@@ -145,7 +145,7 @@ export function setWorkoutOrigin(path) {
 export function readWorkoutOrigin() {
   ensureWorkoutStorageOwner();
   try {
-    return sessionStorage.getItem(WORKOUT_ORIGIN_KEY) || "/plan";
+    return localStorage.getItem(WORKOUT_ORIGIN_KEY) || "/plan";
   } catch {
     return "/plan";
   }
@@ -155,7 +155,7 @@ export function readWorkoutOrigin() {
 export function clearWorkoutOrigin() {
   ensureWorkoutStorageOwner();
   try {
-    sessionStorage.removeItem(WORKOUT_ORIGIN_KEY);
+    localStorage.removeItem(WORKOUT_ORIGIN_KEY);
   } catch {
     // Không quan trọng.
   }

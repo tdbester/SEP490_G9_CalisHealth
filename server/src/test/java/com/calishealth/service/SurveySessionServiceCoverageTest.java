@@ -324,8 +324,8 @@ class SurveySessionServiceCoverageTest {
     @DisplayName("startPlan: co ke hoach -> kich hoat ke hoach")
     void startPlanActivatesPlan() {
         session.setStatus(SurveySession.Status.COMPLETED);
-        PlanResponse plan = new PlanResponse("BASE", "desc", null, 4, 3, 45,
-                List.of(new PlanDayItem("MON", "Full body", List.of())));
+        PlanResponse plan = new PlanResponse("BASE", "desc", null, null, null, 4, 3, 45,
+                List.of(new PlanDayItem("MON", "Full body", null, List.of())));
         when(levels.find(session)).thenReturn(Optional.of(new LevelAssessment(
                 "RULES", null, new LevelItem(1L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), plan, LocalDateTime.now())));

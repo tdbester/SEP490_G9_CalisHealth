@@ -7,9 +7,24 @@ public record SystemExerciseDetailResponseDTO(
         String code,
         String title,
         String description,
+        /**
+         * Bản tiếng Việt của {@code title} / {@code description}, do content manager nhập.
+         *
+         * <p>Null khi chưa có bản dịch: front-end bật tiếng Việt sẽ rơi về bản tiếng Anh.
+         * Bài do member tạo không có bản dịch.</p>
+         */
+        String titleVi,
+        String descriptionVi,
         String videoUrl,
         String anatomyImageUrl,
         List<String> guideSteps,
+        /**
+         * Bản tiếng Việt của {@code guideSteps}; rỗng khi content manager chưa nhập.
+         *
+         * <p>Không sinh câu mẫu ở server: các câu bọc tiếng Anh ("Set up for …") chỉ có ở bản
+         * gốc, nên khi có bản dịch thì hiển thị đúng những bước content manager đã viết.</p>
+         */
+        List<String> guideStepsVi,
         String targetMuscle,
         String level,
         Integer defaultSets,

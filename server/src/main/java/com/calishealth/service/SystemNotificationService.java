@@ -27,6 +27,12 @@ public class SystemNotificationService {
         notification.setMessage(accepted
                 ? "Your exercise submission \"" + exerciseName + "\" has been approved!"
                 : "Your exercise submission \"" + exerciseName + "\" was rejected. Reason: " + rejectionReason.trim());
+        // Bản tiếng Việt đi kèm ngay khi tạo: member đổi ngôn ngữ là thấy đúng,
+        // không phải chờ CM dịch tay.
+        notification.setTitleVi(accepted ? "Bài tập đã được duyệt" : "Bài tập bị từ chối");
+        notification.setMessageVi(accepted
+                ? "Bài tập \"" + exerciseName + "\" bạn gửi đã được duyệt!"
+                : "Bài tập \"" + exerciseName + "\" bạn gửi đã bị từ chối. Lý do: " + rejectionReason.trim());
         notification.setType("ANNOUNCEMENT");
         notification.setStatus("PUBLISHED");
         notifications.save(notification);
@@ -37,6 +43,8 @@ public class SystemNotificationService {
         notification.setTargetAudience("CONTENT_MANAGER");
         notification.setTitle("New exercise pending approval");
         notification.setMessage("Exercise \"" + exerciseTitle + "\" is waiting for moderation.");
+        notification.setTitleVi("Bài tập mới chờ duyệt");
+        notification.setMessageVi("Bài tập \"" + exerciseTitle + "\" đang chờ kiểm duyệt.");
         notification.setType("ANNOUNCEMENT");
         notification.setStatus("PUBLISHED");
         notifications.save(notification);

@@ -20,6 +20,15 @@ public class FitnessLevel {
     @Column(nullable = false, unique = true, length = 50)
     private String name;
 
+    /**
+     * Bản tiếng Việt của tên level (V118). Null = chưa dịch -> client hiện {@link #name}.
+     *
+     * <p>Level là cấu hình động nên client không có từ điển cho tên tự đặt; bản dịch
+     * phải đi kèm dữ liệu level.</p>
+     */
+    @Column(name = "name_vi", length = 50)
+    private String nameVi;
+
     @Column(name = "score_min", nullable = false)
     private int scoreMin;
 

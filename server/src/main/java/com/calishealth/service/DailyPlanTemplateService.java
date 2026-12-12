@@ -145,6 +145,8 @@ public class DailyPlanTemplateService {
 
         template.setName(name);
         template.setDescription(description);
+        template.setNameVi(trimToNull(request.nameVi()));
+        template.setDescriptionVi(trimToNull(request.descriptionVi()));
         template.setLevel(level);
         template.setGoal(goal);
         template.setDaysPerWeek(daysPerWeek);
@@ -229,6 +231,11 @@ public class DailyPlanTemplateService {
         return value;
     }
 
+    /** Chuỗi rỗng hoặc chỉ khoảng trắng -> {@code null} để DB lưu NULL thay vì ''. */
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     /** So sánh mục tiêu không phân biệt hoa thường; {@code null} được coi như mặc định. */
     private static boolean sameGoal(String left, String right) {
         String a = left == null || left.isBlank() ? DEFAULT_GOAL : left.trim().toUpperCase(Locale.ROOT);
@@ -286,7 +293,8 @@ public class DailyPlanTemplateService {
                         targetMuscles(day.getWorkout())))
                 .toList();
         return new DailyPlanTemplateResponse(
-                template.getId(), template.getCode(), template.getName(), template.getDescription(), template.getLevel(),
+                template.getId(), template.getCode(), template.getName(), template.getDescription(),
+                template.getNameVi(), template.getDescriptionVi(), template.getLevel(),
                 template.getGoal(),
                 template.getDaysPerWeek(), template.isActive(), template.getUpdatedAt(),
                 template.getCreatedBy() == null ? null : template.getCreatedBy().getFullName(),

@@ -133,11 +133,17 @@ const EMPTY_EXERCISE = {
   // Filled with the first configured level once levels load (see ExerciseFormPage).
   level: "",
   guide: "",
+  // Bản tiếng Việt: để trống thì member dùng tiếng Việt sẽ thấy bản tiếng Anh.
+  nameVi: "",
+  descriptionVi: "",
+  guideVi: "",
 };
 
 const EMPTY_WORKOUT = {
   name: "",
   description: "",
+  nameVi: "",
+  descriptionVi: "",
   type: "FLEX",
   level: "",
   // Mỗi bài trong workout: { exerciseCode, countBy: "REPS" | "DURATION", sets, reps, durationSeconds, restSeconds }
@@ -408,6 +414,8 @@ export function buildPhysiologyPayload(physiology) {
     breathingCue: physiology.breathingCue?.trim() || null,
     contraindications: normalizeContraindications(physiology.contraindications),
     physiologyNote: physiology.physiologyNote?.trim() || null,
+    breathingCueVi: physiology.breathingCueVi?.trim() || null,
+    physiologyNoteVi: physiology.physiologyNoteVi?.trim() || null,
   };
 }
 
@@ -490,6 +498,15 @@ export function ExerciseFields({
               }
             />
             <TextField
+              label={t("contentManager.form.fieldTitleVi")}
+              size="small"
+              value={value.nameVi || ""}
+              onChange={(event) => onChange({ ...value, nameVi: event.target.value })}
+              placeholder={t("contentManager.form.exerciseTitleViPlaceholder")}
+              inputProps={{ maxLength: 120 }}
+              helperText={`${(value.nameVi || "").length}/120`}
+            />
+            <TextField
               label={t("contentManager.form.fieldDescription")}
               size="small"
               multiline
@@ -499,6 +516,17 @@ export function ExerciseFields({
               placeholder={t("contentManager.form.exerciseDescPlaceholder")}
               inputProps={{ maxLength: 300 }}
               helperText={`${value.description.length}/300`}
+            />
+            <TextField
+              label={t("contentManager.form.fieldDescriptionVi")}
+              size="small"
+              multiline
+              minRows={3}
+              value={value.descriptionVi || ""}
+              onChange={(event) => onChange({ ...value, descriptionVi: event.target.value })}
+              placeholder={t("contentManager.form.exerciseDescViPlaceholder")}
+              inputProps={{ maxLength: 300 }}
+              helperText={`${(value.descriptionVi || "").length}/300`}
             />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
@@ -733,6 +761,11 @@ export function ExerciseFields({
             </Box>
           </Stack>
           <GuideEditor value={value.guide} onChange={(guide) => onChange({ ...value, guide })} error={invalid.guide} />
+          {/* Bản tiếng Việt của các bước; để trống thì member thấy bản tiếng Anh ở trên. */}
+          <Typography variant="caption" sx={{ color: CM.textMuted, mt: 2, display: "block" }}>
+            {t("contentManager.form.fieldGuideVi")}
+          </Typography>
+          <GuideEditor value={value.guideVi || ""} onChange={(guideVi) => onChange({ ...value, guideVi })} />
         </CardContent>
       </Card>
 
@@ -1287,6 +1320,27 @@ export function WorkoutFields({
               inputProps={{ maxLength: 300 }}
               error={hasSubmitted && !value.description.trim()}
               helperText={`${value.description.length}/300`}
+            />
+            {/* Bản tiếng Việt: không bắt buộc. Để trống thì member chọn VI vẫn thấy bản tiếng Anh. */}
+            <TextField
+              label={t("contentManager.form.fieldTitleVi")}
+              size="small"
+              value={value.nameVi || ""}
+              onChange={(event) => onChange({ ...value, nameVi: event.target.value })}
+              placeholder={t("contentManager.form.workoutTitleViPlaceholder")}
+              inputProps={{ maxLength: 60 }}
+              helperText={`${(value.nameVi || "").length}/60`}
+            />
+            <TextField
+              label={t("contentManager.form.fieldDescriptionVi")}
+              size="small"
+              multiline
+              minRows={2}
+              value={value.descriptionVi || ""}
+              onChange={(event) => onChange({ ...value, descriptionVi: event.target.value })}
+              placeholder={t("contentManager.form.workoutDescViPlaceholder")}
+              inputProps={{ maxLength: 300 }}
+              helperText={`${(value.descriptionVi || "").length}/300`}
             />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
@@ -1863,6 +1917,11 @@ export default function ExerciseFormPage() {
           duration: exercise.category === "HOLD" ? Number(exercise.value) : null,
           level: exercise.level,
           guide: exercise.guide,
+          // Bản tiếng Việt đi cùng bản tiếng Anh; để trống thì lưu null và member
+          // dùng tiếng Việt sẽ thấy bản tiếng Anh.
+          nameVi: exercise.nameVi?.trim() || null,
+          descriptionVi: exercise.descriptionVi?.trim() || null,
+          guideVi: exercise.guideVi?.trim() || null,
           muscleGroup: selectedMuscles.join(" · "),
           physiology: physiologyEnabled ? buildPhysiologyPayload(physiology) : null,
           movementGroup: movementGroup || null,
@@ -1902,6 +1961,8 @@ export default function ExerciseFormPage() {
     workoutMutation.mutate({
       name: workout.name,
       description: workout.description,
+      nameVi: workout.nameVi?.trim() || null,
+      descriptionVi: workout.descriptionVi?.trim() || null,
       type: workout.type,
       level: workout.level,
       exerciseCodes: workout.items.map((item) => item.exerciseCode),

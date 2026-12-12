@@ -6,8 +6,9 @@
  * Khi tất cả các buổi tập của hôm nay đã hoàn thành -> màn Daily Workout Plan
  * hiển thị màn chúc mừng.
  *
- * Dữ liệu chỉ sống trong sessionStorage: đóng tab là reset, đúng như trạng
- * thái "hôm nay đã tập chưa".
+ * Dữ liệu sống trong localStorage và được tách theo tài khoản + ngày: đóng tab
+ * rồi mở lại vẫn tiếp tục được buổi tập đang dở, nhưng sang ngày mới thì reset
+ * đúng như trạng thái "hôm nay đã tập chưa".
  */
 
 import { ensureWorkoutStorageOwner } from "./workoutStorage.js";
@@ -35,7 +36,7 @@ export function readDailyPlanProgress(date = new Date()) {
     const owner = ensureWorkoutStorageOwner();
     if (!owner) return emptyProgress(day);
     const key = `${DAILY_PROGRESS_KEY}:${encodeURIComponent(owner)}:${day}`;
-    const raw = JSON.parse(sessionStorage.getItem(key) || "null");
+    const raw = JSON.parse(localStorage.getItem(key) || "null");
     if (!raw || raw.date !== day) return emptyProgress(day);
     return {
       date: day,
@@ -49,13 +50,13 @@ export function readDailyPlanProgress(date = new Date()) {
   }
 }
 
-/** Ghi tiến độ xuống sessionStorage. */
+/** Ghi tiến độ xuống localStorage. */
 function writeDailyPlanProgress(progress) {
   try {
     const owner = ensureWorkoutStorageOwner();
     if (!owner) return;
     const key = `${DAILY_PROGRESS_KEY}:${encodeURIComponent(owner)}:${progress.date}`;
-    sessionStorage.setItem(key, JSON.stringify(progress));
+    localStorage.setItem(key, JSON.stringify(progress));
   } catch {
     // Bộ nhớ đầy / private mode -> bỏ qua, màn vẫn chạy được.
   }
@@ -136,4 +137,25 @@ export function isDailyPlanCompleted(date = new Date()) {
   const progress = readDailyPlanProgress(date);
   if (progress.total.length === 0) return false;
   return progress.total.every((code) => progress.completed.includes(code));
+}
+
+/**
+ * Buổi tập đang dở của hôm nay (nếu có).
+ *
+ * <p>Dùng để màn kế hoạch hiện nút "Tiếp tục": member thoát ra giữa buổi (đóng
+ * tab, đi làm việc khác) rồi quay lại vẫn tập tiếp được thay vì phải làm lại
+ * từ bài đầu. Chỉ trong cùng ngày — sang ngày mới thì reset.</p>
+ *
+ * @param {string[]} availableCodes - mã các buổi tập còn trong kế hoạch hôm nay
+ * @returns {{workoutCode: string, exerciseCodes: string[]} | null}
+ */
+export function activeDailyWorkout(availableCodes = [], date = new Date()) {
+  const progress = readDailyPlanProgress(date);
+  if (!progress.active) return null;
+  if (availableCodes.length > 0 && !availableCodes.includes(progress.active)) return null;
+  if (progress.completed.includes(progress.active)) return null;
+  return {
+    workoutCode: progress.active,
+    exerciseCodes: progress.activeExercises,
+  };
 }

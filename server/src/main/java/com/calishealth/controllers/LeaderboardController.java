@@ -68,6 +68,48 @@ public class LeaderboardController {
     }
 
     /**
+     * GET /api/leaderboard/week/my-score
+     * Điểm tuần hiện tại của chính member đang đăng nhập.
+     *
+     * <p>Màn kết quả buổi tập cần con số này để báo "bạn được cộng ... điểm tuần
+     * này" ngay sau khi tập xong. Không cần `levelId` vì điểm luôn ứng với level
+     * hiện tại của member.</p>
+     */
+    @GetMapping("/week/my-score")
+    public ResponseEntity<MyWeekScoreResponse> getMyWeekScore(Authentication authentication) {
+        LocalDate weekStart = getMondayOfCurrentWeek();
+        return memberProfileRepository.findByUser_Email(authentication.getName())
+            .map(member -> {
+                List<MemberWeeklyScore> rows =
+                    scoreRepository.findAllByMember_IdAndWeekStart(member.getId(), weekStart);
+                Long currentLevelId = member.getFitnessLevel() != null
+                    ? member.getFitnessLevel().getId() : null;
+                // Member đổi level giữa tuần có thể có nhiều dòng -> lấy dòng đúng level hiện tại.
+                BigDecimal total = rows.stream()
+                    .filter(row -> java.util.Objects.equals(
+                        row.getFitnessLevel() != null ? row.getFitnessLevel().getId() : null,
+                        currentLevelId))
+                    .map(MemberWeeklyScore::getTotalScore)
+                    .findFirst()
+                    .orElse(BigDecimal.ZERO);
+                int rank = rows.stream()
+                    .filter(row -> java.util.Objects.equals(
+                        row.getFitnessLevel() != null ? row.getFitnessLevel().getId() : null,
+                        currentLevelId))
+                    .map(MemberWeeklyScore::getRank)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .orElse(0);
+                return ResponseEntity.ok(new MyWeekScoreResponse(weekStart, total, rank));
+            })
+            .orElseGet(() -> ResponseEntity.ok(
+                new MyWeekScoreResponse(weekStart, BigDecimal.ZERO, 0)));
+    }
+
+    /** Điểm tuần hiện tại của member: tuần bắt đầu, tổng điểm, thứ hạng trong level. */
+    public record MyWeekScoreResponse(LocalDate weekStart, BigDecimal totalScore, int rank) {}
+
+    /**
      * GET /api/leaderboard/week/history?memberId=42
      * Lấy lịch sử 10 tuần gần nhất của 1 member
      */

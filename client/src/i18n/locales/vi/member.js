@@ -12,6 +12,11 @@ export default {
     viewSchedule: "Xem lịch tập",
     currentStreak: "Chuỗi ngày hiện tại",
     days: "ngày",
+    weightUnit: "kg",
+    bmiUnderweight: "Thiếu cân",
+    bmiNormal: "Bình thường",
+    bmiOverweight: "Thừa cân",
+    bmiObesity: "Béo phì",
     weeklyGoal: "Mục tiêu tuần",
     weeklyGoalHint: "Cố gắng thêm {count} buổi{plural} nữa để đạt mục tiêu",
     weeklyGoalUnavailable: "Không tải được mục tiêu tuần",
@@ -264,6 +269,7 @@ export default {
     suggestionLevel: "Trình độ: {name}",
     suggestionApply: "Đi tới màn lịch tập",
     suggestionBackToSchedule: "Quay lại màn lịch tập",
+    suggestionBuiltFor: "Thiết kế cho bạn với {{count}} buổi mỗi tuần.",
     // ---- nút tự động hoá lịch theo gợi ý ----
     autoBuildButton: "Xây dựng theo gợi ý",
     autoBuilding: "Đang xây dựng...",
@@ -318,6 +324,7 @@ export default {
     emptyMonthText: "Hãy chọn những ngày bạn muốn tập và chúng tôi sẽ xây dựng kế hoạch hằng ngày xoay quanh đó.",
     pickWorkoutDays: "Chọn ngày tập của bạn",
     timeEstimated: "Thời gian ước tính",
+    minutesShort: "phút",
     exercisesStat: "Bài tập",
     scheduled: "Đã xếp lịch",
     startWorkout: "Bắt đầu tập",
@@ -342,6 +349,7 @@ export default {
     previewWorkoutMeta: "{level} · {count} bài tập",
     previewSummarySets: "{sets} × {count}",
     replayWorkout: "Tập lại buổi này",
+    resumeWorkout: "Tiếp tục buổi tập",
     congratsEyebrow: "HOÀN THÀNH KẾ HOẠCH HÔM NAY",
     congratsTitle: "Chúc mừng bạn!",
     congratsText:
@@ -374,6 +382,8 @@ export default {
 
   tracking: {
     title: "Theo dõi tư thế bằng AI",
+    holdLabel: "Giữ",
+    repsLabel: "Số lần",
     readyStartCounting: "Sẵn sàng · Bắt đầu đếm",
     stop: "Dừng",
     cameraDenied: "Cần quyền truy cập camera để theo dõi tư thế.",
@@ -497,6 +507,7 @@ export default {
     healthScore: "Điểm sức khỏe",
     thisMonth: "{{count}}% tháng này",
     greatMomentum: "Đang tiến bộ rất tốt",
+    keepPushing: "Tiếp tục cố gắng",
     noScoreYet: "Chưa có điểm sức khỏe",
     aheadOfPeers:
       "Bạn đang đi trước {{count}}% những người có mục tiêu tương tự.",
@@ -679,6 +690,8 @@ export default {
     noCorrectionNeeded: "Không phát hiện lỗi tư thế trong buổi tập này — không cần hướng dẫn sửa.",
     backToLibrary: "Quay lại thư viện",
     backToPlan: "Quay lại kế hoạch hôm nay",
+    finishWorkout: "Hoàn tất buổi tập",
+    weekScoreEarned: "Bạn được cộng {{points}} điểm tuần này. Cố gắng lên nhé!",
   },
 
   correction: {
@@ -1347,6 +1360,17 @@ export default {
       gi: "Rủi ro tiêu hoá",
       breathing: "Nhịp thở",
       caution: "Thận trọng nếu có",
+      /** Nhãn mức rủi ro theo mã chuẩn trong DB (Valsalva, tiêu hoá, huyết áp...). */
+      risk: {
+        NONE: "Không đáng kể",
+        LOW: "Thấp",
+        MODERATE: "Trung bình",
+        HIGH: "Cao",
+        NEUTRAL: "Trung tính",
+        RAISES: "Tăng trong lúc giữ",
+        LOWERS: "Hạ nhẹ huyết áp tĩnh",
+        SPIKE_RISK: "Nguy cơ tăng vọt",
+      },
     },
   },
 

@@ -6,8 +6,10 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
 import AiSupportModal from "../components/session/AiSupportModal";
 import { readWorkoutResults, readWorkoutOrigin, clearWorkoutOrigin, clearWorkoutQueue } from "../utils/workoutResults";
+import api from "../api/client";
 import { completeActiveDailyWorkout } from "../utils/dailyPlanProgress";
 import { translateIssueList } from "../utils/demoFormIssues";
+import { contentText } from "../utils/exerciseLabels";
 import { stopSpeaking } from "../utils/voiceSpeech";
 import { aggregateCounts, plannedCompletion } from "../utils/setResults";
 import "./ExerciseResultPage.css";
@@ -48,6 +50,25 @@ export default function ExerciseResultPage() {
 
   /** Popup AI Support đang mở hay không. */
   const [aiOpen, setAiOpen] = useState(false);
+
+  /**
+   * Điểm tuần hiện tại của member (server đã cộng ngay khi gửi kết quả từng bài).
+   * Null khi chưa tải xong hoặc gọi API lỗi -> dòng điểm được ẩn đi.
+   */
+  const [weekScore, setWeekScore] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    api.get("/leaderboard/week/my-score")
+      .then(({ data }) => {
+        if (!cancelled) setWeekScore(data ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setWeekScore(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /** Kết quả từng bài đã tích lũy trong buổi tập. */
   const exerciseResults = useMemo(() => {
@@ -202,6 +223,18 @@ export default function ExerciseResultPage() {
     clearWorkoutQueue();
     navigate(origin);
   }, [navigate, origin]);
+
+  /**
+   * Hoàn tất buổi tập -> về trang chủ.
+   *
+   * <p>Dọn cùng trạng thái như {@link backToPlan}: nếu để lại origin/queue thì
+   * buổi tập sau mở từ kế hoạch sẽ dùng nhầm danh sách bài của buổi cũ.</p>
+   */
+  const finishWorkout = useCallback(() => {
+    clearWorkoutOrigin();
+    clearWorkoutQueue();
+    navigate("/");
+  }, [navigate]);
 
   /**
    * Màn kết quả chỉ mở MỘT lần — sau bài cuối cùng của buổi tập — nên không
@@ -459,7 +492,7 @@ export default function ExerciseResultPage() {
                     const completion = plannedCompletion(item);
                     return (
                     <li key={item.exerciseCode} className="rs-exercise-item">
-                      <span className="rs-exercise-name">{item.exerciseName}</span>
+                      <span className="rs-exercise-name">{contentText(item.exerciseName, item.exerciseNameVi)}</span>
                       <span
                         className={`rs-exercise-score${
                           completion != null && completion >= PASS_THRESHOLD ? " is-pass" : " is-fail"
@@ -549,12 +582,24 @@ export default function ExerciseResultPage() {
       </main>
 
       <footer className="rs-footer">
-        <button type="button" className="rs-back-btn" onClick={backToPlan}>
-          <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
-          {origin === "/library"
-            ? t("member.result.backToLibrary")
-            : t("member.result.backToPlan")}
-        </button>
+        {weekScore ? (
+          <p className="rs-week-score">
+            {t("member.result.weekScoreEarned", {
+              points: Number(weekScore.totalScore ?? 0),
+            })}
+          </p>
+        ) : null}
+        <div className="rs-footer-actions">
+          <button type="button" className="rs-back-btn" onClick={backToPlan}>
+            <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
+            {origin === "/library"
+              ? t("member.result.backToLibrary")
+              : t("member.result.backToPlan")}
+          </button>
+          <button type="button" className="rs-finish-btn" onClick={finishWorkout}>
+            {t("member.result.finishWorkout")}
+          </button>
+        </div>
       </footer>
 
       <AiSupportModal

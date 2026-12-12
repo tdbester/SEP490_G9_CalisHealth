@@ -386,7 +386,46 @@
 .rs-footer {
   padding: 0 40px 28px;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Dòng điểm tuần: "Bạn được cộng ... điểm tuần này. Cố gắng lên nhé!" */
+.rs-week-score {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: #c4b5fd;
+}
+
+.rs-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 12px;
+}
+
+/* Hoàn tất buổi tập -> về trang chủ. Nút chính của footer. */
+.rs-finish-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c3aed 0%, #c026d3 55%, #f472b6 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 150ms ease;
+}
+
+.rs-finish-btn:hover {
+  filter: brightness(1.1);
 }
 
 .rs-back-btn {

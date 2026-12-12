@@ -8,6 +8,7 @@ import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
+import { contentText } from "../utils/exerciseLabels";
 import { localizeSeed } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import { useSystemLevels } from "../useSystemLevels";
@@ -172,7 +173,7 @@ function ExerciseCard({ item, onClick }) {
         </div>
         <div className="flex flex-col min-w-0">
           <h3 className="text-xs font-semibold text-white truncate group-hover:text-purple-300 transition-colors">
-            {localizeSeed(item.name)}
+            {contentText(item.name, item.nameVi)}
           </h3>
           <p className="text-[10px] text-slate-400 truncate mt-0.5">
             {detailText}

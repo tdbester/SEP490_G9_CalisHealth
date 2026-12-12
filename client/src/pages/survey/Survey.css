@@ -34,6 +34,14 @@
   flex-direction: column;
 }
 
+/* Form bên trong cột: không đặt max-width riêng, kế thừa bề rộng của cột
+   để topbar (logo + nút ngôn ngữ) thẳng lề với nội dung câu hỏi. */
+.survey-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 /* Màn Result dùng khung rộng hơn các bước khảo sát khác (nhiều nội dung hơn).
    Trên desktop rộng tối đa 760px, trên mobile tràn ngang 100%. */
 .survey-column--result {

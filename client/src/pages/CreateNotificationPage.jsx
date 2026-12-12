@@ -46,12 +46,15 @@ export default function CreateNotificationPage() {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
+  /** Bản tiếng Việt (tuỳ chọn) — member chọn VI sẽ đọc bản này thay vì tiếng Anh. */
+  const [titleVi, setTitleVi] = useState("");
+  const [messageVi, setMessageVi] = useState("");
   const [type, setType] = useState("ANNOUNCEMENT");
   const [targetAudience, setTargetAudience] = useState("MEMBER");
   const [fieldErrors, setFieldErrors] = useState({});
   const [requestError, setRequestError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const isDirty = Boolean(title || message)
+  const isDirty = Boolean(title || message || titleVi || messageVi)
     || type !== "ANNOUNCEMENT"
     || targetAudience !== "MEMBER";
   const {
@@ -75,6 +78,8 @@ export default function CreateNotificationPage() {
       await api.post("/admin/notifications", {
         title: title.trim(),
         message: message.trim(),
+        titleVi: titleVi.trim() || null,
+        messageVi: messageVi.trim() || null,
         type,
         status: "PUBLISHED",
         targetAudience,
@@ -106,6 +111,8 @@ export default function CreateNotificationPage() {
       await api.post("/admin/notifications", {
         title: title.trim(),
         message: message.trim(),
+        titleVi: titleVi.trim() || null,
+        messageVi: messageVi.trim() || null,
         type,
         status: "PUBLISHED",
         targetAudience,
@@ -221,6 +228,39 @@ export default function CreateNotificationPage() {
             <p className="mt-3 text-[11px] text-[#a89bd0]">
               {t("admin.notifications.shownHint")}
             </p>
+          </section>
+
+          {/* Bản tiếng Việt: tuỳ chọn, nhưng nếu bỏ trống thì member chọn VI
+              vẫn đọc tiếng Anh. */}
+          <section className={sectionClass}>
+            <h2 className="text-sm font-semibold text-white">{t("admin.notifications.vietnameseSection")}</h2>
+            <p className="mt-1 text-[11px] text-[#a89bd0]">{t("admin.notifications.vietnameseHint")}</p>
+            <div className="mt-4">
+              <label htmlFor="notification-title-vi" className="text-xs font-medium text-[#d2ccdf]">
+                {t("admin.notifications.titleViLabel")}
+              </label>
+              <input
+                id="notification-title-vi"
+                value={titleVi}
+                onChange={(event) => setTitleVi(event.target.value)}
+                maxLength={255}
+                className={inputClass}
+                placeholder={t("admin.notifications.titleViPlaceholder")}
+              />
+            </div>
+            <div className="mt-4">
+              <label htmlFor="notification-message-vi" className="text-xs font-medium text-[#d2ccdf]">
+                {t("admin.notifications.messageViLabel")}
+              </label>
+              <textarea
+                id="notification-message-vi"
+                value={messageVi}
+                onChange={(event) => setMessageVi(event.target.value)}
+                rows={4}
+                className={`${inputClass} resize-y`}
+                placeholder={t("admin.notifications.messageViPlaceholder")}
+              />
+            </div>
           </section>
 
           <section className={sectionClass}>

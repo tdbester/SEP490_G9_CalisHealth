@@ -399,6 +399,31 @@
   box-shadow: none;
 }
 
+/* Tiếp tục buổi tập đang dở — nút phụ, đặt dưới nút bắt đầu. */
+.resume-button {
+  width: 100%;
+  margin-top: 0.625rem;
+  padding: 0.75rem;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  border-radius: 12px;
+  background: rgba(124, 58, 237, 0.16);
+  color: #ddd6fe;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.resume-button:hover {
+  background: rgba(124, 58, 237, 0.28);
+  border-color: rgba(167, 139, 250, 0.8);
+}
+
+.resume-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .equipment-modal-list { margin: 1rem 0; padding-left: 1.25rem; color: #FCD34D; }
 .equipment-modal-list li { margin: 0.65rem 0; }
 .equipment-modal-list span { display: block; color: #C9BFF0; font-size: 0.875rem; }

@@ -103,7 +103,9 @@ public class MemberNotificationService {
                 notification.getTargetAudience(),
                 notification.getStatus(),
                 notification.getCreatedAt(),
-                read
+                read,
+                notification.getTitleVi(),
+                notification.getMessageVi()
         );
     }
 }

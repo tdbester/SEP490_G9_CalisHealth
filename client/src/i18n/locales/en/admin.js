@@ -363,6 +363,12 @@ export default {
     titlePlaceholder: "e.g. Holiday training challenge",
     messagePlaceholder: "e.g. Train 3 days a week this month to earn a badge.",
     shownHint: "Shown in the notification bell and on the Notifications page.",
+    vietnameseSection: "Vietnamese version (optional)",
+    vietnameseHint: "Leave blank and members still read the English text.",
+    titleViLabel: "Vietnamese title",
+    titleViPlaceholder: "Nhập tiêu đề tiếng Việt",
+    messageViLabel: "Vietnamese content",
+    messageViPlaceholder: "Nhập nội dung tiếng Việt",
     typeSection: "Type",
     typeAnnouncementDesc:
       "General news for all members, such as a welcome message or a challenge.",

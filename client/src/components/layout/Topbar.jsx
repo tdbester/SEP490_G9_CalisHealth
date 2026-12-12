@@ -230,12 +230,16 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
             <button
               type="button"
               className="topbar-streak"
-              title={`Open your ${currentStreak ?? "current"} day training streak`}
-              aria-label={`Open your ${currentStreak ?? "current"} day training streak`}
+              title={t("common.ui.openStreak")}
+              aria-label={t("common.ui.openStreak")}
               onClick={() => navigateFromPanel("/day-streak")}
             >
               <LocalFireDepartmentRoundedIcon className="topbar-streak-icon" />
-              <span className="topbar-streak-days">{currentStreak ?? "-"} days</span>
+              <span className="topbar-streak-days">
+                {currentStreak == null
+                  ? "-"
+                  : t("common.ui.streakDays", { count: currentStreak })}
+              </span>
             </button>
 
             <NotificationBell

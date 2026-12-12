@@ -100,6 +100,33 @@ const MIN_DEPTH_RATIO_CLEAN = 0.5;
 const DEEP_FRAMES_REQUIRED = 4;
 
 /**
+ * Thời gian tối thiểu phải GIỮ ở đáy ROM (ms) để rep được tính.
+ *
+ * <p>Đếm theo THỜI GIAN chứ không theo số frame: số frame phụ thuộc tần số
+ * lấy mẫu (webcam ~30 fps, còn màn quét video xử lý nhanh hơn nhiều) -> cùng
+ * một động tác có thể đủ 4 frame chỉ trong ~60ms khi quét video, khiến một
+ * lần xuống nông bị tính thành rep. 150ms ổn định cho mọi nguồn frame.</p>
+ */
+const DEEP_HOLD_MS = 150;
+
+/**
+ * Thời gian tối thiểu giữa hai rep được ĐẾM (ms).
+ *
+ * <p>Chống đếm dư khi người tập chỉ rung quanh ngưỡng đỉnh/đáy: một rep thật
+ * (xuống + lên) mất ít nhất khoảng 0.6 giây. Hai lần đếm gần hơn mức này là
+ * cùng một rep bị đếm hai lần.</p>
+ */
+const MIN_REP_INTERVAL_MS = 600;
+
+/**
+ * Thời gian tối thiểu của pha ĐI XUỐNG (ms) trước khi được tính một rep.
+ *
+ * <p>Chặn trường hợp member chỉ rung nhẹ quanh ngưỡng đỉnh: chưa hạ khớp
+ * xuống đáng kể mà đã được cộng rep.</p>
+ */
+const MIN_DESCENT_MS = 200;
+
+/**
  * Ngưỡng chuyển pha (tính theo tỉ lệ biên độ ROM).
  *
  * - `TOP_THRESHOLD` (0.8): từ đáy lên tới 80% biên độ -> coi là đã về đỉnh.
@@ -395,6 +422,12 @@ export default function useRepsTracker({
     setCleanReps: 0,
     angle: null,
     deepFrames: 0,
+    /** Mốc bắt đầu giữ đáy ROM (ms) — tính thời gian giữ đáy. */
+    deepStartAt: null,
+    /** Mốc của rep được đếm gần nhất (ms) — chặn đếm dư. */
+    lastRepAt: null,
+    /** Mốc bắt đầu pha đi xuống (ms) — chặn rep sinh ra do rung tay. */
+    descentStartedAt: null,
     totalFrames: 0,
     setNumber: 1,
     targetReps,
@@ -461,6 +494,8 @@ export default function useRepsTracker({
       setCleanReps: 0,
       angle: null,
       deepFrames: 0,
+      deepStartAt: null,
+      lastRepAt: null,
       totalFrames: 0,
       setNumber: 1,
       targetReps: newTargetReps ?? previous.targetReps,
@@ -516,6 +551,9 @@ export default function useRepsTracker({
       ...current,
       phase: PHASE.TOP,
       deepFrames: 0,
+      deepStartAt: null,
+      // Giữ `lastRepAt`: set mới bắt đầu ngay sau set cũ, không nên đếm rep
+      // đầu tiên chỉ vì mốc thời gian vừa được đặt lại.
       totalFrames: 0,
       setNumber: nextSetNumber,
       targetReps: newTargetReps ?? current.targetReps,
@@ -611,6 +649,7 @@ export default function useRepsTracker({
         ...current,
         phase: PHASE.TOP,
         deepFrames: 0,
+        deepStartAt: null,
         totalFrames: 0,
         reps: totalReps,
         cleanReps,
@@ -781,8 +820,24 @@ export default function useRepsTracker({
    * @param {Array} landmarks - 33 diem tu MediaPipe (2D)
    * @param {Array} worldLandmarks - 33 diem 3D (that) cho demo-based scoring
    */
-  const onFrame = useCallback((landmarks, worldLandmarks) => {
+  const onFrame = useCallback((landmarks, worldLandmarks, timestamp) => {
     const current = ref.current;
+    /**
+     * Mốc thời gian của frame (ms).
+     *
+     * <p>Dùng timestamp do nguồn frame truyền vào (media time khi quét video,
+     * đồng hồ khi chạy camera trực tiếp) để thời gian giữ đáy / khoảng cách
+     * giữa 2 rep không phụ thuộc tần số lấy mẫu. Không có thì lấy giờ hệ thống.
+     */
+    /**
+     * Có đồng hồ thật hay không.
+     *
+     * <p>Nguồn frame luôn truyền timestamp (camera: giờ hệ thống, quét video:
+     * thời gian video). Nếu không có (script kiểm thử, tích hợp cũ) thì BỎ QUA
+     * các cổng thời gian để giữ nguyên hành vi cũ thay vì chặn nhầm mọi rep.</p>
+     */
+    const hasClock = Number.isFinite(timestamp);
+    const frameAt = hasClock ? timestamp : 0;
 
     // Gom qua do 3D cho phien cham diem theo demo (giai doan 7).
     current.demoSession?.pushFrame(worldLandmarks);
@@ -912,8 +967,41 @@ export default function useRepsTracker({
     const isTop = progress != null && progress >= TOP_THRESHOLD;
     const isBottom = progress != null && progress <= BOTTOM_THRESHOLD;
 
-    /** So frame phai giu o day ROM de tinh 1 rep "dat". */
+    /**
+     * Đã giữ đủ lâu ở đáy ROM chưa (tính theo THỜI GIAN, không theo số frame).
+     *
+     * `deepFramesRequired` vẫn được tôn trọng như số frame tối thiểu để giữ
+     * tương thích với cấu hình cũ, nhưng điều kiện chính là `DEEP_HOLD_MS`.
+     */
     const deepRequired = current.deepFramesRequired || DEEP_FRAMES_REQUIRED;
+    const deepHeldMs = current.deepStartAt == null ? 0 : frameAt - current.deepStartAt;
+    const deepEnough =
+      current.deepFrames >= deepRequired
+      && (!hasClock || deepHeldMs >= DEEP_HOLD_MS);
+
+    /**
+     * Hai lần đếm quá gần nhau -> cùng một rep bị đếm hai lần.
+     *
+     * Người tập thật mất ít nhất ~0.6s cho một rep (xuống + lên); nhanh hơn
+     * mức đó chỉ là rung quanh ngưỡng.
+     */
+    const repTooSoon =
+      hasClock
+      && current.lastRepAt != null
+      && frameAt - current.lastRepAt < MIN_REP_INTERVAL_MS;
+
+    /** Ghi nhận một rep (nếu đủ điều kiện) và trả về true khi đã đếm. */
+    const countRep = (clean) => {
+      if (targetReached || !depthCounts || repTooSoon) return false;
+      current.reps += 1;
+      current.setReps += 1;
+      if (clean) {
+        current.cleanReps += 1;
+        current.setCleanReps += 1;
+      }
+      current.lastRepAt = frameAt;
+      return true;
+    };
 
     let feedbackKey = current.lastFeedbackKey;
     let tone = current.feedbackTone;
@@ -932,13 +1020,15 @@ export default function useRepsTracker({
         // Roi khoi dinh that su -> bat dau xuong.
         if (progress != null && progress < DESCENT_THRESHOLD) {
           current.phase = PHASE.DESCENT;
+          current.descentStartedAt = frameAt;
         }
         break;
 
       case PHASE.DESCENT:
         if (isBottom) {
           current.deepFrames += 1;
-          if (current.deepFrames >= deepRequired) {
+          if (current.deepStartAt == null) current.deepStartAt = frameAt;
+          if (deepEnough) {
             current.phase = PHASE.BOTTOM;
           }
         } else if (isTop) {
@@ -960,15 +1050,18 @@ export default function useRepsTracker({
            */
           const shallowResult = current.demoSession?.endRep();
           const shallowClean = depthClean && isCleanRep(shallowResult?.score);
+          /**
+           * Phải thực sự ĐI XUỐNG đủ lâu rồi mới lên lại được tính là 1 rep.
+           *
+           * <p>Không có điều kiện này, chỉ cần run tay quanh ngưỡng đỉnh
+           * (0.8) là sinh ra "rep" dù member chưa hạ khớp xuống đáng kể.</p>
+           */
+          const descentLongEnough =
+            !hasClock
+            || current.descentStartedAt == null
+            || frameAt - current.descentStartedAt >= MIN_DESCENT_MS;
           // Chuyen dong qua nho -> KHONG dem rep (member chi rung / doi tu the).
-          if (!targetReached && depthCounts) {
-            current.reps += 1;
-            current.setReps += 1;
-            if (shallowClean) {
-              current.cleanReps += 1;
-              current.setCleanReps += 1;
-            }
-          }
+          if (descentLongEnough) countRep(shallowClean);
           recordDemoIssues(current, shallowResult?.details);
           if (shallowClean) {
             feedbackKey = "member:tracking.feedback.goodRep";
@@ -979,6 +1072,8 @@ export default function useRepsTracker({
           }
           current.phase = PHASE.TOP;
           current.deepFrames = 0;
+          current.deepStartAt = null;
+          current.descentStartedAt = null;
         }
         break;
 
@@ -989,12 +1084,9 @@ export default function useRepsTracker({
           const repResult = current.demoSession?.endRep();
           // Bien do du de dat chuan hay khong (xem MIN_DEPTH_RATIO_CLEAN).
           const isClean = depthClean && isCleanRep(repResult?.score);
-          if (!targetReached && depthCounts) {
-            current.reps += 1;
-            current.setReps += 1;
+          // `countRep` tự chặn rep quá nhanh / quá nông -> không đếm dư.
+          if (countRep(isClean)) {
             if (isClean) {
-              current.cleanReps += 1;
-              current.setCleanReps += 1;
               feedbackKey = "member:tracking.feedback.goodRep";
               tone = "good";
             } else {
@@ -1004,6 +1096,7 @@ export default function useRepsTracker({
           }
           current.phase = PHASE.ASCENT;
           current.deepFrames = 0;
+          current.deepStartAt = null;
           recordDemoIssues(current, repResult?.details);
         }
         break;

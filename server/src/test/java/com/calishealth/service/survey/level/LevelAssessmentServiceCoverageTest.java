@@ -152,7 +152,7 @@ class LevelAssessmentServiceCoverageTest {
         when(fitnessLevels.findById(7L)).thenReturn(Optional.of(level(7L, "Beginner")));
         when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var plan = new PlanResponse("P", "d", "n", 4, 3, 30, List.of());
+        var plan = new PlanResponse("P", "d", null, null, "n", 4, 3, 30, List.of());
         service.activatePlan(3L, new LevelAssessment("RULES", null,
                 new com.calishealth.dtos.SurveyDtos.LevelItem(7L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), plan, null));
@@ -171,7 +171,7 @@ class LevelAssessmentServiceCoverageTest {
         when(profiles.findByUser_Id(3L)).thenReturn(Optional.of(profile));
         when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var plan = new PlanResponse("P", "d", "n", 4, 5, 30, List.of());
+        var plan = new PlanResponse("P", "d", null, null, "n", 4, 5, 30, List.of());
         service.activatePlan(3L, new LevelAssessment("NONE", "NO_BENCHMARK_RESULT", null, List.of(), null, null,
                 false, false, List.of(), plan, null));
 

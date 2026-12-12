@@ -9,6 +9,7 @@ import { useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill } from "../components/ContentShared";
 import { CM } from "../theme-content";
+import { contentText } from "../utils/exerciseLabels";
 import { GAP_X, GAP_Y, NODE_H, NODE_W, layoutChain, rootsOf } from "../exerciseTreeLayout";
 import { routeEdges } from "../exerciseTreeRouting";
 
@@ -190,7 +191,7 @@ export default function ExerciseTreePage() {
             onClick={() => { setParams({ chain: root.code }); setSelectedCode(null); }}
             sx={{ borderRadius: 999, px: 2 }}
           >
-            {root.name}
+            {contentText(root.name, root.nameVi)}
           </Button>;
         })}
       </Stack>
@@ -282,7 +283,7 @@ export default function ExerciseTreePage() {
       <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ xs: "stretch", md: "center" }} gap={2}>
         <Box sx={{ minWidth: 0 }}>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: 18 }}>{selected.node.name}</Typography>
+            <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: 18 }}>{contentText(selected.node.name, selected.node.nameVi)}</Typography>
             <DarkPill tone="primary">{t("contentManager.exerciseTree.selectedPill")}</DarkPill>
           </Stack>
           <Typography variant="body2" sx={{ color: CM.textMuted, mt: 0.75 }}>

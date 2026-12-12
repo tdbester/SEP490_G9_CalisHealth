@@ -399,7 +399,7 @@ class AiSupportServiceTest {
                 "ISOMETRIC", 4, 3, 60, 75, "RAISES", "HIGH", "NONE", 3, "SPINE",
                 "Thở đều, không nín thở quá 5 giây",
                 List.of("hypertension"),
-                "Bài co tĩnh làm nghẽn mạch máu ngoại vi nên huyết áp tăng.");
+                "Bài co tĩnh làm nghẽn mạch máu ngoại vi nên huyết áp tăng.",    null,    null);
     }
 
     @Test

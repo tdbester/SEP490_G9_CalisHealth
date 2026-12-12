@@ -12,6 +12,11 @@ export default {
     viewSchedule: "View schedule",
     currentStreak: "Current streak",
     days: "days",
+    weightUnit: "kg",
+    bmiUnderweight: "Underweight",
+    bmiNormal: "Normal",
+    bmiOverweight: "Overweight",
+    bmiObesity: "Obesity",
     weeklyGoal: "Weekly Goal",
     weeklyGoalHint: "Keep going — {count} more session{plural} to hit your goal",
     weeklyGoalUnavailable: "Weekly goal unavailable",
@@ -264,6 +269,7 @@ export default {
     suggestionLevel: "Level: {name}",
     suggestionApply: "Go to the schedule",
     suggestionBackToSchedule: "Back to the schedule",
+    suggestionBuiltFor: "Built for you with {{count}} sessions per week.",
     // ---- auto-build the schedule from the suggestion ----
     autoBuildButton: "Build from suggestion",
     autoBuilding: "Building...",
@@ -320,6 +326,7 @@ export default {
     emptyMonthText: "Pick which days you want to train and we'll build your daily plan around them.",
     pickWorkoutDays: "Pick your workout days",
     timeEstimated: "Time estimated",
+    minutesShort: "min",
     exercisesStat: "Exercises",
     scheduled: "Scheduled",
     startWorkout: "Start workout",
@@ -344,6 +351,7 @@ export default {
     previewWorkoutMeta: "{level} · {count} exercises",
     previewSummarySets: "{sets} × {count}",
     replayWorkout: "Repeat this session",
+    resumeWorkout: "Continue this session",
     congratsEyebrow: "TODAY'S PLAN COMPLETED",
     congratsTitle: "Great job!",
     congratsText:
@@ -376,6 +384,8 @@ export default {
 
   tracking: {
     title: "Real-time AI Pose Tracking",
+    holdLabel: "Hold",
+    repsLabel: "Reps",
     readyStartCounting: "Ready · Start counting",
     stop: "Stop",
     cameraDenied: "Camera access is required to track your pose.",
@@ -497,6 +507,7 @@ export default {
     healthScore: "Health score",
     thisMonth: "{{count}}% this month",
     greatMomentum: "Great momentum",
+    keepPushing: "Keep pushing forward",
     noScoreYet: "No health score yet",
     aheadOfPeers:
       "You are ahead of {{count}}% of people with similar goals.",
@@ -677,6 +688,8 @@ export default {
     noCorrectionNeeded: "No form issues were detected in this session — no correction needed.",
     backToLibrary: "Back to library",
     backToPlan: "Back to today's plan",
+    finishWorkout: "Finish workout",
+    weekScoreEarned: "You earned {{points}} points this week. Keep it up!",
   },
 
   correction: {
@@ -1344,6 +1357,17 @@ export default {
       gi: "Digestive risk",
       breathing: "Breathing",
       caution: "Caution if you have",
+      /** Risk level labels for the standard codes stored in the DB (Valsalva, digestive, blood pressure...). */
+      risk: {
+        NONE: "Negligible",
+        LOW: "Low",
+        MODERATE: "Moderate",
+        HIGH: "High",
+        NEUTRAL: "Neutral",
+        RAISES: "Rises during hold",
+        LOWERS: "Slightly lowers resting BP",
+        SPIKE_RISK: "Spike risk",
+      },
     },
   },
 

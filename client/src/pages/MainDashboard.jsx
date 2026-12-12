@@ -21,6 +21,7 @@ import { useFavorites } from "../context/FavoritesContext";
 import OnboardingRedirect from "../components/survey/OnboardingRedirect";
 import { isMemberSession } from "../api/survey";
 import { checkScheduleAccess } from "../utils/scheduleAccess";
+import { localizeSeed } from "../utils/seedText";
 import { toast } from "react-toastify";
 import "./MainDashboard.css";
 
@@ -91,6 +92,20 @@ function Carousel({ children, ariaLabel }) {
       </button>
     </div>
   );
+}
+
+/**
+ * Nhãn BMI do server trả về là chuỗi tiếng Anh cố định ("Underweight",
+ * "Normal", "Overweight", "Obesity"). Dịch theo nhãn thay vì hiển thị thẳng,
+ * để đổi ngôn ngữ là đổi ngay mà không cần gọi lại API.
+ *
+ * @param {string} label nhãn tiếng Anh từ `/dashboard`
+ * @param {Function} t hàm `t` của react-i18next
+ */
+function bmiLabel(label, t) {
+  const key = String(label || "").trim().toLowerCase();
+  if (!key) return "";
+  return t(`member.dashboard.bmi${key.charAt(0).toUpperCase()}${key.slice(1)}`, label);
 }
 
 export default function MainDashboard() {
@@ -261,7 +276,7 @@ export default function MainDashboard() {
                 <span className="dash-muscle-icon">
                   <Icon />
                 </span>
-                <span className="dash-muscle-name">{group.name}</span>
+                <span className="dash-muscle-name">{localizeSeed(group.name)}</span>
                 <span className="dash-muscle-count">
                   {t("member.dashboard.exerciseCount", { count: group.count })}
                 </span>
@@ -290,7 +305,7 @@ export default function MainDashboard() {
                 <span className="dash-muscle-icon">
                   <Icon />
                 </span>
-                <span className="dash-muscle-name">{group.name}</span>
+                <span className="dash-muscle-name">{localizeSeed(group.name)}</span>
                 <span className="dash-muscle-count">
                   {t("member.dashboard.workoutCount", { count: group.count })}
                 </span>
@@ -321,14 +336,14 @@ export default function MainDashboard() {
                     {dashboardData.healthMetrics.weight != null && (
                       <li>
                         <span className="dash-metric-label">{t("member.dashboard.weight")}</span>
-                        <span className="dash-metric-value">{dashboardData.healthMetrics.weight} kg</span>
+                        <span className="dash-metric-value">{dashboardData.healthMetrics.weight} {t("member.dashboard.weightUnit")}</span>
                       </li>
                     )}
                     {dashboardData.healthMetrics.bmi != null && (
                       <li>
                         <span className="dash-metric-label">{t("member.dashboard.bmi")}</span>
                         <span className="dash-metric-value">
-                          {dashboardData.healthMetrics.bmi} ({dashboardData.healthMetrics.bmiLabel})
+                          {dashboardData.healthMetrics.bmi} ({bmiLabel(dashboardData.healthMetrics.bmiLabel, t)})
                         </span>
                       </li>
                     )}

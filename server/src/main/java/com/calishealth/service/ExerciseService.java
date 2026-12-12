@@ -275,14 +275,6 @@ public class ExerciseService {
         List<String> steps = guide == null || guide.isBlank()
                 ? List.of()
                 : guide.lines().map(String::trim).filter(line -> !line.isBlank()).toList();
-        if (steps.size() == 1) {
-            steps = List.of(
-                    "Set up for " + exercise.getName() + " with " + nullToDefault(exercise.getMuscleGroup(), "the target muscles") + " engaged.",
-                    "Brace your core and keep the " + nullToDefault(exercise.getMuscleGroup(), "target muscles")
-                            + " engaged while moving through a controlled range of motion.",
-                    steps.get(0),
-                    "Return to the starting position with control and repeat.");
-        }
 
         List<ProgressionRule> connected = exercise.getId() == null
                 ? List.of()
@@ -315,6 +307,12 @@ public class ExerciseService {
                 .toList();
         boolean hasTree = !connected.isEmpty();
 
+        // Bản tiếng Việt của từng bước; rỗng khi content manager chưa nhập, front-end sẽ
+        // rơi về guideSteps tiếng Anh.
+        List<String> stepsVi = exercise.getExecutionStepsVi() == null || exercise.getExecutionStepsVi().isBlank()
+                ? List.of()
+                : exercise.getExecutionStepsVi().lines().map(String::trim).filter(line -> !line.isBlank()).toList();
+
         ExercisePhysiologyDTO physiology = loadPhysiology(exercise.getId());
 
         Boolean locked = null;
@@ -326,11 +324,16 @@ public class ExerciseService {
         return new SystemExerciseDetailResponseDTO(
                 exercise.getId(),
                 exercise.getCode(),
+                // Thứ tự tham số phải khớp khai báo record: title, description, titleVi, descriptionVi.
+                // (Trước đây nameVi và description bị đảo chỗ nên bấm VI thì title hiện mô tả.)
                 exercise.getName(),
                 exercise.getDescription() == null ? exercise.getInstructions() : exercise.getDescription(),
+                exercise.getNameVi(),
+                exercise.getDescription() == null ? exercise.getInstructionsVi() : exercise.getDescriptionVi(),
                 exercise.getVideoUrl(),
                 exercise.getAnatomyImageUrl(),
                 steps,
+                stepsVi,
                 exercise.getMuscleGroup(),
                 label(exercise.getLevel()),
                 exercise.getDefaultSets(),
@@ -372,8 +375,14 @@ public class ExerciseService {
         return Character.toUpperCase(normalized.charAt(0)) + normalized.substring(1);
     }
 
-    private static String nullToDefault(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
+    /**
+     * Ô bản dịch để trống được lưu là null, không phải chuỗi rỗng.
+     *
+     * <p>Front-end dựa vào null để biết "chưa có bản dịch" và rơi về tiếng Anh; một chuỗi rỗng
+     * sẽ được coi là đã dịch và hiển thị khoảng trắng.</p>
+     */
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     /** Levels are managed by content (fitness_levels), so any level that exists there is valid. */
@@ -478,7 +487,11 @@ public class ExerciseService {
                 response.hasReference(),
                 response.demoScore(),
                 response.equipment(),
-                response.locked());
+                response.locked(),
+                // Bản dịch tên/mô tả không phải nội dung bị ẩn: guest vẫn thấy
+                // chúng ở màn chi tiết công khai. Riêng `guideVi` đi kèm với
+                // `guide` (đã bị gỡ ở trên) nên cũng phải gỡ để không lộ hướng dẫn.
+                response.nameVi(), response.descriptionVi(), null);
     }
 
     @Transactional(readOnly = true)
@@ -540,7 +553,8 @@ public class ExerciseService {
                 response.hasReference(),
                 response.demoScore(),
                 response.equipment(),
-                locked);
+                locked,
+                response.nameVi(), response.descriptionVi(), response.guideVi());
     }
 
     private static String responseSource(Exercise exercise) {
@@ -620,6 +634,9 @@ public class ExerciseService {
         exercise.setDifficultyLevel(resolveActiveLevelName(request.level()));
         exercise.setInstructions(request.description());
         exercise.setExecutionSteps(request.guide());
+        exercise.setNameVi(blankToNull(request.nameVi()));
+        exercise.setDescriptionVi(blankToNull(request.descriptionVi()));
+        exercise.setExecutionStepsVi(blankToNull(request.guideVi()));
         exercise.setVideoUrl(demoVideoUrl);
         exercise.setAnatomyImageUrl(anatomyImageUrl);
         exercise.setSource(SOURCE_SYSTEM);
@@ -691,6 +708,9 @@ public class ExerciseService {
         exercise.setDifficultyLevel(requestedLevel);
         exercise.setInstructions(request.description());
         exercise.setExecutionSteps(request.guide());
+        exercise.setNameVi(blankToNull(request.nameVi()));
+        exercise.setDescriptionVi(blankToNull(request.descriptionVi()));
+        exercise.setExecutionStepsVi(blankToNull(request.guideVi()));
         if (demoVideoUrl != null) exercise.setVideoUrl(demoVideoUrl);
         if (anatomyImageUrl != null) exercise.setAnatomyImageUrl(anatomyImageUrl);
         exercise.setEquipment(resolveEquipment(request.equipment()));
@@ -988,7 +1008,10 @@ public class ExerciseService {
                 // Mã dụng cụ chuẩn — client dùng để lọc và hiển thị nhãn.
                 exercise.getEquipment(),
                 // Trạng thái khoá chỉ tính ở endpoint chi tiết (có biết member).
-                null
+                null,
+                exercise.getNameVi(),
+                exercise.getInstructionsVi(),
+                exercise.getExecutionStepsVi()
         );
     }
 }

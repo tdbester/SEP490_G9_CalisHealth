@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { surveyApi, surveyErrorMessage } from "../../api/survey";
 import SurveyProgress from "../../components/survey/SurveyProgress";
 import SurveyTopBar from "../../components/survey/SurveyTopBar";
+import { contentText, levelLabel } from "../../utils/exerciseLabels";
 import TrainingPlanPreviewModal from "../../components/survey/TrainingPlanPreviewModal";
 import { ArrowLeft, ArrowRight, MedalIcon, RefreshIcon, SparkleIcon } from "../../components/survey/SurveyIcons";
 import { useTranslation } from "react-i18next";
@@ -113,8 +114,8 @@ export default function SurveyResult() {
 
   return (
     <div className="survey-page">
-      <SurveyTopBar />
       <div className="survey-column survey-column--result">
+        <SurveyTopBar />
         {/* mọi bước đã xong */}
         <SurveyProgress current={state.stepCount} total={state.stepCount} />
 
@@ -138,7 +139,7 @@ export default function SurveyResult() {
             </span>
             <div className="result-level-text">
               <p className="result-muted">{t("survey.result.currentLevel")}</p>
-              <p className="result-level-name">{level?.name ?? t("survey.result.notAssessed")}</p>
+              <p className="result-level-name">{level?.name ? levelLabel(level.name) : t("survey.result.notAssessed")}</p>
             </div>
             {level?.rank && (
               <span className="result-badge">
@@ -147,7 +148,7 @@ export default function SurveyResult() {
             )}
           </div>
 
-          {assessment.summary && <p className="result-body">{assessment.summary}</p>}
+          {assessment.summary && <p className="result-body">{contentText(assessment.summary, assessment.summaryVi)}</p>}
           {!level && <p className="result-body">{t("survey.result.couldNotAssess")}</p>}
 
           {levels.length > 0 && (
@@ -160,7 +161,7 @@ export default function SurveyResult() {
               <div className="result-ladder-labels">
                 {levels.map((item) => (
                   <span key={item.id} className={level?.rank && item.rank <= level.rank ? "is-reached" : ""}>
-                    {item.name}
+                    {levelLabel(item.name)}
                   </span>
                 ))}
               </div>
@@ -202,8 +203,10 @@ export default function SurveyResult() {
               <SparkleIcon />
               {t("survey.result.recommendedForYou")}
             </span>
-            <h3 className="result-plan-name">{plan.name}</h3>
-            {plan.description && <p className="result-body">{plan.description}</p>}
+            <h3 className="result-plan-name">{contentText(plan.name, plan.nameVi)}</h3>
+            {plan.description && (
+              <p className="result-body">{contentText(plan.description, plan.descriptionVi)}</p>
+            )}
 
             <div className="result-chips">
               <span>{t("survey.result.weeks", { count: plan.weeks })}</span>

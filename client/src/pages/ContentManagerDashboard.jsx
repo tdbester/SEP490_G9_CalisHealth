@@ -24,7 +24,7 @@ const enter = (delay = 0) => ({
 });
 
 const BREADCRUMB = [
-  { labelKey: "nav.role.contentManager" },
+  { labelKey: "role.contentManager" },
   { labelKey: "nav.dashboard" },
 ];
 

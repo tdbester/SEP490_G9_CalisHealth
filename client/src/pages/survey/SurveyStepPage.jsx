@@ -113,8 +113,9 @@ export default function SurveyStepPage() {
 
   return (
     <div className="survey-page">
-      <SurveyTopBar />
-      <form className="survey-column" onSubmit={handleContinue} noValidate>
+      <div className="survey-column">
+        <SurveyTopBar />
+        <form className="survey-form" onSubmit={handleContinue} noValidate>
         <SurveyProgress current={index + 1} total={steps.length} />
 
         <header className="survey-header">
@@ -168,7 +169,8 @@ export default function SurveyStepPage() {
         <button type="button" className="survey-skip" onClick={handleSkip} disabled={Boolean(busy)}>
           {busy === "skip" ? t("survey.skipping") : isFirst ? t("survey.skipSurvey") : t("survey.skipForNow")}
         </button>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

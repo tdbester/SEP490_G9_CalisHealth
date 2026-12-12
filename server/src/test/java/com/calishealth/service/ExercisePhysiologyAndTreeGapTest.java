@@ -40,7 +40,7 @@ class ExercisePhysiologyAndTreeGapTest {
     private static ExercisePhysiologyInputDTO validInput(List<String> contraindications) {
         return new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "NONE", "LOW", 3, "KNEE",
-                "Breathe", contraindications, "note");
+                "Breathe", contraindications, "note",    null,    null);
     }
 
     @Test
@@ -49,7 +49,7 @@ class ExercisePhysiologyAndTreeGapTest {
         physiology.upsert(1L, "SYSTEM", validInput(Arrays.asList(null, "  ", "hypertension")));
 
         verify(jdbcTemplate).update(anyString(), any(), any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any(), any(), any());
+                any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test

@@ -5,6 +5,7 @@ import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import TrendingDownRoundedIcon from "@mui/icons-material/TrendingDownRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
+import { contentText, levelLabel } from "../utils/exerciseLabels";
 
 /**
  * Hộp thoại gợi ý bài thay thế cho một bài trong buổi tập.
@@ -93,9 +94,9 @@ export default function SwapExerciseDialog({
                       onClick={() => onPick(option)}
                       disabled={busy}
                     >
-                      <span className="exercises-modal__option-name">{option.name}</span>
+                      <span className="exercises-modal__option-name">{contentText(option.name, option.nameVi)}</span>
                       <span className="exercises-modal__option-meta">
-                        {option.level}
+                        {levelLabel(option.level)}
                         {option.distance
                           ? ` · ${t("member.schedule.treeDistance", {
                               count: option.distance,

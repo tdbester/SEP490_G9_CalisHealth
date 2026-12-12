@@ -229,6 +229,7 @@ public class WeeklySchedulePlanner {
             rhythm.add(new PlanDayItem(
                     WeeklyRhythm.WEEKDAY_CODES[day.getValue() - 1],
                     workout.getName(),
+                    workout.getNameVi(),
                     exercises(workout, memberCodes)));
         }
 
@@ -244,7 +245,11 @@ public class WeeklySchedulePlanner {
         return new PlanResponse(
                 template.getName(),
                 template.getDescription(),
-                "Built for your " + template.getLevel() + " level · " + perWeek + " sessions per week.",
+                template.getNameVi(),
+                template.getDescriptionVi(),
+                // Note do client dịch: backend không có hạ tầng i18n nên không
+                // ghép câu tiếng Anh ở đây nữa (xem `suggestionNote` ở client).
+                null,
                 weeks,
                 perWeek,
                 minutes,
@@ -303,6 +308,7 @@ public class WeeklySchedulePlanner {
             }
             items.add(new PlanExerciseItem(
                     shown.getName(),
+                    shown.getNameVi(),
                     detail(item),
                     EquipmentCodes.normalise(shown.getEquipment()),
                     detail == null ? null : detail.requiredEquipment(),

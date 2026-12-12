@@ -31,6 +31,7 @@ import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
 import { CM } from "../theme-content";
+import { localizeSeed } from "../utils/seedText";
 
 const PAGE_SIZE = 8;
 const BREADCRUMB = [
@@ -132,7 +133,7 @@ function ExerciseChip({ exercise, accent, align = "center" }) {
   return <Stack direction="row" spacing={1.25} alignItems="center" justifyContent={align === "start" ? "flex-start" : "center"}>
     <IconBadge icon={exercise.category === "HOLD" ? TimerRoundedIcon : RepeatRoundedIcon} accent={accent} />
     <Stack spacing={0.4} alignItems="flex-start" sx={{ minWidth: 0, textAlign: "left" }}>
-      <Typography sx={{ color: "#fff", fontWeight: 600, lineHeight: 1.25 }}>{exercise.name}</Typography>
+      <Typography sx={{ color: "#fff", fontWeight: 600, lineHeight: 1.25 }}>{localizeSeed(exercise.name)}</Typography>
       <Stack direction="row" spacing={0.5}>
         <DarkPill tone={exercise.type === "SKILL" ? "primary" : "teal"}>{exercise.type === "SKILL" ? t("contentManager.progressionRules.typeSkill") : t("contentManager.progressionRules.typeHealth")}</DarkPill>
         <DarkPill tone="neutral">{exercise.category === "HOLD" ? t("contentManager.progressionRules.categoryHold") : t("contentManager.progressionRules.categoryReps")}</DarkPill>
@@ -382,7 +383,7 @@ function RuleTable({ title, caption, rules }) {
         <TableHead><TableRow><TableCell>{t("contentManager.progressionRules.colPrerequisite")}</TableCell><TableCell>{t("contentManager.progressionRules.colUnlocks")}</TableCell><TableCell>{t("contentManager.progressionRules.colRequirementShort")}</TableCell><TableCell>{t("contentManager.progressionRules.colMinClean")}</TableCell><TableCell>{t("contentManager.progressionRules.colStatus")}</TableCell><TableCell align="center">{t("contentManager.progressionRules.colAction")}</TableCell></TableRow></TableHead>
         <TableBody>{rules.map((rule) => <TableRow hover key={rule.id}>
           <TableCell><Typography sx={{ color: "#fff", fontWeight: 600 }}>{rule.prerequisite.name}</Typography></TableCell>
-          <TableCell><Typography sx={{ color: "#fff", fontWeight: 600 }}>{rule.exercise.name}</Typography></TableCell>
+          <TableCell><Typography sx={{ color: "#fff", fontWeight: 600 }}>{localizeSeed(rule.exercise.name)}</Typography></TableCell>
           <TableCell><Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 16 }}>{requirementText(rule, t)}</Typography></TableCell>
           <TableCell><Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 16 }}>{percent(rule.minAccuracy)}</Typography></TableCell>
           <TableCell><StatusPill rule={rule} /></TableCell>
@@ -417,7 +418,7 @@ export function ProgressionRuleDetailPage() {
     <Button component={RouterLink} to={`${CONTENT_PATHS.progressionRules}/${rule.id}/edit`} variant="contained">{t("contentManager.progressionRules.update")}</Button>
   </Stack>;
   return <Box sx={{ maxWidth: 1100, mx: "auto", px: 3, py: 2.5 }}>
-    <Heading breadcrumb={[...LIST_BREADCRUMB, { label: rule.exercise.name }]} title={`${rule.prerequisite.name} → ${rule.exercise.name}`} description={t("contentManager.progressionRules.detailDescription")} action={actions} />
+    <Heading breadcrumb={[...LIST_BREADCRUMB, { label: localizeSeed(rule.exercise.name) }]} title={`${localizeSeed(rule.prerequisite.name)} → ${localizeSeed(rule.exercise.name)}`} description={t("contentManager.progressionRules.detailDescription")} action={actions} />
     <Box sx={{ mt: 2.5, display: "grid", gap: 1.25, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(3, minmax(0, 1fr))" } }}>
       <Box sx={{ height: "100%", ...enter(0) }}><Detail icon={FiberManualRecordRoundedIcon} label={t("contentManager.progressionRules.labelStatus")} value={statusText(rule, t)} hint={isActive(rule) ? t("contentManager.progressionRules.currentlyEnforced") : t("contentManager.progressionRules.paused")} /></Box>
       <Box sx={{ height: "100%", ...enter(70) }}><Detail icon={isHold(rule) ? TimerRoundedIcon : RepeatRoundedIcon} label={t("contentManager.progressionRules.labelMeasuredIn")} value={isHold(rule) ? t("contentManager.progressionRules.holdSeconds") : t("contentManager.progressionRules.reps")} /></Box>

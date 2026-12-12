@@ -922,6 +922,10 @@
   /* Chiều cao phải nằm gọn trong vùng chip của ô (ô 72px - hàng ngày 27px
      còn ~40px), nếu không dòng "19 min" sẽ bị cắt ở đáy ô. */
   min-height: 0;
+  /* Chặn tràn ngang: nội dung dài phải co trong bề rộng ô, không đẩy ra ngoài. */
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   border-radius: 5px;
   padding: 2px 4px 2px 7px;
   border-left: 3px solid;
@@ -962,7 +966,13 @@
   font-weight: 600;
   line-height: 1.15;
   color: #fff;
+  /* Tên tiếng Việt dài hơn tiếng Anh ("Chống đẩy tường" vs "Wall Push-up"):
+     ngắt được ở mọi điểm và co lại trong chip, không đẩy chữ ra ngoài khung. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   word-break: break-word;
+  hyphens: auto;
 }
 
 .event-chip__time {

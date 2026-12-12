@@ -93,6 +93,8 @@ public class RecommendedPlanService {
             return new PlanResponse(
                     plan.name(),
                     plan.description(),
+                    plan.nameVi(),
+                    plan.descriptionVi(),
                     plan.note(),
                     config.planDurationWeeks(),
                     plan.sessionsPerWeek(),
