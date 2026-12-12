@@ -498,6 +498,25 @@ export default {
   "Monthly check-in": "Điểm danh hằng tháng",
   "New skill roadmap: Front lever": "Lộ trình kỹ năng mới: Front lever",
   "Scheduled maintenance: Database upgrade": "Bảo trì định kỳ: Nâng cấp cơ sở dữ liệu",
+  "Member app will be unavailable from Oct 18, 02:00 to 03:00 UTC while we upgrade the database.":
+    "Ứng dụng thành viên sẽ không dùng được từ 18/10 02:00 đến 03:00 UTC trong khi chúng tôi nâng cấp cơ sở dữ liệu.",
+  "Follow the new Front lever roadmap to build straight-arm pulling strength step by step.":
+    "Theo lộ trình Front lever mới để xây dựng sức mạnh kéo tay thẳng từng bước một.",
+  "Train three days this week to earn a special badge and keep your streak going.":
+    "Tập ba ngày trong tuần này để nhận huy hiệu đặc biệt và giữ chuỗi ngày tập của bạn.",
+  "New exercise pending approval": "Bài tập mới chờ duyệt",
+  "Exercise submission approved": "Bài tập đã được duyệt",
+  "Exercise submission rejected": "Bài tập bị từ chối",
+  "Maintenance reminder": "Nhắc lịch bảo trì",
+  "Scheduled maintenance": "Bảo trì theo lịch",
+  "Maintenance schedule cancelled": "Lịch bảo trì đã bị hủy",
+  "Storage space freed automatically": "Đã tự động giải phóng dung lượng lưu trữ",
+  "Your feedback has been resolved": "Góp ý của bạn đã được xử lý",
+  "Your feedback was not accepted": "Góp ý của bạn chưa được chấp nhận",
+  'Exercise "{{name}}" is waiting for moderation.': 'Bài tập "{{name}}" đang chờ kiểm duyệt.',
+  'Your exercise submission "{{name}}" has been approved!': 'Bài tập "{{name}}" bạn gửi đã được duyệt!',
+  'Your exercise submission "{{name}}" was rejected. Reason: {{reason}}':
+    'Bài tập "{{name}}" bạn gửi đã bị từ chối. Lý do: {{reason}}',
   "About {{n}} minutes": "Khoảng {{n}} phút",
   "{{n}} exercises": "{{n}} bài tập",
 
