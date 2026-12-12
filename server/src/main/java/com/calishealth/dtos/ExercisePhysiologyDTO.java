@@ -36,5 +36,7 @@ public record ExercisePhysiologyDTO(
         String primaryJoint,
         String breathingCue,
         List<String> contraindications,
-        String physiologyNote) {
+        String physiologyNote,
+        String breathingCueVi,
+        String physiologyNoteVi) {
 }

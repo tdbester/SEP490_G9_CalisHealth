@@ -18,7 +18,7 @@ class ExerciseSafetyServiceCoverageTest {
     private static ExercisePhysiologyDTO profile(List<String> contraindications) {
         return new ExercisePhysiologyDTO(
                 "CONCENTRIC", 3, 2, 90, 130, "none", "LOW", "LOW", 5, "KNEE", "Exhale",
-                contraindications, "note");
+                contraindications, "note",    null,    null);
     }
 
     @Test

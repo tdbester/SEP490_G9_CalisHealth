@@ -22,6 +22,10 @@ public final class DailyPlanDtos {
             String code,
             String name,
             String description,
+            /** Bản tiếng Việt của {@code name}; null khi chưa nhập. */
+            String nameVi,
+            /** Bản tiếng Việt của {@code description}; null khi chưa nhập. */
+            String descriptionVi,
             String level,
             String goal,
             int daysPerWeek,
@@ -35,8 +39,8 @@ public final class DailyPlanDtos {
         public DailyPlanTemplateResponse(Long id, String code, String name, String description, String level,
                                          int daysPerWeek, boolean active, LocalDateTime updatedAt,
                                          String createdByName, List<DailyPlanDayResponse> days) {
-            this(id, code, name, description, level, null, daysPerWeek, active, updatedAt, createdByName,
-                    30, days);
+            this(id, code, name, description, null, null, level, null, daysPerWeek, active, updatedAt,
+                    createdByName, 30, days);
         }
     }
 
@@ -45,6 +49,8 @@ public final class DailyPlanDtos {
     public record DailyPlanTemplateRequest(
             String name,
             String description,
+            String nameVi,
+            String descriptionVi,
             String level,
             String goal,
             Integer daysPerWeek,
@@ -55,7 +61,7 @@ public final class DailyPlanDtos {
         /** Template không khai báo mục tiêu -> mặc định {@code HEALTH}. */
         public DailyPlanTemplateRequest(String name, String description, String level, Integer daysPerWeek,
                                         Boolean active, List<DailyPlanDayRequest> days) {
-            this(name, description, level, null, daysPerWeek, null, active, days);
+            this(name, description, null, null, level, null, daysPerWeek, null, active, days);
         }
     }
 

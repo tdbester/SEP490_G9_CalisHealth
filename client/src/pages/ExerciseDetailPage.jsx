@@ -15,28 +15,8 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { getExerciseMovementGroup } from "../utils/exerciseMedia";
 import { startLibraryExercise } from "../utils/libraryWorkout";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
-
-function getUploadedDemoVideoUrl(exercise) {
-  const value = exercise?.videoUrl || exercise?.demoVideoUrl || exercise?.video_url;
-  if (typeof value !== "string" || !value.trim()) return null;
-
-  try {
-    const apiUrl = new URL(import.meta.env.VITE_API_URL || "http://localhost:8080/api", window.location.origin);
-    const videoUrl = new URL(value.trim(), apiUrl);
-    const isLocalUpload =
-      videoUrl.origin === apiUrl.origin &&
-      /^\/media\/exercise-demos\/[^/]+\.(mp4|mov|webm)$/i.test(videoUrl.pathname);
-    const isCloudinaryUpload =
-      videoUrl.origin === "https://res.cloudinary.com" &&
-      /\/video\/upload\/.*\/exercise-demos\/[^/]+\.(mp4|mov|webm)$/i.test(videoUrl.pathname);
-    if (!isLocalUpload && !isCloudinaryUpload) {
-      return null;
-    }
-    return videoUrl.href;
-  } catch {
-    return null;
-  }
-}
+import { localized } from "../i18n";
+import { getUploadedDemoVideoUrl } from "../utils/exerciseDemoVideo";
 
 // Default detailed guide data matching Figma mockup 100%
 const EXERCISE_CATALOG = {
@@ -442,7 +422,12 @@ export default function ExerciseDetailPage() {
     Object.values(EXERCISE_CATALOG).find(
       (item) => String(item.id) === currentExerciseId || item.name.toLowerCase() === slug.replace(/-/g, " ")
     ) ||
-    EXERCISE_CATALOG["diamond-push-up"];
+    // Bài mẫu chỉ dùng khi KHÔNG có bài thật nào để tải: nếu có `currentExerciseId`,
+    // dùng bài mẫu làm giá trị khởi tạo sẽ khiến màn hình hiện tên/mô tả/hướng dẫn
+    // của Diamond push-up cho một bài hoàn toàn khác trước khi API trả về.
+    (currentExerciseId
+      ? { name: "", steps: [], description: "", targetMuscle: "", duration: 84, initialTime: 0 }
+      : EXERCISE_CATALOG["diamond-push-up"]);
 
   const [exercise, setExercise] = useState(catalogItem);
   const [failedAnatomyImageUrl, setFailedAnatomyImageUrl] = useState("");
@@ -454,6 +439,26 @@ export default function ExerciseDetailPage() {
   const isExerciseLocked = Boolean(exercise.locked);
   // Chuỗi của dữ liệu mẫu được dịch lúc render để đổi ngôn ngữ không cần tải lại trang.
   const localizedExercise = localizeSeedDeep(exercise);
+  // Nội dung dài từ DB: chọn bản tiếng Việt lúc render theo ngôn ngữ HIỆN TẠI.
+  // (Trước đây việc này diễn ra lúc fetch nên bấm đổi EN/VI không ăn.)
+  // Thiếu bản dịch ở bước nào thì giữ bản đã dịch qua seedText ở trên.
+  const displayedExercise = {
+    ...localizedExercise,
+    name:
+      localized(
+        exercise.name || exercise.title,
+        exercise.titleVi || exercise.nameVi,
+      ) || localizedExercise.name,
+    description:
+      localized(localizedExercise.description, exercise.descriptionVi) ??
+      localizedExercise.description,
+    steps: (localizedExercise.steps || []).map((stepItem, index) => ({
+      ...stepItem,
+      content:
+        localized(stepItem.content, exercise.guideStepsVi?.[index]) ??
+        stepItem.content,
+    })),
+  };
   const displayedMemberAuthor = exercise.authorName || memberAuthor;
   const displayedMemberPostedTime = exercise.postedTimeAgo || memberPostedTime;
   const muscleGroups = normalizeMuscleGroups(
@@ -473,7 +478,7 @@ export default function ExerciseDetailPage() {
   const anatomyImageUrl = uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl
     ? uploadedAnatomyImageUrl
     : getAnatomyImage(displayedMuscleGroups);
-  const demoVideoUrl = getUploadedDemoVideoUrl(exercise);
+  const demoVideoUrl = getUploadedDemoVideoUrl(exercise?.videoUrl || exercise?.demoVideoUrl || exercise?.video_url);
   /**
    * Video demo dùng cho QUÉT PHÂN TÍCH (member tự kích hoạt chấm điểm theo demo).
    *
@@ -530,6 +535,14 @@ export default function ExerciseDetailPage() {
     viewerRole === "CONTENT_MANAGER" && isSystemExercise && !isMemberExercise && !isCustomExercise;
 
   /**
+   * Panel phân tích video demo chỉ dành cho Content Manager.
+   *
+   * <p>Đây là công cụ kiểm duyệt: CM quét video demo để tạo reference trước khi
+   * duyệt bài. Member không có bước này nên không được thấy panel.</p>
+   */
+  const canAnalyzeDemo = viewerRole === "CONTENT_MANAGER";
+
+  /**
    * Loại favorite của bài đang xem. Dựa trên URL vì API chi tiết không trả về
    * `source` / `isSystem` — chỉ đường dẫn mới phân biệt được bài của hệ thống
    * với bài do Member cung cấp.
@@ -578,10 +591,14 @@ export default function ExerciseDetailPage() {
               ? {
                   ...data,
                   // API chi tiết bài hệ thống trả `name` (không phải `title`).
-                  name: data.name || data.title || prev.name,
+                  // Giữ bản gốc tiếng Anh + các trường *_vi trong state; việc chọn
+                  // ngôn ngữ diễn ra lúc render (xem displayedExercise) để bấm
+                  // đổi EN/VI là thấy ngay, không phải tải lại trang/refetch.
+                  name: data.name || data.title || "",
                   videoUrl: data.videoUrl || data.demoVideoUrl || prev.videoUrl,
                   targetMuscle: data.targetMuscle || data.muscleGroup || prev.targetMuscle,
-                  steps: (data.guideSteps?.length ? data.guideSteps : prev.steps || []).map((content, index) => ({
+                  // Như `description`: không rơi về `prev.steps`, vì đó là bước của bài mẫu.
+                  steps: (data.guideSteps || []).map((content, index) => ({
                     step: index + 1,
                     title: typeof content === "string" ? t("member.exerciseDetail.stepLabel", { number: index + 1 }) : content.title,
                     content: typeof content === "string" ? content : content.content,
@@ -589,7 +606,7 @@ export default function ExerciseDetailPage() {
                 }
               : {
                   ...data,
-                  name: data.title || data.name || prev.name,
+                  name: data.title || data.name || "",
                   videoUrl: data.videoUrl || data.demoVideoUrl,
                   steps: (data.guideSteps || []).map((content, index) => ({
                     step: index + 1,
@@ -597,7 +614,7 @@ export default function ExerciseDetailPage() {
                     content,
                   })),
                 }),
-            name: data.name || data.title || prev.name,
+            name: data.name || data.title || "",
             level: data.level || prev.level,
             targetMuscle: normalizeMuscleGroups(
               data.targetMuscle,
@@ -607,8 +624,12 @@ export default function ExerciseDetailPage() {
               data.secondaryMuscles,
               data.targetMuscles,
             ).join(", ") || prev.targetMuscle || prev.muscleGroup,
-            description: data.description || prev.description,
-            tips: data.tips || prev.tips,
+            // KHÔNG rơi về `prev`: `prev` khởi tạo từ bài mẫu trong EXERCISE_CATALOG,
+            // nên fallback sẽ trộn mô tả của bài mẫu (vd Diamond push-up) vào bài thật
+            // khi bài thật chưa có mô tả. Bài thật không có thì để trống.
+            description: data.description || "",
+            descriptionVi: data.descriptionVi || null,
+            tips: data.tips || null,
           }));
         }
       } catch (error) {
@@ -774,7 +795,7 @@ export default function ExerciseDetailPage() {
           <div>
             <div className="flex items-center gap-3.5 flex-wrap">
               <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-                {localizedExercise.name}
+                {displayedExercise.name}
               </h1>
               <span
                 className={`px-4 py-1.5 text-xs font-semibold rounded-full border capitalize ${
@@ -1091,7 +1112,7 @@ export default function ExerciseDetailPage() {
                     key={muscle}
                     className="rounded-full border border-violet-700/70 bg-violet-950/50 px-3 py-1 text-xs font-medium text-violet-200"
                   >
-                    {muscle}
+                    {localizeSeed(muscle)}
                   </span>
                 ))}
               </div>
@@ -1102,7 +1123,7 @@ export default function ExerciseDetailPage() {
           <section className="rounded-2xl border border-[#231b46] bg-[#120d29] p-5 mt-4 shadow-xl">
             <h2 className="text-sm font-semibold text-white mb-2">{t("member.exerciseDetail.description")}</h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              {localizedExercise.description}
+              {displayedExercise.description || t("member.preview.noDescriptionYet")}
             </p>
           </section>
 
@@ -1124,8 +1145,8 @@ export default function ExerciseDetailPage() {
 
             {/* Stepper dạng Timeline dọc (5 bước) */}
             <div className="flex flex-col">
-              {(localizedExercise.steps || []).map((stepItem, idx) => {
-                const isLast = idx === (localizedExercise.steps || []).length - 1;
+              {(displayedExercise.steps || []).map((stepItem, idx) => {
+                const isLast = idx === (displayedExercise.steps || []).length - 1;
                 return (
                   <div
                     key={stepItem.step || idx}
@@ -1162,7 +1183,7 @@ export default function ExerciseDetailPage() {
               phân tích để bài này được chấm điểm (đếm rep + % clean) y hệt
               bài của hệ thống. Không có bước này thì bài của member không có
               `hasReference` -> không đếm rep được. */}
-          {isMemberExercise && exercise?.code && (
+          {isMemberExercise && exercise?.code && canAnalyzeDemo && (
             <div className="mt-4">
               <MemberDemoAnalysisPanel
                 exerciseCode={exercise.code}

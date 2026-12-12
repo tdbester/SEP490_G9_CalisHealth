@@ -98,10 +98,16 @@ export function normalizeWeights(weights) {
 /**
  * Dung sai mac dinh khi khong co `form_rules` (do lenh moi bo form rules).
  *
- * 15 do = nguong dung chung cua he thong: lech 15 do voi demo van duoc coi la
- * "dat" mot nua diem.
+ * <p>20 do: sai so cua MediaPipe tren webcam thuong da 5-10 do (camera goc,
+ * nguoi tap khac chieu cao, quan ao rong), cong them phong cach tap cua tung
+ * nguoi. Voi 15 do, mot nguoi tap binh thuong (lech 12-20 do) chi con 40-55
+ * diem -> phan lon rep bi tinh la KHONG dat du dong tac nhin van on, va ca
+ * buoi tap hien thi do.</p>
+ *
+ * <p>Van giu dang ham mu: lech cang nhieu thi diem cang thap nhanh, nen rep
+ * sai that (lech 40 do tro len) van bi phat nang.</p>
  */
-const DEFAULT_TOLERANCE = 15;
+const DEFAULT_TOLERANCE = 20;
 
 /**
  * Trong so mac dinh khi khong co `form_rules`.

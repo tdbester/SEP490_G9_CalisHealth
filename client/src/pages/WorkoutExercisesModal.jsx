@@ -9,6 +9,7 @@ import RestoreRoundedIcon from "@mui/icons-material/RestoreRounded";
 import { memberScheduleApi } from "../api/memberSchedule";
 import { messageFromPayload } from "../utils/apiError";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
+import { contentText, levelLabel } from "../utils/exerciseLabels";
 import SwapExerciseDialog from "./SwapExerciseDialog";
 import "./WorkoutExercisesModal.css";
 
@@ -500,8 +501,8 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                 {t("member.schedule.harderWarning")}
               </p>
               <p className="exercises-modal__confirm-target">
-                <strong>{pendingHarder.name}</strong>
-                {pendingHarder.level ? ` · ${pendingHarder.level}` : ""}
+                <strong>{contentText(pendingHarder.name, pendingHarder.nameVi)}</strong>
+                {pendingHarder.level ? ` · ${levelLabel(pendingHarder.level)}` : ""}
               </p>
               <div className="exercises-modal__confirm-actions">
                 <button

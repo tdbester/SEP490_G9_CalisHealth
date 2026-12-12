@@ -50,11 +50,15 @@ const STEP_COPY_KEYS = {
 
 export function stepCopy(step) {
   const key = STEP_COPY_KEYS[step.stepCode];
-  const copy = key ? t(`member:survey.stepTitles.${key}`) : null;
+  // Bắt buộc `returnObjects`: giá trị là object {title, subtitle}. Thiếu cờ này
+  // i18next trả về chính key chuỗi -> `copy.title` rỗng -> rơi về `step.stepName`
+  // tiếng Anh từ backend, đúng lỗi "title không đổi ngôn ngữ".
+  const copy = key ? t(`member:survey.stepTitles.${key}`, { returnObjects: true }) : null;
+  const text = copy && typeof copy === "object" ? copy : null;
   return {
     label: translate(`member:survey.steps.${step.stepCode}.label`, step.stepName),
-    title: copy?.title ?? step.stepName,
-    subtitle: copy?.subtitle ?? step.description ?? "",
+    title: text?.title ?? step.stepName,
+    subtitle: text?.subtitle ?? step.description ?? "",
   };
 }
 

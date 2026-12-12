@@ -1,3 +1,4 @@
+import { contentText } from "../../utils/exerciseLabels";
 import "./NotificationPopoverItem.css";
 
 function formatNotificationDate(value) {
@@ -16,8 +17,8 @@ export default function NotificationPopoverItem({ notification, onClick }) {
     >
       <span className="notification-popover-dot" aria-hidden="true" />
       <span className="notification-popover-content">
-        <strong className="notification-popover-title">{notification.title}</strong>
-        <span className="notification-popover-message">{notification.message}</span>
+        <strong className="notification-popover-title">{contentText(notification.title, notification.titleVi)}</strong>
+        <span className="notification-popover-message">{contentText(notification.message, notification.messageVi)}</span>
         <time className="notification-popover-meta">
           {String(notification.type || "SYSTEM").toUpperCase()}
           {" · "}

@@ -49,6 +49,7 @@ import {
   formatDate,
 } from "../components/ContentShared";
 import { CM } from "../theme-content";
+import { levelLabel } from "../utils/exerciseLabels";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -96,7 +97,9 @@ function SourceChip({ source }) {
 }
 
 function LevelChip({ level, toneOf }) {
-  return <DarkPill tone={toneOf(level)}>{level || "—"}</DarkPill>;
+  // Level là tên do CM cấu hình động: getLevelLabel dịch các level mặc định,
+  // level tự đặt không có bản dịch thì giữ nguyên tên gốc.
+  return <DarkPill tone={toneOf(level)}>{levelLabel(level) || "—"}</DarkPill>;
 }
 
 function StatusDot({ active }) {

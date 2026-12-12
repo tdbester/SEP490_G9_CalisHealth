@@ -178,6 +178,7 @@ public class MemberScheduleService {
                 .map(item -> new PlanInfoResponse(
                         item.getCode(),
                         item.getName(),
+                        item.getNameVi(),
                         item.getLevel(),
                         item.getDaysPerWeek(),
                         WeeklyRhythm.today().getYear(),
@@ -237,7 +238,8 @@ public class MemberScheduleService {
                 .map(day -> new PlanDayResponse(
                         day.getDayNumber(),
                         day.getWorkout().getCode(),
-                        day.getWorkout().getName()))
+                        day.getWorkout().getName(),
+                        day.getWorkout().getNameVi()))
                 .toList();
     }
 
@@ -1397,6 +1399,7 @@ public class MemberScheduleService {
                 entry.getScheduleDate(),
                 workout.getCode(),
                 workout.getName(),
+                workout.getNameVi(),
                 workout.getLevel(),
                 primaryCategory(workout),
                 estimatedMinutes(workout),
@@ -1452,7 +1455,9 @@ public class MemberScheduleService {
                 detail == null ? null : detail.requiredEquipment(),
                 detail != null && detail.adapted(),
                 detail != null && detail.equipmentMissing(),
-                detail == null ? null : detail.adaptReason());
+                detail == null ? null : detail.adaptReason(),
+                exercise.getNameVi(),
+                item.getExercise().getNameVi());
     }
 
     /** "Chest · Arms"; null khi bài chưa gắn muscle group nào. */

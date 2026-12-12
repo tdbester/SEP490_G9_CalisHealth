@@ -95,6 +95,10 @@ public class StorageUsageJob {
             notification.setTargetAudience("ADMIN");
             notification.setTitle("Storage space freed automatically");
             notification.setMessage(message);
+            notification.setTitleVi("Đã tự động giải phóng dung lượng lưu trữ");
+            notification.setMessageVi("Tài khoản lưu trữ đang dùng " + Math.round(outcome.usedPercent())
+                    + "% gói. Hệ thống đã giải phóng " + outcome.freedBytes() + " byte ("
+                    + outcome.purged() + " tệp đã xoá, " + outcome.trashed() + " tệp chuyển vào thùng rác).");
             notification.setType("UPDATE");
             notification.setStatus("PUBLISHED");
             notifications.save(notification);
@@ -188,6 +192,10 @@ public class StorageUsageJob {
                 + Math.round(percent) + "% of the plan limit");
         notification.setMessage("The media storage of the system uses " + Math.round(percent)
                 + "% of the plan. Free up space in Admin > Storage or raise the plan limit.");
+        notification.setTitleVi("Dung lượng lưu trữ " + level.toLowerCase(Locale.ROOT) + ": "
+                + Math.round(percent) + "% giới hạn gói");
+        notification.setMessageVi("Kho media của hệ thống đang dùng " + Math.round(percent)
+                + "% gói. Hãy giải phóng dung lượng trong Quản trị > Lưu trữ hoặc nâng giới hạn gói.");
         notification.setType("UPDATE");
         notification.setStatus("PUBLISHED");
         notifications.save(notification);

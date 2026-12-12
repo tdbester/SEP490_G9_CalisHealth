@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Modal from '../components/Modal';
 import { useNavigate } from 'react-router-dom';
@@ -7,9 +7,11 @@ import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import { memberScheduleApi } from '../api/memberSchedule';
 import { profileApi } from '../api/profile';
 import { equipmentLabel, equipmentNote } from '../utils/equipmentNote';
+import { contentText, levelLabel, muscleGroupLabel } from '../utils/exerciseLabels';
 import { checkWorkoutEquipment } from '../utils/equipmentChecker';
-import { startWorkoutSession, setWorkoutOrigin, setWorkoutQueue } from '../utils/workoutResults';
+import { startWorkoutSession, setWorkoutOrigin, setWorkoutQueue, readWorkoutResults } from '../utils/workoutResults';
 import {
+  activeDailyWorkout,
   isDailyPlanCompleted,
   readDailyPlanProgress,
   setActiveDailyWorkout,
@@ -41,7 +43,7 @@ function exerciseSummary(exercise, t) {
     exercise.category === 'HOLD'
       ? t('member.plan.secondsUnit', { count: exercise.durationSeconds ?? 0 })
       : t('member.plan.repsUnit', { count: exercise.reps ?? 0 });
-  const muscles = exercise.muscleGroup ? ` · ${exercise.muscleGroup}` : '';
+  const muscles = exercise.muscleGroup ? ` · ${muscleGroupLabel(exercise.muscleGroup)}` : '';
   return `${t('member.plan.summarySets', { sets: exercise.sets, count })}${muscles}`;
 }
 
@@ -167,6 +169,7 @@ export default function DailyWorkoutPlan() {
       (workout.exercises || []).map((item) => ({
         exerciseCode: item.exerciseCode,
         exerciseName: item.exerciseName,
+        exerciseNameVi: item.exerciseNameVi,
         category: item.category,
         sets: item.sets,
         reps: item.reps,
@@ -190,9 +193,12 @@ export default function DailyWorkoutPlan() {
         requiredEquipment: exercise.requiredEquipment,
         index: index + 1,
         total: workout.exercises.length,
+        // Mở từ daily training plan -> không áp khoá của Exercise Tree.
+        fromWorkoutSession: true,
         nextExercises: workout.exercises.slice(index + 1).map((item) => ({
           exerciseCode: item.exerciseCode,
           exerciseName: item.exerciseName,
+          exerciseNameVi: item.exerciseNameVi,
           category: item.category,
           sets: item.sets,
           reps: item.reps,
@@ -232,6 +238,36 @@ export default function DailyWorkoutPlan() {
     verifyAndContinue(workout, () => openExercise(workout, workout.exercises[0], 0));
   };
 
+  /**
+   * Buổi tập đang dở của hôm nay (nếu có) — dùng để hiện nút "Tiếp tục".
+   *
+   * <p>Chỉ trong cùng ngày: tiến độ được lưu theo ngày nên sang ngày mới là reset.</p>
+   */
+  const resumeTarget = useMemo(() => {
+    if (!Array.isArray(workouts) || workouts.length === 0) return null;
+    return activeDailyWorkout(workouts.map((item) => item.workoutCode));
+  }, [workouts]);
+
+  /**
+   * Tập tiếp buổi đang dở: mở đúng bài kế tiếp chưa tập xong.
+   *
+   * <p>Không gọi {@link startWorkoutSession} để giữ kết quả các bài đã tập
+   * trong buổi; nếu gọi, màn kết quả cuối buổi sẽ mất các bài trước đó.</p>
+   */
+  const resumeWorkout = (workout) => {
+    const doneCodes = new Set(
+      readWorkoutResults().filter((item) => item.totalCount > 0).map((item) => item.exerciseCode),
+    );
+    const nextIndex = (workout.exercises || []).findIndex(
+      (item) => !doneCodes.has(item.exerciseCode),
+    );
+    if (nextIndex < 0) {
+      // Đã tập hết các bài nhưng buổi chưa được đánh dấu hoàn thành -> mở bài cuối.
+      openExercise(workout, workout.exercises[workout.exercises.length - 1], workout.exercises.length - 1);
+      return;
+    }
+    verifyAndContinue(workout, () => openExercise(workout, workout.exercises[nextIndex], nextIndex));
+  };
   const continueFromEquipmentModal = () => {
     const pending = equipmentModal;
     equipmentBusy.current = false;
@@ -416,7 +452,7 @@ export default function DailyWorkoutPlan() {
           workouts.map((workout) => (
           <section key={workout.workoutCode} className="plan-workout">
             <div className="workout-card">
-              <h2 className="workout-title">{workout.workoutName}</h2>
+              <h2 className="workout-title">{contentText(workout.workoutName, workout.workoutNameVi)}</h2>
 
               <div className="workout-badges">
                 <div
@@ -438,7 +474,7 @@ export default function DailyWorkoutPlan() {
                         strokeWidth="1.5"
                       />
                     </svg>
-                    {workout.workoutLevel}
+                    {levelLabel(workout.workoutLevel)}
                   </div>
                 )}
               </div>
@@ -453,7 +489,7 @@ export default function DailyWorkoutPlan() {
                   </div>
                   <div className="stat-content">
                     <div className="stat-label">{t('member.plan.timeEstimated')}</div>
-                    <div className="stat-value">{workout.durationMinutes} min</div>
+                    <div className="stat-value">{workout.durationMinutes} {t('member.plan.minutesShort')}</div>
                   </div>
                 </div>
 
@@ -503,7 +539,7 @@ export default function DailyWorkoutPlan() {
                       </svg>
                     </span>
                     <span className="exercise-info">
-                      <span className="exercise-name">{exercise.exerciseName}</span>
+                      <span className="exercise-name">{contentText(exercise.exerciseName, exercise.exerciseNameVi)}</span>
                       <span className="exercise-details">{exerciseSummary(exercise, t)}</span>
                       {exercise.adapted && (
                         <span className="equipment-badge is-adapted">
@@ -544,6 +580,18 @@ export default function DailyWorkoutPlan() {
                   ? t('member.plan.replayWorkout')
                   : t('member.plan.startWorkout')}
               </button>
+              {/* Buổi tập đang dở trong ngày: member thoát ra giữa buổi rồi quay
+                  lại vẫn tập tiếp được thay vì làm lại từ bài đầu. */}
+              {resumeTarget?.workoutCode === workout.workoutCode && (
+                <button
+                  type="button"
+                  className="resume-button"
+                  onClick={() => resumeWorkout(workout)}
+                  disabled={equipmentChecking}
+                >
+                  {t('member.plan.resumeWorkout')}
+                </button>
+              )}
             </div>
           </section>
           ))
@@ -566,7 +614,7 @@ export default function DailyWorkoutPlan() {
               <ul className="equipment-modal-list">
                 {equipmentModal.missing.map((item) => (
                   <li key={item.exerciseCode}>
-                    <strong>{item.exerciseName}</strong>
+                    <strong>{contentText(item.exerciseName, item.exerciseNameVi)}</strong>
                     <span>{equipmentLabel(item.equipment, t)}</span>
                   </li>
                 ))}

@@ -40,8 +40,13 @@ export const CLEAN_JOINT_SCORE = 50;
  * tao ra "tran diem" — diem rep toi da 80 < 85 -> KHONG BAO GIO dat duoc ->
  * accuracy 0% o moi buoi tap. Xem `DTW_REFERENCE_DISTANCE` trong
  * `utils/demoScoring.js`.
+ *
+ * <p>Ha 60 -> 50: voi `DEFAULT_TOLERANCE` 20 do, mot rep "kha" (lech ~20 do)
+ * duoc ~55 diem. Nguong 60 loai bo chinh nhung rep nay -> nguoi tap van thay
+ * do du da lam dung dong tac. 50 van chan duoc rep sai ro rang (lech 35 do
+ * tro len chi con < 30 diem).
  */
-export const CLEAN_REP_SCORE = 60;
+export const CLEAN_REP_SCORE = 50;
 
 /**
  * Khoa i18n cua nhan loi cho tung khớp.

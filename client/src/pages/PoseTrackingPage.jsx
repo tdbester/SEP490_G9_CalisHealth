@@ -18,6 +18,7 @@ import { useVoiceMuted, useVoiceSource } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { getAnatomyImage } from "../utils/anatomyImages";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
+import { muscleGroupLabel, contentText } from "../utils/exerciseLabels";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
 import "./PoseTrackingPage.css";
@@ -150,7 +151,11 @@ function useSessionConfig() {
 
   const config = {
     exerciseCode: state?.exerciseCode || saved?.exerciseCode || "",
-    exerciseName: state?.exerciseName || saved?.exerciseName || "Squat",
+    // Tên hiển thị: ưu tiên bản tiếng Việt khi ngôn ngữ đang là tiếng Việt.
+    exerciseName: contentText(
+      state?.exerciseName || saved?.exerciseName || "Squat",
+      state?.exerciseNameVi || saved?.exerciseNameVi,
+    ),
     // Thông tin bài tập đầy đủ (nhóm cơ, ảnh giải phẫu) — dùng để vẽ ảnh
     // anatomy ở màn tracking.
     exercise: state?.exercise || saved?.exercise || null,
@@ -628,7 +633,9 @@ export default function PoseTrackingPage() {
         if (previousTimestamp == null || timestamp - previousTimestamp > 250) return;
         onHoldFrame(landmarks, timestamp, worldLandmarks);
       } else {
-        onRepsFrame(landmarks, worldLandmarks);
+        // Truyền mốc thời gian để tracker đo thời gian giữ đáy / khoảng cách
+        // giữa 2 rep (không phụ thuộc FPS).
+        onRepsFrame(landmarks, worldLandmarks, timestamp);
       }
     },
     [onRepsFrame, onHoldFrame, isHold, prepRemaining],
@@ -1235,7 +1242,7 @@ export default function PoseTrackingPage() {
         requiredCleanSeconds - Math.floor(hold.cleanSeconds),
         targetHoldSeconds - Math.floor(hold.holdSeconds));
       return {
-        label: `${config.exerciseName} · Hold`,
+        label: `${config.exerciseName} · ${t("member.tracking.holdLabel", { defaultValue: "Hold" })}`,
         value: formatClock(hold.cleanSeconds),
         sub: `/ ${requiredCleanSeconds}s ${i18n.language.startsWith("vi") ? "đúng tư thế" : "clean"} · ${formatClock(hold.holdSeconds)}/${targetHoldSeconds}s · Set ${currentSetNumber}`,
         secondaryLabel: t("member.tracking.secondsLeft"),
@@ -1245,7 +1252,7 @@ export default function PoseTrackingPage() {
     const activeReps = reps.setReps;
     const activeRepsLeft = reps.repsLeft;
     return {
-      label: `${config.exerciseName} · Reps`,
+      label: `${config.exerciseName} · ${t("member.tracking.repsLabel", { defaultValue: "Reps" })}`,
       value: String(activeReps).padStart(2, "0"),
       sub: `/ ${config.reps} reps · Set ${currentSetNumber} · ${formatClock(elapsed)}`,
       secondaryLabel: t("member.tracking.repsLeft"),
@@ -1358,7 +1365,7 @@ export default function PoseTrackingPage() {
             {muscleGroups.length > 0 && (
               <div className="pt-anatomy-chips">
                 {muscleGroups.map((muscle) => (
-                  <span key={muscle} className="pt-anatomy-chip">{muscle}</span>
+                  <span key={muscle} className="pt-anatomy-chip">{muscleGroupLabel(muscle)}</span>
                 ))}
               </div>
             )}

@@ -39,6 +39,9 @@ public class AdminNotificationService {
         Notification notification = new Notification();
         notification.setTitle(request.title().trim());
         notification.setMessage(request.message().trim());
+        // Bản tiếng Việt là tuỳ chọn: để null/blank nghĩa là "chưa dịch".
+        notification.setTitleVi(blankToNull(request.titleVi()));
+        notification.setMessageVi(blankToNull(request.messageVi()));
         notification.setType(request.type());
         // Module Admin Notification không còn trạng thái nháp — thông báo luôn phát hành.
         notification.setStatus("PUBLISHED");
@@ -95,8 +98,11 @@ public class AdminNotificationService {
         notifications.deleteById(id);
     }
 
-    private static NotificationResponseDto toResponse(Notification notification) {
-        return new NotificationResponseDto(
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static NotificationResponseDto toResponse(Notification notification) {        return new NotificationResponseDto(
                 notification.getId(),
                 notification.getTitle(),
                 notification.getMessage(),
@@ -104,7 +110,9 @@ public class AdminNotificationService {
                 notification.getStatus(),
                 notification.getTargetAudience(),
                 notification.getUserId(),
-                notification.getCreatedAt()
+                notification.getCreatedAt(),
+                notification.getTitleVi(),
+                notification.getMessageVi()
         );
     }
 

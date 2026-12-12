@@ -35,8 +35,33 @@ public class LibraryDtos {
         String level,
         String details,
         String description,
-        String demoVideoUrl
-    ) {}
+        String demoVideoUrl,
+        /** Bản tiếng Việt do content manager nhập; null = chưa dịch (client rơi về tiếng Anh). */
+        String nameVi,
+        String descriptionVi
+    ) {
+        /** Constructor tương thích ngược — trước khi có bản dịch tiếng Việt. */
+        public ExerciseListItem(
+                Long id,
+                String code,
+                String name,
+                String type,
+                String source,
+                String category,
+                String muscleGroup,
+                Integer sets,
+                String repsOrDuration,
+                String goal,
+                String equipment,
+                String level,
+                String details,
+                String description,
+                String demoVideoUrl
+        ) {
+            this(id, code, name, type, source, category, muscleGroup, sets, repsOrDuration,
+                    goal, equipment, level, details, description, demoVideoUrl, null, null);
+        }
+    }
 
     public record PagedExerciseListResponse(
         List<ExerciseListItem> items,

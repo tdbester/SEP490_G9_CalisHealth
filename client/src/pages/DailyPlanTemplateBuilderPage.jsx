@@ -144,6 +144,8 @@ export default function DailyPlanTemplateBuilderPage() {
   const form = draft || {
     name: existing?.name || "",
     description: existing?.description || "",
+    nameVi: existing?.nameVi || "",
+    descriptionVi: existing?.descriptionVi || "",
     level: existing?.level || activeLevels[0] || "",
     goal: existing?.goal || "HEALTH",
     daysPerWeek: existing?.daysPerWeek ?? 3,
@@ -208,6 +210,8 @@ export default function DailyPlanTemplateBuilderPage() {
     save.mutate({
       name: form.name.trim(),
       description: form.description.trim(),
+      nameVi: form.nameVi?.trim() || null,
+      descriptionVi: form.descriptionVi?.trim() || null,
       level: form.level,
       goal: form.goal,
       daysPerWeek: Number(form.daysPerWeek),
@@ -258,6 +262,14 @@ export default function DailyPlanTemplateBuilderPage() {
               inputProps={{ maxLength: 60 }}
               sx={{ gridColumn: { xs: "auto", md: "span 2" } }}
             />
+            <TextField
+              size="small"
+              label={t("contentManager.detail.planNameVi")}
+              value={form.nameVi}
+              onChange={(e) => set({ nameVi: e.target.value })}
+              inputProps={{ maxLength: 60 }}
+              sx={{ gridColumn: { xs: "auto", md: "span 2" } }}
+            />
             <TextField select size="small" label={t("contentManager.detail.level")} value={form.level} onChange={(e) => changeLevel(e.target.value)}>
               {(editing && form.level && !activeLevels.includes(form.level) ? [form.level, ...activeLevels] : activeLevels).map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
             </TextField>
@@ -289,6 +301,17 @@ export default function DailyPlanTemplateBuilderPage() {
               label={t("contentManager.detail.descriptionOptional")}
               value={form.description}
               onChange={(e) => set({ description: e.target.value })}
+              inputProps={{ maxLength: 300 }}
+              sx={{ gridColumn: { xs: "auto", md: "span 2" } }}
+            />
+            <TextField
+              size="small"
+              fullWidth
+              multiline
+              minRows={2}
+              label={t("contentManager.detail.descriptionViOptional")}
+              value={form.descriptionVi}
+              onChange={(e) => set({ descriptionVi: e.target.value })}
               inputProps={{ maxLength: 300 }}
               sx={{ gridColumn: { xs: "auto", md: "span 2" } }}
             />

@@ -6,6 +6,7 @@ import com.calishealth.models.User;
 import com.calishealth.models.UserRole;
 import com.cloudinary.Api;
 import com.cloudinary.Cloudinary;
+import com.cloudinary.Search;
 import com.cloudinary.Uploader;
 import com.cloudinary.api.ApiResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -49,6 +51,7 @@ class ExerciseVideoStorageServiceExtraCoverageTest {
     private Cloudinary cloudinary;
     private Uploader uploader;
     private Api api;
+    private Search search;
     private ExerciseVideoStorageService service;
     private Path videoDir;
     private Path anatomyDir;
@@ -64,6 +67,12 @@ class ExerciseVideoStorageServiceExtraCoverageTest {
         api = mock(Api.class);
         lenient().when(cloudinary.uploader()).thenReturn(uploader);
         lenient().when(cloudinary.api()).thenReturn(api);
+        // listCloudinaryFiles dung Search API (POST /resources/search), khong dung api().resources().
+        search = mock(Search.class);
+        lenient().when(cloudinary.search()).thenReturn(search);
+        lenient().when(search.expression(anyString())).thenReturn(search);
+        lenient().when(search.maxResults(any())).thenReturn(search);
+        lenient().when(search.nextCursor(anyString())).thenReturn(search);
         service = new ExerciseVideoStorageService(
                 videoDir.toString(), anatomyDir.toString(), CLOUD, registry, folders,
                 new CloudinaryOptimizationService(true, 1600, 1280, "auto:good", "auto:good", "", ""),
@@ -297,7 +306,7 @@ class ExerciseVideoStorageServiceExtraCoverageTest {
         ApiResponse apiResponse = mock(ApiResponse.class);
         lenient().when(apiResponse.get("resources")).thenReturn(List.of(resource));
         lenient().when(apiResponse.get("next_cursor")).thenReturn(null);
-        when(api.resources(any(Map.class))).thenReturn(apiResponse);
+        when(search.execute()).thenReturn(apiResponse);
 
         Optional<Map<String, ExerciseVideoStorageService.CloudFile>> files = service.listCloudinaryFiles();
 
@@ -316,7 +325,7 @@ class ExerciseVideoStorageServiceExtraCoverageTest {
         ApiResponse apiResponse = mock(ApiResponse.class);
         lenient().when(apiResponse.get("resources")).thenReturn(List.of(resource));
         lenient().when(apiResponse.get("next_cursor")).thenReturn(null);
-        when(api.resources(any(Map.class))).thenReturn(apiResponse);
+        when(search.execute()).thenReturn(apiResponse);
 
         Optional<Map<String, ExerciseVideoStorageService.CloudFile>> files = service.listCloudinaryFiles();
 
@@ -331,7 +340,7 @@ class ExerciseVideoStorageServiceExtraCoverageTest {
         ApiResponse apiResponse = mock(ApiResponse.class);
         lenient().when(apiResponse.get("resources")).thenReturn(List.of("not-a-map"));
         lenient().when(apiResponse.get("next_cursor")).thenReturn(null);
-        when(api.resources(any(Map.class))).thenReturn(apiResponse);
+        when(search.execute()).thenReturn(apiResponse);
 
         assertThat(service.listCloudinaryFiles()).isPresent();
         assertThat(service.listCloudinaryFiles().get()).isEmpty();
@@ -351,10 +360,10 @@ class ExerciseVideoStorageServiceExtraCoverageTest {
         ApiResponse second = mock(ApiResponse.class);
         lenient().when(second.get("resources")).thenReturn(List.of());
         lenient().when(second.get("next_cursor")).thenReturn(null);
-        when(api.resources(any(Map.class))).thenReturn(first, second);
+        when(search.execute()).thenReturn(first, second);
 
         assertThat(service.listCloudinaryFiles()).isPresent();
-        verify(api, org.mockito.Mockito.atLeast(2)).resources(any(Map.class));
+        verify(search, org.mockito.Mockito.atLeast(2)).execute();
     }
 
     @Test

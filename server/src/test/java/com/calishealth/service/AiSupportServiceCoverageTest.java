@@ -272,7 +272,7 @@ class AiSupportServiceCoverageTest {
     void alertsForReturnsAlerts() {
         when(physiologyService.loadProfile(3L)).thenReturn(new ExercisePhysiologyDTO(
                 "ISOMETRIC", 4, 3, 60, 75, "RAISES", "HIGH", "NONE", 3, "SPINE",
-                "Tho deu", List.of(), "note"));
+                "Tho deu", List.of(), "note",    null,    null));
         when(physiologyAlerts.evaluate(any(), anyInt(), any()))
                 .thenReturn(List.of(new PhysiologyAlertDTO("R1", "Tich luy", "DANGER", "msg")));
 

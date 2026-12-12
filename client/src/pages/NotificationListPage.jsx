@@ -8,6 +8,7 @@ import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import api from "../api/client";
+import { contentText } from "../utils/exerciseLabels";
 import useUndoDelete from "../hooks/useUndoDelete";
 import NotificationDetailModal from "../components/notifications/NotificationDetailModal";
 import "../styles/notification.css";
@@ -342,11 +343,11 @@ export default function NotificationListPage() {
                       </label>
                     </td>
                     <td className="max-w-0 px-3 py-3.5">
-                      <p className="mb-0.5 truncate text-base font-semibold text-white" title={notification.title}>
-                        {notification.title}
+                      <p className="mb-0.5 truncate text-base font-semibold text-white" title={contentText(notification.title, notification.titleVi)}>
+                        {contentText(notification.title, notification.titleVi)}
                       </p>
-                      <p className="line-clamp-1 text-sm text-slate-400" title={notification.message}>
-                        {notification.message}
+                      <p className="line-clamp-1 text-sm text-slate-400" title={contentText(notification.message, notification.messageVi)}>
+                        {contentText(notification.message, notification.messageVi)}
                       </p>
                     </td>
                     <td className="px-3 py-3.5 text-center">

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
+import { contentText } from "../../utils/exerciseLabels";
 import {
   Chip,
   Dialog,
@@ -117,7 +118,7 @@ export default function NotificationDetailModal({ notification, onClose }) {
     >
       <DialogTitle id="notification-detail-title" sx={{ pb: 1, fontFamily: "var(--font-app)" }}>
         <Typography component="h2" sx={{ fontSize: 20, fontWeight: 700, fontFamily: "inherit" }}>
-          {notification.title}
+          {contentText(notification.title, notification.titleVi)}
         </Typography>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
           <Chip
@@ -147,7 +148,7 @@ export default function NotificationDetailModal({ notification, onClose }) {
       </DialogTitle>
       <DialogContent dividers sx={{ borderColor: "#3b2b5b" }}>
         <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: 1.8, fontFamily: "var(--font-app)" }}>
-          {notification.message}
+          {contentText(notification.message, notification.messageVi)}
         </Typography>
       </DialogContent>
       <DialogActions sx={{ justifyContent: "space-between", px: 3, py: 2, fontFamily: "var(--font-app)" }}>

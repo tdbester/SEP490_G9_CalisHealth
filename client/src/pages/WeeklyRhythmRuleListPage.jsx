@@ -37,7 +37,7 @@ const BREADCRUMB = [
 /** Thứ trong tuần theo thứ tự tự nhiên — bit 0..6 trong weekdayMask. */
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-const COLUMN_WIDTHS = ["13%", "11%", "11%", "26%", "9%", "11%", "12%", "12%"];
+const COLUMN_WIDTHS = ["12%", "10%", "10%", "24%", "9%", "11%", "12%", "12%"];
 
 function goalLabel(goal, t) {
   const value = String(goal || "HEALTH").toUpperCase();

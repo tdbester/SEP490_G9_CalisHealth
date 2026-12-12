@@ -68,7 +68,7 @@ class PhysiologyAlertServiceCoverageTest {
             Integer tendonLoad, String joint) {
         return new ExercisePhysiologyDTO(
                 contractionType, 3, 3, 60, 75, bpEffect, "MODERATE", giRisk, tendonLoad, joint,
-                "Thở đều", List.of(), "Ghi chú");
+                "Thở đều", List.of(), "Ghi chú",    null,    null);
     }
 
     @Test

@@ -4,6 +4,7 @@ import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
 import { useTranslation } from "react-i18next";
 import ModalShell from "../common/ModalShell";
+import { contentText } from "../../utils/exerciseLabels";
 import "./WorkoutLogModal.css";
 
 function formatExerciseTime(totalSeconds) {
@@ -37,7 +38,7 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
               <span className="wlm-date">
                 {dayjs(workout.completedAt).format("DD MMMM YYYY · HH:mm")}
               </span>
-              <h2 id="wlm-title" className="wlm-title">{workout.name}</h2>
+              <h2 id="wlm-title" className="wlm-title">{contentText(workout.name, workout.nameVi)}</h2>
             </div>
             <button type="button" className="modal-close" aria-label={t("common.ui.closeAria")} onClick={onClose}>
               <CloseRoundedIcon />
@@ -76,7 +77,7 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
                 <li key={`${exercise.name}-${index}`} className="wlm-row">
                   <span className="wlm-row-name">
                     <span className="wlm-row-index">{index + 1}</span>
-                    {exercise.name}
+                    {contentText(exercise.name, exercise.nameVi)}
                   </span>
                   <span className="wlm-row-stat" data-label={t("member.workoutLog.totalSets")}>
                     {exercise.sets}

@@ -162,6 +162,11 @@ export function normalizeExercisePayload(exercise) {
     id: source.id ?? null,
     name: source.name ?? source.title ?? source.exerciseTitle ?? null,
     description: source.description ?? null,
+    // Bản tiếng Việt do content manager nhập: phải mang theo, nếu không màn chi
+    // tiết và màn tập mở từ route state sẽ mất bản dịch dù API có trả về.
+    nameVi: source.nameVi ?? source.titleVi ?? null,
+    descriptionVi: source.descriptionVi ?? null,
+    guideVi: source.guideVi ?? null,
     muscleGroup: source.muscleGroup ?? source.targetMuscle ?? null,
     anatomyImageUrl: source.anatomyImageUrl ?? source.anatomy_image_url ?? null,
     videoUrl: source.videoUrl ?? source.demoVideoUrl ?? null,

@@ -63,8 +63,9 @@ public class ExercisePhysiologyService {
                 "INSERT INTO exercise_physiology_profiles"
                         + " (exercise_id, contraction_type, lever_grade, cardiovascular_load,"
                         + " hr_zone_low, hr_zone_high, blood_pressure_effect, valsalva_risk, gi_risk,"
-                        + " tendon_load, primary_joint, breathing_cue, contraindications, physiology_note)"
-                        + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS JSON),?)"
+                        + " tendon_load, primary_joint, breathing_cue, contraindications, physiology_note,"
+                        + " breathing_cue_vi, physiology_note_vi)"
+                        + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS JSON),?,?,?)"
                         + " ON DUPLICATE KEY UPDATE contraction_type = VALUES(contraction_type),"
                         + " lever_grade = VALUES(lever_grade), cardiovascular_load = VALUES(cardiovascular_load),"
                         + " hr_zone_low = VALUES(hr_zone_low), hr_zone_high = VALUES(hr_zone_high),"
@@ -72,7 +73,8 @@ public class ExercisePhysiologyService {
                         + " valsalva_risk = VALUES(valsalva_risk), gi_risk = VALUES(gi_risk),"
                         + " tendon_load = VALUES(tendon_load), primary_joint = VALUES(primary_joint),"
                         + " breathing_cue = VALUES(breathing_cue), contraindications = VALUES(contraindications),"
-                        + " physiology_note = VALUES(physiology_note)",
+                        + " physiology_note = VALUES(physiology_note),"
+                        + " breathing_cue_vi = VALUES(breathing_cue_vi), physiology_note_vi = VALUES(physiology_note_vi)",
                 exerciseId,
                 input.contractionType(),
                 input.leverGrade(),
@@ -86,7 +88,9 @@ public class ExercisePhysiologyService {
                 input.primaryJoint(),
                 input.breathingCue(),
                 toJsonArray(cleanContraindications(input.contraindications())),
-                input.physiologyNote());
+                input.physiologyNote(),
+                input.breathingCueVi(),
+                input.physiologyNoteVi());
     }
 
     /** Chuẩn hoá danh sách bệnh cần lưu ý do CM tự nhập: trim, bỏ rỗng, khử trùng lặp. */
@@ -148,7 +152,8 @@ public class ExercisePhysiologyService {
                     "SELECT p.contraction_type, p.lever_grade, p.cardiovascular_load,"
                             + " p.hr_zone_low, p.hr_zone_high, p.blood_pressure_effect,"
                             + " p.valsalva_risk, p.gi_risk, p.tendon_load, p.primary_joint,"
-                            + " p.breathing_cue, p.contraindications, p.physiology_note"
+                            + " p.breathing_cue, p.contraindications, p.physiology_note,"
+                            + " p.breathing_cue_vi, p.physiology_note_vi"
                             + " FROM exercise_physiology_profiles p"
                             + " JOIN exercises e ON e.id = p.exercise_id"
                             + " WHERE p.exercise_id = ? AND e.source = 'SYSTEM'",
@@ -175,7 +180,9 @@ public class ExercisePhysiologyService {
                 str(row.get("primary_joint")),
                 str(row.get("breathing_cue")),
                 contraindications,
-                str(row.get("physiology_note")));
+                str(row.get("physiology_note")),
+                str(row.get("breathing_cue_vi")),
+                str(row.get("physiology_note_vi")));
     }
 
     private void validate(ExercisePhysiologyInputDTO input) {

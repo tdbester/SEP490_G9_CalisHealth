@@ -7,8 +7,10 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import { mockSystemWorkouts } from "./WorkoutSystemListPage";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
+import { contentText } from "../utils/exerciseLabels";
 import { getLevelLabel } from "../utils/levelLabel";
 import { startLibraryWorkout } from "../utils/libraryWorkout";
+import { localizeSeed } from "../utils/seedText";
 
 export default function SystemWorkoutDetailPage() {
   const { t } = useTranslation();
@@ -128,18 +130,18 @@ export default function SystemWorkoutDetailPage() {
         <>
           <section className="space-y-4 rounded-2xl border border-[#302653] bg-[#120d29] p-6">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold">{workout.title}</h1>
+              <h1 className="text-2xl font-bold">{localizeSeed(workout.title)}</h1>
               <span className={`rounded-full px-3 py-1 text-xs capitalize ${getLevelBadgeStyle(workout.level)}`}>
                 {getLevelLabel(workout.level)}
               </span>
               <FavoriteButton
                 itemType={FAVORITE_ITEM_TYPES.SYSTEM_WORKOUT}
                 itemId={workout.id}
-                label={workout.title}
+                label={contentText(workout.title, workout.titleVi)}
                 size="lg"
               />
             </div>
-            {workout.description && <p className="text-sm text-slate-300">{workout.description}</p>}
+            {workout.description && <p className="text-sm text-slate-300">{localizeSeed(workout.description)}</p>}
             <div className="flex flex-wrap gap-2 text-xs text-slate-300">
               <span className="rounded-full bg-[#201748] px-3 py-1">{t("member.catalog.totalExercises", { count: workout.totalExercises })}</span>
               <span className="rounded-full bg-[#201748] px-3 py-1">{t("member.catalog.totalSets", { count: workout.totalSets })}</span>
@@ -199,10 +201,10 @@ export default function SystemWorkoutDetailPage() {
                 className="w-full cursor-pointer rounded-xl border border-[#302653] bg-[#120d29] p-5 text-left text-white transition-colors hover:border-[#523d8c]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold">{index + 1}. {name}</h3>
+                  <h3 className="font-semibold">{index + 1}. {localizeSeed(name)}</h3>
                   <span className={`rounded-full px-3 py-1 text-xs capitalize ${level ? getLevelBadgeStyle(level) : "bg-slate-500/10 text-slate-400"}`}>{level ? getLevelLabel(level) : "—"}</span>
                 </div>
-                <p className="mt-2 text-sm text-slate-400">{muscleGroup}</p>
+                <p className="mt-2 text-sm text-slate-400">{localizeSeed(muscleGroup)}</p>
                 <p className="mt-3 text-sm text-slate-200">
                   {t("member.catalog.setSummary", { sets: exercise.sets, dosage, rest })}
                 </p>

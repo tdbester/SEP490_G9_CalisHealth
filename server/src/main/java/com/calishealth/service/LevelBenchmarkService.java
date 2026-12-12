@@ -98,7 +98,8 @@ public class LevelBenchmarkService {
                 .map(level -> new LevelBenchmark(
                         level.getId(), level.getName(), level.getScoreMin(), level.getScoreMax(),
                         level.getStatus(), level.getUpdatedAt(),
-                        level.getUpdatedBy() == null ? "System" : level.getUpdatedBy().getFullName()
+                        level.getUpdatedBy() == null ? "System" : level.getUpdatedBy().getFullName(),
+                        level.getNameVi()
                 ))
                 .toList();
         return new BenchmarkConfiguration(exerciseRows, availableExercises, levelRows);

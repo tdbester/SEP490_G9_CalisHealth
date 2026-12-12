@@ -51,6 +51,8 @@ export function normalizeExerciseItem(item) {
   return {
     exerciseCode,
     exerciseName: String(item?.exerciseName || "").trim(),
+    // Bản tiếng Việt đi theo suốt luồng tập lại -> màn chi tiết / tracking / kết quả.
+    exerciseNameVi: item?.exerciseNameVi ?? null,
     category,
     sets: Number.isFinite(Number(item?.sets)) ? Number(item.sets) : null,
     reps: Number.isFinite(Number(item?.reps)) ? Number(item.reps) : null,
@@ -143,6 +145,11 @@ export function buildExerciseDetailState(exercise, { index = 1, total = 1, nextE
     category: item?.category ?? "REPS",
     index,
     total,
+    /**
+     * Mở bài từ buổi tập đang chạy ("Tập lại bài này") -> màn chi tiết bỏ qua
+     * khoá của Exercise Tree, giống đường vào từ daily training plan.
+     */
+    fromWorkoutSession: true,
     nextExercises: (Array.isArray(nextExercises) ? nextExercises : [])
       .map(normalizeExerciseItem)
       .filter(Boolean),
@@ -156,6 +163,7 @@ export function buildExerciseDetailState(exercise, { index = 1, total = 1, nextE
     exercise: exercise
       ? {
         name: exercise.exerciseName || exercise.name || exercise.exerciseCode,
+        nameVi: exercise.exerciseNameVi ?? exercise.nameVi ?? null,
         category: item?.category ?? "REPS",
       }
       : undefined,
@@ -177,6 +185,7 @@ export function buildTrackingState(exercise, { index = 1, total = 1, nextExercis
   return {
     exerciseCode: item.exerciseCode || "",
     exerciseName: item.exerciseName || "",
+    exerciseNameVi: item.exerciseNameVi ?? null,
     category: item.category || "REPS",
     sets: item.sets ?? DEFAULT_SETS,
     reps: item.reps ?? DEFAULT_REPS,

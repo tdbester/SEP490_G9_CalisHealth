@@ -29,6 +29,9 @@ import { CM } from "../theme-content";
 import MediaWithFallback from "../components/common/MediaWithFallback";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
+import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
+import { localized } from "../i18n";
+import { exerciseTypeLabel, levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
 import DemoAnalysisPanel from "../components/exercise/DemoAnalysisPanel";
 import {
   ExerciseFields,
@@ -37,26 +40,7 @@ import {
   validatePhysiology,
 } from "./ExerciseFormPage";
 import { EMPTY_PHYSIOLOGY } from "../components/exercise/ExercisePhysiologyFields";
-
-function getUploadedDemoVideoUrl(value) {
-  if (typeof value !== "string" || !value.trim()) return null;
-  try {
-    const apiUrl = new URL(import.meta.env.VITE_API_URL || "http://localhost:8080/api", window.location.origin);
-    const videoUrl = new URL(value.trim(), apiUrl.origin);
-    const isLocalUpload =
-      videoUrl.origin === apiUrl.origin &&
-      /^\/media\/exercise-demos\/[^/]+\.(mp4|mov|webm)$/i.test(videoUrl.pathname);
-    const isCloudinaryUpload =
-      videoUrl.origin === "https://res.cloudinary.com" &&
-      /\/video\/upload\/.*\/exercise-demos\/[^/]+\.(mp4|mov|webm)$/i.test(videoUrl.pathname);
-    if (!isLocalUpload && !isCloudinaryUpload) {
-      return null;
-    }
-    return videoUrl.href;
-  } catch {
-    return null;
-  }
-}
+import { getUploadedDemoVideoUrl } from "../utils/exerciseDemoVideo";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -97,11 +81,15 @@ function DetailField({ label, value, full, sx }) {
   );
 }
 
-export function GuideSteps({ guide }) {
+export function GuideSteps({ guide, guideVi }) {
   const { t } = useTranslation();
-  const steps = String(guide || "")
+  const viSteps = String(guideVi || "")
     .split("\n")
     .map((step) => step.trim())
+    .filter(Boolean);
+  const steps = String(guide || "")
+    .split("\n")
+    .map((step, index) => localized(localizeSeed(step.trim()), viSteps[index]))
     .filter(Boolean);
   if (steps.length === 0) {
     return (
@@ -250,6 +238,9 @@ function SystemExerciseDetailContent() {
         ? entry.muscleGroup.split(" · ").filter(Boolean)
         : [],
       guide: entry.guide || "",
+      nameVi: entry.nameVi || "",
+      descriptionVi: entry.descriptionVi || "",
+      guideVi: entry.guideVi || "",
     });
     setMovementGroup(entry.movementGroup || "");
     setEquipment(normaliseEquipment(entry.equipment));
@@ -322,6 +313,9 @@ function SystemExerciseDetailContent() {
           ? entry.muscleGroup.split(" · ").filter(Boolean)
           : [],
         guide: entry.guide || "",
+        nameVi: entry.nameVi || "",
+        descriptionVi: entry.descriptionVi || "",
+        guideVi: entry.guideVi || "",
       });
       const current = entry.physiology || null;
       setPhysiologyEnabled(Boolean(current));
@@ -381,7 +375,7 @@ function SystemExerciseDetailContent() {
     <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2.5, sm: 3 } }}>
       <ContentPageHeader
         breadcrumb={crumb}
-        title={entry.name}
+        title={localized(entry.name, entry.nameVi)}
         description={t("contentManager.detail.exerciseDetailsMeta", { code: entry.code })}
         action={
           <Stack direction="row" spacing={1} flexWrap="wrap">
@@ -602,14 +596,14 @@ function SystemExerciseDetailContent() {
                 wrap="nowrap"
                 spacing={0.75}
               >
-                <DetailField label={t("contentManager.detail.muscleGroup")} value={entry.muscleGroup} full />
-                <DetailField label={t("contentManager.detail.type")} value={entry.type} full />
-                <DetailField label={t("contentManager.detail.level")} value={entry.level} full />
+                <DetailField label={t("contentManager.detail.muscleGroup")} value={muscleGroupLabel(entry.muscleGroup)} full />
+                <DetailField label={t("contentManager.detail.type")} value={exerciseTypeLabel(entry.type, t)} full />
+                <DetailField label={t("contentManager.detail.level")} value={levelLabel(entry.level)} full />
                 <DetailField label={t("contentManager.detail.defaultSets")} value={entry.defaultSets} full />
                 <DetailField
                   label={entry.category === "HOLD" ? t("contentManager.detail.duration") : t("contentManager.detail.defaultReps")}
                   value={entry.category === "HOLD"
-                    ? (entry.duration == null ? null : `${entry.duration} sec`)
+                    ? (entry.duration == null ? null : `${entry.duration} ${t("member.catalog.seconds")}`)
                     : entry.defaultReps}
                   full
                 />
@@ -619,14 +613,14 @@ function SystemExerciseDetailContent() {
 
           <Divider sx={{ my: 2.5 }} />
           <Grid container spacing={1.5}>
-            <DetailField label={t("contentManager.detail.description")} value={entry.description} full />
+            <DetailField label={t("contentManager.detail.description")} value={localized(localizeSeed(entry.description), entry.descriptionVi)} full />
             <Grid item xs={12}>
               <Box sx={{ border: `1px solid ${CM.border}`, bgcolor: "rgba(19,10,39,0.6)", borderRadius: 1.5, p: 1.75 }}>
                 <Typography variant="caption" sx={{ color: CM.textDim, textTransform: "uppercase", fontSize: 10, fontWeight: 700 }}>
                   {t("contentManager.detail.guide")}
                 </Typography>
                 <Box sx={{ mt: 1.5 }}>
-                  <GuideSteps guide={entry.guide} />
+                  <GuideSteps guide={entry.guide} guideVi={entry.guideVi} />
                 </Box>
               </Box>
             </Grid>

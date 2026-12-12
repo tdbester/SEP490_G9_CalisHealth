@@ -13,6 +13,7 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { useTranslation } from "react-i18next";
 import { CM } from "../../theme-content";
+import { contraindicationLabel } from "../../utils/exerciseLabels";
 
 /**
  * Form nhập hồ sơ sinh lý vận động cho Content Manager.
@@ -71,8 +72,10 @@ export const EMPTY_PHYSIOLOGY = {
   tendonLoad: 3,
   primaryJoint: "KNEE",
   breathingCue: "",
+  breathingCueVi: "",
   contraindications: [],
   physiologyNote: "",
+  physiologyNoteVi: "",
 };
 
 function RangeSlider({ label, value, onChange, min = 1, max = 5, helper }) {
@@ -245,6 +248,17 @@ export default function ExercisePhysiologyFields({ value, onChange }) {
         helperText={`${(physiology.breathingCue || "").length}/150`}
       />
 
+      <TextField
+        label={t("contentManager.form.physiology.breathingCueVi")}
+        size="small"
+        fullWidth
+        value={physiology.breathingCueVi || ""}
+        onChange={(event) => set({ breathingCueVi: event.target.value })}
+        placeholder={t("contentManager.form.physiology.breathingCueViPlaceholder")}
+        inputProps={{ maxLength: 150 }}
+        helperText={`${(physiology.breathingCueVi || "").length}/150`}
+      />
+
       <Box>
         <Typography variant="caption" sx={{ color: CM.textMuted }}>
           {t("contentManager.form.physiology.contraindications")}
@@ -264,7 +278,8 @@ export default function ExercisePhysiologyFields({ value, onChange }) {
               <TextField
                 size="small"
                 fullWidth
-                value={item}
+                // Mã đã biết được hiện bằng nhãn đã dịch; gõ tay thì lưu nguyên văn.
+                value={contraindicationLabel(item, t) || item}
                 onChange={(event) => {
                   const next = [...(contraindications.length === 0 ? [""] : contraindications)];
                   next[index] = event.target.value;
@@ -313,8 +328,11 @@ export default function ExercisePhysiologyFields({ value, onChange }) {
           <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1} sx={{ mt: 1 }}>
             {CONTRAINDICATION_OPTIONS.map((option) => {
               const label = t(`contentManager.form.physiology.contraindicationsList.${option.labelKey}`, option.code);
+              // So khớp cả mã lẫn nhãn để không thêm trùng (dữ liệu cũ có thể là nhãn).
               const alreadyAdded = normalizeContraindications(contraindications).some(
-                (entry) => entry.toLowerCase() === label.toLowerCase() || entry.toLowerCase() === option.code.toLowerCase(),
+                (entry) =>
+                  entry.toLowerCase() === option.code.toLowerCase()
+                  || entry.toLowerCase() === label.toLowerCase(),
               );
               if (alreadyAdded) return null;
               return (
@@ -324,8 +342,10 @@ export default function ExercisePhysiologyFields({ value, onChange }) {
                   clickable
                   variant="outlined"
                   size="small"
+                  // Lưu MÃ CHUẨN, không lưu nhãn: nhãn đổi theo ngôn ngữ lúc nhập nên
+                  // nếu lưu nhãn thì member xem ngôn ngữ khác sẽ thấy nguyên văn tiếng Anh.
                   onClick={() =>
-                    set({ contraindications: [...normalizeContraindications(contraindications), label] })
+                    set({ contraindications: [...normalizeContraindications(contraindications), option.code] })
                   }
                 />
               );
@@ -343,6 +363,17 @@ export default function ExercisePhysiologyFields({ value, onChange }) {
         value={physiology.physiologyNote}
         onChange={(event) => set({ physiologyNote: event.target.value })}
         placeholder={t("contentManager.form.physiology.notePlaceholder")}
+      />
+
+      <TextField
+        label={t("contentManager.form.physiology.noteVi")}
+        size="small"
+        multiline
+        minRows={3}
+        fullWidth
+        value={physiology.physiologyNoteVi || ""}
+        onChange={(event) => set({ physiologyNoteVi: event.target.value })}
+        placeholder={t("contentManager.form.physiology.noteViPlaceholder")}
       />
     </Stack>
   );

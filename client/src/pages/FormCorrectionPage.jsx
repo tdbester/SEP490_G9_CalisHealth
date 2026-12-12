@@ -10,6 +10,7 @@ import formCorrectionApi from "../api/formCorrection";
 import { libraryApi } from "../api/client";
 import demoReferenceApi from "../api/demoReference";
 import { translateIssueList } from "../utils/demoFormIssues";
+import { contentText } from "../utils/exerciseLabels";
 import { readWorkoutQueue } from "../utils/workoutResults";
 import {
   TRACKING_SESSION_KEYS,
@@ -851,7 +852,7 @@ export default function FormCorrectionPage() {
                             openWorkoutExerciseWithDetail(item, index);
                           }}
                         >
-                          <span className="fc-pick-name">{item.exerciseName || item.exerciseCode}</span>
+                          <span className="fc-pick-name">{contentText(item.exerciseName, item.exerciseNameVi) || item.exerciseCode}</span>
                           <span className="fc-pick-meta">
                             {describeExerciseVolume(item, t)}
                           </span>

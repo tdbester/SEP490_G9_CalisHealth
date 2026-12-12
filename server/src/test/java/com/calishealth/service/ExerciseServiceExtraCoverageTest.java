@@ -421,15 +421,16 @@ class ExerciseServiceExtraCoverageTest {
     }
 
     @Test
-    @DisplayName("getSystemExerciseDetail: chi co 1 buoc -> bo sung buoc chuan bi")
-    void getSystemExerciseDetailExpandsSingleStep() {
+    @DisplayName("getSystemExerciseDetail: chi co 1 buoc -> giu nguyen 1 buoc")
+    void getSystemExerciseDetailKeepsSingleStep() {
         Exercise e = exercise("Push-up", "HEALTH", "SYSTEM", "ACTIVE");
         e.setExecutionSteps("Do it");
         when(exercises.findAcceptedByIdAndSource(10L, "SYSTEM")).thenReturn(Optional.of(e));
 
         var result = service.getSystemExerciseDetail(10L);
 
-        assertThat(result.guideSteps()).hasSize(4);
+        // Không tự sinh thêm bước: số bước phải khớp đúng nội dung content manager nhập.
+        assertThat(result.guideSteps()).containsExactly("Do it");
     }
 
     @Test

@@ -14,6 +14,8 @@ export function findMissingEquipment(exercises = [], availableEquipment = []) {
       return {
         exerciseCode: exercise.exerciseCode,
         exerciseName: exercise.exerciseName,
+        // Mang theo bản tiếng Việt để popup cảnh báo hiển thị đúng ngôn ngữ.
+        exerciseNameVi: exercise.exerciseNameVi ?? null,
         equipment: required,
       };
     })

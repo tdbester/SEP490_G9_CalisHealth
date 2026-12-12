@@ -6,6 +6,7 @@ import { surveyErrorMessage } from "../api/survey";
 import { memberScheduleApi } from "../api/memberSchedule";
 import { profileApi } from "../api/profile";
 import { TrainingPlanPreviewContent } from "../components/survey/TrainingPlanPreviewModal";
+import { contentText, levelLabel } from "../utils/exerciseLabels";
 import "./ScheduleSuggestionPage.css";
 
 /**
@@ -141,10 +142,10 @@ export default function ScheduleSuggestionPage() {
           </p>
           {templatePlan && (
             <div className="suggestion-template">
-              <h2 className="suggestion-template-name">{templatePlan.templateName}</h2>
+              <h2 className="suggestion-template-name">{contentText(templatePlan.templateName, templatePlan.templateNameVi)}</h2>
               <p className="suggestion-template-meta">
                 {t("member.schedule.planMeta", {
-                  level: templatePlan.level,
+                  level: levelLabel(templatePlan.level),
                   days: templatePlan.daysPerWeek,
                 })}
               </p>
@@ -154,7 +155,7 @@ export default function ScheduleSuggestionPage() {
                     <span className="suggestion-template-daynum">
                       {t("member.schedule.planDay", { number: day.dayNumber })}
                     </span>
-                    <span>{day.workoutName}</span>
+                    <span>{contentText(day.workoutName, day.workoutNameVi)}</span>
                   </li>
                 ))}
               </ol>
@@ -176,9 +177,9 @@ export default function ScheduleSuggestionPage() {
             <p className="suggestion-eyebrow">
               {t("member.schedule.suggestionEyebrow")}
             </p>
-            <h2 className="suggestion-plan-name">{plan.name}</h2>
+            <h2 className="suggestion-plan-name">{contentText(plan.name, plan.nameVi)}</h2>
             {plan.description && (
-              <p className="suggestion-plan-desc">{plan.description}</p>
+              <p className="suggestion-plan-desc">{contentText(plan.description, plan.descriptionVi)}</p>
             )}
 
             <div className="suggestion-chips">
@@ -196,6 +197,11 @@ export default function ScheduleSuggestionPage() {
             </div>
 
             {plan.note && <p className="suggestion-note">{plan.note}</p>}
+            {!plan.note && plan.sessionsPerWeek > 0 && (
+              <p className="suggestion-note">
+                {t("member.schedule.suggestionBuiltFor", { count: plan.sessionsPerWeek })}
+              </p>
+            )}
 
             {pendingFrequencyNote && (
               <p className="suggestion-pending-frequency" role="status">

@@ -42,7 +42,7 @@ const enter = (delay = 0) => ({
 const MAX_EXERCISES = 8;
 const PAGE_SIZE = 5;
 const BREADCRUMB = [
-  { labelKey: "nav.role.admin", to: CONTENT_PATHS.dashboard },
+  { labelKey: "role.admin", to: CONTENT_PATHS.dashboard },
   { labelKey: "nav.assessmentSystem", to: CONTENT_PATHS.dashboard },
   { labelKey: "nav.levelBenchmarkCriteria" },
 ];

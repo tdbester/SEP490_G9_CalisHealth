@@ -10,6 +10,7 @@ import {
   weekdayInitials,
 } from "../../utils/planCalendar";
 import { equipmentLabel as sharedEquipmentLabel } from "../../utils/equipmentNote";
+import { contentText } from "../../utils/exerciseLabels";
 import "./TrainingPlanPreviewModal.css";
 
 /**
@@ -116,7 +117,7 @@ export function TrainingPlanPreviewContent({ plan, calendar: calendarProp, selec
         <h3 className="plan-preview-heading">{t("survey.planPreview.selectedDay")}</h3>
         <p className="plan-preview-sub">
           {selected
-            ? `${t(`survey.weekdays.${calendar.weekdayKeys[selected.weekday]}`)}, ${calendar.monthName} ${selected.day} • ${slot?.name ?? t("survey.planPreview.recoveryDay")}`
+            ? `${t(`survey.weekdays.${calendar.weekdayKeys[selected.weekday]}`)}, ${calendar.monthName} ${selected.day} • ${contentText(slot?.name, slot?.nameVi) ?? t("survey.planPreview.recoveryDay")}`
             : " "}
         </p>
 
@@ -131,12 +132,12 @@ export function TrainingPlanPreviewContent({ plan, calendar: calendarProp, selec
 
         <ul className="plan-preview-exercises">
           {(slot?.exercises ?? []).map((exercise) => (
-            <li key={exercise.name}>
+            <li key={contentText(exercise.name, exercise.nameVi) || exercise.name}>
               <span className="plan-preview-exercise-icon">
                 <DumbbellGlyph />
               </span>
               <div>
-                <p className="plan-preview-exercise-name">{exercise.name}</p>
+                <p className="plan-preview-exercise-name">{contentText(exercise.name, exercise.nameVi)}</p>
                 {exercise.detail && <p className="plan-preview-exercise-detail">{exercise.detail}</p>}
                 {exercise.adapted && (
                   <p className="plan-preview-exercise-badge is-adapted">

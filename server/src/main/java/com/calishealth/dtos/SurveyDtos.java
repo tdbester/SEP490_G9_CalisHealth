@@ -250,6 +250,10 @@ public class SurveyDtos {
     public record PlanResponse(
             String name,
             String description,
+            /** Bản tiếng Việt của {@code name}; null khi chưa có bản dịch. */
+            String nameVi,
+            /** Bản tiếng Việt của {@code description}; null khi chưa có bản dịch. */
+            String descriptionVi,
             String note,
             int weeks,
             int sessionsPerWeek,
@@ -258,7 +262,12 @@ public class SurveyDtos {
             List<PlanDayItem> rhythm) {}
 
     /** day: MON..SUN */
-    public record PlanDayItem(String day, String name, List<PlanExerciseItem> exercises) {}
+    public record PlanDayItem(
+            String day,
+            String name,
+            /** Bản tiếng Việt của {@code name}; null khi chưa có bản dịch. */
+            String nameVi,
+            List<PlanExerciseItem> exercises) {}
 
     /**
      * Một bài tập trong nhịp tuần của kế hoạch.
@@ -272,15 +281,17 @@ public class SurveyDtos {
      */
     public record PlanExerciseItem(
             String name,
+            /** Bản tiếng Việt của {@code name}; null khi chưa có bản dịch. */
+            String nameVi,
             String detail,
             String equipment,
             String requiredEquipment,
             boolean adapted,
             boolean equipmentMissing
     ) {
-        /** Ctor cũ — bài không bị điều chỉnh theo dụng cụ. */
+        /** Ctor cũ — bài không bị điều chỉnh theo dụng cụ và chưa có bản dịch. */
         public PlanExerciseItem(String name, String detail) {
-            this(name, detail, null, null, false, false);
+            this(name, null, detail, null, null, false, false);
         }
     }
 

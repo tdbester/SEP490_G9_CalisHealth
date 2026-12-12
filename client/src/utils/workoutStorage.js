@@ -18,21 +18,21 @@ export function workoutStorageOwner() {
 export function ensureWorkoutStorageOwner() {
   const owner = workoutStorageOwner();
   try {
-    const previous = sessionStorage.getItem(OWNER_KEY);
+    const previous = localStorage.getItem(OWNER_KEY);
     if (previous !== owner || !owner) {
       const keys = [];
-      for (let index = 0; index < sessionStorage.length; index += 1) {
-        const key = sessionStorage.key(index);
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
         if (key?.startsWith("calishealth.workout.") ||
             key?.startsWith("calishealth.tracking.") ||
             key === "calishealth.aiSupport.sessionId") keys.push(key);
       }
-      keys.forEach((key) => sessionStorage.removeItem(key));
+      keys.forEach((key) => localStorage.removeItem(key));
     }
     // The old key has no owner: it must never be migrated to the current user.
-    sessionStorage.removeItem(LEGACY_PROGRESS_KEY);
-    if (owner) sessionStorage.setItem(OWNER_KEY, owner);
-    else sessionStorage.removeItem(OWNER_KEY);
+    localStorage.removeItem(LEGACY_PROGRESS_KEY);
+    if (owner) localStorage.setItem(OWNER_KEY, owner);
+    else localStorage.removeItem(OWNER_KEY);
   } catch {
     // Storage may be unavailable in private browsing.
   }

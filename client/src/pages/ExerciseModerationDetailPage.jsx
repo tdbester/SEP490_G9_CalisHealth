@@ -13,6 +13,7 @@ import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime } from "../c
 import { CM } from "../theme-content";
 import MediaWithFallback from "../components/common/MediaWithFallback";
 import { GuideSteps } from "./SystemExerciseDetailPage";
+import { exerciseTypeLabel, levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -141,9 +142,9 @@ export default function ExerciseModerationDetailPage() {
             </Grid>
             <Grid item xs={12} md={3} sx={{ alignSelf: "flex-start", mt: { xs: 0, md: 8.75 } }}>
               <Grid container direction="column" spacing={1}>
-                <DetailField label={t("admin.moderationDetail.muscleGroup")} value={entry.muscleGroup} full />
-                <DetailField label={t("admin.moderationDetail.type")} value={entry.type} full />
-                <DetailField label={t("admin.moderationDetail.level")} value={entry.level} full />
+                <DetailField label={t("admin.moderationDetail.muscleGroup")} value={muscleGroupLabel(entry.muscleGroup)} full />
+                <DetailField label={t("admin.moderationDetail.type")} value={exerciseTypeLabel(entry.type, t)} full />
+                <DetailField label={t("admin.moderationDetail.level")} value={levelLabel(entry.level)} full />
                 <DetailField label={t("admin.moderationDetail.defaultSets")} value={entry.defaultSets} full />
                 <DetailField label={t("admin.moderationDetail.defaultReps")} value={entry.defaultReps} full />
               </Grid>

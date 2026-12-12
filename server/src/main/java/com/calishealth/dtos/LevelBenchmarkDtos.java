@@ -31,8 +31,23 @@ public final class LevelBenchmarkDtos {
             int scoreMax,
             String status,
             LocalDateTime updatedAt,
-            String updatedBy
-    ) {}
+            String updatedBy,
+            /** Bản tiếng Việt của tên level (V118); null = chưa dịch, client hiện {@code level}. */
+            String levelVi
+    ) {
+        /** Constructor tương thích ngược — trước khi có tên level song ngữ. */
+        public LevelBenchmark(
+                Long id,
+                String level,
+                int scoreMin,
+                int scoreMax,
+                String status,
+                LocalDateTime updatedAt,
+                String updatedBy
+        ) {
+            this(id, level, scoreMin, scoreMax, status, updatedAt, updatedBy, null);
+        }
+    }
 
     public record BenchmarkConfiguration(
             List<BenchmarkExercise> exercises,

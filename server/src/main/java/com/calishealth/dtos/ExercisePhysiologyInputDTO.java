@@ -33,6 +33,10 @@ public record ExercisePhysiologyInputDTO(
         /** Danh sách mã số bệnh nên tránh: hypertension, glaucoma, knee_pain... */
         List<String> contraindications,
         /** Ghi chú tổng quan hiển thị cho member ở màn chi tiết bài tập. */
-        String physiologyNote
+        String physiologyNote,
+        /** Bản tiếng Việt của {@link #breathingCue}; để trống thì member dùng tiếng Việt thấy bản tiếng Anh. */
+        String breathingCueVi,
+        /** Bản tiếng Việt của {@link #physiologyNote}; để trống thì rơi về bản tiếng Anh. */
+        String physiologyNoteVi
 ) {
 }

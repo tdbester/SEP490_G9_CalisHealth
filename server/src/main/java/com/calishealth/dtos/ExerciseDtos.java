@@ -52,7 +52,11 @@ public final class ExerciseDtos {
              * <p>Null khi khách (guest) xem — guest không tập được nên không cần biết.
              * Member chỉ tập được bài không LOCKED.</p>
              */
-            Boolean locked
+            Boolean locked,
+            /** Bản tiếng Việt do content manager nhập; null = chưa dịch (client rơi về tiếng Anh). */
+            String nameVi,
+            String descriptionVi,
+            String guideVi
     ) {
         /** Constructor tương thích ngược — trước khi có cờ demo-based scoring. */
         public ExerciseResponse(
@@ -83,7 +87,7 @@ public final class ExerciseDtos {
             this(code, movementGroup, name, type, description, category, muscleGroup, level,
                     guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
                     duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
-                    selfActive, levelActive, physiology, false, null, null, null);
+                    selfActive, levelActive, physiology, false, null, null, null, null, null, null);
         }
 
         /** Constructor tương thích ngược — trước khi có trường equipment. */
@@ -117,7 +121,7 @@ public final class ExerciseDtos {
             this(code, movementGroup, name, type, description, category, muscleGroup, level,
                     guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
                     duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
-                    selfActive, levelActive, physiology, hasReference, demoScore, null, null);
+                    selfActive, levelActive, physiology, hasReference, demoScore, null, null, null, null, null);
         }
     }
 
@@ -140,7 +144,15 @@ public final class ExerciseDtos {
              * Mã dụng cụ bài tập cần (mã chuẩn trong {@link EquipmentCodes}).
              * Null/rỗng = không cần dụng cụ nào.
              */
-            String equipment
+            String equipment,
+            /**
+             * Bản tiếng Việt của {@code name} / {@code description} / {@code guide}, do content
+             * manager nhập cùng bản tiếng Anh. Null hoặc rỗng = chưa dịch: member dùng tiếng Việt
+             * sẽ thấy bản tiếng Anh, hệ thống không tự sinh bản dịch.
+             */
+            String nameVi,
+            String descriptionVi,
+            String guideVi
     ) {
         /**
          * Constructor tương thích ngược — bài tạo trước khi có nhóm chuyển động.
@@ -159,7 +171,7 @@ public final class ExerciseDtos {
                 ExercisePhysiologyInputDTO physiology
         ) {
             this(name, type, description, category, muscleGroup, level, guide, defaultSets,
-                    defaultReps, duration, physiology, null, null);
+                    defaultReps, duration, physiology, null, null, null, null, null);
         }
 
         /** Constructor tương thích ngược — bài tạo trước khi có trường equipment. */
@@ -178,7 +190,7 @@ public final class ExerciseDtos {
                 String movementGroup
         ) {
             this(name, type, description, category, muscleGroup, level, guide, defaultSets,
-                    defaultReps, duration, physiology, movementGroup, null);
+                    defaultReps, duration, physiology, movementGroup, null, null, null, null);
         }
     }
 
@@ -233,7 +245,10 @@ public final class ExerciseDtos {
              * <p>Rỗng = workout không cần dụng cụ nào. Còn lại là mã dụng cụ đầu
              * tiên tìm được (chuẩn trong {@link EquipmentCodes}).</p>
              */
-            String equipment
+            String equipment,
+            /** Bản tiếng Việt do content manager nhập; null = chưa dịch (client rơi về tiếng Anh). */
+            String nameVi,
+            String descriptionVi
     ) {
         /** Constructor tương thích ngược — trước khi tách selfActive khỏi active. */
         public WorkoutResponse(
@@ -253,7 +268,7 @@ public final class ExerciseDtos {
                 List<WorkoutPlanItemResponse> planItems
         ) {
             this(code, name, description, type, level, daysPerWeek, daySequence, templateStatus,
-                    active, updatedAt, source, createdByName, exercises, planItems, active, true, null);
+                    active, updatedAt, source, createdByName, exercises, planItems, active, true, null, null, null);
         }
 
         /** Constructor tương thích ngược — trước khi có trường equipment. */
@@ -276,7 +291,7 @@ public final class ExerciseDtos {
                 boolean levelActive
         ) {
             this(code, name, description, type, level, daysPerWeek, daySequence, templateStatus,
-                    active, updatedAt, source, createdByName, exercises, planItems, selfActive, levelActive, null);
+                    active, updatedAt, source, createdByName, exercises, planItems, selfActive, levelActive, null, null, null);
         }
     }
 
@@ -292,8 +307,28 @@ public final class ExerciseDtos {
             List<String> exerciseCodes,
             List<WorkoutPlanItemRequest> planItems,
             /** Bài tập kèm cấu hình riêng, theo thứ tự hiển thị. */
-            List<WorkoutExerciseItemRequest> items
-    ) {}
+            List<WorkoutExerciseItemRequest> items,
+            /** Bản tiếng Việt (có thể để trống — member sẽ thấy bản tiếng Anh). */
+            String nameVi,
+            String descriptionVi
+    ) {
+        /** Constructor tương thích ngược — trước khi có bản dịch tiếng Việt. */
+        public CreateWorkoutRequest(
+                String name,
+                String description,
+                String type,
+                String level,
+                Integer daysPerWeek,
+                Integer daySequence,
+                String templateStatus,
+                List<String> exerciseCodes,
+                List<WorkoutPlanItemRequest> planItems,
+                List<WorkoutExerciseItemRequest> items
+        ) {
+            this(name, description, type, level, daysPerWeek, daySequence, templateStatus,
+                    exerciseCodes, planItems, items, null, null);
+        }
+    }
 
     /** Clone Workout Template: copies every exercise setting into a new DRAFT template. */
     public record CloneWorkoutRequest(String name) {}

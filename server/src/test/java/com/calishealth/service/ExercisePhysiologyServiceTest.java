@@ -50,7 +50,7 @@ class ExercisePhysiologyServiceTest {
                 "KNEE",
                 "Exhale on effort",
                 List.of("hypertension"),
-                "Standard push-up physiology");
+                "Standard push-up physiology",    null,    null);
     }
 
     // ---------------------------------------------------------------- upsert
@@ -109,7 +109,7 @@ class ExercisePhysiologyServiceTest {
     void upsertCleansContraindications() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of("  hypertension  ", "", "HYPERTENSION", "glaucoma"), "note");
+                List.of("  hypertension  ", "", "HYPERTENSION", "glaucoma"), "note",    null,    null);
 
         service.upsert(1L, "SYSTEM", input);
 
@@ -124,7 +124,7 @@ class ExercisePhysiologyServiceTest {
     void upsertHandlesNullContraindications() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                null, "note");
+                null, "note",    null,    null);
 
         service.upsert(1L, "SYSTEM", input);
 
@@ -139,7 +139,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsLongContraindicationsBeforeStoring() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of("x".repeat(200)), "note");
+                List.of("x".repeat(200)), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
         verify(jdbcTemplate, never()).update(anyString(), any(Object[].class));
@@ -152,7 +152,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidContractionType() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "TWIST", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.upsert(1L, "SYSTEM", input));
@@ -164,7 +164,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidBloodPressureEffect() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "DROPS", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -174,7 +174,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidValsalvaRisk() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "EXTREME", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -184,7 +184,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidGiRisk() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "SEVERE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -194,7 +194,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidJoint() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "THUMB", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -204,7 +204,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidLeverGrade() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 9, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -214,7 +214,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsNullCardiovascularLoad() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, null, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -224,7 +224,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidTendonLoad() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 0, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -234,7 +234,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvalidHrZoneLow() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 10, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -244,7 +244,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsNullHrZoneHigh() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, null, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -254,7 +254,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsInvertedHrZone() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 80, 60, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of(), "note");
+                List.of(), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -268,7 +268,7 @@ class ExercisePhysiologyServiceTest {
         }
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                many, "note");
+                many, "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }
@@ -278,7 +278,7 @@ class ExercisePhysiologyServiceTest {
     void upsertRejectsTooLongConditionText() {
         ExercisePhysiologyInputDTO input = new ExercisePhysiologyInputDTO(
                 "DYNAMIC", 3, 3, 60, 80, "NEUTRAL", "LOW", "NONE", 3, "KNEE", "breathe",
-                List.of("y".repeat(130)), "note");
+                List.of("y".repeat(130)), "note",    null,    null);
 
         assertThrows(ResponseStatusException.class, () -> service.upsert(1L, "SYSTEM", input));
     }

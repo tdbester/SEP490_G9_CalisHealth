@@ -111,7 +111,7 @@ class SystemExerciseDetailTest {
     }
 
     @Test
-    void expandsLegacySingleParagraphGuideIntoFourExerciseSpecificSteps() {
+    void keepsSingleParagraphGuideAsOneStep() {
         Exercise exercise = new Exercise();
         exercise.setId(18L);
         exercise.setName("Plank");
@@ -121,10 +121,29 @@ class SystemExerciseDetailTest {
 
         var result = exerciseService.getSystemExerciseDetail(18L);
 
-        assertThat(result.guideSteps()).hasSize(4);
-        assertThat(result.guideSteps().get(0)).contains("Plank");
-        assertThat(result.guideSteps().get(1)).contains("Core");
-        assertThat(result.guideSteps().get(2)).contains("hips sag");
+        // Server KHÔNG được tự bọc 1 bước thành 4: content manager nhập 1 bước thì member
+        // thấy đúng 1 bước. Trước đây server chèn thêm 3 câu tự sinh nên bài 1 bước hiện 4.
+        assertThat(result.guideSteps()).hasSize(1);
+        assertThat(result.guideSteps().get(0)).contains("hips sag");
+    }
+
+    @Test
+    void keepsTitleAndDescriptionInTheirOwnFields() {
+        Exercise exercise = new Exercise();
+        exercise.setId(19L);
+        exercise.setName("Incline Push-up");
+        exercise.setNameVi("Hít đất dốc");
+        exercise.setInstructions("Hands on a bench, press up.");
+        exercise.setInstructionsVi("Tay đặt trên ghế, đẩy lên.");
+        when(exerciseRepository.findAcceptedByIdAndSource(19L, "SYSTEM")).thenReturn(Optional.of(exercise));
+
+        var result = exerciseService.getSystemExerciseDetail(19L);
+
+        // Hồi quy: nameVi từng bị truyền vào vị trí description nên title hiện mô tả.
+        assertThat(result.title()).isEqualTo("Incline Push-up");
+        assertThat(result.titleVi()).isEqualTo("Hít đất dốc");
+        assertThat(result.description()).isEqualTo("Hands on a bench, press up.");
+        assertThat(result.descriptionVi()).isEqualTo("Tay đặt trên ghế, đẩy lên.");
     }
 
     @Test

@@ -11,6 +11,7 @@ import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
 import { startWorkoutSession, setWorkoutOrigin, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeExercisePayload, resolveExerciseCategory } from "../utils/libraryWorkout";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
+import { contentText, muscleGroupLabel } from "../utils/exerciseLabels";
 import "./ExerciseDetailPreview.css";
 
 // Exercise has no rest field yet; the plan can pass one through route state.
@@ -21,6 +22,23 @@ function splitGuide(guide) {
     .split("\n")
     .map((step) => step.trim())
     .filter(Boolean);
+}
+
+/**
+ * Các bước hướng dẫn theo ngôn ngữ hiện tại.
+ *
+ * <p>Bản tiếng Việt do content manager nhập nằm ở `guideVi` (nhiều bước ngăn bằng
+ * xuống dòng, cùng cấu trúc với bản tiếng Anh). Chỉ dùng bản Việt khi số bước khớp
+ * để không ghép nhầm bước; lệch thì giữ bản tiếng Anh.</p>
+ */
+function localizedGuideSteps(exercise) {
+  const english = splitGuide(exercise?.guide);
+  const vietnamese = splitGuide(exercise?.guideVi);
+  if (vietnamese.length === 0) return english;
+  // Ghép theo từng bước: bước nào có bản Việt thì dùng, thiếu thì rơi về tiếng Anh
+  // của đúng bước đó. Không so số bước nữa vì CM có thể gộp/tách câu khi dịch.
+  const longest = Math.max(english.length, vietnamese.length);
+  return Array.from({ length: longest }, (_, index) => vietnamese[index] || english[index]).filter(Boolean);
 }
 
 function splitMuscles(muscleGroup) {
@@ -132,8 +150,11 @@ export default function ExerciseDetailPreview() {
   // Bài mở lẻ không có state thì suy ra từ cấu hình mặc định của chính bài đó.
   const category = state?.category || resolveExerciseCategory(exercise);
   const isHold = category === "HOLD";
-  const steps = splitGuide(exercise.guide);
+  const steps = localizedGuideSteps(exercise);
   const muscles = splitMuscles(exercise.muscleGroup);
+  // Nội dung dài: ưu tiên bản tiếng Việt do content manager nhập, thiếu thì rơi về tiếng Anh.
+  const exerciseName = contentText(exercise.name, exercise.nameVi);
+  const exerciseDescription = contentText(exercise.description, exercise.descriptionVi);
   const rest = state?.restSeconds ?? DEFAULT_REST_SECONDS;
   // Buổi tập hôm nay truyền cấu hình riêng (sets/reps/hold) qua route state; xem từ thư viện thì dùng mặc định của bài.
   const sets = state?.sets ?? exercise.defaultSets;
@@ -160,8 +181,12 @@ export default function ExerciseDetailPreview() {
   /**
    * Bài đang KHOÁ trong Exercise Tree — member chưa mở khoá được nên không tập
    * được. Server trả cờ `locked` ở endpoint chi tiết (null với guest).
+   *
+   * <p>Miễn khoá khi bài được mở từ một buổi tập đang chạy: bài nằm trong daily
+   * training plan hoặc member bấm "Tập lại bài này" ở màn sửa tư thế. Khoá của
+   * Exercise Tree chỉ áp dụng cho đường vào từ thư viện.</p>
    */
-  const isExerciseLocked = Boolean(exercise.locked);
+  const isExerciseLocked = Boolean(exercise.locked) && !state?.fromWorkoutSession;
 
   return (
     <div className="exd-page">
@@ -171,7 +196,7 @@ export default function ExerciseDetailPreview() {
             <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
             {t("member.preview.back")}
           </button>
-          <h1 className="exd-title">{exercise.name}</h1>
+          <h1 className="exd-title">{exerciseName}</h1>
           {state?.index && state?.total && (
             <span className="exd-step">
               {t("member.preview.exerciseOf", { index: state.index, total: state.total })}
@@ -198,7 +223,7 @@ export default function ExerciseDetailPreview() {
               <button
                 type="button"
                 className="exd-video-open"
-                aria-label={t("member.preview.openVideoAria", { name: exercise.name })}
+                aria-label={t("member.preview.openVideoAria", { name: exerciseName })}
                 onClick={() => setActiveModal("video")}
               />
             </div>
@@ -208,13 +233,13 @@ export default function ExerciseDetailPreview() {
                 {t("member.preview.description")}
               </h2>
               <p className="exd-description">
-                {exercise.description || t("member.preview.noDescriptionYet")}
+                {exerciseDescription || t("member.preview.noDescriptionYet")}
               </p>
               {muscles.length > 0 && (
                 <ul className="exd-chips" aria-label={t("member.preview.targetMuscles")}>
                   {muscles.map((muscle) => (
                     <li key={muscle} className="exd-chip">
-                      {muscle}
+                      {muscleGroupLabel(muscle)}
                     </li>
                   ))}
                 </ul>
@@ -320,7 +345,7 @@ export default function ExerciseDetailPreview() {
             navigate("/session/tracking", {
               state: {
                 exerciseCode: code,
-                exerciseName: exercise.name,
+                exerciseName,
                 // Mang theo thông tin bài tập để màn tracking hiển thị được
                 // ảnh giải phẫu và nhóm cơ mục tiêu.
                 exercise: normalizeExercisePayload(exercise),
@@ -344,7 +369,7 @@ export default function ExerciseDetailPreview() {
           onClose={closeModal}
           scanConfig={{
             exerciseCode: code,
-            exerciseName: exercise.name,
+            exerciseName,
             exercise: normalizeExercisePayload(exercise),
             equipment: exerciseEquipment,
             category, sets, reps, durationSeconds: hold, restSeconds: rest,

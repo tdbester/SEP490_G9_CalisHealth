@@ -816,6 +816,58 @@ class MediaCleanupServiceTest {
     }
 
     @Test
+    @DisplayName("reconcile: file nam trong thung rac ma bai tap con dung -> khoi phuc ve thu muc goc")
+    void reconcileRestoresTrashedFileStillUsedByExercise() {
+        MediaFile row = file(1L, "https://cdn/old/a.mp4", MediaFile.TRASHED, MediaFile.DEMO_VIDEO);
+        row.setUploadedAt(LocalDateTime.now().minusDays(2));
+        row.setSizeBytes(2048);
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        // On Cloudinary the file now only exists inside the trash folder, under another name.
+        CloudFile inTrash = new CloudFile("video/calishealth/trash/exercise-demos/b.mp4",
+                "https://res.cloudinary.com/calishealth/video/upload/v1795962827/calishealth/trash/exercise-demos/b.mp4",
+                2048, "mp4", MediaFile.DEMO_VIDEO, LocalDateTime.now().minusDays(1), null, "1795962827");
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key2", inTrash)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
+        lenient().when(storage.cloudinaryKey(inTrash.url())).thenReturn(Optional.of("key2"));
+        when(storage.findRenamedFile(eq("https://cdn/old/a.mp4"), anyLong(), any())).thenReturn(Optional.empty());
+        when(storage.findFileByVersion(eq("https://cdn/old/a.mp4"), anyLong(), any())).thenReturn(Optional.of(inTrash));
+        // The row and the trashed file are the same file: same version, same size.
+        lenient().when(storage.cloudinaryVersionOf("https://cdn/old/a.mp4")).thenReturn(Optional.of("1795962827"));
+        when(storage.folderOf(inTrash.url())).thenReturn(Optional.of("calishealth/trash/exercise-demos"));
+        when(storage.trashFolderForCategory(MediaFile.DEMO_VIDEO)).thenReturn("calishealth/trash/exercise-demos");
+        when(storage.restoreFromTrash(inTrash.url()))
+                .thenReturn(Optional.of("https://cdn/restored/b.mp4"));
+
+        service.reconcile();
+
+        // The exercise points at the restored URL, not at the copy that waits in the trash.
+        verify(jdbc).update("UPDATE exercises SET video_url = ? WHERE video_url = ?",
+                "https://cdn/restored/b.mp4", "https://cdn/old/a.mp4");
+        assertEquals("https://cdn/restored/b.mp4", row.getFileUrl());
+        verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?",
+                "https://cdn/old/a.mp4");
+    }
+
+    @Test
+    @DisplayName("trash: file con duoc bai tap dang dung -> khong dua vao thung rac")
+    void trashKeepsFileStillUsedByLiveExercise() {
+        MediaFile file = file(1L, "https://cdn/a.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO);
+        when(registry.settings()).thenReturn(settings(7, 3, true));
+        when(media.findAllByIdIn(List.of(1L))).thenReturn(List.of(file));
+        when(registry.referenceState("https://cdn/a.mp4")).thenReturn(MediaFile.ACTIVE);
+
+        MediaCleanupService.TrashOutcome outcome = service.trash(List.of(1L), null);
+
+        assertTrue(outcome.trashed().isEmpty());
+        // The wrong ORPHANED status is corrected instead of taking the video away.
+        verify(registry).activate(file);
+        verify(storage, never()).moveToFolderKeepingName(anyString(), anyString());
+    }
+
+    @Test
     @DisplayName("reconcile: khong co file nao -> khong lam gi")
     void reconcileWithNoFiles() {
         when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of());

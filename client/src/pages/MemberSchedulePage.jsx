@@ -10,10 +10,11 @@ import {
   monthLabel,
   toIsoDate,
   weekRangeFromStart,
-  WEEKDAY_LABELS,
+  weekdayLabels,
 } from "../api/memberSchedule";
 import WorkoutExercisesModal from "./WorkoutExercisesModal";
 import { messageFromPayload } from "../utils/apiError";
+import { contentText, levelLabel } from "../utils/exerciseLabels";
 import "./MemberSchedulePage.css";
 
 /** Số chip tối đa vẽ trong một ô ngày (ô chỉ cao 72px như Figma). */
@@ -135,13 +136,13 @@ function WorkoutCard({ workout, dragging, used, onDragStart, onDragEnd, t }) {
         ))}
       </span>
 
-      <p className="workout-chipcard__name">{workout.name}</p>
+      <p className="workout-chipcard__name">{contentText(workout.name, workout.nameVi)}</p>
 
       <div className="workout-chipcard__meta">
         <span className={`workout-badge workout-badge--${categoryClass(workout.category)}`}>
           {t(CATEGORY_LABEL_KEY[workout.category] ?? "member.schedule.categoryHealth")}
         </span>
-        <span className="workout-chipcard__level">{workout.level}</span>
+        <span className="workout-chipcard__level">{levelLabel(workout.level)}</span>
         {used && <span className="workout-chipcard__used">{t("member.schedule.planned")}</span>}
       </div>
 
@@ -216,10 +217,10 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      title={`${entry.workoutName} · ${entry.durationMinutes} min`}
+      title={`${contentText(entry.workoutName, entry.workoutNameVi)} · ${entry.durationMinutes} ${t("member.schedule.minutesShort", { defaultValue: "min" })}`}
     >
-      <span className="event-chip__name">{entry.workoutName}</span>
-      <span className="event-chip__time">{entry.durationMinutes} min</span>
+      <span className="event-chip__name">{contentText(entry.workoutName, entry.workoutNameVi)}</span>
+      <span className="event-chip__time">{entry.durationMinutes} {t("member.schedule.minutesShort", { defaultValue: "min" })}</span>
       {locked ? null : (
         <button
           type="button"
@@ -936,7 +937,7 @@ export default function MemberSchedulePage() {
         <section className="schedule-plan">
           <div className="schedule-plan__head">
             <span className="schedule-plan__label">{t("member.schedule.yourTrainingPlan")}</span>
-            <span className="schedule-plan__name">{planInfo.templateName}</span>
+            <span className="schedule-plan__name">{contentText(planInfo.templateName, planInfo.templateNameVi)}</span>
             <span className="schedule-plan__meta">
               {t("member.schedule.planMeta", {
                 level: planInfo.level,
@@ -950,7 +951,7 @@ export default function MemberSchedulePage() {
                 <span className="schedule-plan__daynum">
                   {t("member.schedule.planDay", { number: day.dayNumber })}
                 </span>
-                <span className="schedule-plan__workout">{day.workoutName}</span>
+                <span className="schedule-plan__workout">{contentText(day.workoutName, day.workoutNameVi)}</span>
               </li>
             ))}
           </ol>
@@ -1140,7 +1141,7 @@ export default function MemberSchedulePage() {
           </div>
 
           <div className="calendar-weekdays">
-            {WEEKDAY_LABELS.map((label) => (
+            {weekdayLabels().map((label) => (
               <span key={label}>{label}</span>
             ))}
           </div>

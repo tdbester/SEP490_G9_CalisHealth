@@ -1,4 +1,5 @@
 import api from "./client";
+import { currentLanguage } from "../i18n";
 
 /**
  * Ngày gửi lên backend phải là LocalDate (YYYY-MM-DD) theo giờ local,
@@ -45,9 +46,19 @@ export function buildMonthGrid(monthDate) {
   });
 }
 
-/** "November 2026" theo đúng Figma. */
+/** "November 2026" / "Tháng 11 2026" theo ngôn ngữ đang dùng. */
 export function monthLabel(date) {
-  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const locale = currentLanguage() === "vi" ? "vi-VN" : "en-US";
+  return date.toLocaleDateString(locale, { month: "long", year: "numeric" });
+}
+
+/** Nhãn thứ trong tuần theo ngôn ngữ đang dùng (T2…CN / Mon…Sun). */
+export function weekdayLabels() {
+  const locale = currentLanguage() === "vi" ? "vi-VN" : "en-US";
+  // 2024-01-08 là thứ hai -> lấy 7 ngày liên tiếp từ mốc đó.
+  return Array.from({ length: 7 }, (_, index) =>
+    new Date(2024, 0, 8 + index).toLocaleDateString(locale, { weekday: "short" }),
+  );
 }
 
 export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

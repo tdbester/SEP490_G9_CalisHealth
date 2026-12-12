@@ -61,8 +61,11 @@ public class MemberExerciseService {
         return new MemberExerciseDetailResponseDTO(
                 exercise.getId(),
                 exercise.getCode(),
+                // Thứ tự phải khớp record: title, description, titleVi, descriptionVi.
                 exercise.getName(),
                 exercise.getDescription(),
+                exercise.getNameVi(),
+                exercise.getDescriptionVi(),
                 levelLabel(exercise.getLevel()),
                 muscleGroupLabel(exercise),
                 exercise.getDefaultSets(),
@@ -75,6 +78,9 @@ public class MemberExerciseService {
                 exercise.getVideoUrl(),
                 exercise.getAnatomyImageUrl(),
                 steps,
+                exercise.getGuideStepsVi() == null || exercise.getGuideStepsVi().isBlank()
+                        ? List.of()
+                        : exercise.getGuideStepsVi().lines().map(String::trim).filter(line -> !line.isBlank()).toList(),
                 exercise.getAuthor() == null ? null : exercise.getAuthor().getFullName(),
                 timeAgo(exercise.getCreatedAt()),
                 exercise.getSaveCount() == null ? 0 : exercise.getSaveCount(),

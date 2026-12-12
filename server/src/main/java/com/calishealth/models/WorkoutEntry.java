@@ -26,8 +26,16 @@ public class WorkoutEntry {
     @Column(nullable = false, length = 120)
     private String name;
 
+    /** Bản tiếng Việt của {@link #name}; null khi chưa dịch. */
+    @Column(name = "name_vi", length = 120)
+    private String nameVi;
+
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    /** Bản tiếng Việt của {@link #description}; null khi chưa dịch. */
+    @Column(name = "description_vi", columnDefinition = "TEXT")
+    private String descriptionVi;
 
     @Column(length = 40)
     private String type = "WORKOUT";

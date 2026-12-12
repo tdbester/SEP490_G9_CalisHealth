@@ -30,6 +30,13 @@ public class Notification {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String message;
 
+    /** Bản tiếng Việt do Content Manager / Admin nhập; null = chưa dịch (client rơi về tiếng Anh). */
+    @Column(name = "title_vi", length = 255)
+    private String titleVi;
+
+    @Column(name = "message_vi", columnDefinition = "TEXT")
+    private String messageVi;
+
     @Column(nullable = false, length = 50)
     private String type;
 
