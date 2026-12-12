@@ -3,6 +3,7 @@ package com.calishealth.service;
 import com.calishealth.exception.ResourceNotFoundException;
 import com.calishealth.models.User;
 import com.calishealth.models.WorkoutEntry;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -39,7 +40,8 @@ class LibraryWorkoutServiceGapTest {
         users = mock(UserRepository.class);
         service = new LibraryWorkoutService(workouts, exercises, users,
                 mock(FitnessLevelRepository.class),
-                mock(ContentNameGuardService.class), mock(ExerciseUnlockService.class));
+                mock(ContentNameGuardService.class), mock(ExerciseUnlockService.class),
+                mock(DailyPlanTemplateRepository.class));
         lenient().when(exercises.findAllById(any())).thenReturn(List.of());
     }
 

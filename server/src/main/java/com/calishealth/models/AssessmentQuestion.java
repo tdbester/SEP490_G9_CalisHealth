@@ -23,8 +23,16 @@ public class AssessmentQuestion {
     @Column(name = "question_text", nullable = false, length = 500)
     private String questionText;
 
+    /** Bản tiếng Việt của câu hỏi; null = chưa dịch, hiển thị {@link #questionText}. */
+    @Column(name = "question_text_vi", length = 500)
+    private String questionTextVi;
+
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    /** Bản tiếng Việt của mô tả; null = chưa dịch. */
+    @Column(name = "description_vi", columnDefinition = "TEXT")
+    private String descriptionVi;
 
     /** Chuỗi tự do trong DB; chỉ hợp lệ khi QuestionTypeRegistry có handler tương ứng. */
     @Column(name = "question_type", nullable = false, length = 32)

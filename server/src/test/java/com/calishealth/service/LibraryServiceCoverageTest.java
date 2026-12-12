@@ -12,6 +12,7 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.MuscleGroup;
 import com.calishealth.models.User;
 import com.calishealth.models.UserRole;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -64,7 +65,8 @@ class LibraryServiceCoverageTest {
         notifications = mock(SystemNotificationService.class);
         nameGuard = mock(ContentNameGuardService.class);
         service = new LibraryService(
-                exercises, workouts, users, muscleGroups, levels, notifications, nameGuard);
+                exercises, workouts, users, muscleGroups, levels, notifications, nameGuard,
+                mock(DailyPlanTemplateRepository.class));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -181,7 +183,7 @@ class LibraryServiceCoverageTest {
         assertThat(overview.memberExercisesCount()).isEqualTo(0L);
         assertThat(overview.customWorkoutsCount()).isEqualTo(0L);
         assertThat(overview.healthExercisesCount()).isEqualTo(7L);
-        verify(exercises, never()).countAcceptedMemberExercisesByAuthorId(anyLong());
+        verify(exercises, never()).countPublishedCommunityMemberExercises();
     }
 
     @Test
@@ -223,17 +225,20 @@ class LibraryServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("getOverview: MEMBER -> dem theo author id")
-    void getOverviewMemberCountsPersonalContent() {
+    @DisplayName("getOverview: MEMBER -> dem dung tap noi dung da publish o danh sach community")
+    void getOverviewMemberCountsPublishedCommunityContent() {
         User u = member(42L);
         when(users.findByEmail(EMAIL)).thenReturn(Optional.of(u));
         when(exercises.countAcceptedSystemExercisesByType(anyString())).thenReturn(1L);
-        when(exercises.countAcceptedMemberExercisesByAuthorId(42L)).thenReturn(6L);
+        when(exercises.countPublishedCommunityMemberExercises()).thenReturn(6L);
         when(workouts.countSystemWorkoutsByTypes(any())).thenReturn(1L);
-        when(workouts.countCustomWorkoutsByAuthorId(42L)).thenReturn(8L);
+        when(workouts.countBySourceAndTemplateStatusAndModerationStatusAndSharedWithCommunityTrue(
+                "CUSTOM", "PUBLISHED", "ACTIVE")).thenReturn(8L);
 
         LibraryOverviewDTO overview = service.getOverview(EMAIL);
 
+        // Card phai khop voi /library/community va /library/custom, khong dem
+        // nhap / noi dung chua chia se cua rieng member.
         assertThat(overview.memberExercisesCount()).isEqualTo(6L);
         assertThat(overview.customWorkoutsCount()).isEqualTo(8L);
     }

@@ -25,6 +25,10 @@ public class AssessmentOption {
     @Column(name = "option_label", nullable = false)
     private String optionLabel;
 
+    /** Bản tiếng Việt của nhãn lựa chọn; null = chưa dịch, hiển thị {@link #optionLabel}. */
+    @Column(name = "option_label_vi")
+    private String optionLabelVi;
+
     @Column(name = "option_value")
     private String optionValue;
 

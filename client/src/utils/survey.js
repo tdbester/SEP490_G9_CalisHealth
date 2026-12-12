@@ -1,4 +1,5 @@
 import i18n from "../i18n";
+import { contentText } from "./exerciseLabels";
 
 /**
  * Dịch 1 key của namespace member.
@@ -57,8 +58,9 @@ export function stepCopy(step) {
   const text = copy && typeof copy === "object" ? copy : null;
   return {
     label: translate(`member:survey.steps.${step.stepCode}.label`, step.stepName),
-    title: text?.title ?? step.stepName,
-    subtitle: text?.subtitle ?? step.description ?? "",
+    // Tên/mô tả do content manager nhập song ngữ: ưu tiên bản tiếng Việt khi có.
+    title: text?.title ?? contentText(step.stepName, step.stepNameVi),
+    subtitle: text?.subtitle ?? contentText(step.description, step.descriptionVi) ?? "",
   };
 }
 
@@ -92,7 +94,7 @@ export const displayOf = (question) => question.displayConfig ?? {};
 export function questionLabel(question) {
   const translated = translate(`${questionKey(question)}.label`, "");
   if (translated) return translated;
-  return displayOf(question).label ?? question.questionText;
+  return displayOf(question).label ?? contentText(question.questionText, question.questionTextVi);
 }
 
 /**
@@ -101,7 +103,7 @@ export function questionLabel(question) {
 export function questionDescription(question) {
   const translated = translate(`${questionKey(question)}.description`, "");
   if (translated) return translated;
-  return question.description ?? "";
+  return contentText(question.description, question.descriptionVi) ?? "";
 }
 
 /**
@@ -110,7 +112,7 @@ export function questionDescription(question) {
 export function optionLabel(question, option) {
   const translated = translate(`${questionKey(question)}.options.${option.optionCode}`, "");
   if (translated) return translated;
-  return option.label;
+  return contentText(option.label, option.labelVi);
 }
 
 /**

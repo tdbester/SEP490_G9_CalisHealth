@@ -4,6 +4,7 @@ import com.calishealth.dtos.LibraryDtos.CreateMemberExerciseRequest;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.User;
 import com.calishealth.models.UserRole;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -57,7 +58,8 @@ class LibraryServiceMemberExerciseTest {
         notifications = mock(SystemNotificationService.class);
         nameGuard = mock(ContentNameGuardService.class);
         service = new LibraryService(
-                exercises, workouts, users, muscleGroups, levels, notifications, nameGuard);
+                exercises, workouts, users, muscleGroups, levels, notifications, nameGuard,
+                mock(DailyPlanTemplateRepository.class));
     }
 
     private static CreateMemberExerciseRequest request(String name) {

@@ -14,7 +14,9 @@ public record QuestionDefinition(
         Long id,
         String code,
         String text,
+        String textVi,
         String description,
+        String descriptionVi,
         String type,
         boolean required,
         JsonNode validationRules,
@@ -27,6 +29,14 @@ public record QuestionDefinition(
     public QuestionDefinition {
         validationRules = SurveyJson.isNull(validationRules) ? SurveyJson.nodes().objectNode() : validationRules;
         options = options == null ? List.of() : List.copyOf(options);
+    }
+
+    /** Tương thích ngược: câu hỏi chưa có bản tiếng Việt. */
+    public QuestionDefinition(Long id, String code, String text, String description, String type,
+            boolean required, JsonNode validationRules, JsonNode displayConfig, String unit,
+            JsonNode defaultValue, boolean active, List<OptionDefinition> options) {
+        this(id, code, text, null, description, null, type, required, validationRules, displayConfig,
+                unit, defaultValue, active, options);
     }
 
     public List<OptionDefinition> activeOptions() {

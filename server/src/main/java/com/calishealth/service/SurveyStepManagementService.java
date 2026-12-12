@@ -153,7 +153,8 @@ public class SurveyStepManagementService {
         List<QuestionResponse> questions = links.stream().map(link -> {
             AssessmentQuestion q = link.getQuestion();
             JsonNode rules = json(q.getValidationRules());
-            return new QuestionResponse(q.getQuestionCode(), q.getQuestionText(), q.getDescription(),
+            return new QuestionResponse(q.getQuestionCode(), q.getQuestionText(), q.getQuestionTextVi(),
+                    q.getDescription(), q.getDescriptionVi(),
                     q.getQuestionType(), link.isEffectivelyRequired(),
                     SurveyJson.isNull(rules) ? SurveyJson.nodes().objectNode() : rules,
                     json(q.getDisplayConfig()), q.getUnit(), json(q.getDefaultValue()), link.getSortOrder(),
@@ -329,7 +330,9 @@ public class SurveyStepManagementService {
         step.setSurvey(survey);
         step.setStepCode(code);
         step.setStepName(name);
+        step.setStepNameVi(blankToNull(request.stepNameVi()));
         step.setDescription(blankToNull(request.description()));
+        step.setDescriptionVi(blankToNull(request.descriptionVi()));
         step.setStepType(type);
         step.setStatus(SurveyStep.Status.DRAFT);
         if (type == SurveyStep.Type.RESULT) {
@@ -403,7 +406,9 @@ public class SurveyStepManagementService {
         saveQuestions(survey, step, request.questions(), resolved, currentByQuestion);
 
         step.setStepName(name);
+        step.setStepNameVi(blankToNull(request.stepNameVi()));
         step.setDescription(blankToNull(request.description()));
+        step.setDescriptionVi(blankToNull(request.descriptionVi()));
         step.setStatus(request.status());
         touch(step, actor(email));
         requireNoNewProblems(survey, before);
@@ -780,7 +785,8 @@ public class SurveyStepManagementService {
                 .filter(Objects::nonNull)
                 .reduce(step.getUpdatedAt(), (latest, candidate) ->
                         latest == null || candidate.isAfter(latest) ? candidate : latest);
-        return new StepSummaryResponse(step.getId(), step.getStepCode(), step.getStepName(), step.getDescription(),
+        return new StepSummaryResponse(step.getId(), step.getStepCode(), step.getStepName(), step.getStepNameVi(),
+                step.getDescription(), step.getDescriptionVi(),
                 step.getStepType().name(), step.getStatus().name(), position, visibleQuestions.size(),
                 visibleQuestions.stream().map(AssessmentQuestion::getQuestionType).distinct().toList(),
                 updatedAt, step.getRevision());
@@ -796,10 +802,11 @@ public class SurveyStepManagementService {
                         .thenComparingInt(SurveyStepQuestion::getSortOrder))
                 .map(link -> {
                     AssessmentQuestion q = link.getQuestion();
-                    return new StepQuestionItem(q.getQuestionCode(), q.getQuestionText(), q.getQuestionType(),
+                    return new StepQuestionItem(q.getQuestionCode(), q.getQuestionText(), q.getQuestionTextVi(),
+                            q.getQuestionType(),
                             link.isEffectivelyRequired(), q.isRequired(), q.getUnit(), json(q.getValidationRules()),
                             link.getSortOrder(), visible(link), json(link.getConditionalRules()),
-                            json(q.getDisplayConfig()), q.getDescription(),
+                            json(q.getDisplayConfig()), q.getDescription(), q.getDescriptionVi(),
                             optionsByQuestion.getOrDefault(q.getId(), List.of()), locks.answered(q),
                             locks.typeLocked(q));
                 })
@@ -831,7 +838,8 @@ public class SurveyStepManagementService {
     }
 
     private static OptionResponse toOption(AssessmentOption o) {
-        return new OptionResponse(o.getOptionCode(), o.getOptionLabel(), o.getOptionValue(), o.getSortOrder());
+        return new OptionResponse(o.getOptionCode(), o.getOptionLabel(), o.getOptionLabelVi(),
+                o.getOptionValue(), o.getSortOrder());
     }
 
     /** JSON cấu hình hỏng không làm sập màn quản lý: trả về chuỗi gốc để content manager thấy và sửa. */

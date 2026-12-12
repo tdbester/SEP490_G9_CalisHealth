@@ -1,6 +1,7 @@
 package com.calishealth.service;
 
 import com.calishealth.models.Exercise;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -37,7 +38,8 @@ class LibraryServiceGuestVisibilityTest {
                 mock(ExerciseMuscleGroupCatalog.class),
                 mock(FitnessLevelRepository.class),
                 mock(SystemNotificationService.class),
-                mock(ContentNameGuardService.class));
+                mock(ContentNameGuardService.class),
+                mock(DailyPlanTemplateRepository.class));
     }
 
     private static Exercise systemExerciseWithVideo() {

@@ -58,14 +58,20 @@ public class SurveyDtos {
     public record StepResponse(
             String stepCode,
             String stepName,
+            /** Bản tiếng Việt của tên bước; null = chưa dịch, client hiển thị {@code stepName}. */
+            String stepNameVi,
             String description,
+            String descriptionVi,
             int sortOrder,
             List<QuestionResponse> questions) {}
 
     public record QuestionResponse(
             String questionCode,
             String questionText,
+            /** Bản tiếng Việt; null = chưa dịch. */
+            String questionTextVi,
             String description,
+            String descriptionVi,
             String questionType,
             boolean required,
             JsonNode validationRules,
@@ -76,7 +82,18 @@ public class SurveyDtos {
             JsonNode conditionalRules,
             List<OptionResponse> options) {}
 
-    public record OptionResponse(String optionCode, String label, String value, int sortOrder) {}
+    public record OptionResponse(
+            String optionCode,
+            String label,
+            /** Bản tiếng Việt của nhãn; null = chưa dịch. */
+            String labelVi,
+            String value,
+            int sortOrder) {
+
+        public OptionResponse(String optionCode, String label, String value, int sortOrder) {
+            this(optionCode, label, null, value, sortOrder);
+        }
+    }
 
     // ---------- Sessions ----------
 

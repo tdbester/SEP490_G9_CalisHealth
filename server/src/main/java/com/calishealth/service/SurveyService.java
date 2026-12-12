@@ -84,17 +84,19 @@ public class SurveyService {
     }
 
     private static StepResponse toStep(StepDefinition step) {
-        return new StepResponse(step.code(), step.name(), step.description(), step.sortOrder(),
+        return new StepResponse(step.code(), step.name(), step.nameVi(), step.description(),
+                step.descriptionVi(), step.sortOrder(),
                 step.questions().stream().filter(StepQuestion::active).map(SurveyService::toQuestion).toList());
     }
 
     private static QuestionResponse toQuestion(StepQuestion stepQuestion) {
         QuestionDefinition q = stepQuestion.question();
-        return new QuestionResponse(q.code(), q.text(), q.description(), q.type(), q.required(),
+        return new QuestionResponse(q.code(), q.text(), q.textVi(), q.description(), q.descriptionVi(),
+                q.type(), q.required(),
                 q.validationRules(), q.displayConfig(), q.unit(), q.defaultValue(), stepQuestion.sortOrder(),
                 stepQuestion.conditionJson(),
                 q.activeOptions().stream()
-                        .map(o -> new OptionResponse(o.code(), o.label(), o.value(), o.sortOrder()))
+                        .map(o -> new OptionResponse(o.code(), o.label(), o.labelVi(), o.value(), o.sortOrder()))
                         .toList());
     }
 }

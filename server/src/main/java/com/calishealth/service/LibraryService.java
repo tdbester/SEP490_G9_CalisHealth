@@ -13,6 +13,7 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.User;
 import com.calishealth.models.UserRole;
 import com.calishealth.repository.ExerciseRepository;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.repository.WorkoutRepository;
@@ -40,6 +41,7 @@ public class LibraryService {
     private final FitnessLevelRepository fitnessLevels;
     private final SystemNotificationService systemNotifications;
     private final ContentNameGuardService contentNameGuard;
+    private final DailyPlanTemplateRepository dailyPlanTemplates;
 
     // Không còn cache bài tập trong RAM. Trước đây mọi bài tạo khi không resolve
     // được user được nhét vào list này và bị trả cho MỌI người gọi API (kể cả
@@ -159,13 +161,24 @@ public class LibraryService {
             }
         }
 
+        // Bài tập cộng đồng và workout cộng đồng hiển thị ở /library/community và
+        // /library/custom nên số trên card phải đếm ĐÚNG tập mà hai danh sách đó
+        // trả về: nội dung đã publish + chia sẻ cộng đồng + đã duyệt.
+        // Trước đây card đếm nội dung do member tạo (kể cả nháp/chưa chia sẻ) nên
+        // lệch với danh sách thực tế.
+        //
+        // Workout thuộc Daily Training Plan bị ẩn khỏi danh sách thư viện nên số
+        // trên card cũng phải trừ đi, nếu không hai con số lại lệch nhau.
+        List<Long> scheduledWorkoutIds = dailyPlanTemplates.findScheduledWorkoutIds();
         return new LibraryOverviewDTO(
                 exerciseRepository.countAcceptedSystemExercisesByType("HEALTH"),
                 exerciseRepository.countAcceptedSystemExercisesByType("SKILL"),
-                memberId == null ? 0L : exerciseRepository.countAcceptedMemberExercisesByAuthorId(memberId),
-                workoutRepository.countSystemWorkoutsByTypes(List.of("HEALTH", "FLEX")),
-                workoutRepository.countSystemWorkoutsByTypes(List.of("SKILL", "FLEX")),
-                memberId == null ? 0L : workoutRepository.countCustomWorkoutsByAuthorId(memberId)
+                memberId == null ? 0L : exerciseRepository.countPublishedCommunityMemberExercises(),
+                workoutRepository.countSystemWorkoutsByTypesExcluding(List.of("HEALTH", "FLEX"), scheduledWorkoutIds),
+                workoutRepository.countSystemWorkoutsByTypesExcluding(List.of("SKILL", "FLEX"), scheduledWorkoutIds),
+                memberId == null ? 0L : workoutRepository
+                        .countBySourceAndTemplateStatusAndModerationStatusAndSharedWithCommunityTrue(
+                                "CUSTOM", "PUBLISHED", "ACTIVE")
         );
     }
 

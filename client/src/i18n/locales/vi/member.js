@@ -1677,6 +1677,7 @@ export default {
     breadcrumb: "Lịch sử tập / Nhật ký buổi tập",
     listTotalTime: "Tổng thời gian trong danh sách",
     completedInList: "{{count}} đã hoàn thành trong danh sách buổi tập này",
+    completedCount: "{{count}} đã hoàn thành",
     exerciseDetails: "Chi tiết bài tập",
     totalSets: "Tổng số hiệp",
     repsOrHoldPerSet: "Lần hoặc giữ / hiệp",

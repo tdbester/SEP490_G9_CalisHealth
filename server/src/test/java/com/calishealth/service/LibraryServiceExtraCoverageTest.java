@@ -9,6 +9,7 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.MuscleGroup;
 import com.calishealth.models.User;
 import com.calishealth.models.UserRole;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -56,7 +57,8 @@ class LibraryServiceExtraCoverageTest {
         notifications = mock(SystemNotificationService.class);
         nameGuard = mock(ContentNameGuardService.class);
         service = new LibraryService(
-                exercises, workouts, users, muscleGroups, levels, notifications, nameGuard);
+                exercises, workouts, users, muscleGroups, levels, notifications, nameGuard,
+                mock(DailyPlanTemplateRepository.class));
     }
 
     private static FitnessLevel level(String name, int min, int max, String status) {

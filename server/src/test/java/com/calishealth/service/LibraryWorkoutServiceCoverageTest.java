@@ -10,6 +10,7 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.User;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.models.WorkoutExerciseItem;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.UserRepository;
@@ -51,6 +52,7 @@ class LibraryWorkoutServiceCoverageTest {
     private FitnessLevelRepository fitnessLevels;
     private ContentNameGuardService contentNameGuard;
     private ExerciseUnlockService unlockService;
+    private DailyPlanTemplateRepository dailyPlanTemplates;
     private LibraryWorkoutService service;
 
     private static final String EMAIL = "member@calishealth.vn";
@@ -63,8 +65,11 @@ class LibraryWorkoutServiceCoverageTest {
         fitnessLevels = mock(FitnessLevelRepository.class);
         contentNameGuard = mock(ContentNameGuardService.class);
         unlockService = mock(ExerciseUnlockService.class);
+        dailyPlanTemplates = mock(DailyPlanTemplateRepository.class);
+        lenient().when(dailyPlanTemplates.findScheduledWorkoutIds()).thenReturn(List.of());
         service = new LibraryWorkoutService(
-                workouts, exercises, users, fitnessLevels, contentNameGuard, unlockService);
+                workouts, exercises, users, fitnessLevels, contentNameGuard, unlockService,
+                dailyPlanTemplates);
         stubLevels();
     }
 

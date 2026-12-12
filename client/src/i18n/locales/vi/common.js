@@ -124,6 +124,18 @@ export default {
     ],
   },
 
+  /** Đơn vị thời lượng ngắn (phút, giờ, giây) cho lịch sử / nhật ký buổi tập. */
+  duration: {
+    hoursMinutes: "{{hours}} giờ {{minutes}} phút",
+    hours: "{{hours}} giờ",
+    minutesSeconds: "{{minutes}} phút {{seconds}} giây",
+    minutes: "{{minutes}} phút",
+    seconds: "{{seconds}} giây",
+    hoursShort: "{{hours}}h",
+    minutesShort: "{{minutes}}m",
+    secondsShort: "{{seconds}}s",
+  },
+
   nav: {
     dashboard: "Bảng điều khiển",
       library: "Thư viện",

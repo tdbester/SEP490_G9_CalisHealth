@@ -33,8 +33,16 @@ public class SurveyStep {
     @Column(name = "step_name", nullable = false)
     private String stepName;
 
+    /** Bản tiếng Việt của tên bước; null = chưa dịch, hiển thị {@link #stepName}. */
+    @Column(name = "step_name_vi")
+    private String stepNameVi;
+
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    /** Bản tiếng Việt của mô tả; null = chưa dịch. */
+    @Column(name = "description_vi", columnDefinition = "TEXT")
+    private String descriptionVi;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "step_type", nullable = false, length = 16)

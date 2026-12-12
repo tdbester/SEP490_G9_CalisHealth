@@ -276,7 +276,12 @@ export default function AdminCreateStaffPage() {
   };
 
   return (
-    <Box component="form" onSubmit={submit} noValidate sx={{ p: { xs: 2, md: 3.5 }, maxWidth: 760 }}>
+    <Box
+      component="form"
+      onSubmit={submit}
+      noValidate
+      sx={{ p: { xs: 2, md: 3.5 }, width: "100%", maxWidth: 760, mx: "auto" }}
+    >
       <Typography sx={{ fontSize: 13, color: CM.textMuted }}>{t("admin.users.createBreadcrumb")}</Typography>
 
       <Box sx={{ mt: 1, mb: 3 }}>

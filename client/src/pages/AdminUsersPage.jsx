@@ -46,9 +46,13 @@ const SORT_KEYS = {
   name_desc: "admin.users.sortNameDesc",
 };
 
-const fmtDate = (iso) =>
+/** Ngày tham gia theo ngôn ngữ đang chọn: VI -> 12/12/2026, EN -> 12 Dec 2026. */
+const fmtDate = (iso, language) =>
   iso
-    ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    ? new Date(iso).toLocaleDateString(
+      String(language || "").toLowerCase().startsWith("vi") ? "vi-VN" : "en-GB",
+      { day: "2-digit", month: "short", year: "numeric" },
+    )
     : "-";
 
 const initials = (name) =>
@@ -121,7 +125,7 @@ const userCellSx = { ...bodyCellSx, textAlign: "left" };
 
 /** Admin user management (Figma users-list 1, node 710:520). */
 export default function AdminUsersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -416,10 +420,12 @@ export default function AdminUsersPage() {
       )}
 
       <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }}>
-        <Table aria-label={t("admin.users.tableAria")} sx={{ minWidth: 860 }}>
+        {/* tableLayout fixed: độ rộng cột lấy từ hàng header, không co giãn theo nội
+            dung từng trang -> trang 2 trở đi thẳng hàng với trang 1. */}
+        <Table aria-label={t("admin.users.tableAria")} sx={{ minWidth: 860, tableLayout: "fixed" }}>
           <TableHead>
             <TableRow>
-              <TableCell padding="checkbox" sx={headCellSx}>
+              <TableCell padding="checkbox" sx={{ ...headCellSx, width: 56 }}>
                 <Checkbox
                   checked={allOnPageSelected}
                   indeterminate={selectedOnPage > 0 && !allOnPageSelected}
@@ -427,12 +433,12 @@ export default function AdminUsersPage() {
                   inputProps={{ "aria-label": t("admin.users.selectAll") }}
                 />
               </TableCell>
-              <TableCell sx={{ ...headCellSx, textAlign: "left" }}>{t("admin.users.colUser")}</TableCell>
-              <TableCell sx={headCellSx}>{t("admin.users.colEmail")}</TableCell>
-              <TableCell sx={headCellSx}>{t("admin.users.colRole")}</TableCell>
-              <TableCell sx={headCellSx}>{t("admin.users.colStatus")}</TableCell>
-              <TableCell sx={headCellSx}>{t("admin.users.colJoined")}</TableCell>
-              <TableCell sx={headCellSx}>{t("admin.users.colActions")}</TableCell>
+              <TableCell sx={{ ...headCellSx, textAlign: "left", width: "26%" }}>{t("admin.users.colUser")}</TableCell>
+              <TableCell sx={{ ...headCellSx, width: "22%" }}>{t("admin.users.colEmail")}</TableCell>
+              <TableCell sx={{ ...headCellSx, width: 120 }}>{t("admin.users.colRole")}</TableCell>
+              <TableCell sx={{ ...headCellSx, width: 110 }}>{t("admin.users.colStatus")}</TableCell>
+              <TableCell sx={{ ...headCellSx, width: 140 }}>{t("admin.users.colJoined")}</TableCell>
+              <TableCell sx={{ ...headCellSx, width: 110 }}>{t("admin.users.colActions")}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -500,7 +506,7 @@ export default function AdminUsersPage() {
                           <Pill fg={CM.textMuted} bg="rgba(168,155,208,0.14)">{t("admin.users.inactive")}</Pill>
                         )}
                       </TableCell>
-                      <TableCell sx={{ ...bodyCellSx, color: CM.textMuted }}>{fmtDate(u.createdAt)}</TableCell>
+                      <TableCell sx={{ ...bodyCellSx, color: CM.textMuted }}>{fmtDate(u.createdAt, i18n.language)}</TableCell>
                       <TableCell sx={bodyCellSx}>
                         <Button
                           size="small"

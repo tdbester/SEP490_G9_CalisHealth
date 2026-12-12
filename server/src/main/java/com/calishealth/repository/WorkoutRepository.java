@@ -34,6 +34,25 @@ public interface WorkoutRepository extends JpaRepository<WorkoutEntry, Long>, Jp
     long countSystemWorkoutsByTypes(@Param("types") Collection<String> types);
 
     /**
+     * Đếm workout hệ thống theo nhiều loại.
+     *
+     * Dùng cho Library: workout loại FLEX hiển thị ở CẢ tab Health và tab Skill
+     * nên số liệu tổng quan cũng phải tính FLEX vào cả hai bên.
+     *
+     * <p>Loại trừ {@code excludedIds} (workout thuộc Daily Training Plan) để số trên
+     * card khớp đúng số dòng mà danh sách trả về — danh sách đã ẩn các workout này.</p>
+     */
+    @Query("""
+            SELECT COUNT(w) FROM WorkoutEntry w
+            WHERE w.source = 'SYSTEM' AND w.templateStatus = 'PUBLISHED' AND w.moderationStatus = 'ACTIVE'
+              AND UPPER(w.type) IN :types
+              AND (:excludedIds IS NULL OR w.id NOT IN :excludedIds)
+            """)
+    long countSystemWorkoutsByTypesExcluding(
+            @Param("types") Collection<String> types,
+            @Param("excludedIds") Collection<Long> excludedIds);
+
+    /**
      * True khi còn workout đang hoạt động dùng đúng tên này.
      *
      * So sánh không phân biệt hoa thường và bỏ khoảng trắng thừa ở hai đầu.
