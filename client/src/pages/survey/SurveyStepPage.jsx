@@ -6,6 +6,7 @@ import SurveyProgress from "../../components/survey/SurveyProgress";
 import SurveyTopBar from "../../components/survey/SurveyTopBar";
 import { ArrowLeft, ArrowRight, ArrowRightLarge } from "../../components/survey/SurveyIcons";
 import { useTranslation } from "react-i18next";
+import { markGuidePending } from "../../guide/GuideProvider";
 import { answerValues, isApplicable, prepareStep, serverFieldErrors, stepCopy, stepSlug } from "../../utils/survey";
 import { useCurrentStep, useSurveyFlow } from "./SurveyFlow";
 
@@ -94,6 +95,9 @@ export default function SurveyStepPage() {
     setBusy("skip");
     try {
       await surveyApi.skip(session.sessionId);
+      // Member mới bỏ qua survey vẫn cần tour onboarding ở dashboard;
+      // không đặt cờ ở đây thì tour chỉ mở khi hoàn thành đủ survey.
+      markGuidePending("member-onboarding");
       navigate("/", { replace: true });
     } catch (err) {
       setFormError(surveyErrorMessage(err, t("survey.skipFailed")));

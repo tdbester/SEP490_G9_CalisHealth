@@ -51,6 +51,8 @@ import ContentFeedbackDetailPage from "./pages/ContentFeedbackDetailPage";
 import AdminFeedbackPage from "./pages/AdminFeedbackPage";
 import AdminFeedbackDetailPage from "./pages/AdminFeedbackDetailPage";
 import { FavoritesProvider } from "./context/FavoritesContext";
+import { GuideProvider } from "./guide/GuideProvider";
+import GuideRunner from "./guide/GuideRunner";
 import ProtectedRoute from "./components/ProtectedRoute";
 import GuestBlockedRoute from "./components/GuestBlockedRoute";
 import LibraryRoute from "./components/LibraryRoute";
@@ -131,7 +133,9 @@ export default function App() {
       />
       <FavoritesProvider>
     <BrowserRouter>
-      <Routes>
+      <GuideProvider>
+        <GuideRunner />
+        <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -375,7 +379,8 @@ export default function App() {
         <Route path="/settings" element={<Navigate to="/" replace />} />
 
         <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+        </Routes>
+      </GuideProvider>
     </BrowserRouter>
       </FavoritesProvider>
     </>

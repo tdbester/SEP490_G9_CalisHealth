@@ -40,6 +40,15 @@ public class MuscleGroupStatsService {
                     AND UPPER(e.moderation_status) IN ('ACTIVE', 'ACCEPTED')
                 LEFT JOIN workout_exercises we ON we.exercise_id = e.id
                 LEFT JOIN workout_entries w ON w.id = we.workout_id
+                    AND w.source = 'SYSTEM'
+                    AND w.template_status = 'PUBLISHED'
+                    AND UPPER(w.moderation_status) IN ('ACTIVE', 'ACCEPTED')
+                    -- Workout nằm trong Daily Training Plan bị ẩn khỏi thư viện nên
+                    -- không được tính vào số trên card (xem
+                    -- DailyPlanTemplateRepository#findScheduledWorkoutIds).
+                    AND NOT EXISTS (
+                        SELECT 1 FROM daily_plan_template_days d WHERE d.workout_id = w.id
+                    )
                 GROUP BY mg.id, mg.dashboard_code, mg.name, mg.icon_key, mg.tone
                 ORDER BY mg.id
                 """,

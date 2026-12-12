@@ -347,6 +347,8 @@ export default {
     streakDays_other: "{{count}} days",
     accountAndSettings: "Account & settings",
     account: "Account",
+    replayGuide: "Replay the guide",
+    replayScreenGuide: "Replay the guide for this screen",
     openNotifications: "Open notifications",
     adminMenu: "Admin menu",
     openAdminMenu: "Open admin menu",

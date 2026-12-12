@@ -1272,7 +1272,7 @@ export default function PoseTrackingPage() {
 
       <div className="pt-body">
         {/* ---------------------------------------------------- camera panel */}
-        <section className="pt-stage">
+        <section className="pt-stage" data-guide="pose-stage">
           <div className="pt-video-wrap">
             <video ref={videoRef} className="pt-video" muted playsInline />
             <canvas ref={canvasRef} className="pt-canvas" />
@@ -1346,7 +1346,7 @@ export default function PoseTrackingPage() {
         </section>
 
         {/* ---------------------------------------------------- stats panel */}
-        <aside className="pt-panel">
+        <aside className="pt-panel" data-guide="pose-panel">
           {/* Ảnh giải phẫu của bài đang tập — giúp member nhớ đúng nhóm cơ cần dùng. */}
           <section className="pt-card pt-card--anatomy">
             <p className="pt-card-label">{t("member.tracking.anatomyTitle")}</p>
@@ -1393,6 +1393,7 @@ export default function PoseTrackingPage() {
           <button
             type="button"
             className="pt-demo-btn"
+            data-guide="pose-demo"
             onClick={() => setShowDemoModal(true)}
             aria-label={t("member.tracking.watchDemoAria", { name: config.exerciseName || "" })}
           >

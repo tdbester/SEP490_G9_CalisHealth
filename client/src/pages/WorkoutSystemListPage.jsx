@@ -309,19 +309,30 @@ function normalizeWorkout(workout) {
   };
 }
 
+/**
+ * Workout có thuộc nhóm cơ đang chọn không.
+ *
+ * Nhãn nhóm cơ của workout do server ghép từ các bài bên trong, ví dụ
+ * "Chest, Arms" hoặc "Shoulders/Core" — nên tách theo dấu phân cách rồi so khớp
+ * TỪNG nhóm một cách chính xác.
+ *
+ * Trước đây nhóm "Arms" được so bằng regex `/arm|shoulder|tricep|bicep/`, tức là
+ * gộp cả bài của nhóm "Shoulders" vào "Arms". Cách đó có từ khi "Shoulders" chưa
+ * phải một mục riêng trong bộ lọc; nay "Shoulders" đã là mục riêng nên quy tắc
+ * gộp này làm số của cả hai nhóm đều sai (và lệch với số trên Dashboard).
+ */
 function matchesMuscleGroup(workout, selectedGroup) {
   if (selectedGroup === "All") return true;
   const groups = String(workout.muscleGroup || "")
     .toLowerCase()
     .split(/[,&/]/)
-    .map((group) => group.trim());
-  if (selectedGroup === "Full body") {
+    .map((group) => group.trim())
+    .filter(Boolean);
+  const wanted = selectedGroup.toLowerCase();
+  if (wanted === "full body") {
     return groups.some((group) => group.includes("full body") || group.includes("whole body"));
   }
-  if (selectedGroup === "Arms") {
-    return groups.some((group) => /arm|shoulder|tricep|bicep/.test(group));
-  }
-  return groups.some((group) => group.includes(selectedGroup.toLowerCase()));
+  return groups.some((group) => group === wanted);
 }
 
 function ExerciseCard({ workout, onClick }) {

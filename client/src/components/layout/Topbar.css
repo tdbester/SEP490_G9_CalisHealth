@@ -140,6 +140,32 @@
   white-space: nowrap;
 }
 
+/* Nút "?" xem lại hướng dẫn của màn đang mở (chỉ member, chỉ khi màn có tour). */
+.topbar-guide-btn {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #B6A5D5;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.topbar-guide-btn:hover {
+  background: #251A40;
+  border-color: var(--button-border);
+  color: #FFFFFF;
+}
+
+.topbar-guide-btn svg {
+  font-size: 20px;
+}
+
 /* Notification icon button */
 .topbar-icon-btn {
   position: relative;

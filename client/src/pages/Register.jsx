@@ -119,21 +119,42 @@ export default function Register() {
             )}
           </div>
         ) : (
-          <form className="login-form" onSubmit={handleSubmit}>
+          <form className="login-form" onSubmit={handleSubmit} autoComplete="off">
             {error && <div className="login-error">{error}</div>}
 
             <div className="login-field">
-              <label className="login-label">{t("auth.register.fullName")}</label>
+              <label className="login-label" htmlFor="register-full-name">{t("auth.register.fullName")}</label>
               <div className="login-input-wrap">
-                <input className="login-input" placeholder={t("auth.register.fullName")} value={form.fullName} onChange={set("fullName")} required />
+                <input
+                  id="register-full-name"
+                  name="fullName"
+                  className="login-input"
+                  placeholder={t("auth.register.fullName")}
+                  value={form.fullName}
+                  onChange={set("fullName")}
+                  // Form đăng ký luôn bắt đầu trống: chặn trình duyệt / trình quản lý
+                  // mật khẩu tự điền tài khoản đã lưu vào form.
+                  autoComplete="off"
+                  required
+                />
               </div>
               {errors.fullName && <div className="login-field-error" role="alert">{errors.fullName}</div>}
             </div>
 
             <div className="login-field">
-              <label className="login-label">{t("auth.register.email")}</label>
+              <label className="login-label" htmlFor="register-email">{t("auth.register.email")}</label>
               <div className="login-input-wrap">
-                <input className="login-input" type="email" placeholder={t("auth.register.email")} value={form.email} onChange={set("email")} required />
+                <input
+                  id="register-email"
+                  name="email"
+                  className="login-input"
+                  type="email"
+                  placeholder={t("auth.register.email")}
+                  value={form.email}
+                  onChange={set("email")}
+                  autoComplete="off"
+                  required
+                />
               </div>
               <ImeNotice warn={imeWarn.email} />
               {errors.email && <div className="login-field-error" role="alert">{errors.email}</div>}
@@ -144,6 +165,7 @@ export default function Register() {
               <div className={`login-input-wrap${errors.password ? " login-input-wrap--error" : ""}`}>
                 <input
                   id="register-password"
+                  name="password"
                   className="login-input"
                   type={showPassword ? "text" : "password"}
                   placeholder={t("auth.register.passwordHint")}
@@ -151,6 +173,7 @@ export default function Register() {
                   onChange={set("password")}
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? "register-password-error" : undefined}
+                  autoComplete="new-password"
                   required
                 />
                 <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />
@@ -166,6 +189,7 @@ export default function Register() {
               <div className={`login-input-wrap${errors.confirmPassword ? " login-input-wrap--error" : ""}`}>
                 <input
                   id="register-confirm"
+                  name="confirmPassword"
                   className="login-input"
                   type="password"
                   placeholder={t("auth.register.confirmPassword")}
@@ -173,6 +197,7 @@ export default function Register() {
                   onChange={set("confirmPassword")}
                   aria-invalid={Boolean(errors.confirmPassword)}
                   aria-describedby={errors.confirmPassword ? "register-confirm-error" : undefined}
+                  autoComplete="new-password"
                   required
                 />
               </div>

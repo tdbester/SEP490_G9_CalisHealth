@@ -7,6 +7,7 @@ import { contentText, levelLabel } from "../../utils/exerciseLabels";
 import TrainingPlanPreviewModal from "../../components/survey/TrainingPlanPreviewModal";
 import { ArrowLeft, ArrowRight, MedalIcon, RefreshIcon, SparkleIcon } from "../../components/survey/SurveyIcons";
 import { useTranslation } from "react-i18next";
+import { markGuidePending } from "../../guide/GuideProvider";
 import { unitText } from "../../utils/survey";
 import "./Survey.css";
 
@@ -60,6 +61,8 @@ export default function SurveyResult() {
     setBusy("start");
     try {
       await surveyApi.startPlan(state.sessionId);
+      // Ngay sau khi chốt kế hoạch, mở tour hướng dẫn ở dashboard (chạy một lần).
+      markGuidePending("member-onboarding");
       navigate("/", { replace: true });
     } catch (err) {
       setState((prev) => ({

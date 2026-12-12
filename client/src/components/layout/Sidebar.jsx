@@ -100,12 +100,12 @@ const EXCLUSIVE_PATHS = new Set([
 
 /** Các mục điều hướng của member — nhãn lấy từ file i18n. */
 const NAV_ITEMS = [
-  { labelKey: "nav.dashboard", path: "/",        icon: DashboardIcon },
-  { labelKey: "nav.library",   path: "/library", icon: LibraryIcon },
-  { labelKey: "nav.leaderboard", path: "/leaderboard", icon: LeaderboardIcon },
-  { labelKey: "nav.favorites", path: "/library/favorites", icon: FavoriteIcon },
-  { labelKey: "nav.feedback",  path: "/library/feedback", icon: FeedbackIcon },
-  { labelKey: "nav.tracking",  path: "/tracking", icon: TrackingIcon },
+  { labelKey: "nav.dashboard", path: "/",        icon: DashboardIcon, guideId: "nav-dashboard" },
+  { labelKey: "nav.library",   path: "/library", icon: LibraryIcon, guideId: "nav-library" },
+  { labelKey: "nav.leaderboard", path: "/leaderboard", icon: LeaderboardIcon, guideId: "nav-leaderboard" },
+  { labelKey: "nav.favorites", path: "/library/favorites", icon: FavoriteIcon, guideId: "nav-favorites" },
+  { labelKey: "nav.feedback",  path: "/library/feedback", icon: FeedbackIcon, guideId: "nav-feedback" },
+  { labelKey: "nav.tracking",  path: "/tracking", icon: TrackingIcon, guideId: "nav-tracking" },
 ];
 
 // Figma content_manager_dashboard: Dashboard, Survey, Library (Progression rules / Level criteria chưa có màn)
@@ -165,6 +165,7 @@ export default function Sidebar({ open = false, onNavigate }) {
             <div
               key={item.path}
               className={`sidebar-nav-item ${isActive ? "active" : ""}`}
+              data-guide={item.guideId}
               onClick={() => {
                 navigate(item.path);
                 onNavigate?.();

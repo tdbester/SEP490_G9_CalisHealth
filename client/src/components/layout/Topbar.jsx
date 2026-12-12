@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import LocalFireDepartmentRoundedIcon from "@mui/icons-material/LocalFireDepartmentRounded";
@@ -7,6 +7,7 @@ import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import LanguageRoundedIcon from "@mui/icons-material/LanguageRounded";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
+import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import api from "../../api/client";
 import NotificationBell from "../notifications/NotificationBell";
@@ -14,6 +15,9 @@ import { avatarUrl, profileApi } from "../../api/profile";
 import BrandLogo from "../BrandLogo";
 import { changeLanguage, currentLanguage, SUPPORTED_LANGUAGES } from "../../i18n";
 import { notifyAuthSessionChanged } from "../../utils/authSession";
+import { resetAllGuides, resetGuideProgress } from "../../guide/GuideProvider";
+import { tourForRoute } from "../../guide/guideRegistry";
+import useGuide from "../../guide/useGuide";
 import "./Topbar.css";
 
 function Logo() {
@@ -22,8 +26,12 @@ function Logo() {
 
 export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const topbarRef = useRef(null);
+  // Tour của màn đang mở — nút "?" trên Topbar chỉ hiện khi màn này có hướng dẫn.
+  const screenTourId = tourForRoute(pathname);
   const { t } = useTranslation();
+  const { start: startGuide } = useGuide();
   const [user, setUser] = useState(null);
   const [currentStreak, setCurrentStreak] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
@@ -153,6 +161,26 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
     navigate(path);
   };
 
+  /**
+   * "Xem lại hướng dẫn": xoá tiến độ của mọi tour rồi mở lại tour đầu tiên.
+   * Đóng popover trước để lớp phủ hướng dẫn không bị popover che.
+   */
+  const handleReplayGuide = () => {
+    setOpenPanel(null);
+    resetAllGuides();
+    navigate("/", { replace: false });
+    // Đợi qua một nhịp để dashboard render xong rồi mới mở tour.
+    window.setTimeout(() => startGuide("member-onboarding"), 150);
+  };
+
+  /** "Xem lại hướng dẫn của màn này": chỉ xoá tiến độ của tour hiện tại rồi mở lại ngay tại chỗ. */
+  const handleReplayScreenGuide = () => {
+    if (!screenTourId) return;
+    setOpenPanel(null);
+    resetGuideProgress(screenTourId);
+    startGuide(screenTourId);
+  };
+
   const initials =
     user?.fullName
       ?.split(" ")
@@ -219,17 +247,41 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
             <SettingsOutlinedIcon />
             <span>{t("nav.settings")}</span>
           </button>
+          {/* Hướng dẫn chỉ có nội dung cho member — vai trò khác không thấy mục này. */}
+          {user?.role === "MEMBER" && (
+            <button
+              type="button"
+              className="topbar-menu-item"
+              role="menuitem"
+              onClick={handleReplayGuide}
+            >
+              <HelpOutlineRoundedIcon />
+              <span>{t("common.ui.replayGuide")}</span>
+            </button>
+          )}
         </div>
       )}
 
       <div className="topbar-spacer" />
 
       <div className="topbar-right">
+        {user && user.role === "MEMBER" && screenTourId && (
+          <button
+            type="button"
+            className="topbar-guide-btn"
+            title={t("common.ui.replayScreenGuide")}
+            aria-label={t("common.ui.replayScreenGuide")}
+            onClick={handleReplayScreenGuide}
+          >
+            <HelpOutlineRoundedIcon />
+          </button>
+        )}
         {user && (
           <>
             <button
               type="button"
               className="topbar-streak"
+              data-guide="topbar-streak"
               title={t("common.ui.openStreak")}
               aria-label={t("common.ui.openStreak")}
               onClick={() => navigateFromPanel("/day-streak")}
@@ -279,6 +331,7 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
             <button
               type="button"
               className="topbar-avatar"
+              data-guide="topbar-avatar"
               title={user.fullName || "Profile"}
               aria-label={t("common.ui.openAccountMenu")}
               aria-expanded={openPanel === "settings"}
