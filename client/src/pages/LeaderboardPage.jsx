@@ -208,7 +208,7 @@ export default function LeaderboardPage() {
 
   return (
     <main className="leaderboard-page">
-      <header className="leaderboard-hero">
+      <header className="leaderboard-hero" data-guide="leaderboard-hero">
         <div className="leaderboard-hero-art" aria-hidden="true">
           <span className="leaderboard-hero-spark leaderboard-hero-spark--one">✦</span>
           <span className="leaderboard-hero-spark leaderboard-hero-spark--two">✧</span>
@@ -226,7 +226,7 @@ export default function LeaderboardPage() {
       </header>
 
       {entries.length > 0 && (
-        <section className="leaderboard-podium" aria-label={t("member.leaderboard.podiumAria")}>
+        <section className="leaderboard-podium" data-guide="leaderboard-podium" aria-label={t("member.leaderboard.podiumAria")}>
           {podiumEntries.map((row, slotIndex) => {
             if (!row) return (
               <div
@@ -258,7 +258,7 @@ export default function LeaderboardPage() {
         <div>
           <p className="leaderboard-section-label">{t("member.leaderboard.weeklyRankings")}</p>
         </div>
-        <div className="leaderboard-list-actions">
+        <div className="leaderboard-list-actions" data-guide="leaderboard-filter">
           <label className="leaderboard-select">
             <span>{t("member.leaderboard.fitnessLevel")}</span>
             <select
@@ -276,7 +276,7 @@ export default function LeaderboardPage() {
         </div>
       </div>
 
-      <section className="leaderboard-card" aria-label={t("member.leaderboard.rankingsAria")}>
+      <section className="leaderboard-card" data-guide="leaderboard-table" aria-label={t("member.leaderboard.rankingsAria")}>
         <div className="leaderboard-table-wrap">
           <table className="leaderboard-table">
             <thead>

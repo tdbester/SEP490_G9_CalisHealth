@@ -126,7 +126,7 @@ export default function MemberFeedbackListPage() {
   return (
     <div className="mx-auto max-w-4xl pb-16 text-white">
       {/* ── HEADER ─────────────────────────────────────────────── */}
-      <header className="mb-6">
+      <header className="mb-6" data-guide="feedback-header">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
@@ -155,6 +155,7 @@ export default function MemberFeedbackListPage() {
         <div
           className="mb-4 flex flex-wrap items-center gap-2 border-b border-[#2a224b]"
           role="tablist"
+          data-guide="feedback-tabs"
           aria-label={t("member.feedback.filtersAria")}
         >
           {STATUS_FILTERS.map((filter) => {
@@ -204,7 +205,7 @@ export default function MemberFeedbackListPage() {
             ))}
           </div>
         ) : visibleItems.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#231b46] bg-[#120d29] px-6 py-12 text-center">
+          <div className="rounded-2xl border border-dashed border-[#231b46] bg-[#120d29] px-6 py-12 text-center" data-guide="feedback-list">
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center text-violet-300/70">
               <ChatIcon className="h-7 w-7" />
             </div>
@@ -221,7 +222,7 @@ export default function MemberFeedbackListPage() {
             </RouterLink>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3" data-guide="feedback-list">
             {visibleItems.map((item) => (
               <article
                 key={item.id}

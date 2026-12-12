@@ -223,6 +223,7 @@ export default function AdminUsersPage() {
       <Typography sx={{ fontSize: 13, color: CM.textMuted }}>{t("admin.users.breadcrumb")}</Typography>
 
       <Box
+        data-guide="admin-users-header"
         sx={{
           mt: 1,
           mb: 3,
@@ -419,7 +420,7 @@ export default function AdminUsersPage() {
         </Alert>
       )}
 
-      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }}>
+      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }} data-guide="admin-users-list">
         {/* tableLayout fixed: độ rộng cột lấy từ hàng header, không co giãn theo nội
             dung từng trang -> trang 2 trở đi thẳng hàng với trang 1. */}
         <Table aria-label={t("admin.users.tableAria")} sx={{ minWidth: 860, tableLayout: "fixed" }}>

@@ -54,7 +54,7 @@ public class MaintenanceScheduleService {
     private static final Set<Integer> ALLOWED_REMINDERS = Set.of(1, 12, 24, 48);
     /** Cột message trong DB là TEXT; chặn sớm để không sinh lỗi 500 khi ghi quá giới hạn. */
     private static final int MAX_MESSAGE_LENGTH = 2000;
-    private static final int PAGE_SIZE = 5;
+    private static final int PAGE_SIZE = 10;
     private static final Map<String, String> AREA_LABELS = Map.of(
             "MEMBER_APP_ACCESS", "Member App Access",
             "MEMBER_VIDEO_UPLOADS", "Member Video Uploads",

@@ -130,6 +130,32 @@
   font-weight: 600;
 }
 
+/* Nút "?" xem lại hướng dẫn của màn đang mở. */
+.staff-guide-btn {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #b6a5d5;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.staff-guide-btn:hover {
+  background-color: #251a40;
+  border-color: #3b2a6b;
+  color: #ffffff;
+}
+
+.staff-guide-btn svg {
+  font-size: 19px;
+}
+
 /* ── Sidebar ────────────────────────────────────────────────────── */
 .staff-sidebar {
   position: fixed;

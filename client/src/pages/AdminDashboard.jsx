@@ -146,6 +146,7 @@ export default function AdminDashboard() {
       </Typography>
 
       <Box
+        data-guide="admin-dashboard-stats"
         sx={{
           display: "grid",
           gap: 2.25,
@@ -166,6 +167,7 @@ export default function AdminDashboard() {
       <Box
         component="section"
         aria-labelledby="activity-trend-title"
+        data-guide="admin-dashboard-trend"
         sx={{
           mt: 3,
           p: 2.6,

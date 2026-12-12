@@ -45,8 +45,10 @@ function placeCard(rect, placement, cardHeight) {
   }
 
   const fullWidth = CARD_MAX_WIDTH;
-  // Cạnh bên chỉ dùng được khi card còn đọc được (tối thiểu ~260px).
-  const MIN_SIDE_WIDTH = 260;
+  // Cạnh bên chỉ dùng được khi card còn đọc được. Ngưỡng phải đủ cho ba nút
+  // "Bỏ qua / Quay lại / Tiếp" nằm trên một dòng (nhãn tiếng Việt dài hơn tiếng
+  // Anh); hẹp hơn thì nút bị bẻ thành hai dòng.
+  const MIN_SIDE_WIDTH = 290;
 
   // Ưu tiên cạnh được khai báo nếu đủ rộng.
   const sideFits = (side) =>

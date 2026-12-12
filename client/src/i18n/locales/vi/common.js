@@ -334,6 +334,12 @@ export default {
     label: "Dụng cụ cần dùng",
     required: "Chọn dụng cụ cần dùng.",
   },
+  /** Chuỗi dùng chung cho phân trang danh sách (xem components/ListPagination.jsx). */
+  pagination: {
+    showing: "Hiển thị {{from}}–{{to}} trong {{total}}",
+    previous: "Trước",
+    next: "Sau",
+  },
   /** Chuỗi dùng chung cho component dựng lại (layout, modal, popup). */
   ui: {
     close: "Đóng",

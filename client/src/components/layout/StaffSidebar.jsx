@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import useGuide from "../../guide/useGuide";
 import "./StaffLayout.css";
 
 /**
@@ -12,14 +13,16 @@ import "./StaffLayout.css";
 export default function StaffSidebar({ links, open = false, onNavigate }) {
   const { pathname } = useLocation();
   const { t } = useTranslation();
+  // Khi đang hướng dẫn, sidebar bị khoá — tour không bị phá bởi điều hướng.
+  const { tourId } = useGuide();
 
   return (
     <aside
-      className={`staff-sidebar${open ? " is-open" : ""}`}
+      className={`staff-sidebar${open ? " is-open" : ""}${tourId ? " is-guide-locked" : ""}`}
       aria-label={t("nav.home")}
     >
       <nav className="staff-nav">
-        {links.map(({ to, labelKey, label, icon: Icon }) => {
+        {links.map(({ to, labelKey, label, icon: Icon, guideId }) => {
           const active =
             to === "/"
               ? pathname === "/"
@@ -29,6 +32,7 @@ export default function StaffSidebar({ links, open = false, onNavigate }) {
               key={to}
               to={to}
               onClick={onNavigate}
+              data-guide={guideId}
               className={`staff-nav-item${active ? " active" : ""}`}
               aria-current={active ? "page" : undefined}
             >

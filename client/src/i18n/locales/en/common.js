@@ -334,6 +334,12 @@ export default {
     label: "Required equipment",
     required: "Choose the equipment this exercise needs.",
   },
+  /** Shared list pagination strings (see components/ListPagination.jsx). */
+  pagination: {
+    showing: "Showing {{from}}–{{to}} of {{total}}",
+    previous: "Previous",
+    next: "Next",
+  },
   /** Chuỗi dùng chung cho component dựng lại (layout, modal, popup). */
   ui: {
     close: "Close",

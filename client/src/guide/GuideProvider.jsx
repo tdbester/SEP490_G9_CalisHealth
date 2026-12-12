@@ -1,6 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { TOURS, tourSteps } from "./guideRegistry";
+import { TOURS, tourForRoute, tourSteps } from "./guideRegistry";
 
 /**
  * Trạng thái hướng dẫn dùng chung (context) + lưu tiến độ.
@@ -30,9 +30,9 @@ function currentEmail() {
 }
 
 /**
- * Hướng dẫn chỉ dành cho member đã đăng nhập. Khách xem thử thư viện hay admin
- * không nên bị chặn bởi lớp phủ, và tiến độ cũng không có chỗ lưu hợp lý khi
- * chưa đăng nhập.
+ * Hướng dẫn dành cho mọi tài khoản đã đăng nhập (member, content manager, admin).
+ * Khách xem thử thư viện không bị chặn bởi lớp phủ, và tiến độ cũng không có
+ * chỗ lưu hợp lý khi chưa đăng nhập (key tính theo email).
  */
 function currentRole() {
   try {
@@ -42,8 +42,11 @@ function currentRole() {
   }
 }
 
+/** Các vai trò có tour riêng. */
+const GUIDE_ROLES = new Set(["MEMBER", "CONTENT_MANAGER", "ADMIN"]);
+
 export function guideEligible() {
-  return currentRole() === "MEMBER" && Boolean(currentEmail());
+  return GUIDE_ROLES.has(currentRole()) && Boolean(currentEmail());
 }
 
 /** `calis.guide:<email>:<tourId>` -> "done" | "skipped". */
@@ -228,23 +231,20 @@ export function GuideProvider({ children }) {
   useEffect(() => {
     const pending = takePending();
     if (!pending) return;
-    // Chỉ chạy khi đã tới đúng route của bước đầu tiên.
-    const first = tourSteps(pending)[0];
-    if (!first || location.pathname !== first.route) return;
+    // Chỉ chạy khi đã tới đúng màn của tour (route chính hoặc alias).
+    if (tourForRoute(location.pathname) !== pending) return;
     clearPending();
     start(pending);
   }, [location.pathname, start]);
 
-  // Tour theo ngữ cảnh: tự mở lần đầu member vào một màn có tour riêng.
+  // Tour theo ngữ cảnh: tự mở lần đầu người dùng vào một màn có tour riêng.
   // `dismissedRef` chặn trường hợp tour bị huỷ vì thiếu dữ liệu rồi được mở lại
   // ngay lập tức (dữ liệu vẫn chưa có), gây vòng lặp mở/đóng trong cùng phiên.
   useEffect(() => {
     if (tourIdRef.current) return;
     if (dismissedRef.current.has(location.pathname)) return;
-    const contextual = Object.entries(TOURS).find(
-      ([id, tour]) => tour.autoStart && tour.route === location.pathname && !tourSeen(id),
-    );
-    if (contextual) start(contextual[0]);
+    const contextual = tourForRoute(location.pathname);
+    if (contextual && TOURS[contextual].autoStart && !tourSeen(contextual)) start(contextual);
   }, [location.pathname, start]);
 
   // Resume tour đang dở sau khi tải lại trang. Chỉ chạy một lần lúc mount.

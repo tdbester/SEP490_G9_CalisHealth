@@ -178,6 +178,7 @@ export default function ContentManagerDashboard() {
     <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 } }}>
       <ContentPageHeader
         breadcrumb={BREADCRUMB}
+        guideId="cm-dashboard-header"
         title={t("contentManager.dashboard.pageTitle")}
         description={t("contentManager.dashboard.description")}
       />
@@ -185,6 +186,7 @@ export default function ContentManagerDashboard() {
       <Box
         component="section"
         aria-label={t("contentManager.dashboard.managementAreas")}
+        data-guide="cm-dashboard-cards"
         sx={{
           mt: 2,
           display: "grid",

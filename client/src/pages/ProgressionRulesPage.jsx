@@ -21,8 +21,6 @@ import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import VerifiedRoundedIcon from "@mui/icons-material/VerifiedRounded";
-import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
@@ -30,10 +28,11 @@ import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import { localizeSeed } from "../utils/seedText";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 const BREADCRUMB = [
   { labelKey: "nav.contentManagerRole", to: CONTENT_PATHS.dashboard },
   { labelKey: "nav.progressionRules" },
@@ -49,8 +48,8 @@ const isHold = (rule) => rule.measureType === "HOLD";
 const perSet = (rule, t) => (isHold(rule) ? `${rule.requiredSeconds} ${t("contentManager.progressionRules.unitSeconds")}` : `${rule.requiredReps} ${t("contentManager.progressionRules.unitReps")}`);
 const requirementText = (rule, t) => `${rule.requiredSets} × ${perSet(rule, t)}`;
 
-function Heading({ title, description, action, breadcrumb = BREADCRUMB }) {
-  return <ContentPageHeader breadcrumb={breadcrumb} title={title} description={description} action={action} />;
+function Heading({ title, description, action, breadcrumb = BREADCRUMB, guideId }) {
+  return <ContentPageHeader breadcrumb={breadcrumb} title={title} description={description} action={action} guideId={guideId} />;
 }
 
 function Loading() {
@@ -264,6 +263,7 @@ export default function ProgressionRulesPage() {
 
   return <Box sx={{ maxWidth: 1440, mx: "auto", px: { xs: 2, sm: 3, xl: 4 }, py: 2.5 }}>
     <Heading
+      guideId="cm-progression-header"
       title={t("contentManager.progressionRules.title")}
       description={t("contentManager.progressionRules.description")}
       action={<Stack direction="row" spacing={1} flexWrap="wrap">
@@ -279,7 +279,7 @@ export default function ProgressionRulesPage() {
     {location.state?.successMessage && <Alert sx={{ mt: 2 }} severity="success" onClose={() => navigate(location.pathname, { replace: true, state: null })}>{location.state.successMessage}</Alert>}
     {notice && <Alert sx={{ mt: 2 }} severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
     {statusMutation.error && <Alert sx={{ mt: 2 }} severity="error" onClose={statusMutation.reset}>{statusMutation.error.message}</Alert>}
-    <Card sx={{ mt: 2.25, overflow: "hidden", ...enter(220) }}>
+    <Card sx={{ mt: 2.25, overflow: "hidden", ...enter(220) }} data-guide="cm-progression-list">
       <Stack direction={{ xs: "column", lg: "row" }} spacing={1.5} justifyContent="space-between" alignItems={{ xs: "stretch", lg: "center" }} sx={{ p: 2, borderBottom: `1px solid ${CM.border}` }}>
         <SectionTitle icon={AccountTreeRoundedIcon} accent title={t("contentManager.progressionRules.listTitle")} caption={t("contentManager.progressionRules.listCaption")} />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
@@ -341,13 +341,12 @@ export default function ProgressionRulesPage() {
           </TableBody>
         </Table>
       </TableContainer>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 1.5, borderTop: `1px solid ${CM.border}` }} flexWrap="wrap">
-        <Typography variant="caption" sx={{ color: CM.textMuted }}>{t("contentManager.progressionRules.showingRows", { from: filtered.length ? currentPage * PAGE_SIZE + 1 : 0, to: Math.min((currentPage + 1) * PAGE_SIZE, filtered.length), count: filtered.length })}</Typography>
-        <Stack direction="row" spacing={0.5} flexWrap="wrap">
-          <IconButton aria-label={t("contentManager.progressionRules.previousPage")} disabled={currentPage === 0} onClick={() => setPage((x) => x - 1)} sx={{ transition: "all .15s ease" }}><ChevronLeftRoundedIcon /></IconButton>
-          <IconButton aria-label={t("contentManager.progressionRules.nextPage")} disabled={!pages || currentPage >= pages - 1} onClick={() => setPage((x) => x + 1)} sx={{ transition: "all .15s ease" }}><ChevronRightRoundedIcon /></IconButton>
-        </Stack>
-      </Stack>
+      <ListPagination
+        page={currentPage}
+        pageSize={PAGE_SIZE}
+        count={filtered.length}
+        onPageChange={setPage}
+      />
     </Card>
     <Menu anchorEl={menu.anchor} open={Boolean(menu.anchor)} onClose={closeMenu}>
       <MenuItem component={RouterLink} to={`${CONTENT_PATHS.progressionRules}/${menu.entry?.id}/edit`}>{t("contentManager.progressionRules.edit")}</MenuItem>

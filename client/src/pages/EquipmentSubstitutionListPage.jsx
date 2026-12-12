@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import { EQUIPMENT_CODES, EQUIPMENT_FALLBACK_LABELS } from "../utils/equipment";
 import "./WorkoutListPage.css";
@@ -21,6 +22,9 @@ const BREADCRUMB = [
 ];
 
 const COLUMN_WIDTHS = ["22%", "22%", "16%", "18%", "12%", "10%"];
+
+/** Số dòng mỗi trang — giống /admin/users để các bảng phân trang đồng nhất. */
+const PAGE_SIZE = 10;
 
 /**
  * Quan ly ánh xa dung cu cho ke hoach tap.
@@ -40,6 +44,7 @@ export default function EquipmentSubstitutionListPage() {
     priority: 100,
     note: "",
   });
+  const [page, setPage] = useState(0);
   const [formError, setFormError] = useState("");
 
   const { data, isLoading, error, isFetching, refetch, setData } =
@@ -65,6 +70,8 @@ export default function EquipmentSubstitutionListPage() {
 
   const rows = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = rows.filter((item) => item.status === "ACTIVE").length;
+  const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
+  const pageRows = rows.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   const equipmentLabel = (code) => {
     if (!code) return "";
@@ -94,6 +101,7 @@ export default function EquipmentSubstitutionListPage() {
     <Box className="workout-list-page" sx={{ maxWidth: 1280, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2.5, sm: 3 } }}>
       <ContentPageHeader
         breadcrumb={BREADCRUMB}
+        guideId="cm-equipment-header"
         title={t("contentManager.equipmentSubstitutions.pageTitle")}
         description={t("contentManager.equipmentSubstitutions.pageDescription")}
         action={(
@@ -177,7 +185,7 @@ export default function EquipmentSubstitutionListPage() {
         </Card>
       )}
 
-      <Card sx={{ mt: 2.5, overflow: "hidden" }}>
+      <Card sx={{ mt: 2.5, overflow: "hidden" }} data-guide="cm-equipment-list">
         {isLoading ? (
           <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
             <CircularProgress size={24} />
@@ -189,6 +197,7 @@ export default function EquipmentSubstitutionListPage() {
             </Alert>
           </Box>
         ) : (
+          <>
           <TableContainer>
             <Table size="small" sx={{
               minWidth: 900, tableLayout: "fixed",
@@ -214,7 +223,7 @@ export default function EquipmentSubstitutionListPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rows.map((item) => (
+                {pageRows.map((item) => (
                   <TableRow key={item.id} hover sx={{ "& td": { borderColor: CM.border, py: 1.5 } }}>
                     <TableCell sx={{ textAlign: "left" }}>
                       <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
@@ -271,6 +280,13 @@ export default function EquipmentSubstitutionListPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <ListPagination
+            page={safePage}
+            pageSize={PAGE_SIZE}
+            count={rows.length}
+            onPageChange={setPage}
+          />
+          </>
         )}
       </Card>
     </Box>

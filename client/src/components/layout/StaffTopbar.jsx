@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
-import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
 import BrandLogo from "../BrandLogo";
 import { SUPPORTED_LANGUAGES, changeLanguage } from "../../i18n";
 import { avatarUrl, profileApi } from "../../api/profile";
+import { resetGuideProgress } from "../../guide/GuideProvider";
+import { tourForRoute } from "../../guide/guideRegistry";
+import useGuide from "../../guide/useGuide";
 import "./StaffLayout.css";
 
 /**
@@ -30,6 +33,10 @@ export default function StaffTopbar({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { start: startGuide } = useGuide();
+  // Tour của màn đang mở — khớp theo tiền tố để màn con vẫn mở được tour danh sách.
+  const screenTourId = tourForRoute(pathname, { prefix: true });
   const wrapRef = useRef(null);
   const [openPanel, setOpenPanel] = useState(false);
   const [accountUser, setAccountUser] = useState(user);
@@ -69,6 +76,17 @@ export default function StaffTopbar({
       .slice(0, 2)
       .map((part) => part[0].toUpperCase())
       .join("") || "HV";
+
+  /**
+   * "Xem lại hướng dẫn của màn này": xoá tiến độ của tour hiện tại rồi mở lại.
+   * Đóng menu trước để lớp phủ hướng dẫn không bị popover che.
+   */
+  const handleReplayScreenGuide = () => {
+    if (!screenTourId) return;
+    setOpenPanel(false);
+    resetGuideProgress(screenTourId);
+    startGuide(screenTourId);
+  };
 
   const refreshProfile = () => {
     profileApi
@@ -139,6 +157,18 @@ export default function StaffTopbar({
 
         {bell}
 
+        {screenTourId ? (
+          <button
+            type="button"
+            className="staff-guide-btn"
+            title={t("common.ui.replayScreenGuide")}
+            aria-label={t("common.ui.replayScreenGuide")}
+            onClick={handleReplayScreenGuide}
+          >
+            <HelpOutlineRoundedIcon />
+          </button>
+        ) : null}
+
         <div className="staff-avatar-wrap" ref={wrapRef}>
           <button
             type="button"
@@ -193,18 +223,6 @@ export default function StaffTopbar({
                   ))}
                 </select>
               </label>
-              <button
-                type="button"
-                className="staff-menu-item"
-                role="menuitem"
-                onClick={() => {
-                  setOpenPanel(false);
-                  navigate("/settings");
-                }}
-              >
-                <SettingsOutlinedIcon />
-                <span>{t("nav.settings")}</span>
-              </button>
             </div>
           ) : null}
         </div>

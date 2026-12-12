@@ -232,7 +232,7 @@ export default function DayStreak() {
 
   return (
     <div className="day-streak">
-      <header className="streak-page-head">
+      <header className="streak-page-head" data-guide="streak-header">
         <button type="button" className="streak-back" onClick={() => navigate(-1)}>
           <ArrowBackRoundedIcon />
           {t("common.back")}
@@ -254,7 +254,7 @@ export default function DayStreak() {
       </header>
 
       <div className="streak-layout">
-        <section className="streak-panel streak-calendar-panel">
+        <section className="streak-panel streak-calendar-panel" data-guide="streak-calendar">
           <header className="streak-calendar-head">
             <h2 className="streak-calendar-title">
               {monthLabels[viewMonth]} {viewYear}
@@ -293,7 +293,7 @@ export default function DayStreak() {
           <CalendarLegend t={t} />
         </section>
 
-        <aside className="streak-summary">
+        <aside className="streak-summary" data-guide="streak-stats">
           <StreakStatCard
             icon={<TrendingUpRoundedIcon />}
             label={t("member.streak.currentStreak")}

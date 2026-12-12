@@ -195,8 +195,8 @@ function PointRules({ rules }) {
   </TableContainer>;
 }
 
-function Heading({ title, description, action, breadcrumb = BREADCRUMB }) {
-  return <ContentPageHeader breadcrumb={breadcrumb} title={title} description={description} action={action} />;
+function Heading({ title, description, action, breadcrumb = BREADCRUMB, guideId }) {
+  return <ContentPageHeader breadcrumb={breadcrumb} title={title} description={description} action={action} guideId={guideId} />;
 }
 
 function SummaryMetric({ label, count, caption, tone }) {
@@ -260,6 +260,7 @@ export default function LevelBenchmarkCriteriaPage() {
 
   return <Box sx={{ maxWidth: 1440, mx: "auto", px: { xs: 2, sm: 3, xl: 4 }, py: 2.5 }}>
     <Heading
+      guideId="cm-levels-header"
       title={t("contentManager.levelBenchmark.title")}
       description={t("contentManager.levelBenchmark.description")}
       action={<Button component={RouterLink} to={`${CONTENT_PATHS.levelCriteria}/edit`} variant="contained" startIcon={<RuleRoundedIcon />}>{t("contentManager.levelBenchmark.updateCriteria")}</Button>}
@@ -271,7 +272,7 @@ export default function LevelBenchmarkCriteriaPage() {
     </Box>
     {location.state?.successMessage && <Alert sx={{ mt: 2 }} severity="success" onClose={() => navigate(location.pathname, { replace: true, state: null })}>{location.state.successMessage}</Alert>}
     {notice && <Alert sx={{ mt: 2 }} severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
-    <Card sx={{ mt: 2.25, overflow: "hidden", ...enter(220) }}>
+    <Card sx={{ mt: 2.25, overflow: "hidden", ...enter(220) }} data-guide="cm-levels-list">
       <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} justifyContent="space-between" alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 2, borderBottom: `1px solid ${CM.border}` }}>
         <Stack direction={{ xs: "column", lg: "row" }} spacing={1.5} justifyContent="space-between" alignItems={{ xs: "stretch", lg: "center" }} sx={{ width: "100%" }}>
           <Stack direction="row" spacing={1.25} alignItems="center">

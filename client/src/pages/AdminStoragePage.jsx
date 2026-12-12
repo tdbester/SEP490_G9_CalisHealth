@@ -18,7 +18,7 @@ export default function AdminStoragePage() {
     ?? STORAGE_PATHS.capacity;
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3.5 } }}>
+    <Box sx={{ p: { xs: 2, md: 3.5 } }} data-guide="admin-storage-header">
       <Typography sx={{ fontSize: 13, color: CM.textMuted }}>{t("breadcrumb")}</Typography>
       <Typography component="h1" sx={{ mt: 1, fontSize: { xs: 24, md: 34 }, fontWeight: 700, lineHeight: 1.2 }}>
         {t("title")}
@@ -30,6 +30,7 @@ export default function AdminStoragePage() {
       <Tabs
         value={current}
         aria-label={t("a11y.sectionsAria")}
+        data-guide="admin-storage-tabs"
         variant="scrollable"
         scrollButtons={false}
         sx={{ mt: 2.5, mb: 3, borderBottom: `1px solid ${CM.border}` }}

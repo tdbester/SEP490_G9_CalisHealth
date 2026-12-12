@@ -148,13 +148,13 @@ export default function SurveyManagement() {
 
   return (
     <div className="survey-mgmt">
-      <header className="sm-header">
+      <header className="sm-header" data-guide="admin-surveys-header">
         <p className="sm-breadcrumb">{t("contentManager.survey.mgmt.breadcrumb")}</p>
         <h1 className="sm-title">{t("contentManager.survey.mgmt.title")}</h1>
         <p className="sm-subtitle">{t("contentManager.survey.mgmt.subtitle")}</p>
       </header>
 
-      <div className="sm-card sm-toolbar">
+      <div className="sm-card sm-toolbar" data-guide="admin-surveys-list">
         <label className="sm-search">
           <SearchRoundedIcon />
           <input

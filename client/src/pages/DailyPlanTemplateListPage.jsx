@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Alert, Box, Button, Card, CircularProgress, IconButton, InputAdornment, Menu, MenuItem, Stack,
-  Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
   Tooltip, Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
@@ -17,6 +17,7 @@ import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import "./WorkoutListPage.css";
 
@@ -36,6 +37,9 @@ const BREADCRUMB = [
 
 // Fixed widths: Name, Level, Goal, Type, Days/week, Minutes/session, Status, Action.
 const COLUMN_WIDTHS = ["23%", "11%", "11%", "12%", "10%", "11%", "10%", "12%"];
+
+/** Số dòng mỗi trang — giống /admin/users để các bảng phân trang đồng nhất. */
+const PAGE_SIZE = 10;
 
 export function StatusDot({ active }) {
   const { t } = useTranslation();
@@ -76,7 +80,6 @@ export default function DailyPlanTemplateListPage() {
   const [level, setLevel] = useState("all");
   const [goal, setGoal] = useState("all");
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [menu, setMenu] = useState({ anchor: null, template: null });
   const { levels: levelNames, levelTone } = useLevelNames();
 
@@ -107,8 +110,8 @@ export default function DailyPlanTemplateListPage() {
       && (level === "all" || String(item.level || "").toLowerCase() === level)
       && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal));
   }, [templates, search, status, level, goal]);
-  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1));
-  const rows = filtered.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage);
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
+  const rows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
   const closeMenu = () => setMenu({ anchor: null, template: null });
   const resetPage = (setter) => (event) => { setter(event.target.value); setPage(0); };
   const headSx = { bgcolor: "rgba(19,10,39,0.85)", color: CM.textMuted, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.6, whiteSpace: "nowrap", py: 1.5 };
@@ -121,6 +124,7 @@ export default function DailyPlanTemplateListPage() {
 
       <ContentPageHeader
         breadcrumb={BREADCRUMB}
+        guideId="cm-templates-header"
         title={t("contentManager.templates.pageTitle")}
         description={t("contentManager.templates.pageDescription")}
         action={(
@@ -136,7 +140,7 @@ export default function DailyPlanTemplateListPage() {
         <Box sx={enter(160)}><SummaryCard label={t("contentManager.templates.inactive")} tone="error" count={templates.length - activeCount} detail={t("contentManager.templates.templates")} /></Box>
       </Box>
 
-      <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
+      <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }} data-guide="cm-templates-list">
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
           <TextField
             size="small" fullWidth value={search} onChange={resetPage(setSearch)}
@@ -257,12 +261,11 @@ export default function DailyPlanTemplateListPage() {
                 </TableBody>
               </Table>
             </TableContainer>
-            <TablePagination
-              component="div" count={filtered.length} page={safePage}
-              onPageChange={(_, next) => setPage(next)} rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={(event) => { setRowsPerPage(parseInt(event.target.value, 10)); setPage(0); }}
-              rowsPerPageOptions={[10, 20, 50]}
-              labelDisplayedRows={({ from, to, count }) => t("contentManager.templates.showingRows", { from, to, count })}
+            <ListPagination
+              page={safePage}
+              pageSize={PAGE_SIZE}
+              count={filtered.length}
+              onPageChange={setPage}
             />
           </>
         )}

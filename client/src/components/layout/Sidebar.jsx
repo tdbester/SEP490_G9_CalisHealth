@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import useGuide from "../../guide/useGuide";
 import "./Sidebar.css";
 
 // SVG Icons matching Figma design
@@ -130,6 +131,9 @@ export default function Sidebar({ open = false, onNavigate }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { t } = useTranslation();
+  // Khi đang hướng dẫn, sidebar bị khoá để người dùng không điều hướng sang màn
+  // khác làm tour rơi khỏi ngữ cảnh. Các nút tiện ích trên topbar vẫn dùng được.
+  const { tourId } = useGuide();
   const role = currentRole();
   const isMember = role === "MEMBER";
   // GUEST (chưa đăng nhập) chỉ thấy các mục mở công khai: Dashboard + Library.
@@ -144,7 +148,7 @@ export default function Sidebar({ open = false, onNavigate }) {
         && (role === "CONTENT_MANAGER" || GUEST_NAV_KEYS.has(item.labelKey)));
 
   return (
-    <aside className={`sidebar${open ? " is-open" : ""}`}>
+    <aside className={`sidebar${open ? " is-open" : ""}${tourId ? " is-guide-locked" : ""}`}>
       <nav className="sidebar-nav">
         {items.map((item) => {
           // "/library" là tiền tố của "/library/favorites", nên phải so khớp chính xác
