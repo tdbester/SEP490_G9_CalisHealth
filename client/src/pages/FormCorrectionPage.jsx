@@ -568,6 +568,10 @@ export default function FormCorrectionPage() {
             {t("member.correction.back")}
           </button>
           <h1 className="fc-title">{t("member.correction.title")}</h1>
+          {/* Member phải biết màn này đang sửa cho bài nào (có thể mở từ buổi tập nhiều bài). */}
+          <p className="fc-focus">
+            {t("member.correction.worstExercise", { name: exerciseName })}
+          </p>
           <button
             type="button"
             className="fc-help"

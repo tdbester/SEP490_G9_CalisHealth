@@ -410,6 +410,14 @@ export default {
     holdOverTime: "Bạn đã giữ quá lâu mà tư thế vẫn chưa đúng. Hãy điều chỉnh tư thế rồi giữ tiếp.",
     pause: "Tạm dừng",
     resume: "Tiếp tục",
+    /** Phân biệt 2 nút: Tạm dừng (ở lại) vs Kết thúc (rời màn). */
+    endExercise: "Kết thúc",
+    pauseHint: "Tạm dừng việc đếm — bấm Tiếp tục để tập tiếp. Phiên tập vẫn được giữ.",
+    resumeHint: "Đang tạm dừng — bấm Tiếp tục để đếm lại số lần / thời gian giữ.",
+    endExerciseConfirmTitle: "Kết thúc bài này?",
+    endExerciseConfirmBody:
+      "Kết quả các hiệp đã tập sẽ được lưu, sau đó bạn rời màn tập. Nếu chỉ muốn nghỉ một chút, hãy dùng nút Tạm dừng.",
+    endExerciseConfirmAction: "Kết thúc và lưu",
     /** Voice coach đọc khi member tạm dừng / tiếp tục. */
     paused: "Đã tạm dừng.",
     resumed: "Tiếp tục bài tập.",
@@ -696,6 +704,7 @@ export default {
 
   correction: {
     title: "Sửa tư thế",
+    worstExercise: "Bài cần sửa tư thế nhất: {{name}}",
     whatWentWrong: "Vấn đề gặp phải",
     howToFix: "Cách khắc phục",
     submitCorrection: "Gửi đóng góp",
@@ -962,6 +971,13 @@ export default {
     unsupportedFormat: "Chỉ hỗ trợ video MP4, MOV hoặc WebM.",
     tooLarge: "Video phải nhỏ hơn hoặc bằng 500 MB.",
     saveFailed: "Không lưu được kết quả quét. Vui lòng thử lại.",
+    cancelScan: "Huỷ quét",
+    noSetDetected:
+      "Không ghi nhận được hiệp nào trong video này. Hãy thử video khác.",
+    duplicateVideo:
+      "Video này đã được gửi cho hiệp trước. Quét lại sẽ thay kết quả cũ của video đó.",
+    duplicateCancel: "Huỷ",
+    duplicateConfirm: "Vẫn quét lại",
     defaultExerciseName: "Bài tập",
   },
 

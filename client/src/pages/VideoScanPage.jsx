@@ -63,6 +63,8 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
   const effectivePriorSets = replaced ? replaced.sets : priorSets;
   const effectivePriorSubmissions = replaced ? replaced.submissions : priorSubmissions;
   const [pendingDuplicate, setPendingDuplicate] = useState(null);
+  /** Chế độ tự quét đã chạy cho video hiện tại chưa (tránh quét lặp). */
+  const autoStartedRef = useRef(false);
   /** Các bài còn lại trong buổi tập (nếu có). */
   const nextExercises = useMemo(
     () => (Array.isArray(state?.nextExercises) ? state.nextExercises : []),
@@ -237,6 +239,8 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       setObjectUrl(URL.createObjectURL(picked));
       setDuration(0);
       setPhase("pick");
+      // Video mới -> cho phép chế độ tự quét chạy lại.
+      autoStartedRef.current = false;
       // Video đã gửi trước đó -> xin xác nhận trước khi quét lại.
       const duplicate = effectivePriorSubmissions.find(
         (item) => item.fingerprint === fileFingerprint(picked),
@@ -262,6 +266,24 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     setPendingDuplicate(null);
   }, [pendingDuplicate, effectivePriorSets, effectivePriorSubmissions]);
 
+  /**
+   * Member không đồng ý quét lại video trùng -> bỏ luôn video đã chọn.
+   *
+   * <p>Nếu chỉ ẩn câu hỏi thì video vẫn nằm đó và có thể bị quét ngay sau đó
+   * (bằng nút hoặc bằng chế độ tự quét), tức là vẫn gửi trùng.</p>
+   */
+  const cancelDuplicate = useCallback(() => {
+    setPendingDuplicate(null);
+    setFile(null);
+    setObjectUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return "";
+    });
+    setDuration(0);
+    setPhase("pick");
+    autoStartedRef.current = false;
+  }, []);
+
   const onDrop = useCallback(
     (event) => {
       event.preventDefault();
@@ -278,22 +300,27 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFile]);
 
-  const autoStartedRef = useRef(false);
   useEffect(() => {
     if (!embedded || !file || !objectUrl || !referenceLoaded || modelStatus !== "ready") return;
+    // Đang chờ member xác nhận video trùng -> chưa quét.
+    if (pendingDuplicate) return;
     if ((!isHold && !canTrackReps) || autoStartedRef.current) return;
     autoStartedRef.current = true;
     startScan();
   });
 
+  // Báo PHA hiện tại cho popup: chỉ chặn đóng khi đang lưu kết quả, còn khi
+  // đang quét thì đóng được (component gỡ đi sẽ dừng vòng quét).
   useEffect(() => {
-    onBusyChange?.(phase === "scanning" || phase === "saving");
-    return () => onBusyChange?.(false);
+    onBusyChange?.(phase);
+    return () => onBusyChange?.("pick");
   }, [phase, onBusyChange]);
 
   /** Bắt đầu quét video. */
   const startScan = useCallback(async () => {
     if (!file || phase === "scanning" || phase === "saving") return;
+    // Còn câu hỏi video trùng chưa trả lời -> chưa quét.
+    if (pendingDuplicate) return;
     finishStartedRef.current = false;
     scanSetsRef.current = [...effectivePriorSets];
     setStartedAtRef.current = 0;
@@ -315,7 +342,22 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     const value = video.duration;
     setDuration(Number.isFinite(value) ? value : 0);
     await scan();
-  }, [file, phase, modelStatus, cancel, scan, resetReps, resetHold, targetReps, targetSeconds, demoSession, t, vi]);
+  }, [file, phase, modelStatus, cancel, scan, resetReps, resetHold, targetReps, targetSeconds, demoSession, pendingDuplicate, t, vi]);
+
+  /**
+   * Huỷ lần quét đang chạy: dừng vòng quét, đặt lại tracker rồi về trạng thái
+   * chọn file. Các set đã xong từ video trước được giữ nguyên.
+   */
+  const cancelScan = useCallback(() => {
+    cancel();
+    resetReps(targetReps);
+    resetHold(targetSeconds);
+    demoSession?.reset();
+    scanSetsRef.current = [...effectivePriorSets];
+    finalizedScanRef.current = null;
+    finishStartedRef.current = false;
+    setPhase("pick");
+  }, [cancel, resetReps, resetHold, targetReps, targetSeconds, demoSession, effectivePriorSets]);
 
   /**
    * Sau khi quét xong: lưu kết quả lên server, tích lũy vào buổi tập rồi
@@ -345,9 +387,7 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     if (validSets.length <= effectivePriorSets.length) {
       finishStartedRef.current = false;
       finalizedScanRef.current = null;
-      toast.error(t("member.videoScanPage.noSetDetected", {
-        defaultValue: vi ? "Không ghi nhận được hiệp nào trong video này. Hãy thử video khác." : "No set was detected in this video. Try another video.",
-      }));
+      toast.error(t("member.videoScanPage.noSetDetected"));
       setPhase("pick");
       return;
     }
@@ -583,18 +623,14 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
             {pendingDuplicate && (
               <div className="vs-progress" role="alert">
                 <p className="vs-progress-text">
-                  {t("member.videoScanPage.duplicateVideo", {
-                    defaultValue: vi
-                      ? "Video này đã được gửi cho hiệp trước. Quét lại sẽ thay kết quả cũ của video đó."
-                      : "This video was already submitted for an earlier set. Rescanning replaces that video's old result.",
-                  })}
+                  {t("member.videoScanPage.duplicateVideo")}
                 </p>
                 <div className="vs-actions">
-                  <button type="button" className="vs-btn vs-btn--ghost" onClick={() => setPendingDuplicate(null)}>
-                    {t("member.videoScanPage.duplicateCancel", { defaultValue: vi ? "Huỷ" : "Cancel" })}
+                  <button type="button" className="vs-btn vs-btn--ghost" onClick={cancelDuplicate}>
+                    {t("member.videoScanPage.duplicateCancel")}
                   </button>
                   <button type="button" className="vs-btn vs-btn--primary" onClick={confirmDuplicate}>
-                    {t("member.videoScanPage.duplicateConfirm", { defaultValue: vi ? "Vẫn quét lại" : "Rescan anyway" })}
+                    {t("member.videoScanPage.duplicateConfirm")}
                   </button>
                 </div>
               </div>
@@ -619,6 +655,12 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
                         count: scanProgress,
                       })}
                 </p>
+                {/* Huỷ được khi đang quét (không huỷ được lúc đang lưu kết quả). */}
+                {phase === "scanning" && (
+                  <button type="button" className="vs-btn vs-btn--ghost" onClick={cancelScan}>
+                    {t("member.videoScanPage.cancelScan")}
+                  </button>
+                )}
               </div>
             )}
 

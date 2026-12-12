@@ -412,6 +412,13 @@ export default {
     holdOverTime: "You have held long enough but your form is still off. Fix your position and keep holding.",
     pause: "Pause",
     resume: "Resume",
+    endExercise: "End",
+    pauseHint: "Counting is paused — press Resume to keep going. Your session is kept.",
+    resumeHint: "Paused — press Resume to count reps / hold time again.",
+    endExerciseConfirmTitle: "End this exercise?",
+    endExerciseConfirmBody:
+      "Your completed sets will be saved and you will leave the tracking screen. If you only need a break, use Pause instead.",
+    endExerciseConfirmAction: "End and save",
     /** Voice coach đọc khi member tạm dừng / tiếp tục. */
     paused: "Paused.",
     resumed: "Resumed.",
@@ -694,6 +701,7 @@ export default {
 
   correction: {
     title: "Form correction",
+    worstExercise: "Needs the most correction: {{name}}",
     whatWentWrong: "What went wrong",
     howToFix: "How to fix it",
     submitCorrection: "Submit correction",
@@ -959,6 +967,13 @@ export default {
     unsupportedFormat: "Only MP4, MOV or WebM videos are supported.",
     tooLarge: "Video must be 500 MB or smaller.",
     saveFailed: "Couldn't save this scan. Please try again.",
+    cancelScan: "Cancel scan",
+    noSetDetected:
+      "No set was detected in this video. Try another video.",
+    duplicateVideo:
+      "This video was already submitted for an earlier set. Rescanning replaces that video's old result.",
+    duplicateCancel: "Cancel",
+    duplicateConfirm: "Rescan anyway",
     defaultExerciseName: "Exercise",
   },
 

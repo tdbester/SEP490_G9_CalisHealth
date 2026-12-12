@@ -9,8 +9,10 @@ import api from "../api/client";
 import SessionTopbar from "../components/session/SessionTopbar";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import VideoDemoModal from "../components/exercise/VideoDemoModal";
+import ConfirmDialog from "../components/common/ConfirmDialog";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeSets } from "../utils/setResults";
+import { buildExerciseDetailState } from "../utils/retrySession";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
 import { useVoiceMuted, useVoiceSource } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
@@ -286,6 +288,8 @@ export default function PoseTrackingPage() {
    * bấm nút trên camera là xem được ngay, phiên tập vẫn giữ nguyên.
    */
   const [showDemoModal, setShowDemoModal] = useState(false);
+  /** Popup xác nhận "kết thúc bài" (nút Stop). */
+  const [stopOpen, setStopOpen] = useState(false);
 
   /** Bài HOLD (plank) đếm theo thời gian giữ + set, không tính rep. */
   const isHold = config.category === "HOLD";
@@ -748,31 +752,17 @@ export default function PoseTrackingPage() {
       return;
     }
 
-    // Còn bài sau: member cần xem chi tiết bài tiếp theo trước khi tập
-    // (/exercises/{code}), thay vì nhảy thẳng vào tracking của bài đó.
-    // Route state giữ nguyên cấu hình buổi tập để màn chi tiết hiển thị đúng
-    // sets/reps/rest và nút bắt đầu của chính bài này.
-    navigate(`/exercises/${next.exerciseCode}`, {
-      replace: true,
-      state: {
-        exerciseCode: next.exerciseCode,
-        exerciseName: next.exerciseName,
-        exercise: {
-          code: next.exerciseCode,
-          name: next.exerciseName,
-          muscleGroup: next.muscleGroup,
-          anatomyImageUrl: next.anatomyImageUrl,
-          videoUrl: next.videoUrl,
-        },
-        category: next.category || "REPS",
-        sets: next.sets ?? DEFAULT_SETS,
-        reps: next.reps ?? DEFAULT_REPS,
-        durationSeconds: next.durationSeconds ?? DEFAULT_HOLD_SECONDS,
-        restSeconds: next.restSeconds ?? 60,
+    // Còn bài sau nữa -> mở màn CHI TIẾT của bài kế tiếp trước, member xem
+    // demo + hướng dẫn rồi mới bấm "Ready" để vào màn tập.
+    //
+    // Không dùng `replace`: nút Back ở màn chi tiết phải quay lại đúng màn
+    // member vừa thao tác (màn tập vừa xong).
+    navigate(`/exercises/${encodeURIComponent(next.exerciseCode)}`, {
+      state: buildExerciseDetailState(next, {
         index: (config.index ?? 1) + 1,
         total: config.total ?? 1,
         nextExercises: config.nextExercises.slice(1),
-      },
+      }),
     });
   }, [config, navigate]);
 
@@ -1504,20 +1494,35 @@ export default function PoseTrackingPage() {
           </div>
 
           <div className="pt-actions">
-            <button type="button" className="pt-btn pt-btn--pause" onClick={togglePause}>
+            {/* Tạm dừng: ngừng đếm nhưng VẪN Ở MÀN, dữ liệu set được giữ. */}
+            <button
+              type="button"
+              className="pt-btn pt-btn--pause"
+              onClick={togglePause}
+              title={t("member.tracking.pauseHint")}
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="6" y="5" width="4" height="14" rx="1" />
                 <rect x="14" y="5" width="4" height="14" rx="1" />
               </svg>
               {running ? t("member.tracking.pause") : t("member.tracking.resume")}
             </button>
-            <button type="button" className="pt-btn pt-btn--stop" onClick={stopSession}>
+            {/* Kết thúc: lưu kết quả rồi RỜI màn (hỏi lại trước để không mất set đang tập). */}
+            <button
+              type="button"
+              className="pt-btn pt-btn--stop"
+              onClick={() => setStopOpen(true)}
+              title={t("member.tracking.stopHint")}
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="6" y="6" width="12" height="12" rx="1.5" />
               </svg>
-              {t("member.tracking.stop")}
+              {t("member.tracking.endExercise")}
             </button>
           </div>
+          <p className="pt-action-hint">
+            {running ? t("member.tracking.pauseHint") : t("member.tracking.resumeHint")}
+          </p>
 
           {/* Nút "Continue" -> màn đếm ngược nghỉ ngơi, xong quay lại set sau. */}
           <button type="button" className="pt-continue-btn" onClick={startRest}>
@@ -1566,6 +1571,19 @@ export default function PoseTrackingPage() {
           onClose={() => setShowDemoModal(false)}
         />
       )}
+
+      {/* Nút "Kết thúc" hỏi lại: kết quả đã tập sẽ được lưu và rời màn. */}
+      <ConfirmDialog
+        open={stopOpen}
+        title={t("member.tracking.endExerciseConfirmTitle")}
+        message={t("member.tracking.endExerciseConfirmBody")}
+        confirmLabel={t("member.tracking.endExerciseConfirmAction")}
+        onCancel={() => setStopOpen(false)}
+        onConfirm={() => {
+          setStopOpen(false);
+          stopSession();
+        }}
+      />
     </div>
   );
 }

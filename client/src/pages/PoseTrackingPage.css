@@ -580,6 +580,14 @@
   background: #e93b5c;
 }
 
+/* Gợi ý ngắn dưới 2 nút Tạm dừng / Kết thúc để phân biệt tác dụng. */
+.pt-action-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #9c92c4;
+}
+
 /* Nút "Continue" -> màn đếm ngược nghỉ ngơi. */
 .pt-continue-btn {
   display: flex;
