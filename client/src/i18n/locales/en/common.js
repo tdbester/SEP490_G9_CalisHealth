@@ -339,6 +339,8 @@ export default {
     showing: "Showing {{from}}–{{to}} of {{total}}",
     previous: "Previous",
     next: "Next",
+    page: "Page",
+    goToPageAria: "Type a page number and press Enter to jump to that page",
   },
   /** Chuỗi dùng chung cho component dựng lại (layout, modal, popup). */
   ui: {

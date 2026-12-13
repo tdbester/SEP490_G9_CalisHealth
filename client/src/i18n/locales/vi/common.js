@@ -339,6 +339,8 @@ export default {
     showing: "Hiển thị {{from}}–{{to}} trong {{total}}",
     previous: "Trước",
     next: "Sau",
+    page: "Trang",
+    goToPageAria: "Nhập số trang rồi nhấn Enter để chuyển trang",
   },
   /** Chuỗi dùng chung cho component dựng lại (layout, modal, popup). */
   ui: {

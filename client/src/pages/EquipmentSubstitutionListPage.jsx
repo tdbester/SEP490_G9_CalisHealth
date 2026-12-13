@@ -10,6 +10,7 @@ import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
 import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
+import usePageParam from "../hooks/usePageParam";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
@@ -44,7 +45,7 @@ export default function EquipmentSubstitutionListPage() {
     priority: 100,
     note: "",
   });
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
   const [formError, setFormError] = useState("");
 
   const { data, isLoading, error, isFetching, refetch, setData } =

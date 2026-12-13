@@ -146,13 +146,15 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
     navigate("/login");
   };
 
-  // Switching the language from the top bar: the page is reloaded so every screen picks the new
-  // language up, including the ones that are not mounted at the moment.
+  // Đổi ngôn ngữ tại chỗ, KHÔNG reload trang: reload sẽ làm mất tour hướng dẫn
+  // đang chạy (tiến độ chỉ nằm ở sessionStorage và tour sẽ bị đóng). react-i18next
+  // phát lại sự kiện languageChanged nên mọi màn đang mount tự render lại; các
+  // phần đọc i18n ngoài React (utils, cấu hình ngày) nghe qua sự kiện bên dưới.
   const handleLanguage = (code) => {
     if (code === language) return;
     changeLanguage(code);
     setLanguage(code);
-    window.location.reload();
+    window.dispatchEvent(new CustomEvent("app-language-changed", { detail: code }));
   };
 
   const navigateFromPanel = (path) => {

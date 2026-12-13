@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import useGuide from "./useGuide";
 import useGuideTarget from "./useGuideTarget";
@@ -22,11 +22,26 @@ export default function GuideRunner() {
   const onRightRoute = active && step.route === location.pathname;
   const { rect, status } = useGuideTarget(active && onRightRoute ? step.target : null, active);
 
-  // Bước thuộc màn khác: chuyển sang màn đó thay vì hiện spotlight sai chỗ.
+  /**
+   * Chỉ tự chuyển sang màn của bước hướng dẫn khi BƯỚC đổi (bấm Tiếp/Quay lại
+   * sang bước thuộc màn khác).
+   *
+   * Trước đây effect chạy theo `location.pathname` nên người dùng không thể rời
+   * màn: vừa mở trang cá nhân là bị kéo ngược về màn của bước. Nay khi người dùng
+   * chủ động đi nơi khác, tour tạm ẩn (overlay không vẽ) và chỉ quay lại khi họ
+   * về đúng màn của bước đó.
+   */
+  const forcedStepRef = useRef(-1);
   useEffect(() => {
-    if (!active || onRightRoute) return;
+    if (!active) {
+      forcedStepRef.current = -1;
+      return;
+    }
+    if (onRightRoute) return;
+    if (forcedStepRef.current === stepIndex) return;
+    forcedStepRef.current = stepIndex;
     navigate(step.route);
-  }, [active, onRightRoute, step, navigate]);
+  }, [active, onRightRoute, step, stepIndex, navigate]);
 
   /**
    * Target của bước hiện tại không xuất hiện (giao diện đổi tên, hoặc màn đang ở
@@ -50,12 +65,14 @@ export default function GuideRunner() {
   // một lần chạy lặp (StrictMode ở môi trường dev) có thể "nhớ" nhầm trạng thái
   // "hidden" rồi khoá cuộn vĩnh viễn sau khi tour đóng.
   useEffect(() => {
-    if (!active) return undefined;
+    // Chỉ khoá cuộn khi overlay đang thực sự hiển thị. Khi người dùng rời sang
+    // màn khác (ví dụ mở trang cá nhân giữa tour) thì trang đó phải cuộn bình thường.
+    if (!active || !onRightRoute) return undefined;
     lockBodyScroll();
     return () => {
       unlockBodyScroll();
     };
-  }, [active]);
+  }, [active, onRightRoute]);
 
   if (!active || !onRightRoute) return null;
 

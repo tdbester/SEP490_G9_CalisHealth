@@ -32,6 +32,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
@@ -137,7 +138,8 @@ export default function ExerciseListPage() {
   const [level, setLevel] = useState("all");
   const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
   const { levels: levelNames, levelTone } = useLevelNames();
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [menu, setMenu] = useState({ anchor: null, entry: null });
 
   const statusMutation = useApiMutation(
@@ -199,7 +201,17 @@ export default function ExerciseListPage() {
     });
   }, [entries, search, status, type, level, equipment]);
 
-  const pageEntries = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  /**
+   * Thứ tự hiển thị: bài SYSTEM lên trước, CUSTOM (gồm cả member-provided, vì
+   * server chuẩn hoá MEMBER -> CUSTOM) xuống cuối. Trong cùng một nhóm giữ
+   * nguyên thứ tự server trả về (mới cập nhật trước).
+   */
+  const ordered = useMemo(() => {
+    const rank = (entry) => (String(entry.source || "").toUpperCase() === "SYSTEM" ? 0 : 1);
+    return [...filtered].sort((first, second) => rank(first) - rank(second));
+  }, [filtered]);
+
+  const pageEntries = ordered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   const resetPage = (setter) => (event) => {
     setter(event.target.value);
@@ -477,6 +489,7 @@ export default function ExerciseListPage() {
                             <Button
                               component={RouterLink}
                               to={`${CONTENT_PATHS.exercises}/${encodeURIComponent(entry.code)}`}
+                              state={{ returnTo }}
                               size="small"
                               variant="outlined"
                               sx={{
@@ -526,7 +539,7 @@ export default function ExerciseListPage() {
             <ListPagination
               page={page}
               pageSize={PAGE_SIZE}
-              count={filtered.length}
+              count={ordered.length}
               onPageChange={setPage}
             />
           </>
@@ -537,6 +550,7 @@ export default function ExerciseListPage() {
         <MenuItem
           component={RouterLink}
           to={menu.entry ? `${CONTENT_PATHS.exercises}/${encodeURIComponent(menu.entry.code)}` : "#"}
+          state={{ returnTo }}
           onClick={closeMenu}
         >
           {t("contentManager.exercises.viewDetails")}

@@ -34,6 +34,28 @@
   pointer-events: none;
 }
 
+/* Avatar + bộ đổi ngôn ngữ luôn bấm được trong lúc hướng dẫn, ở mọi vai trò:
+   người dùng cần xem trang cá nhân hoặc đổi ngôn ngữ mà không phải bỏ tour.
+   Dùng !important vì spotlight (pointer-events: auto) có thể trùm lên topbar. */
+.topbar-avatar,
+.topbar-language,
+.staff-avatar-wrap,
+.staff-language,
+.staff-avatar {
+  pointer-events: auto !important;
+  position: relative;
+  /* Trên scrim (1080) và trên spotlight (1420) để bấm được cả khi đang
+     hướng dẫn đúng vào vùng topbar. */
+  z-index: 1430;
+}
+
+/* Popover tài khoản phải nằm trên card hướng dẫn (1421). */
+.topbar-popover,
+.topbar-panel,
+.staff-popover {
+  z-index: 1440;
+}
+
 /* Viền sáng quanh phần tử đang hướng dẫn. */
 .guide-spotlight {
   /* Cùng lớp với card (trên topbar 1300 / sidebar 1200) để viền sáng vẫn nhìn

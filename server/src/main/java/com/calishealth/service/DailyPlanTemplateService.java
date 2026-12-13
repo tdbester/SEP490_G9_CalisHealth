@@ -326,6 +326,11 @@ public class DailyPlanTemplateService {
         if ("DAILY_TRAINING_PLAN".equals(workout.getType())) {
             return workout.getPlanItems().stream().map(item -> item.getExercise()).distinct().toList();
         }
-        return workout.getExercises().stream().map(item -> item.getExercise()).distinct().toList();
+        return workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
     }
 }

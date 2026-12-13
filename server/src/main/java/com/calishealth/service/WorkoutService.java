@@ -65,7 +65,11 @@ public class WorkoutService {
         return workouts.findAll().stream()
                 .filter(workout -> !STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus()))
                 .filter(workout -> matchesEquipment(workout, filter))
-                .sorted(Comparator.comparing(WorkoutEntry::getUpdatedAt).reversed())
+                // SYSTEM trước, CUSTOM (kể cả member-provided) sau; trong cùng
+                // nhóm vẫn mới cập nhật trước.
+                .sorted(Comparator
+                        .comparingInt((WorkoutEntry workout) -> workout.isSystem() ? 0 : 1)
+                        .thenComparing(WorkoutEntry::getUpdatedAt, Comparator.reverseOrder()))
                 .map(this::toResponse)
                 .toList();
     }
@@ -208,7 +212,10 @@ public class WorkoutService {
         copy.setTemplateStatus("DRAFT");
         copy.setCreatedBy(users.findByEmail(creatorEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Creator account not found")));
-        copy.setExercises(new java.util.ArrayList<>(source.getExercises().stream().map(item -> {
+        copy.setExercises(new java.util.ArrayList<>(source.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(item -> item.getExercise() != null)
+                .map(item -> {
             WorkoutExerciseItem entry = new WorkoutExerciseItem();
             entry.setExercise(item.getExercise());
             entry.setSets(item.getSets());
@@ -238,6 +245,9 @@ public class WorkoutService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The change is outside the allowed range");
         }
         for (WorkoutExerciseItem item : workout.getExercises()) {
+            if (item == null) {
+                continue;
+            }
             item.setSets(clamp(item.getSets() + setsDelta, 1, 20));
             if (item.getReps() != null) item.setReps(clamp(item.getReps() + repsDelta, 1, 100));
             if (item.getDurationSeconds() != null) {
@@ -497,6 +507,7 @@ public class WorkoutService {
 
     private WorkoutResponse toResponse(WorkoutEntry workout) {
         List<WorkoutExerciseResponse> workoutExercises = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
                 .map(this::toExerciseResponse)
                 .toList();
         if ("DAILY_TRAINING_PLAN".equals(workout.getType())) {

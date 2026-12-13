@@ -204,7 +204,8 @@ public class MemberFavoriteService {
                 workout.getAuthor() == null ? null : workout.getAuthor().getFullName(),
                 workout.isSystem() ? "SYSTEM" : "CUSTOM",
                 workout.getExercises().stream()
-                        .map(item -> item.getExercise().getMuscleGroup())
+                        .filter(java.util.Objects::nonNull)
+                        .map(item -> item.getExercise() == null ? null : item.getExercise().getMuscleGroup())
                         .filter(group -> group != null && !group.isBlank())
                         .distinct()
                         .collect(Collectors.joining(", ")),

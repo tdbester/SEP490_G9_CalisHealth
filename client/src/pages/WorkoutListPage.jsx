@@ -32,6 +32,7 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
@@ -102,7 +103,8 @@ export default function WorkoutListPage() {
   const [level, setLevel] = useState("all");
   const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
   const { levels: levelNames, levelTone } = useLevelNames();
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [menu, setMenu] = useState({ anchor: null, workout: null });
 
@@ -170,7 +172,16 @@ export default function WorkoutListPage() {
     });
   }, [workouts, search, status, source, level, equipment]);
 
-  const rows = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+  /**
+   * SYSTEM trước, CUSTOM (kèm member-provided) sau; trong cùng nhóm giữ thứ tự
+   * server trả về để không đảo danh sách mỗi lần render.
+   */
+  const ordered = useMemo(() => {
+    const rank = (workout) => (String(workout.source || "").toUpperCase() === "SYSTEM" ? 0 : 1);
+    return [...filtered].sort((first, second) => rank(first) - rank(second));
+  }, [filtered]);
+
+  const rows = ordered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
   const closeMenu = () => setMenu({ anchor: null, workout: null });
 
   return (
@@ -417,6 +428,7 @@ export default function WorkoutListPage() {
                           <Button
                             component={RouterLink}
                             to={`${CONTENT_PATHS.workouts}/${encodeURIComponent(workout.code)}`}
+                            state={{ returnTo }}
                             size="small"
                             variant="outlined"
                             sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, borderRadius: "8px" }}
@@ -454,8 +466,8 @@ export default function WorkoutListPage() {
             </TableContainer>
             <TablePagination
               component="div"
-              count={filtered.length}
-              page={Math.min(page, Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1))}
+              count={ordered.length}
+              page={Math.min(page, Math.max(0, Math.ceil(ordered.length / rowsPerPage) - 1))}
               onPageChange={(_, nextPage) => setPage(nextPage)}
               rowsPerPage={rowsPerPage}
               onRowsPerPageChange={(event) => {
@@ -473,6 +485,7 @@ export default function WorkoutListPage() {
         <MenuItem
           component={RouterLink}
           to={menu.workout ? `${CONTENT_PATHS.workouts}/${encodeURIComponent(menu.workout.code)}` : "#"}
+          state={{ returnTo }}
           onClick={closeMenu}
         >
           {t("contentManager.exercises.viewDetails")}

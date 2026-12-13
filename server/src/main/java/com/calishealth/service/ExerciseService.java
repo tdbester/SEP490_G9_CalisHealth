@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -437,7 +438,11 @@ public class ExerciseService {
         return exercises.findAll().stream()
                 .filter(exercise -> !STATUS_DELETED.equalsIgnoreCase(exercise.getModerationStatus()))
                 .filter(exercise -> EquipmentFilter.matches(filter, exercise.getEquipment()))
-                .sorted((first, second) -> second.getUpdatedAt().compareTo(first.getUpdatedAt()))
+                // Bài SYSTEM đứng trước, bài CUSTOM (kể cả member-provided) xuống
+                // cuối; trong cùng nhóm vẫn mới cập nhật trước.
+                .sorted(Comparator
+                        .comparingInt((Exercise exercise) -> isSystemSource(exercise) ? 0 : 1)
+                        .thenComparing(Exercise::getUpdatedAt, Comparator.reverseOrder()))
                 .map(exercise -> toResponse(exercise, activity))
                 .toList();
     }
@@ -555,6 +560,11 @@ public class ExerciseService {
                 response.equipment(),
                 locked,
                 response.nameVi(), response.descriptionVi(), response.guideVi());
+    }
+
+    /** Bài do hệ thống tạo (không phải member tự tạo) hay không. */
+    private static boolean isSystemSource(Exercise exercise) {
+        return SOURCE_SYSTEM.equalsIgnoreCase(responseSource(exercise));
     }
 
     private static String responseSource(Exercise exercise) {

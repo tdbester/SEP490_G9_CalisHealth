@@ -992,12 +992,17 @@ public class MemberScheduleService {
         // Tên biến KHÁC "exercises": trong hàm này `exercises` là repository bài
         // tập — đặt tên local là "exercises" sẽ che mất repository và sinh lỗi.
         List<TodayExerciseResponse> todayExercises = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(item -> item.getExercise() != null)
                 .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
                         adaptation))
                 .toList();
 
         Map<String, List<ExerciseOptionResponse>> alternatives = new LinkedHashMap<>();
         for (WorkoutExerciseItem item : workout.getExercises()) {
+            if (item == null || item.getExercise() == null) {
+                continue;
+            }
             String code = item.getExercise().getCode();
             List<ExerciseOptionResponse> options = new ArrayList<>();
             // Bài dễ hơn — member hạ độ khó, dùng được ngay nếu đã mở khoá.
@@ -1391,6 +1396,8 @@ public class MemberScheduleService {
                 ? equipmentAdapter.adapt(workout, owned, memberId)
                 : AdaptationResult.empty();
         List<TodayExerciseResponse> exercises = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(item -> item.getExercise() != null)
                 .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
                         adaptation))
                 .toList();
@@ -1501,6 +1508,8 @@ public class MemberScheduleService {
         // Chip lịch tháng chi can ten bai + cau hinh, khong can dieu chinh dung cu.
         AdaptationResult adaptation = AdaptationResult.empty();
         List<TodayExerciseResponse> exercises = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(item -> item.getExercise() != null)
                 .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
                         adaptation))
                 .toList();
@@ -1520,7 +1529,9 @@ public class MemberScheduleService {
 
     private AvailableWorkoutResponse toWorkoutCard(WorkoutEntry workout) {
         List<String> categories = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
                 .map(WorkoutExerciseItem::getExercise)
+                .filter(java.util.Objects::nonNull)
                 .map(Exercise::getType)
                 .filter(type -> type != null && !type.isBlank())
                 .map(type -> type.toUpperCase(Locale.ROOT))
@@ -1529,7 +1540,9 @@ public class MemberScheduleService {
                 .toList();
 
         List<String> muscles = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
                 .map(WorkoutExerciseItem::getExercise)
+                .filter(java.util.Objects::nonNull)
                 .flatMap(exercise -> exercise.getMuscleGroups().stream())
                 .map(link -> link.getMuscleGroup().getName())
                 .filter(name -> name != null && !name.isBlank())
@@ -1554,7 +1567,9 @@ public class MemberScheduleService {
      */
     private String primaryCategory(WorkoutEntry workout) {
         List<String> types = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
                 .map(WorkoutExerciseItem::getExercise)
+                .filter(java.util.Objects::nonNull)
                 .map(Exercise::getType)
                 .filter(type -> type != null && !type.isBlank())
                 .map(type -> type.toUpperCase(Locale.ROOT))
@@ -1581,6 +1596,9 @@ public class MemberScheduleService {
 
         int totalSeconds = 0;
         for (WorkoutExerciseItem item : items) {
+            if (item == null) {
+                continue;
+            }
             int sets = Math.max(item.getSets(), 1);
             totalSeconds += sets * secondsPerSet(item);
             totalSeconds += Math.max(sets - 1, 0) * item.getRestSeconds();

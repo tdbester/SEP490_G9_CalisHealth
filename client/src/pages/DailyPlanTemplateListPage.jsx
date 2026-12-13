@@ -15,6 +15,7 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
+import usePageParam from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
@@ -79,7 +80,7 @@ export default function DailyPlanTemplateListPage() {
   const [status, setStatus] = useState("all");
   const [level, setLevel] = useState("all");
   const [goal, setGoal] = useState("all");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, template: null });
   const { levels: levelNames, levelTone } = useLevelNames();
 
