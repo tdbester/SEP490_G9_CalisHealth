@@ -29,6 +29,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
 import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import useGoToPage from "../hooks/useGoToPage";
 import { CM } from "../theme-content";
 
 const PAGE_SIZE = 10;
@@ -220,6 +221,14 @@ export default function AdminUsersPage() {
 
   const from = data && data.totalElements > 0 ? data.page * data.size + 1 : 0;
   const to = data ? Math.min((data.page + 1) * data.size, data.totalElements) : 0;
+  // Ô "Go to page" cho thanh phân trang MUI của màn này (dùng chung hành vi
+  // với ListPagination: chỉ nhảy khi nhấn Enter, kẹp trong 1..totalPages).
+  const {
+    draft: pageDraft,
+    onChange: onPageDraftChange,
+    onKeyDown: onPageKeyDown,
+    onBlur: onPageBlur,
+  } = useGoToPage((data?.page ?? 0) + 1, data?.totalPages ?? 1, (target) => setPage(target - 1));
   return (
     <Box sx={{ p: { xs: 2, md: 3.5 } }}>
       <Typography sx={{ fontSize: 13, color: CM.textMuted }}>{t("admin.users.breadcrumb")}</Typography>
@@ -553,22 +562,38 @@ export default function AdminUsersPage() {
               total: data.totalElements.toLocaleString("en-US"),
             })}
           </Typography>
-          <Pagination
-            count={data.totalPages}
-            page={data.page + 1}
-            onChange={(_, p) => setPage(p - 1)}
-            shape="rounded"
-            color="primary"
-            renderItem={(item) => (
-              <PaginationItem
-                {...item}
-                slots={{
-                  previous: () => <span>{t("admin.users.previous")}</span>,
-                  next: () => <span>{t("admin.users.next")}</span>,
-                }}
-              />
-            )}
-          />
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <TextField
+              size="small"
+              value={pageDraft}
+              onChange={onPageDraftChange}
+              onBlur={onPageBlur}
+              onKeyDown={onPageKeyDown}
+              inputProps={{
+                inputMode: "numeric",
+                "aria-label": t("common.pagination.goToPageAria"),
+                style: { width: 44, textAlign: "center", padding: "6px 4px" },
+              }}
+              label={t("common.pagination.page")}
+              sx={{ width: 92, "& .MuiInputBase-root": { height: 34 } }}
+            />
+            <Pagination
+              count={data.totalPages}
+              page={data.page + 1}
+              onChange={(_, p) => setPage(p - 1)}
+              shape="rounded"
+              color="primary"
+              renderItem={(item) => (
+                <PaginationItem
+                  {...item}
+                  slots={{
+                    previous: () => <span>{t("admin.users.previous")}</span>,
+                    next: () => <span>{t("admin.users.next")}</span>,
+                  }}
+                />
+              )}
+            />
+          </Box>
         </Box>
       )}
 

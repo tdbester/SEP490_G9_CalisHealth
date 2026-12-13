@@ -8,6 +8,8 @@ import {
 import useUndoDelete from "../hooks/useUndoDelete";
 import { useTranslation } from "react-i18next";
 import BackButton from "../components/common/BackButton";
+import GoToPageInput from "../components/GoToPageInput";
+import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { useSystemLevels } from "../useSystemLevels";
@@ -78,9 +80,11 @@ function LevelBadge({ level }) {
 }
 
 /* -------------------- CARD COMPONENT -------------------- */
-function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDeleteAccepted, navigate }) {
+function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDeleteAccepted, navigate, returnTo }) {
   const { t } = useTranslation();
-  const openDetail = () => navigate(`/library/community/${item.slug || item.id}`);
+  // `returnTo` đi kèm mọi lần mở màn khác để nút Back quay lại đúng trang
+  // danh sách (kèm ?page= và bộ lọc).
+  const openDetail = () => navigate(`/library/community/${item.slug || item.id}`, { state: { returnTo } });
   const handleCardKeyDown = (event) => {
     if (activeTab === "accepted" && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
@@ -153,7 +157,7 @@ function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDe
             <button type="button" onClick={(event) => { event.stopPropagation(); onDeleteRejected(item); }} className="rounded-xl border border-[#59477f] bg-[#201a3b] hover:bg-[#30245b] text-slate-100 text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
               {t("member.catalog.delete")}
             </button>
-            <button type="button" onClick={(event) => { event.stopPropagation(); navigate(`/library/personal/${item.id}/edit`, { state: { exercise: item } }); }} className="rounded-xl border border-[#8065ff] bg-[#643bf6] hover:bg-[#7554ff] text-white text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
+            <button type="button" onClick={(event) => { event.stopPropagation(); navigate(`/library/personal/${item.id}/edit`, { state: { exercise: item, returnTo } }); }} className="rounded-xl border border-[#8065ff] bg-[#643bf6] hover:bg-[#7554ff] text-white text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
               {t("member.catalog.editResubmit")}
             </button>
           </>
@@ -163,7 +167,7 @@ function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDe
             <button type="button" onClick={(event) => { event.stopPropagation(); onDeleteAccepted(item); }} className="rounded-xl border border-[#59477f] bg-[#201a3b] hover:bg-[#30245b] text-slate-100 text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
               {t("member.catalog.delete")}
             </button>
-            <button type="button" onClick={(event) => { event.stopPropagation(); navigate(`/library/personal/${item.id}/edit`, { state: { exercise: item } }); }} className="rounded-xl border border-[#8065ff] bg-[#643bf6] hover:bg-[#7554ff] text-white text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
+            <button type="button" onClick={(event) => { event.stopPropagation(); navigate(`/library/personal/${item.id}/edit`, { state: { exercise: item, returnTo } }); }} className="rounded-xl border border-[#8065ff] bg-[#643bf6] hover:bg-[#7554ff] text-white text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
               {t("member.catalog.edit")}
             </button>
           </>
@@ -198,7 +202,10 @@ export default function MyExerciseListPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("All levels");
-  const [currentPage, setCurrentPage] = useState(1);
+  // Trang nằm trong URL (`?page=`) cùng `?status=` để nút Back từ màn chi tiết
+  // quay về đúng trang đang xem.
+  const [currentPage, setCurrentPage] = usePageParam1();
+  const returnTo = useReturnTo();
   const pageSize = 5;
   const [exercises, setExercises] = useState([]);
   const [statusCounts, setStatusCounts] = useState({ pending: 0, rejected: 0, accepted: 0 });
@@ -419,7 +426,7 @@ export default function MyExerciseListPage() {
           </div>
         ) : (
           activeItems.map((it) => (
-            <ExerciseCard key={it.id} item={it} activeTab={activeTab} onCancelPending={handleCancelPending} onDeleteRejected={handleDeleteRejected} onDeleteAccepted={handleDeleteAccepted} navigate={navigate} />
+            <ExerciseCard key={it.id} item={it} activeTab={activeTab} onCancelPending={handleCancelPending} onDeleteRejected={handleDeleteRejected} onDeleteAccepted={handleDeleteAccepted} navigate={navigate} returnTo={returnTo} />
           ))
         )}
       </div>
@@ -429,6 +436,7 @@ export default function MyExerciseListPage() {
             {t("member.catalog.showingRows", { from: ((currentPage - 1) * pageSize) + 1, to: Math.min(currentPage * pageSize, totalElements), count: totalElements, unit: t("member.catalog.exercises") })}
           </p>
           <div className="flex items-center gap-2">
+            <GoToPageInput page={currentPage} totalPages={totalPages} onJump={setCurrentPage} />
             <button
               type="button"
               onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}

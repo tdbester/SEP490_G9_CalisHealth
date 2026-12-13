@@ -10,6 +10,8 @@ import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import api from "../api/client";
 import { contentText } from "../utils/exerciseLabels";
 import useUndoDelete from "../hooks/useUndoDelete";
+import { usePageParam1 } from "../hooks/usePageParam";
+import GoToPageInput from "../components/GoToPageInput";
 import NotificationDetailModal from "../components/notifications/NotificationDetailModal";
 import "../styles/notification.css";
 
@@ -48,7 +50,8 @@ function PaginationBar({ currentPage, totalPages, onPageChange }) {
   if (totalPages <= 1) return null;
 
   return (
-    <nav className="mt-4 flex items-center justify-center gap-2" aria-label={t("admin.notifications.pagesAria")}>
+    <nav className="mt-4 flex flex-wrap items-center justify-center gap-2" aria-label={t("admin.notifications.pagesAria")}>
+      <GoToPageInput page={currentPage} totalPages={totalPages} onJump={onPageChange} />
       <button
         type="button"
         className="flex h-7 w-7 items-center justify-center rounded-md border border-[#22184c] bg-[#130d2e] text-[#8a82af] transition hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
@@ -110,7 +113,8 @@ export default function NotificationListPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [activeType, setActiveType] = useState("ALL");
-  const [currentPage, setCurrentPage] = useState(1);
+  // Trang nằm trong URL (`?page=`) để giữ nguyên vị trí khi quay lại màn này.
+  const [currentPage, setCurrentPage] = usePageParam1();
   const [notifications, setNotifications] = useState([]);
   const [counts, setCounts] = useState({
     allCount: 0,

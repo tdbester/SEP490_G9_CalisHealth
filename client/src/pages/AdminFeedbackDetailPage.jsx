@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
+import { useBackTo } from "../hooks/usePageParam";
 import {
   Alert,
   Box,
@@ -124,6 +125,8 @@ function DetailField({ label, value, full = false }) {
 export default function AdminFeedbackDetailPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
+  // Danh sách truyền `returnTo` (kèm ?page=) -> nút Back quay lại đúng trang.
+  const backToList = useBackTo("/admin/feedback");
   const [feedback, setFeedback] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -221,7 +224,7 @@ export default function AdminFeedbackDetailPage() {
         </Alert>
         <Button
           component={RouterLink}
-          to="/admin/feedback"
+          to={backToList}
           sx={{ mt: 2 }}
           startIcon={<ArrowBackRoundedIcon />}
         >
@@ -260,7 +263,7 @@ export default function AdminFeedbackDetailPage() {
         </Box>
         <Button
           component={RouterLink}
-          to="/admin/feedback"
+          to={backToList}
           variant="outlined"
           startIcon={<ArrowBackRoundedIcon />}
         >

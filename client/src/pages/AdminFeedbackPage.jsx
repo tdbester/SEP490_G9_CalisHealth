@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
 import { DarkPill } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { CM } from "../theme-content";
 
 /** Số dòng mỗi trang — giống /admin/users để các bảng phân trang đồng nhất. */
@@ -171,7 +172,8 @@ export default function AdminFeedbackPage() {
   const [searchInput, setSearchInput] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -548,6 +550,7 @@ export default function AdminFeedbackPage() {
                         <Button
                           component={RouterLink}
                           to={`/admin/feedback/${encodeURIComponent(row.id)}`}
+                          state={{ returnTo }}
                           size="small"
                           variant="outlined"
                           sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, whiteSpace: "nowrap" }}

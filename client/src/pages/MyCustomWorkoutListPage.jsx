@@ -8,6 +8,8 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
 import useUndoDelete from "../hooks/useUndoDelete";
+import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import GoToPageInput from "../components/GoToPageInput";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
@@ -216,7 +218,9 @@ export default function MyCustomWorkoutListPage() {
   const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
   const [errorMessage, setErrorMessage] = useState("");
   const [startingWorkoutId, setStartingWorkoutId] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
+  // Trang nằm trong URL (`?page=`) để quay lại từ màn sửa vẫn đúng trang.
+  const [currentPage, setCurrentPage] = usePageParam1();
+  const returnTo = useReturnTo();
   const pageSize = 5;
 
   useEffect(() => {
@@ -471,7 +475,7 @@ export default function MyCustomWorkoutListPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate(`/library/workouts/${workout.id}/edit`)}
+                  onClick={() => navigate(`/library/workouts/${workout.id}/edit`, { state: { returnTo } })}
                   className="rounded-lg border border-[#8065ff] bg-[#643bf6] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#7554ff]"
                 >
                   {t("member.catalog.edit")}
@@ -501,6 +505,7 @@ export default function MyCustomWorkoutListPage() {
             {t("member.catalog.showingRows", { from: ((currentPage - 1) * pageSize) + 1, to: Math.min(currentPage * pageSize, filteredWorkouts.length), count: filteredWorkouts.length, unit: t("member.catalog.workouts") })}
           </p>
           <div className="flex items-center gap-2">
+            <GoToPageInput page={currentPage} totalPages={totalPages} onJump={setCurrentPage} />
             <button
               type="button"
               onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}

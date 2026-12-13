@@ -173,9 +173,9 @@ class MemberScheduleSuggestedPlanTest {
         DailyPlanTemplate plan = template("PLAN_BEG_3", 3);
         when(templates.findAll()).thenReturn(List.of(plan));
         when(workouts.findAll()).thenReturn(List.of(workout("W1"), workout("W2"), workout("W3")));
-        when(workouts.findByCode("W1")).thenReturn(Optional.of(workout("W1")));
-        when(workouts.findByCode("W2")).thenReturn(Optional.of(workout("W2")));
-        when(workouts.findByCode("W3")).thenReturn(Optional.of(workout("W3")));
+        lenient().when(workouts.findByCode("W1")).thenReturn(Optional.of(workout("W1")));
+        lenient().when(workouts.findByCode("W2")).thenReturn(Optional.of(workout("W2")));
+        lenient().when(workouts.findByCode("W3")).thenReturn(Optional.of(workout("W3")));
 
         Map<LocalDate, MemberSchedule> byMonth = stubMonthSchedules();
 

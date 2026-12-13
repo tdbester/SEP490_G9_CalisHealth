@@ -6,6 +6,8 @@ import { getSystemWorkouts } from "../api/library";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
+import GoToPageInput from "../components/GoToPageInput";
+import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { useSystemLevels } from "../useSystemLevels";
@@ -488,7 +490,8 @@ function PaginationBar({ currentPage, totalPages, onPageChange }) {
     (_, index) => firstPage + index
   );
   return (
-    <div className="mt-4 flex items-center justify-center gap-2">
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <GoToPageInput page={currentPage} totalPages={totalPages} onJump={onPageChange} />
       <button
         type="button"
         className="h-7 w-7 rounded-md border border-[#22184c] bg-[#130d2e] text-[#8a82af] hover:text-white flex items-center justify-center text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -557,7 +560,9 @@ export default function WorkoutSystemListPage() {
    * trang luôn nên client chỉ gửi giá trị lọc lên.</p>
    */
   const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
-  const [currentPage, setCurrentPage] = useState(1);
+  // Trang nằm trong URL (`?page=`) để quay lại từ chi tiết vẫn đúng trang.
+  const [currentPage, setCurrentPage] = usePageParam1();
+  const returnTo = useReturnTo();
   const [loading, setLoading] = useState(true);
   const [workouts, setWorkouts] = useState([]);
   const [errorMessage, setErrorMessage] = useState("");
@@ -697,7 +702,7 @@ export default function WorkoutSystemListPage() {
       navigate(loginPath(target));
       return;
     }
-    navigate(target);
+    navigate(target, { state: { returnTo } });
   };
 
   const clearFilters = () => {

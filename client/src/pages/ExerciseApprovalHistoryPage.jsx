@@ -11,6 +11,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime, SummaryCard } from "../components/ContentShared";
 import ContentDataCard, { DbSourceNote, EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
@@ -74,7 +75,8 @@ export default function ExerciseApprovalHistoryPage() {
   const [sort, setSort] = useState("newest");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const historyDetailPath = (row) => `${CONTENT_PATHS.exercises}/moderation/${encodeURIComponent(row.code)}`;
 
@@ -157,7 +159,7 @@ export default function ExerciseApprovalHistoryPage() {
                       </TableCell>
                       <TableCell><DarkPill tone={row.decision === "APPROVED" ? "success" : "danger"}>{row.decision === "APPROVED" ? t("admin.approvalHistory.approved") : t("admin.approvalHistory.rejected")}</DarkPill></TableCell>
                       <TableCell sx={{ whiteSpace: "nowrap" }}><Typography variant="caption" sx={{ color: CM.textDim }}>{formatDateTime(row.reviewedAt)}</Typography></TableCell>
-                      <TableCell align="center"><Button component={RouterLink} to={historyDetailPath(row)} state={{ historyRow: row }} size="small" variant="outlined" sx={{ py: 0.25, px: 1.25, fontSize: 11.5 }}>{t("admin.approvalHistory.view")}</Button></TableCell>
+                      <TableCell align="center"><Button component={RouterLink} to={historyDetailPath(row)} state={{ historyRow: row, returnTo }} size="small" variant="outlined" sx={{ py: 0.25, px: 1.25, fontSize: 11.5 }}>{t("admin.approvalHistory.view")}</Button></TableCell>
                     </TableRow>
                   ))}</TableBody>
                 </Table>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { getSystemWorkout } from "../api/library";
@@ -18,6 +18,7 @@ export default function SystemWorkoutDetailPage() {
   const currentWorkoutId = workoutId || id;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [workout, setWorkout] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const isMock = searchParams.get("mock") === "true";
@@ -114,7 +115,7 @@ export default function SystemWorkoutDetailPage() {
     <div className="mx-auto max-w-5xl space-y-5 pb-12 text-white">
       <button
         type="button"
-        onClick={() => navigate(`/library/workouts/system?type=${category}`)}
+        onClick={() => navigate(location.state?.returnTo || `/library/workouts/system?type=${category}`)}
         className="mb-6 inline-flex items-center gap-2 rounded-xl border border-[#3c3063] bg-[#1a1438] px-4 py-2 text-xs font-semibold text-slate-300 transition-all hover:bg-[#251d4d] hover:text-white"
       >
         <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />

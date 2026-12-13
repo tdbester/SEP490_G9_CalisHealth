@@ -171,10 +171,10 @@ class MaintenanceScheduleServiceTest {
     }
 
     @Test
-    void listsMaintenanceSchedulesInPagesOfFive() {
+    void listsMaintenanceSchedulesInPagesOfTen() {
         when(schedules.searchSchedules(
                 isNull(), isNull(), isNull(), any(), any(Pageable.class)
-        )).thenReturn(new PageImpl<>(List.of(), Pageable.ofSize(5), 0));
+        )).thenReturn(new PageImpl<>(List.of(), Pageable.ofSize(10), 0));
 
         service.getSchedules(2, null, null, null);
 
@@ -183,7 +183,7 @@ class MaintenanceScheduleServiceTest {
                 isNull(), isNull(), isNull(), any(), pageableCaptor.capture()
         );
         assertEquals(2, pageableCaptor.getValue().getPageNumber());
-        assertEquals(5, pageableCaptor.getValue().getPageSize());
+        assertEquals(10, pageableCaptor.getValue().getPageSize());
     }
 
     @Test

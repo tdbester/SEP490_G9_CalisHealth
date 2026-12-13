@@ -100,7 +100,7 @@ export default {
   },
   posePanel: {
     title: "Thông tin bài tập",
-    body: "Nhóm cơ đang dùng, dụng cụ cần thiết và các lưu ý về tư thế hiện ở đây.",
+    body: "Số lần đếm, điểm tư thế và góc khớp hiện tại ở đây. Trong lúc hướng dẫn đang mở, đồng hồ và bộ đếm tạm dừng.",
   },
   poseDemo: {
     title: "Xem động tác mẫu",

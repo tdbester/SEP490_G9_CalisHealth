@@ -33,6 +33,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import GoToPageInput from "../components/GoToPageInput";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
@@ -464,19 +465,26 @@ export default function WorkoutListPage() {
                 </TableBody>
               </Table>
             </TableContainer>
-            <TablePagination
-              component="div"
-              count={ordered.length}
-              page={Math.min(page, Math.max(0, Math.ceil(ordered.length / rowsPerPage) - 1))}
-              onPageChange={(_, nextPage) => setPage(nextPage)}
-              rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={(event) => {
-                setRowsPerPage(parseInt(event.target.value, 10));
-                setPage(0);
-              }}
-              rowsPerPageOptions={[10, 20, 50]}
-              labelDisplayedRows={({ from, to, count }) => t("contentManager.exercises.workoutShowingRows", { from, to, count })}
-            />
+            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 2, px: 2, py: 1 }}>
+              <GoToPageInput
+                page={Math.min(page, Math.max(0, Math.ceil(ordered.length / rowsPerPage) - 1)) + 1}
+                totalPages={Math.max(1, Math.ceil(ordered.length / rowsPerPage))}
+                onJump={(target) => setPage(target - 1)}
+              />
+              <TablePagination
+                component="div"
+                count={ordered.length}
+                page={Math.min(page, Math.max(0, Math.ceil(ordered.length / rowsPerPage) - 1))}
+                onPageChange={(_, nextPage) => setPage(nextPage)}
+                rowsPerPage={rowsPerPage}
+                onRowsPerPageChange={(event) => {
+                  setRowsPerPage(parseInt(event.target.value, 10));
+                  setPage(0);
+                }}
+                rowsPerPageOptions={[10, 20, 50]}
+                labelDisplayedRows={({ from, to, count }) => t("contentManager.exercises.workoutShowingRows", { from, to, count })}
+              />
+            </Box>
           </>
         )}
       </Card>

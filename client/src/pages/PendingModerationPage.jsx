@@ -13,6 +13,7 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ContentDataCard, { DbSourceNote, EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
@@ -59,7 +60,8 @@ export default function PendingModerationPage() {
   const [level, setLevel] = useState("all");
   const { levels: levelNames, levelTone } = useLevelNames();
   const [sort, setSort] = useState("oldest");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [confirmAction, setConfirmAction] = useState(null);
   const [hiddenCodes, setHiddenCodes] = useState(() => new Set());
@@ -205,7 +207,7 @@ export default function PendingModerationPage() {
                       <TableCell><DarkPill tone={levelTone(row.level)}>{levelLabel(row.level) || "—"}</DarkPill></TableCell>
                       <TableCell sx={{ whiteSpace: "nowrap" }}><Typography variant="caption" sx={{ color: CM.textDim }}>{relativeAge(row.submittedAt, t)}</Typography></TableCell>
                       <TableCell align="center"><Stack direction="row" spacing={0.75} justifyContent="center" alignItems="center" flexWrap="wrap">
-                        <Button size="small" variant="outlined" component={RouterLink} to={`${CONTENT_PATHS.exercises}/moderation/${encodeURIComponent(row.code)}`} sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0 }}>{t("admin.moderation.review")}</Button>
+                        <Button size="small" variant="outlined" component={RouterLink} to={`${CONTENT_PATHS.exercises}/moderation/${encodeURIComponent(row.code)}`} state={{ returnTo }} sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0 }}>{t("admin.moderation.review")}</Button>
                         <Button size="small" variant="contained" disabled={busyCode === row.code} onClick={() => handleApprove(row)} sx={{ py: 0.25, px: 1.5, fontSize: 11.5, minWidth: 0 }}>{approve.isPending && busyCode === row.code ? t("admin.moderation.approving") : t("admin.moderation.approve")}</Button>
                         <Button size="small" variant="contained" color="error" disabled={busyCode === row.code} onClick={() => handleReject(row)} sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0 }}>{reject.isPending && busyCode === row.code ? t("admin.moderation.rejecting") : t("admin.moderation.reject")}</Button>
                       </Stack></TableCell>

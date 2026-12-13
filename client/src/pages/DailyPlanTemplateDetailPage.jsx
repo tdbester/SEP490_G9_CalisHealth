@@ -14,6 +14,7 @@ import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
 import { useLevelNames } from "../useLevelNames";
+import { useBackTo } from "../hooks/usePageParam";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime } from "../components/ContentShared";
 import { StatusDot } from "./DailyPlanTemplateListPage";
 import { CM } from "../theme-content";
@@ -109,6 +110,8 @@ export default function DailyPlanTemplateDetailPage() {
   const { code } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  // Danh sách template truyền `returnTo` (kèm ?page=) -> nút Back về đúng trang.
+  const backToList = useBackTo(CONTENT_PATHS.templates);
   const routedSuccess = location.state?.successMessage;
   const [successMessage, setSuccessMessage] = useState(routedSuccess || null);
   const { levelTone } = useLevelNames();
@@ -171,7 +174,7 @@ export default function DailyPlanTemplateDetailPage() {
         <Alert severity="warning" sx={{ mt: 2 }} action={<Button color="inherit" size="small" onClick={() => refetch()}>{t("contentManager.templates.tryAgain")}</Button>}>
           {error?.message || t("contentManager.templates.notFoundMessage")}
         </Alert>
-        <Button component={RouterLink} to={CONTENT_PATHS.templates} sx={{ mt: 2 }} startIcon={<ArrowBackRoundedIcon />}>{t("contentManager.templates.backToPlanList")}</Button>
+        <Button component={RouterLink} to={backToList} sx={{ mt: 2 }} startIcon={<ArrowBackRoundedIcon />}>{t("contentManager.templates.backToPlanList")}</Button>
       </Box>
     );
   }
@@ -201,7 +204,7 @@ export default function DailyPlanTemplateDetailPage() {
             >
               {t("contentManager.templates.editPlan")}
             </Button>
-            <Button component={RouterLink} to={CONTENT_PATHS.templates} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>
+            <Button component={RouterLink} to={backToList} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>
               {t("contentManager.templates.back")}
             </Button>
           </Stack>

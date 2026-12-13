@@ -705,7 +705,10 @@ export default function ExerciseDetailPage() {
   const searchParams = new URLSearchParams(location.search);
   const workoutId = searchParams.get("workoutId");
   const workoutType = searchParams.get("type") || "health";
-  const workoutBackPath = location.state?.backPath || (workoutId
+  const returnToPath = location.state?.returnTo || null;
+  const workoutBackPath = returnToPath
+    || location.state?.backPath
+    || (workoutId
     ? `/library/workouts/system/${workoutId}?type=${workoutType}${isMockSystemExercise ? "&mock=true" : ""}`
     : null);
 
@@ -786,7 +789,7 @@ export default function ExerciseDetailPage() {
                 clipRule="evenodd"
               />
             </svg>
-            <span>{workoutBackPath ? t("member.exerciseDetail.backToWorkout") : t("member.exerciseDetail.backToList")}</span>
+            <span>{workoutBackPath && !returnToPath ? t("member.exerciseDetail.backToWorkout") : t("member.exerciseDetail.backToList")}</span>
           </button>
         </div>
 

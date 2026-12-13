@@ -12,6 +12,8 @@ import { contentText } from "../utils/exerciseLabels";
 import { localizeSeed } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import { useSystemLevels } from "../useSystemLevels";
+import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import GoToPageInput from "../components/GoToPageInput";
 import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
 import "./ExerciseListPage.css";
@@ -331,7 +333,8 @@ function PaginationBar({ currentPage, totalPages, onPageChange }) {
   );
 
   return (
-    <div className="mt-4 flex items-center justify-center gap-2">
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <GoToPageInput page={currentPage} totalPages={totalPages} onJump={onPageChange} />
       <button
         type="button"
         className="h-7 w-7 rounded-md border border-[#22184c] bg-[#130d2e] text-[#8a82af] hover:text-white flex items-center justify-center text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -446,8 +449,10 @@ export default function ExerciseListPage() {
     };
   }, []);
 
-  const [currentPage, setCurrentPage] = useState(1);
+  // Trang nằm trong URL (`?page=`) để mở chi tiết rồi quay lại vẫn đúng trang.
+  const [currentPage, setCurrentPage] = usePageParam1();
   const pageSize = 5;
+  const returnTo = useReturnTo();
 
   // Level đã chọn không còn tồn tại (đã bị xoá/đổi tên) -> reset về "All levels"
   // để không lọc nhầm và luôn trả kết quả rỗng.
@@ -611,12 +616,14 @@ export default function ExerciseListPage() {
   const handleCardClick = (item) => {
     // GUEST (chưa đăng nhập) được xem danh sách nhưng bấm vào XEM CHI TIẾT
     // thì bị chặn và mời đăng nhập trước khi mở màn chi tiết.
+    // `returnTo` = URL hiện tại (kèm ?page= và bộ lọc) để nút Back của màn
+    // chi tiết quay về đúng trang đang xem.
     if (isGuestSession()) {
       toast.info(t("member.library.loginRequiredDetail"));
-      navigate(loginPath(`/library/exercise/${item.id}`));
+      navigate(loginPath(`/library/exercise/${item.id}`), { state: { returnTo } });
       return;
     }
-    navigate(`/library/exercise/${item.id}`);
+    navigate(`/library/exercise/${item.id}`, { state: { returnTo } });
   };
 
   // Subtitle linh hoạt theo Tab

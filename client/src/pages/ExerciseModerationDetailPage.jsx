@@ -53,6 +53,9 @@ export default function ExerciseModerationDetailPage() {
   const query = useApiQuery(() => contentManagerApi.exercise(code), { enabled: Boolean(code), deps: [code] });
   const historyRow = location.state?.historyRow;
   const isHistoryView = Boolean(historyRow);
+  // Danh sách truyền `returnTo` (kèm ?page=) -> nút Back quay lại đúng trang.
+  const backTo = location.state?.returnTo
+    || (isHistoryView ? CONTENT_PATHS.exerciseApprovalHistory : CONTENT_PATHS.pendingExerciseModeration);
   const isHistoryOnly = Boolean(isHistoryView && query.error);
   const entry = query.data || (isHistoryOnly ? {
     code: historyRow.code,
@@ -102,7 +105,7 @@ export default function ExerciseModerationDetailPage() {
   }
 
   if ((query.error && !isHistoryOnly) || !entry) {
-    return <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: 4 }}><ContentPageHeader breadcrumb={breadcrumb} title={t("admin.moderationDetail.notFound")} /><Alert severity="warning" sx={{ mt: 2 }} action={<Button color="inherit" size="small" onClick={() => query.refetch()}>{t("admin.moderation.tryAgain")}</Button>}>{query.error?.message || t("admin.moderationDetail.notFoundMessage")}</Alert><Button component={RouterLink} to={CONTENT_PATHS.exerciseApprovalHistory} sx={{ mt: 2 }} startIcon={<ArrowBackRoundedIcon />}>{t("admin.moderationDetail.backToHistory")}</Button></Box>;
+    return <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, sm: 3 }, py: 4 }}><ContentPageHeader breadcrumb={breadcrumb} title={t("admin.moderationDetail.notFound")} /><Alert severity="warning" sx={{ mt: 2 }} action={<Button color="inherit" size="small" onClick={() => query.refetch()}>{t("admin.moderation.tryAgain")}</Button>}>{query.error?.message || t("admin.moderationDetail.notFoundMessage")}</Alert><Button component={RouterLink} to={backTo} sx={{ mt: 2 }} startIcon={<ArrowBackRoundedIcon />}>{t("admin.moderationDetail.backToHistory")}</Button></Box>;
   }
 
   return (
@@ -116,7 +119,7 @@ export default function ExerciseModerationDetailPage() {
             <Button variant="outlined" color="error" disabled={busy} onClick={handleReject}>{reject.isPending ? t("admin.moderationDetail.rejecting") : t("admin.moderationDetail.reject")}</Button>
             <Button variant="contained" disabled={busy} onClick={() => setConfirmAction("approve")}>{approve.isPending ? t("admin.moderationDetail.approving") : t("admin.moderationDetail.approve")}</Button>
           </>}
-          <Button component={RouterLink} to={isHistoryView ? CONTENT_PATHS.exerciseApprovalHistory : CONTENT_PATHS.pendingExerciseModeration} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>{isHistoryView ? t("admin.moderationDetail.backToHistory") : t("admin.moderationDetail.backToPending")}</Button>
+          <Button component={RouterLink} to={backTo} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>{isHistoryView ? t("admin.moderationDetail.backToHistory") : t("admin.moderationDetail.backToPending")}</Button>
         </Stack>}
       />
 
