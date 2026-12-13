@@ -168,6 +168,7 @@ public class LibraryWorkoutService {
         }
         Set<Long> exerciseIds = workouts.stream()
                 .flatMap(workout -> workout.getExercises().stream())
+                .filter(java.util.Objects::nonNull)
                 .map(item -> item.getExercise() == null ? null : item.getExercise().getId())
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
@@ -585,9 +586,15 @@ public class LibraryWorkoutService {
     }
 
     private WorkoutDetailResponseDTO toDetail(WorkoutEntry workout, WorkoutLockState lockState) {
-        List<WorkoutExerciseItemDTO> items = java.util.stream.IntStream.range(0, workout.getExercises().size())
+        // @OrderColumn có thể để lại phần tử null nếu display_order bị thiếu index,
+        // nên lọc trước khi dựng DTO để không nổ NullPointerException.
+        List<WorkoutExerciseItem> configured = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(item -> item.getExercise() != null)
+                .toList();
+        List<WorkoutExerciseItemDTO> items = java.util.stream.IntStream.range(0, configured.size())
                 .mapToObj(index -> {
-                    WorkoutExerciseItem item = workout.getExercises().get(index);
+                    WorkoutExerciseItem item = configured.get(index);
                     Exercise exercise = item.getExercise();
                     // Bài đo theo giây khi workout lưu cấu hình duration (bài HOLD).
                     boolean usesDuration = item.getDurationSeconds() != null;
@@ -692,7 +699,8 @@ public class LibraryWorkoutService {
                 workout.getTotalSets(),
                 workout.getEstimatedDuration(),
                 workout.getExercises().stream()
-                        .map(item -> item.getExercise().getMuscleGroup())
+                        .filter(java.util.Objects::nonNull)
+                        .map(item -> item.getExercise() == null ? null : item.getExercise().getMuscleGroup())
                         .filter(group -> group != null && !group.isBlank())
                         .distinct()
                         .collect(Collectors.joining(", ")),

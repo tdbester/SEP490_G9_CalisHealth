@@ -24,6 +24,20 @@ import {
   validateVideoFile,
 } from "./libraryFormValidation";
 
+/**
+ * Nhóm cơ cho bài tập member tự tạo. `value` là chuỗi gửi lên server (giữ nguyên
+ * như trước), `labelKey` là khóa i18n để hiển thị đúng ngôn ngữ đang chọn.
+ */
+const MUSCLE_GROUP_OPTIONS = [
+  { value: "Chest", labelKey: "member.customExercise.muscleChest" },
+  { value: "Back", labelKey: "member.customExercise.muscleBack" },
+  { value: "Shoulders", labelKey: "member.customExercise.muscleShoulders" },
+  { value: "Arms", labelKey: "member.customExercise.muscleArms" },
+  { value: "Core", labelKey: "member.customExercise.muscleCore" },
+  { value: "Legs", labelKey: "member.customExercise.muscleLegs" },
+  { value: "Full Body", labelKey: "member.customExercise.muscleFullBody" },
+];
+
 export default function CreatePersonalExercisePage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -51,10 +65,8 @@ export default function CreatePersonalExercisePage() {
   const [anatomyPreview, setAnatomyPreview] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [level, setLevel] = useState("");
-  const [guideSteps, setGuideSteps] = useState([
-    t("member.personal.defaultFirstStep"),
-    "",
-  ]);
+  // Bắt đầu với ô trống: placeholder chỉ là gợi ý, không phải nội dung đã nhập.
+  const [guideSteps, setGuideSteps] = useState(["", ""]);
   const [videoFile, setVideoFile] = useState(null);
   /** Nhóm chuyển động — dùng để phân loại bài tập (rỗng = tự suy ra). */
   const [movementGroup, setMovementGroup] = useState('');
@@ -557,7 +569,7 @@ export default function CreatePersonalExercisePage() {
             </legend>
             <p className="mb-3 text-[11px] leading-relaxed text-slate-500">{t("member.personal.chooseMuscleGroups")}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {["Chest", "Back", "Shoulders", "Arms", "Core", "Legs", "Full Body"].map((muscleGroup) => (
+              {MUSCLE_GROUP_OPTIONS.map(({ value: muscleGroup, labelKey }) => (
                 <label key={muscleGroup} className="group cursor-pointer">
                   <input
                     type="checkbox"
@@ -582,7 +594,7 @@ export default function CreatePersonalExercisePage() {
                     >
                       ✓
                     </span>
-                    {muscleGroup}
+                    {t(labelKey)}
                   </span>
                 </label>
               ))}
@@ -595,14 +607,30 @@ export default function CreatePersonalExercisePage() {
           <label className="mb-1.5 block text-xs font-semibold text-slate-300" htmlFor="exercise-anatomy-image">
             {t("member.personal.anatomyImageOptional")}
           </label>
+          {/* Input gốc bị ẩn để không hiện "Choose file / No file chosen" mặc định
+              của trình duyệt; nút bên dưới mở hộp chọn tệp và hiển thị nhãn tiếng Việt. */}
           <input
             ref={anatomyInputRef}
             id="exercise-anatomy-image"
             type="file"
             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             onChange={handleAnatomyImageSelect}
-            className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#211844] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-violet-200"
+            className="sr-only"
           />
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#2b2257] bg-[#0c0820] px-3 py-2.5">
+            <button
+              type="button"
+              onClick={() => anatomyInputRef.current?.click()}
+              className="rounded-lg bg-[#211844] px-3 py-2 text-xs font-semibold text-violet-200 transition-colors hover:bg-[#2c2059] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            >
+              {t("member.personal.browseFile")}
+            </button>
+            <span className="min-w-0 truncate text-xs text-slate-400">
+              {anatomyImageFile
+                ? anatomyImageFile.name
+                : t("member.personal.noFileChosen")}
+            </span>
+          </div>
           {anatomyImageFile && (
             <div className="mt-3 flex items-center gap-3">
               <img src={anatomyPreview} alt={t("member.personal.anatomyPreviewAlt")} className="h-20 w-20 rounded-lg border border-[#44366f] object-cover" />

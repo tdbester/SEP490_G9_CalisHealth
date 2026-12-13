@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import { useBackTo } from "../hooks/usePageParam";
 import {
   Alert,
   Box,
@@ -131,6 +132,7 @@ function DetailField({ label, value, full = false }) {
 export default function ContentFeedbackDetailPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
+  const backToList = useBackTo(CONTENT_PATHS.feedback);
   const navigate = useNavigate();
   const query = useApiQuery(() => contentManagerApi.feedbackDetail(id), {
     enabled: Boolean(id),
@@ -217,7 +219,7 @@ export default function ContentFeedbackDetailPage() {
         </Alert>
         <Button
           component={RouterLink}
-          to={CONTENT_PATHS.feedback}
+          to={backToList}
           sx={{ mt: 2 }}
           startIcon={<ArrowBackRoundedIcon />}
         >
@@ -238,7 +240,7 @@ export default function ContentFeedbackDetailPage() {
         action={
           <Button
             component={RouterLink}
-            to={CONTENT_PATHS.feedback}
+            to={backToList}
             variant="outlined"
             startIcon={<ArrowBackRoundedIcon />}
           >

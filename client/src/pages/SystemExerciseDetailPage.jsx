@@ -1,4 +1,5 @@
 import { Link as RouterLink, useParams, useSearchParams } from "react-router-dom";
+import { useBackTo } from "../hooks/usePageParam";
 import { Component, useEffect, useState } from "react";
 import {
   Alert,
@@ -193,6 +194,7 @@ const TranslatedErrorBoundary = withTranslation()(ExerciseDetailErrorBoundary);
 function SystemExerciseDetailContent() {
   const { t } = useTranslation();
   const { code = "" } = useParams();
+  const backToList = useBackTo(CONTENT_PATHS.exercises);
   const { levels: LEVEL_OPTIONS } = useLevelNames();
   const { data: entry, isLoading, error, refetch } = useApiQuery(
     () => contentManagerApi.exercise(code),
@@ -407,7 +409,7 @@ function SystemExerciseDetailContent() {
                 </Button>
               </>
             )}
-            <Button component={RouterLink} to={CONTENT_PATHS.exercises} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>
+            <Button component={RouterLink} to={backToList} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>
               {t("contentManager.detail.backToList")}
             </Button>
           </Stack>

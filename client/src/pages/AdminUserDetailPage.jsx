@@ -26,6 +26,7 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { useTranslation } from "react-i18next";
 import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
+import { useBackTo } from "../hooks/usePageParam";
 import { useSystemLevels } from "../useSystemLevels";
 import { CM } from "../theme-content";
 
@@ -677,6 +678,7 @@ function DeactivateDialog({ user, busy, onCancel, onConfirm }) {
 export default function AdminUserDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams();
+  const backToList = useBackTo("/admin/users");
   const navigate = useNavigate();
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -759,7 +761,7 @@ export default function AdminUserDetailPage() {
               variant="outlined"
               color="inherit"
               startIcon={<ArrowBackRoundedIcon />}
-              onClick={() => navigate("/admin/users")}
+              onClick={() => navigate(backToList)}
               sx={{ borderRadius: "10px", borderColor: CM.borderStrong }}
             >
               {t("admin.userDetail.backToList")}

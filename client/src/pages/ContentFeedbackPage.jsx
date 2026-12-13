@@ -26,6 +26,7 @@ import ClearRoundedIcon from "@mui/icons-material/ClearRounded";
 import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
@@ -138,7 +139,8 @@ export default function ContentFeedbackPage() {
   const [searchInput, setSearchInput] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
 
   // Ô tìm kiếm chỉ gửi đi sau khi người dùng bấm Enter / bấm nút tìm.
   useEffect(() => {
@@ -460,6 +462,7 @@ export default function ContentFeedbackPage() {
                         <Button
                           component={RouterLink}
                           to={`${CONTENT_PATHS.feedback}/${encodeURIComponent(row.id)}`}
+                          state={{ returnTo }}
                           size="small"
                           variant="outlined"
                           sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, whiteSpace: "nowrap" }}

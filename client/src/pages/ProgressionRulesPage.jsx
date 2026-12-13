@@ -27,6 +27,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
+import usePageParam from "../hooks/usePageParam";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
@@ -230,7 +231,7 @@ export default function ProgressionRulesPage() {
   const [status, setStatus] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, entry: null });
   const [deleting, setDeleting] = useState(null);
   const [notice, setNotice] = useState("");

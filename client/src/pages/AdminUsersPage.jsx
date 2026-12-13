@@ -28,6 +28,7 @@ import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { CM } from "../theme-content";
 
 const PAGE_SIZE = 10;
@@ -135,7 +136,8 @@ export default function AdminUsersPage() {
   const [status, setStatus] = useState("");
   const [joinedOn, setJoinedOn] = useState("");
   const [sort, setSort] = useState("newest");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [selected, setSelected] = useState(() => new Set());
   const navigate = useNavigate();
   const location = useLocation();
@@ -512,7 +514,7 @@ export default function AdminUsersPage() {
                         <Button
                           size="small"
                           variant="outlined"
-                          onClick={() => navigate(`/admin/users/${u.id}`)}
+                          onClick={() => navigate(`/admin/users/${u.id}`, { state: { returnTo } })}
                           aria-label={t("admin.users.viewDetailsAria", { name: u.fullName })}
                           sx={{ borderRadius: "8px", minWidth: { xs: 0, sm: 84 } }}
                         >
