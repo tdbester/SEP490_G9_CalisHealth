@@ -13,7 +13,9 @@ spring:
       max-file-size: 500MB # upper bound; the real limit is the admin setting (storage_settings)
       max-request-size: 520MB
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/calishealth?createDatabaseIfNotExist=true}
+    # characterEncoding=UTF-8: thiếu tham số này thì tiếng Việt bị đọc sai charset khi ghi
+    # (tên workout từng lưu thành "Beginner ┬À Health" thay vì "Beginner · Health").
+    url: ${DB_URL:jdbc:mysql://localhost:3306/calishealth?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8}
     # KHÔNG hard-code mật khẩu trong repo. Đặt DB_USERNAME / DB_PASSWORD trong
     # file .env ở thư mục gốc dự án (xem .env.example).
     username: ${DB_USERNAME:root}
