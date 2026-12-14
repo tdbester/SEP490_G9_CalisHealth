@@ -1,11 +1,18 @@
 import { useMemo, useRef, useState } from "react";
-import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Box, Button, Card, CircularProgress, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Alert, Box, Button, Card, CircularProgress, InputAdornment, MenuItem, Pagination,
+  Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+} from "@mui/material";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import ListRoundedIcon from "@mui/icons-material/ListRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
+import { useBackTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill } from "../components/ContentShared";
 import { CM } from "../theme-content";
@@ -19,12 +26,11 @@ const BREADCRUMB = [
   { labelKey: "nav.exerciseTree" },
 ];
 
+const PAGE_SIZE = 10;
 const names = (list, t) => (list.length ? list.map((node) => node.name).join(", ") : t("contentManager.exerciseTree.none"));
+const norm = (v) => String(v || "").toLowerCase();
+const cellSx = { px: 2, py: 1.5, fontSize: 13.5 };
 
-/**
- * Một ô bài tập trong tree: bài gốc (check xanh), bài đang chọn (play tím), còn lại là ô thường.
- * Content Manager chỉ quản lý cấu trúc, nên không có trạng thái khóa / mở khóa như phía member.
- */
 function TreeNode({ item, x, y, state, levelTone, onSelect, t }) {
   const { node, col } = item;
   const styles = {
@@ -36,10 +42,7 @@ function TreeNode({ item, x, y, state, levelTone, onSelect, t }) {
     type="button"
     onClick={onSelect}
     aria-pressed={state === "selected"}
-    aria-label={t("contentManager.exerciseTree.nodeAria", {
-      name: node.name,
-      level: col + 1,
-    }) + (node.difficultyLevel ? `, ${node.difficultyLevel}` : "")}
+    aria-label={t("contentManager.exerciseTree.nodeAria", { name: node.name, level: col + 1 }) + (node.difficultyLevel ? `, ${node.difficultyLevel}` : "")}
     sx={{
       position: "absolute", left: x, top: y, width: NODE_W, height: NODE_H, p: 1.25,
       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between",
@@ -51,7 +54,6 @@ function TreeNode({ item, x, y, state, levelTone, onSelect, t }) {
     }}
   >
     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ width: "100%" }}>
-      {/* Ô thường giữ chỗ trống cùng kích thước để tên bài vẫn thẳng hàng giữa các ô. */}
       <Box aria-hidden sx={{ width: 22, height: 22, borderRadius: "50%", bgcolor: styles.badge || "transparent", display: "grid", placeItems: "center" }}>
         {styles.Icon && <styles.Icon sx={{ fontSize: 14, color: "#fff" }} />}
       </Box>
@@ -71,25 +73,53 @@ function LegendDot({ color, hollow, label }) {
   </Stack>;
 }
 
-/** Calisthenics Exercise Tree: xem các chuỗi progression rule dưới dạng cây. */
+/** Tóm tắt một chuỗi (một gốc) cho màn danh sách. */
+function summarizeChain(nodes, edges, root) {
+  const chain = layoutChain(nodes, edges, root.code);
+  const maxCol = chain.cols - 1;
+  const ends = chain.items.filter((item) => item.col === maxCol).map((item) => item.node);
+  return {
+    root,
+    exerciseCount: chain.items.length,
+    ruleCount: chain.edges.length,
+    activeRules: chain.edges.filter((e) => e.status === "ACTIVE").length,
+    depth: chain.cols,
+    ends,
+    searchText: [root.code, root.name, root.nameVi,
+      ...chain.items.flatMap((item) => [item.node.code, item.node.name, item.node.nameVi])].map(norm).join(" "),
+    hasHighlight: (code) => chain.items.some((item) => item.node.code === code),
+  };
+}
+
+/**
+ * Màn cây bài tập (Content Manager).
+ * - Mặc định: DANH SÁCH các chuỗi có search + phân trang (gọn khi đã có hàng chục chuỗi).
+ * - Chỉ khi mở một chuỗi (`?chain=` / `?highlight=`) mới vẽ CANVAS của chuỗi đó.
+ * Back: ưu tiên `returnTo` của màn trước (vd chi tiết bài tập), không thì về danh sách
+ * chuỗi này, rồi mới tới `/content/progression-rules`.
+ */
 export default function ExerciseTreePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const query = useApiQuery(() => contentManagerApi.progressionTree());
   const { levelTone } = useLevelNames();
+  const fallbackBack = useBackTo(CONTENT_PATHS.progressionRules);
+
   const [reverse, setReverse] = useState(false);
   const [selectedCode, setSelectedCode] = useState(null);
-  // Kéo để cuộn tree (thay cho thanh cuộn). Chỉ coi là kéo khi chuột đi quá DRAG_THRESHOLD px,
-  // để click vào ô bài tập vẫn chọn được bài.
-  const DRAG_THRESHOLD = 5;
+  const [search, setSearch] = useState(params.get("q") || "");
+  const [page, setPage] = useState(1);
   const viewportRef = useRef(null);
   const drag = useRef(null);
   const [dragging, setDragging] = useState(false);
 
+  const DRAG_THRESHOLD = 5;
   const onPointerDown = (event) => {
-    if (event.button !== 0 || event.pointerType === "touch") return; // cảm ứng đã cuộn tự nhiên
+    if (event.button !== 0 || event.pointerType === "touch") return;
     const el = viewportRef.current;
+    if (!el) return;
     drag.current = { x: event.clientX, y: event.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false, id: event.pointerId };
   };
   const onPointerMove = (event) => {
@@ -109,7 +139,6 @@ export default function ExerciseTreePage() {
   const endDrag = () => {
     const el = viewportRef.current;
     if (drag.current?.moved && el?.hasPointerCapture(drag.current.id)) el.releasePointerCapture(drag.current.id);
-    // Giữ cờ moved tới sau sự kiện click để chặn click ngay sau khi kéo.
     setTimeout(() => { drag.current = null; }, 0);
     setDragging(false);
   };
@@ -120,85 +149,194 @@ export default function ExerciseTreePage() {
   const nodes = query.data?.nodes || [];
   const edges = query.data?.edges || [];
   const roots = useMemo(() => rootsOf(nodes, edges), [nodes, edges]);
+  const summaries = useMemo(
+    () => roots.map((root) => summarizeChain(nodes, edges, root)),
+    [nodes, edges, roots],
+  );
+
   const highlightCode = params.get("highlight");
-  // Mở từ màn chi tiết bài tập (Content Manager) — tự chọn chuỗi chứa bài đó và highlight nó.
-  const highlightRootCode = useMemo(() => {
-    if (!highlightCode || !nodes.length) return null;
-    const match = roots.find((root) =>
-      layoutChain(nodes, edges, root.code).items.some((item) => item.node.code === highlightCode)
-    );
-    return match?.code || null;
-  }, [highlightCode, nodes, edges, roots]);
-  const rootCode = roots.some((root) => root.code === params.get("chain"))
-    ? params.get("chain")
-    : highlightRootCode || roots[0]?.code;
-  const chain = useMemo(() => (rootCode ? layoutChain(nodes, edges, rootCode) : null), [nodes, edges, rootCode]);
+  const chainParam = params.get("chain");
+  const highlightSummary = useMemo(
+    () => (highlightCode ? summaries.find((s) => s.hasHighlight(highlightCode)) || null : null),
+    [highlightCode, summaries],
+  );
+  const highlightMissing = Boolean(highlightCode) && nodes.length > 0 && !highlightSummary;
+  const selectedSummary =
+    summaries.find((s) => s.root.code === chainParam) || highlightSummary || null;
+  const inDetail = Boolean(selectedSummary);
+
+  const openChain = (code, highlight) => {
+    const next = new URLSearchParams();
+    next.set("chain", code);
+    if (highlight) next.set("highlight", highlight);
+    setParams(next, { state: location.state });
+    setSelectedCode(null);
+  };
+  const openList = (keepSearch = true) => {
+    const next = new URLSearchParams();
+    if (keepSearch && search.trim()) next.set("q", search.trim());
+    setParams(next, { state: location.state });
+    setSelectedCode(null);
+  };
 
   if (query.isLoading) return <Box sx={{ py: 10, display: "grid", placeItems: "center" }}><CircularProgress /></Box>;
 
-  const backButton = <Button component={RouterLink} to={CONTENT_PATHS.progressionRules} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>{t("contentManager.exerciseTree.back")}</Button>;
+  const listPath = `${CONTENT_PATHS.progressionRules}/tree`;
+  const backTarget = inDetail
+    ? (location.state?.returnTo || listPath)
+    : fallbackBack;
+  const backButton = <Button component={RouterLink} to={backTarget} variant="outlined" startIcon={<ArrowBackRoundedIcon />}>{t("contentManager.exerciseTree.back")}</Button>;
   const header = <ContentPageHeader
     breadcrumb={BREADCRUMB}
     title={t("contentManager.exerciseTree.title")}
     description={t("contentManager.exerciseTree.description")}
     action={backButton}
   />;
+
   if (query.error) {
     return <Box sx={{ maxWidth: 1100, mx: "auto", px: 3, py: 2.5 }}>
       {header}
       <Alert severity="error" sx={{ mt: 2 }} action={<Button color="inherit" size="small" onClick={query.refetch}>{t("contentManager.exerciseTree.retry")}</Button>}>{query.error.message}</Alert>
     </Box>;
   }
-  if (!chain) {
-    return <Box sx={{ maxWidth: 1100, mx: "auto", px: 3, py: 2.5 }}>
+
+  /* ----------------------------- DANH SÁCH CHUỖI ----------------------------- */
+  if (!inDetail) {
+    const keyword = norm(search.trim());
+    const filtered = keyword
+      ? summaries.filter((s) => s.searchText.includes(keyword))
+      : summaries;
+    const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const safePage = Math.min(page, pageCount);
+    const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+    return <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3 }, py: 2.5 }}>
       {header}
-      <Card sx={{ mt: 2.5, p: 6, textAlign: "center" }}>
-        <Typography sx={{ color: CM.textMuted }}>{t("contentManager.exerciseTree.empty")}</Typography>
-        <Button component={RouterLink} to={`${CONTENT_PATHS.progressionRules}/new`} variant="contained" sx={{ mt: 2 }}>{t("contentManager.exerciseTree.createRule")}</Button>
+
+      {highlightMissing && (
+        <Alert severity="warning" sx={{ mt: 2.5 }}
+          action={<Button color="inherit" size="small" component={RouterLink} to={`${CONTENT_PATHS.progressionRules}/new`}>{t("contentManager.exerciseTree.createRule")}</Button>}>
+          {t("contentManager.exerciseTree.notInTree", { code: highlightCode })}
+        </Alert>
+      )}
+
+      <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ xs: "stretch", md: "center" }} gap={1.5} sx={{ mt: 2.5 }}>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <AccountTreeRoundedIcon sx={{ color: CM.violetBright }} />
+          <Box>
+            <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: 18 }}>{t("contentManager.exerciseTree.listTitle")}</Typography>
+            <Typography variant="caption" sx={{ color: CM.textMuted }}>
+              {t("contentManager.exerciseTree.listSummary", { trees: summaries.length, exercises: nodes.length, rules: edges.length })}
+            </Typography>
+          </Box>
+        </Stack>
+        <TextField
+          size="small"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+          placeholder={t("contentManager.exerciseTree.searchPlaceholder")}
+          sx={{ width: { xs: "100%", md: 380 } }}
+          InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> }}
+        />
+      </Stack>
+
+      <Card sx={{ mt: 2, overflow: "hidden" }}>
+        <Box sx={{ overflowX: "auto" }}>
+          <Box component="table" sx={{ width: "100%", minWidth: 760, borderCollapse: "collapse" }}>
+            <Box component="thead">
+              <Box component="tr" sx={{ bgcolor: "rgba(139,92,246,0.08)", textAlign: "left" }}>
+                {[t("contentManager.exerciseTree.colTree"), t("contentManager.exerciseTree.colExercises"),
+                  t("contentManager.exerciseTree.colRules"), t("contentManager.exerciseTree.colDepth"),
+                  t("contentManager.exerciseTree.colEnds"), ""].map((h, i) => (
+                  <Box component="th" key={i} sx={{ ...cellSx, color: CM.textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: ".06em" }}>{h}</Box>
+                ))}
+              </Box>
+            </Box>
+            <Box component="tbody">
+              {visible.map((s) => (
+                <Box component="tr" key={s.root.code}
+                  onClick={() => openChain(s.root.code, highlightCode && s.hasHighlight(highlightCode) ? highlightCode : undefined)}
+                  sx={{ borderTop: `1px solid ${CM.border}`, cursor: "pointer", "&:hover": { bgcolor: "rgba(139,92,246,0.06)" } }}>
+                  <Box component="td" sx={cellSx}>
+                    <Typography sx={{ color: "#fff", fontWeight: 700 }}>{contentText(s.root.name, s.root.nameVi)}</Typography>
+                    <Typography variant="caption" sx={{ color: CM.textDim }}>{s.root.code}{s.root.difficultyLevel ? ` · ${s.root.difficultyLevel}` : ""}</Typography>
+                  </Box>
+                  <Box component="td" sx={cellSx}>{s.exerciseCount}</Box>
+                  <Box component="td" sx={cellSx}>{s.ruleCount}{s.activeRules !== s.ruleCount ? ` (${s.activeRules} ${t("contentManager.exerciseTree.activeShort")})` : ""}</Box>
+                  <Box component="td" sx={cellSx}>{t("contentManager.exerciseTree.depthValue", { count: s.depth })}</Box>
+                  <Box component="td" sx={{ ...cellSx, color: CM.textMuted, maxWidth: 320 }}>
+                    <Typography variant="body2" noWrap title={s.ends.map((n) => n.name).join(", ")}>{s.ends.map((n) => contentText(n.name, n.nameVi)).join(", ") || "—"}</Typography>
+                  </Box>
+                  <Box component="td" sx={{ ...cellSx, textAlign: "right", whiteSpace: "nowrap" }}>
+                    <Button size="small" variant="contained" startIcon={<AccountTreeRoundedIcon fontSize="small" />}
+                      onClick={(e) => { e.stopPropagation(); openChain(s.root.code, highlightCode && s.hasHighlight(highlightCode) ? highlightCode : undefined); }}>
+                      {t("contentManager.exerciseTree.viewTree")}
+                    </Button>
+                  </Box>
+                </Box>
+              ))}
+              {!visible.length && (
+                <Box component="tr"><Box component="td" colSpan={6} sx={{ ...cellSx, textAlign: "center", color: CM.textMuted, py: 5 }}>
+                  {summaries.length ? t("contentManager.exerciseTree.noMatch") : t("contentManager.exerciseTree.empty")}
+                  {!summaries.length && <Box sx={{ mt: 1.5 }}><Button component={RouterLink} to={`${CONTENT_PATHS.progressionRules}/new`} variant="contained">{t("contentManager.exerciseTree.createRule")}</Button></Box>}
+                </Box></Box>
+              )}
+            </Box>
+          </Box>
+        </Box>
+        {pageCount > 1 && (
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 2, py: 1.5 }}>
+            <Typography variant="caption" sx={{ color: CM.textMuted }}>
+              {t("contentManager.exerciseTree.showing", { from: (safePage - 1) * PAGE_SIZE + 1, to: Math.min(filtered.length, safePage * PAGE_SIZE), count: filtered.length })}
+            </Typography>
+            <Pagination count={pageCount} page={safePage} onChange={(_, v) => setPage(v)} size="small" />
+          </Stack>
+        )}
       </Card>
     </Box>;
   }
 
-  // Toạ độ từng ô; Hard -> Easy lật cột để bài khó nhất nằm bên trái.
+  /* ----------------------------- CANVAS MỘT CHUỖI ----------------------------- */
+  const rootCode = selectedSummary.root.code;
+  const chain = layoutChain(nodes, edges, rootCode);
   const spot = new Map(chain.items.map((item) => {
     const col = reverse ? chain.cols - 1 - item.col : item.col;
     return [item.node.code, { ...item, vcol: col, x: col * (NODE_W + GAP_X), y: item.row * (NODE_H + GAP_Y) }];
   }));
   const routed = routeEdges(spot, chain.edges, reverse);
   const width = chain.cols * NODE_W + (chain.cols - 1) * GAP_X;
-  // Có thể có làn chạy dưới hàng cuối, nên nới chiều cao cho đủ.
   const height = Math.max(chain.rows * NODE_H + (chain.rows - 1) * GAP_Y, routed.maxY + 8);
   const selected = spot.get(selectedCode) || spot.get(highlightCode) || spot.get(rootCode);
   const incoming = chain.edges.filter((edge) => edge.exerciseCode === selected.node.code);
   const outgoing = chain.edges.filter((edge) => edge.prerequisiteCode === selected.node.code);
   const nodeOf = (code) => spot.get(code).node;
   const stateOf = (code) => (code === selected.node.code ? "selected" : "normal");
-  const openRule = (ruleId) => navigate(`${CONTENT_PATHS.progressionRules}/${ruleId}`, { state: { from: "tree", chain: rootCode } });
+  const openRule = (ruleId) => navigate(`${CONTENT_PATHS.progressionRules}/${ruleId}`, {
+    state: { from: "tree", chain: rootCode, returnTo: location.state?.returnTo },
+  });
 
   return <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3 }, py: 2.5 }}>
     {header}
 
     <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ xs: "stretch", md: "center" }} gap={1.5} sx={{ mt: 2.5 }}>
-      <Stack direction="row" gap={1} flexWrap="wrap" role="tablist" aria-label={t("contentManager.exerciseTree.chainsAria")}>
-        {roots.map((root) => {
-          const active = root.code === rootCode;
-          return <Button
-            key={root.code}
-            role="tab"
-            aria-selected={active}
-            size="small"
-            variant={active ? "contained" : "outlined"}
-            onClick={() => { setParams({ chain: root.code }); setSelectedCode(null); }}
-            sx={{ borderRadius: 999, px: 2 }}
-          >
-            {contentText(root.name, root.nameVi)}
-          </Button>;
-        })}
+      <Stack direction="row" gap={1.25} alignItems="center" flexWrap="wrap">
+        <Button variant="outlined" size="small" startIcon={<ListRoundedIcon />} onClick={() => openList(false)} sx={{ borderRadius: 999 }}>
+          {t("contentManager.exerciseTree.allTrees")}
+        </Button>
+        <TextField
+          select size="small" value={rootCode} label={t("contentManager.exerciseTree.pickTree")}
+          onChange={(e) => openChain(e.target.value)}
+          sx={{ minWidth: { xs: 220, sm: 320 } }}
+        >
+          {summaries.map((s) => (
+            <MenuItem key={s.root.code} value={s.root.code}>
+              {contentText(s.root.name, s.root.nameVi)} ({s.exerciseCount})
+            </MenuItem>
+          ))}
+        </TextField>
       </Stack>
       <ToggleButtonGroup
-        exclusive
-        size="small"
-        value={reverse ? "hard" : "easy"}
+        exclusive size="small" value={reverse ? "hard" : "easy"}
         onChange={(_, value) => value && setReverse(value === "hard")}
         aria-label={t("contentManager.exerciseTree.directionAria")}
         sx={{ alignSelf: { xs: "flex-start", md: "auto" } }}
@@ -234,7 +372,6 @@ export default function ExerciseTreePage() {
                 <path d="M0 0 L10 5 L0 10 z" fill={CM.violetBright} />
               </marker>
             </defs>
-            {/* Đường của bài đang chọn vẽ sau cùng để nằm trên các đường khác. */}
             {[...chain.edges].sort((a, b) => {
               const rel = (edge) => (edge.prerequisiteCode === selected.node.code || edge.exerciseCode === selected.node.code ? 1 : 0);
               return rel(a) - rel(b);
@@ -256,20 +393,16 @@ export default function ExerciseTreePage() {
           </svg>
           {[...spot.values()].map((item) => <TreeNode
             key={item.node.code}
-            item={item}
-            x={item.x}
-            y={item.y}
-            state={stateOf(item.node.code)}
-            levelTone={levelTone}
-            onSelect={() => setSelectedCode(item.node.code)}
-            t={t}
+            item={item} x={item.x} y={item.y}
+            state={stateOf(item.node.code)} levelTone={levelTone}
+            onSelect={() => setSelectedCode(item.node.code)} t={t}
           />)}
         </Box>
       </Box>
       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={1} sx={{ mt: 2 }}>
-      <Stack direction="row" gap={2} flexWrap="wrap">
-        <LegendDot color={CM.violetBright} label={t("contentManager.exerciseTree.legendSelected")} />
-        <LegendDot color={CM.textMuted} hollow label={t("contentManager.exerciseTree.legendOther")} />
+        <Stack direction="row" gap={2} flexWrap="wrap">
+          <LegendDot color={CM.violetBright} label={t("contentManager.exerciseTree.legendSelected")} />
+          <LegendDot color={CM.textMuted} hollow label={t("contentManager.exerciseTree.legendOther")} />
           <Stack direction="row" spacing={0.75} alignItems="center">
             <Box aria-hidden sx={{ width: 18, borderTop: `1.5px dashed ${CM.textMuted}` }} />
             <Typography variant="caption" sx={{ color: CM.textMuted }}>{t("contentManager.exerciseTree.legendInactive")}</Typography>
@@ -290,12 +423,8 @@ export default function ExerciseTreePage() {
             {t("contentManager.exerciseTree.detailMeta", {
               level: selected.col + 1,
               difficulty: selected.node.difficultyLevel || t("contentManager.exerciseTree.noLevel"),
-              type: selected.node.type === "SKILL"
-                ? t("contentManager.exerciseTree.typeSkill")
-                : t("contentManager.exerciseTree.typeHealth"),
-              category: selected.node.category === "HOLD"
-                ? t("contentManager.exerciseTree.categoryHold")
-                : t("contentManager.exerciseTree.categoryReps"),
+              type: selected.node.type === "SKILL" ? t("contentManager.exerciseTree.typeSkill") : t("contentManager.exerciseTree.typeHealth"),
+              category: selected.node.category === "HOLD" ? t("contentManager.exerciseTree.categoryHold") : t("contentManager.exerciseTree.categoryReps"),
             })}
           </Typography>
           <Typography variant="caption" sx={{ color: CM.textDim, display: "block", mt: 0.5 }}>

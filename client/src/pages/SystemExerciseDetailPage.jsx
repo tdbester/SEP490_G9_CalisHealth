@@ -1,5 +1,5 @@
 import { Link as RouterLink, useParams, useSearchParams } from "react-router-dom";
-import { useBackTo } from "../hooks/usePageParam";
+import { useBackTo, useReturnTo } from "../hooks/usePageParam";
 import { Component, useEffect, useState } from "react";
 import {
   Alert,
@@ -196,6 +196,7 @@ function SystemExerciseDetailContent() {
   const { t } = useTranslation();
   const { code = "" } = useParams();
   const backToList = useBackTo(CONTENT_PATHS.exercises);
+  const returnToDetail = useReturnTo();
   const { levels: LEVEL_OPTIONS } = useLevelNames();
   const { data: entry, isLoading, error, refetch } = useApiQuery(
     () => contentManagerApi.exercise(code),
@@ -396,6 +397,7 @@ function SystemExerciseDetailContent() {
                 <Button
                   component={RouterLink}
                   to={`${CONTENT_PATHS.progressionRules}/tree?highlight=${encodeURIComponent(entry.code || "")}`}
+                  state={{ returnTo: returnToDetail }}
                   variant="contained"
                   sx={{
                     backgroundColor: "#7c5dfa",
