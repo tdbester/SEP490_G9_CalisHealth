@@ -826,6 +826,7 @@ export default {
     uploadImageHint: "JPG, PNG or WebP \u00b7 up to 10 MB",
     chooseFile: "Choose file",
     selectedFile: "Selected: {{name}} ({{size}} MB)",
+    uploadProgress: "Uploading {{percent}}%",
     anatomyPreviewAlt: "Selected muscle anatomy preview",
     addStep: "Add step",
     guideStepPlaceholderFirst: "e.g. Start in a plank with hands under shoulders",

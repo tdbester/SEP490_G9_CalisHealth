@@ -823,6 +823,7 @@ export default {
     uploadImageHint: "JPG, PNG hoặc WebP \u00b7 tối đa 10 MB",
     chooseFile: "Chọn tệp",
     selectedFile: "Đã chọn: {{name}} ({{size}} MB)",
+    uploadProgress: "Đang tải lên {{percent}}%",
     anatomyPreviewAlt: "Xem trước ảnh giải phẫu cơ đã chọn",
     addStep: "Thêm bước",
     guideStepPlaceholderFirst: "vd: Bắt đầu ở tư thế plank, tay dưới vai",

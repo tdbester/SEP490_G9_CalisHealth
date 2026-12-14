@@ -154,7 +154,7 @@ export const contentManagerApi = {
    * Tạo exercise/skill: backend nhận multipart với part "data" (JSON) và 2 part
    * file tuỳ chọn.
    */
-  createExercise: (data, demoVideo, anatomyImage) => {
+  createExercise: (data, demoVideo, anatomyImage, onUploadProgress) => {
     const form = new FormData();
     form.append("data", new Blob([JSON.stringify(data)], { type: "application/json" }));
     if (demoVideo) form.append("demoVideo", demoVideo);
@@ -167,14 +167,14 @@ export const contentManagerApi = {
     }
 
     return contentApi
-      .post("/content/exercises", form)
+      .post("/content/exercises", form, { onUploadProgress })
       .then((r) => r.data)
       .catch((error) => {
         throw requestError(error);
       });
   },
 
-  updateExercise: (code, data, demoVideo, anatomyImage) => {
+  updateExercise: (code, data, demoVideo, anatomyImage, onUploadProgress) => {
     const form = new FormData();
     form.append("data", new Blob([JSON.stringify(data)], { type: "application/json" }));
     if (demoVideo) form.append("demoVideo", demoVideo);
@@ -185,7 +185,7 @@ export const contentManagerApi = {
       );
     }
     return contentApi
-      .put(`/content/exercises/${encodeURIComponent(code)}`, form)
+      .put(`/content/exercises/${encodeURIComponent(code)}`, form, { onUploadProgress })
       .then((r) => r.data)
       .catch((error) => { throw requestError(error); });
   },
