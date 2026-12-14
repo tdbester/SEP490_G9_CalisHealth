@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.HashSet;
@@ -25,6 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * du lieu rieng truoc moi khi assert, thay vi dua vao du lieu seed san co.
  */
 @SpringBootTest
+// Test chay trong transaction cua Spring nen moi du lieu seed o @BeforeEach
+// deu bi rollback sau moi test -> khong con ghi vao database dung chung.
+@Transactional
 class SystemExerciseListIntegrationTest {
     @Autowired
     private ExerciseService exerciseService;

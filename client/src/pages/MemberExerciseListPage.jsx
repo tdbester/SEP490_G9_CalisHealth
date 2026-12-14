@@ -11,6 +11,8 @@ import { contentText } from "../utils/exerciseLabels";
 import { useSystemLevels } from "../useSystemLevels";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
+import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import GoToPageInput from "../components/GoToPageInput";
 import "./MemberExerciseListPage.css";
 
 // SVG Icons
@@ -107,8 +109,10 @@ export default function MemberExerciseListPage() {
   /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — gửi lên server để lọc + phân trang. */
   const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
 
-  const [currentPage, setCurrentPage] = useState(1);
+  // Trang nằm trong URL (`?page=`) để mở chi tiết rồi quay lại vẫn đúng trang.
+  const [currentPage, setCurrentPage] = usePageParam1();
   const pageSize = 5;
+  const returnTo = useReturnTo();
 
   const [loading, setLoading] = useState(true);
   const [exercises, setExercises] = useState([]);
@@ -404,7 +408,9 @@ export default function MemberExerciseListPage() {
                     item.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-") ||
                     item.id ||
                     item.code;
-                  navigate(`/library/exercise/${targetSlug}`);
+                  // `returnTo` để nút Back của màn chi tiết quay lại đúng
+                  // trang danh sách (kèm ?page= và bộ lọc).
+                  navigate(`/library/exercise/${targetSlug}`, { state: { returnTo } });
                 }}
               >
                 {/* Left: Dumbbell icon badge + Name + Details */}
@@ -444,6 +450,7 @@ export default function MemberExerciseListPage() {
       {/* Phân trang */}
       {!loading && totalPages > 1 && (
         <div className="pagination-wrap">
+          <GoToPageInput page={currentPage} totalPages={totalPages} onJump={setCurrentPage} />
           <button
             type="button"
             className="page-btn"

@@ -29,6 +29,7 @@ import { useApiMutation, useApiQuery } from "../hooks";
 import { buildLevelToneMap } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
 import { CM } from "../theme-content";
+import usePageParam from "../hooks/usePageParam";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -232,7 +233,7 @@ export default function LevelBenchmarkCriteriaPage() {
   const query = useApiQuery(() => contentManagerApi.levelBenchmarkConfiguration());
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, entry: null });
   const statusMutation = useApiMutation(({ level, nextStatus }) => contentManagerApi.updateLevelBenchmarkStatus(level, nextStatus), { onSuccess: query.refetch });
   const levels = query.data?.levels || [];

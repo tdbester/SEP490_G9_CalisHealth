@@ -46,6 +46,35 @@ export default function usePageParam(key = "page") {
 }
 
 /**
+ * Như {@link usePageParam} nhưng trả về số trang **1-based**.
+ *
+ * <p>Các màn Member đang hiển thị "Trang 3" và gọi API với `page - 1`; giữ
+ * nguyên quy ước 1-based ở đó để không phải sửa mọi chỗ dùng, nhưng vẫn lưu
+ * trang trong URL. Setter nhận cả số lẫn hàm `(current) => next` giống
+ * `useState` để thay thế trực tiếp `const [page, setPage] = useState(1)`.</p>
+ *
+ * @param {string} key tên query param
+ * @returns {[number, (next: number|Function) => void]} [page1Based, setPage]
+ */
+export function usePageParam1(key = "page") {
+  const [page, setPage] = usePageParam(key);
+
+  const setPage1 = useCallback(
+    (next) => {
+      setPage((current0Based) => {
+        const current = current0Based + 1;
+        const target = typeof next === "function" ? next(current) : next;
+        const safe = Math.max(1, Number(target) || 1);
+        return safe - 1;
+      });
+    },
+    [setPage],
+  );
+
+  return [page + 1, setPage1];
+}
+
+/**
  * Đường dẫn quay lại danh sách: chính URL hiện tại (đã kèm `?page=...` và mọi
  * bộ lọc). Dùng để truyền sang màn chi tiết qua `location.state.returnTo`.
  */

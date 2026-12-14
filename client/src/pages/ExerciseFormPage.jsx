@@ -50,6 +50,8 @@ import {
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, TONE_STYLES } from "../components/ContentShared";
 import { CM } from "../theme-content";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import UploadProgress from "../components/UploadProgress";
+import { toUploadProgressHandler } from "../utils/uploadProgress";
 import ExercisePhysiologyFields, { EMPTY_PHYSIOLOGY, normalizeContraindications } from "../components/exercise/ExercisePhysiologyFields";
 
 const rise = keyframes`
@@ -460,6 +462,8 @@ export function ExerciseFields({
   /** Mã dụng cụ bài cần (chuẩn trong `utils/equipment.js`) — rỗng = không cần dụng cụ. */
   equipment = "",
   onEquipmentChange,
+  /** 0-100 trong lúc đang tải video/ảnh lên; null = không hiện thanh tiến độ. */
+  uploadProgress = null,
 }) {
   const { t } = useTranslation();
   const { levels: LEVELS, activeLevels } = useLevelNames();
@@ -787,6 +791,7 @@ export function ExerciseFields({
             error={demoVideoError}
             onChange={onDemoVideoChange}
           />
+          <UploadProgress value={uploadProgress} />
         </CardContent>
       </Card>
 
@@ -1741,6 +1746,8 @@ export default function ExerciseFormPage() {
   const [demoVideoError, setDemoVideoError] = useState(null);
   const [anatomyImage, setAnatomyImage] = useState(null);
   const [anatomyImageError, setAnatomyImageError] = useState(null);
+  /** 0-100 trong lúc tải video/ảnh lên; null = chưa tải. */
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [physiology, setPhysiology] = useState(EMPTY_PHYSIOLOGY);
   const [physiologyEnabled, setPhysiologyEnabled] = useState(false);
   /** Nhóm chuyển động của bài hệ thống (rỗng = tự suy ra từ tên/nhóm cơ). */
@@ -1828,11 +1835,13 @@ export default function ExerciseFormPage() {
   }, [allExercises, exerciseSearch, exerciseLevel]);
 
   const exerciseMutation = useApiMutation(
-    ({ data, video, image }) => contentManagerApi.createExercise(data, video, image),
+    ({ data, video, image }) =>
+      contentManagerApi.createExercise(data, video, image, toUploadProgressHandler(setUploadProgress)),
     {
       onSuccess: (entry) =>
         navigate(`${CONTENT_PATHS.exercises}/${encodeURIComponent(entry.code)}`),
       onError: (requestError) => {
+        setUploadProgress(null);
         const message = requestError.message || "";
         const duplicate = isDuplicateNameMessage(message);
         setError(duplicate ? t("contentManager.form.errDuplicateName") : message);
@@ -2053,6 +2062,7 @@ export default function ExerciseFormPage() {
             onDemoVideoChange={(file) => {
               clearField("demoVideo");
               setDemoVideoError(null);
+              setUploadProgress(null);
               if (!file) {
                 setDemoVideo(null);
                 return;
@@ -2071,6 +2081,7 @@ export default function ExerciseFormPage() {
             onAnatomyImageChange={(file) => {
               clearField("anatomyImage");
               setAnatomyImageError(null);
+              setUploadProgress(null);
               if (!file) {
                 setAnatomyImage(null);
                 return;
@@ -2096,6 +2107,7 @@ export default function ExerciseFormPage() {
             onMovementGroupChange={setMovementGroup}
             equipment={equipment}
             onEquipmentChange={setEquipment}
+            uploadProgress={uploadProgress}
           />
         ) : (
           <WorkoutFields

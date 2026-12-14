@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import { useBackTo } from "../hooks/usePageParam";
 import BuildRoundedIcon from "@mui/icons-material/BuildRounded";
 import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
 import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
@@ -66,6 +67,8 @@ export default function MaintenanceScheduleDetailPage() {
   const { t, i18n } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
+  // Danh sách truyền `returnTo` (kèm ?page=) -> nút Back quay lại đúng trang.
+  const backToList = useBackTo("/admin/maintenance");
   const [schedule, setSchedule] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -121,7 +124,7 @@ export default function MaintenanceScheduleDetailPage() {
           <p role="alert" className="text-sm text-rose-300">{error}</p>
           <button
             type="button"
-            onClick={() => navigate("/admin/maintenance")}
+            onClick={() => navigate(backToList)}
             className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[#51456f] px-3 py-2 text-sm text-[#d8d1e8] transition hover:bg-[#231b40]"
             style={{ backgroundColor: "#17112d" }}
           >
@@ -153,7 +156,7 @@ export default function MaintenanceScheduleDetailPage() {
     <section className="mx-auto w-full max-w-[980px] px-4 py-5 font-[var(--font-app)] text-slate-100 sm:px-7 sm:py-7">
       <button
         type="button"
-        onClick={() => navigate("/admin/maintenance")}
+        onClick={() => navigate(backToList)}
         className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-[#342a55] bg-[#15112f] px-3 py-2 text-xs font-medium text-[#c5bdd7] transition hover:border-[#514579] hover:text-white"
       >
         <ArrowBackRoundedIcon sx={{ fontSize: 16 }} /> {t("admin.maintenance.detail.backLabel")}

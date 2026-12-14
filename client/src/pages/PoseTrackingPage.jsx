@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import usePoseDetection, { POSE_CONNECTIONS, POSE_LANDMARKS } from "../hooks/usePoseDetection";
 import useRepsTracker from "../hooks/useRepsTracker";
 import useHoldTracker from "../hooks/useHoldTracker";
+import useSmoothedAngle from "../hooks/useSmoothedAngle";
 import trackingApi from "../api/tracking";
 import api from "../api/client";
 import SessionTopbar from "../components/session/SessionTopbar";
@@ -13,12 +14,12 @@ import ConfirmDialog from "../components/common/ConfirmDialog";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { normalizeSets } from "../utils/setResults";
 import { buildExerciseDetailState } from "../utils/retrySession";
+import useGuide from "../guide/useGuide";
+import { tourSteps } from "../guide/guideRegistry";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
-import { useVoiceMuted, useVoiceSource } from "../utils/voiceCoach";
+import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
-import { getAnatomyImage } from "../utils/anatomyImages";
-import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
-import { muscleGroupLabel, contentText } from "../utils/exerciseLabels";
+import { contentText } from "../utils/exerciseLabels";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
 import "./PoseTrackingPage.css";
@@ -228,6 +229,18 @@ export default function PoseTrackingPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { t, i18n } = useTranslation();
+  const { tourId } = useGuide();
+  /**
+   * Đang chạy hướng dẫn cho màn này?
+   *
+   * <p>Trong lúc tour bật, overlay hướng dẫn che màn hình nên member không thể
+   * tập đúng tư thế. Nếu để đồng hồ chạy tiếp, thời lượng bài và số rep bị tính
+   * cả khoảng thời gian đọc hướng dẫn -> số liệu sai. Vì vậy mọi thứ "đếm"
+   * (countdown chuẩn bị, thời lượng, nghỉ tự động, detection) đều dừng lại.</p>
+   */
+  const isTourActive = Boolean(
+    tourId && tourSteps(tourId).some((step) => step.route === location.pathname),
+  );
   const config = useSessionConfig();
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -254,27 +267,10 @@ export default function PoseTrackingPage() {
   // bấm nút bật lại.
   const [voiceMuted] = useVoiceMuted();
   const speakEnabled = !voiceMuted;
-  /**
-   * Máy có giọng đọc đúng ngôn ngữ đang chọn không?
-   *
-   * <p>Nếu không có (VD: máy chưa cài giọng vi-VN) thì voice coach đọc bằng
-   * giọng tiếng Anh -> cần cảnh báo member kèm hướng dẫn cài giọng.
-   */
-  const speechLang = currentSpeechLang(i18n.language);
-  /**
-   * Nguồn phát âm của voice coach.
-   *
-   * <p>`native` = máy có giọng đúng ngôn ngữ; `server` = không có giọng nhưng
-   * server sinh được audio (member KHÔNG cần cài gì); `browser` = không có gì
-   * -> dùng giọng mặc định của trình duyệt (phát âm sai).
-   */
-  const voiceSource = useVoiceSource(speechLang);
-  const voiceAvailable = voiceSource.native;
-  const serverVoice = voiceSource.server;
   const [landmarkCount, setLandmarkCount] = useState(0);
+  /** Mốc thời gian lần cuối đẩy số landmark lên UI (throttle ~5 Hz). */
+  const landmarkEmitRef = useRef(0);
   const jointTipRef = useRef(null);
-  /** Ảnh anatomy do Content Manager tải lên — nếu lỗi thì fallback sang hình vẽ mặc định. */
-  const [failedAnatomyImageUrl, setFailedAnatomyImageUrl] = useState("");
   /**
    * Thông tin bài tập đầy đủ (nhóm cơ, ảnh giải phẫu). Ưu tiên dữ liệu đi kèm
    * route state; nếu không có (bài tiếp theo trong workout) thì gọi API lấy.
@@ -294,22 +290,6 @@ export default function PoseTrackingPage() {
   /** Bài HOLD (plank) đếm theo thời gian giữ + set, không tính rep. */
   const isHold = config.category === "HOLD";
   const targetHoldSeconds = config.durationSeconds || DEFAULT_HOLD_SECONDS;
-
-  /** Nhóm cơ của bài đang tập — dùng để vẽ ảnh giải phẫu. */
-  const muscleGroups = useMemo(
-    () => readMuscleGroups(exerciseDetail),
-    [exerciseDetail],
-  );
-
-  /** Chú thích dụng cụ của bài đang tập (rỗng khi bài không cần dụng cụ). */
-  const equipmentNoteText = equipmentNote(config.equipment, t);
-  const uploadedAnatomyImageUrl = exerciseDetail?.anatomyImageUrl || "";
-  const anatomyImageUrl = useMemo(() => {
-    if (uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl) {
-      return mediaUrl(uploadedAnatomyImageUrl) || uploadedAnatomyImageUrl;
-    }
-    return getAnatomyImage(muscleGroups);
-  }, [uploadedAnatomyImageUrl, failedAnatomyImageUrl, muscleGroups]);
 
   /**
    * Link video demo của bài đang tập (đã resolve về URL tuyệt đối).
@@ -604,7 +584,13 @@ export default function PoseTrackingPage() {
   const handleFrame = useCallback(
     (landmarks, worldLandmarks, timestamp) => {
       landmarksRef.current = landmarks;
-      setLandmarkCount(landmarks?.length || 0);
+      // Số landmark chỉ để hiển thị ở góc camera -> hạ về ~5 Hz thay vì
+      // setState mỗi khung hình (30–60 FPS) gây render liên tục.
+      const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (nowMs - landmarkEmitRef.current >= 200) {
+        landmarkEmitRef.current = nowMs;
+        setLandmarkCount(landmarks?.length || 0);
+      }
 
       // Tooltip góc khớp bám theo vị trí khớp chính trên khung hình.
       const video = videoRef.current;
@@ -622,7 +608,9 @@ export default function PoseTrackingPage() {
       }
 
       // Preparation frames are visual-only: no rep/hold/scoring state may move.
-      if (prepRemaining > 0) {
+      // Trong lúc hướng dẫn cũng vậy: overlay đang che màn hình nên không
+      // được tính rep/hold từ những khung hình member chưa tập.
+      if (prepRemaining > 0 || isTourActive) {
         detectionTimestampRef.current = null;
         return;
       }
@@ -638,14 +626,15 @@ export default function PoseTrackingPage() {
         onRepsFrame(landmarks, worldLandmarks, timestamp);
       }
     },
-    [onRepsFrame, onHoldFrame, isHold, prepRemaining],
+    [onRepsFrame, onHoldFrame, isHold, prepRemaining, isTourActive],
   );
 
   const { status: modelStatus, error: modelError, fps } = usePoseDetection(
     videoRef,
     // Keep the preview alive during preparation, but avoid invoking pose
-    // detection until the countdown has completed.
-    running && cameraState === "on" && prepRemaining === 0 && !showDemoModal,
+    // detection until the countdown has completed. Khi tour hướng dẫn đang
+    // bật, detection cũng dừng để rep/hold/điểm không nhảy.
+    running && cameraState === "on" && prepRemaining === 0 && !showDemoModal && !isTourActive,
     handleFrame,
   );
 
@@ -701,19 +690,22 @@ export default function PoseTrackingPage() {
       || modelStatus !== "ready"
       || showDemoModal
       || !isDocumentVisible
+      || isTourActive
     ) return undefined;
     const timer = setInterval(() => {
       setPrepRemaining((previous) => Math.max(0, previous - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [prepRemaining, running, cameraState, videoReady, modelStatus, showDemoModal, isDocumentVisible]);
+  }, [prepRemaining, running, cameraState, videoReady, modelStatus, showDemoModal, isDocumentVisible, isTourActive]);
 
   // ------------------------------------------------------------------ timer
   useEffect(() => {
-    if (!running || prepRemaining > 0) return undefined;
+    // Đồng hồ thời lượng dừng khi hướng dẫn đang mở: thời gian đọc hướng dẫn
+    // không được tính vào bài tập.
+    if (!running || prepRemaining > 0 || isTourActive) return undefined;
     const timer = setInterval(() => setElapsed((prev) => prev + 1), 1000);
     return () => clearInterval(timer);
-  }, [running, prepRemaining]);
+  }, [running, prepRemaining, isTourActive]);
 
   // ------------------------------------------------------------------ actions
   const togglePause = () => {
@@ -1113,7 +1105,8 @@ export default function PoseTrackingPage() {
    */
   const autoRestRef = useRef(false);
   useEffect(() => {
-    if (!running) return undefined;
+    // Hướng dẫn đang mở -> không tự chuyển sang màn nghỉ giữa lúc member đọc.
+    if (!running || isTourActive) return undefined;
     if (!setReachedTarget) {
       // Chưa đạt mốc -> cho phép effect chạy lại ở set sau.
       autoRestRef.current = false;
@@ -1135,7 +1128,7 @@ export default function PoseTrackingPage() {
       startRestRef.current();
     }, AUTO_REST_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [setReachedTarget, running, currentSetNumber, config.sets, speak, t]);
+  }, [setReachedTarget, running, currentSetNumber, config.sets, speak, t, isTourActive]);
 
   /**
    * Quay lại từ màn nghỉ ngơi -> khôi phục các set đã hoàn thành rồi bắt đầu
@@ -1216,6 +1209,16 @@ export default function PoseTrackingPage() {
   });
 
   const formScore = isHold ? hold.formScore : reps.formScore;
+  /**
+   * Góc khớp hiển thị: đã làm mượt (EMA) và hạ tần số cập nhật.
+   *
+   * <p>Góc thô đổi theo từng khung hình camera nên nhấp nháy liên tục vài
+   * phần mười độ. Chỉ áp dụng cho phần <b>hiển thị</b> — `reps.angle` /
+   * `hold.bodyAngle` bên trong tracker vẫn là góc thô dùng để đếm rep,
+   * tính thời gian giữ và chấm điểm.</p>
+   */
+  const rawAngle = isHold ? hold.bodyAngle : reps.angle;
+  const smoothedAngle = useSmoothedAngle(prepRemaining > 0 ? null : rawAngle);
   // Chưa có demo để so sánh -> chưa chấm được (null) -> không hiển thị điểm giả.
   const hasFormScore = prepRemaining <= 0
     && typeof formScore === "number"
@@ -1347,48 +1350,15 @@ export default function PoseTrackingPage() {
 
         {/* ---------------------------------------------------- stats panel */}
         <aside className="pt-panel" data-guide="pose-panel">
-          {/* Ảnh giải phẫu của bài đang tập — giúp member nhớ đúng nhóm cơ cần dùng. */}
-          <section className="pt-card pt-card--anatomy">
-            <p className="pt-card-label">{t("member.tracking.anatomyTitle")}</p>
-            <div className="pt-anatomy">
-              <img
-                src={anatomyImageUrl}
-                alt={t("member.tracking.anatomyAlt", { name: config.exerciseName || "" })}
-                onError={() => {
-                  if (uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl) {
-                    setFailedAnatomyImageUrl(uploadedAnatomyImageUrl);
-                  }
-                }}
-                className="pt-anatomy-image"
-              />
-            </div>
-            {muscleGroups.length > 0 && (
-              <div className="pt-anatomy-chips">
-                {muscleGroups.map((muscle) => (
-                  <span key={muscle} className="pt-anatomy-chip">{muscleGroupLabel(muscle)}</span>
-                ))}
-              </div>
-            )}
+          {/* 1. Tên bài + bộ đếm rep/hold: thứ member liếc nhiều nhất khi tập
+              nên đứng đầu panel. */}
+          <section className="pt-card">
+            <p className="pt-card-label">{primaryMetric.label}</p>
+            <p className="pt-reps">{primaryMetric.value}</p>
+            <p className="pt-set">{primaryMetric.sub}</p>
           </section>
 
-          {/* Chú thích dụng cụ của bài đang tập — member cần biết mình đang
-              dùng dụng cụ gì, và bài nào bị thay vì thiếu dụng cụ. */}
-          {equipmentNoteText && (
-            <section className="pt-card pt-card--equipment">
-              <p className="pt-card-label">{t("member.tracking.equipmentTitle")}</p>
-              <p className="pt-equipment-value">{equipmentLabel(config.equipment, t)}</p>
-              {config.requiredEquipment &&
-                config.requiredEquipment !== config.equipment && (
-                  <p className="pt-equipment-note">
-                    ⚠ {t("member.plan.equipmentBlocked", {
-                      equipment: equipmentLabel(config.requiredEquipment, t),
-                    })}
-                  </p>
-                )}
-            </section>
-          )}
-
-          {/* Nút "Xem video demo" — member xem lại kỹ thuật ngay trong màn tập,
+          {/* 2. Nút "Xem video demo" — member xem lại kỹ thuật ngay trong màn tập,
               không cần quay lại màn chi tiết bài tập. */}
           <button
             type="button"
@@ -1408,12 +1378,7 @@ export default function PoseTrackingPage() {
             </span>
           </button>
 
-          <section className="pt-card">
-            <p className="pt-card-label">{primaryMetric.label}</p>
-            <p className="pt-reps">{primaryMetric.value}</p>
-            <p className="pt-set">{primaryMetric.sub}</p>
-          </section>
-
+          {/* 3. Điểm tư thế + toàn bộ phần còn lại bên dưới. */}
           <section className="pt-card">
             <div className="pt-card-row">
               <p className="pt-card-label">{t("member.tracking.form")}</p>
@@ -1440,52 +1405,14 @@ export default function PoseTrackingPage() {
             )}
           </section>
 
-          <section className="pt-card pt-card--voice">
-            <div className="pt-voice-head">
-              <span className="pt-voice-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path d="M12 3a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4Z" />
-                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                </svg>
-              </span>
-              <p className="pt-card-label">{t("member.tracking.voiceCoach")}</p>
-            </div>
-            <p className="pt-voice-text">
-              {activeFeedback || t("member.tracking.voiceDefault")}
-            </p>
-            {/*
-              * Máy chưa cài giọng đọc đúng ngôn ngữ (VD: thiếu vi-VN).
-              *
-              * <p>3 trạng thái:
-              *  - CÓ server TTS -> app dùng audio do server sinh (tiếng Việt đúng
-              *    chuẩn) -> member KHÔNG CẦN cài gì.
-              *  - KHÔNG có server TTS -> app dùng giọng mặc định của trình
-              *    duyệt (phát âm sai chính tả) -> cần hướng dẫn cài giọng.
-              */}
-            {!voiceAvailable && (
-              <p className="pt-voice-warning">
-                <strong>
-                  {serverVoice === false
-                    ? t("member.tracking.voiceNoSourceTitle")
-                    : t("member.tracking.voiceServerTitle")}
-                </strong>
-                <span>
-                  {serverVoice === false
-                    ? t("member.tracking.voiceNoSourceBody")
-                    : t("member.tracking.voiceServerBody")}
-                </span>
-              </p>
-            )}
-          </section>
-
           <div className="pt-metrics">
             <section className="pt-metric">
               <p className="pt-metric-label">
                 {isHold ? t("member.tracking.bodyAngle") : t("member.tracking.jointAngle")}
               </p>
               <p className="pt-metric-value">
-                {prepRemaining > 0 ? "--" : (isHold ? (hold.bodyAngle ?? "--") : (reps.angle ?? "--"))}
-                {prepRemaining > 0 ? "" : "°"}
+                {prepRemaining > 0 || smoothedAngle == null ? "--" : smoothedAngle}
+                {prepRemaining > 0 || smoothedAngle == null ? "" : "°"}
               </p>
             </section>
             <section className="pt-metric">

@@ -86,6 +86,31 @@
   -webkit-text-fill-color: transparent;
 }
 
+/* Nút phát lại hướng dẫn của màn hiện tại — đồng bộ kiểu với nút back. */
+.sb-guide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid #3b2a6b;
+  background: #241a3d;
+  color: #e6e1ff;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.sb-guide:hover {
+  border-color: #7c5dfa;
+  background: #2e2250;
+}
+
+.sb-guide svg {
+  width: 18px;
+  height: 18px;
+}
+
 .sb-topbar-right {
   margin-left: auto;
   display: flex;

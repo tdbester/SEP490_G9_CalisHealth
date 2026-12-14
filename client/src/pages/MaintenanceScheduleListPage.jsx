@@ -14,6 +14,7 @@ import useUndoDelete from "../hooks/useUndoDelete";
 import notificationToast from "../utils/notificationToast";
 import { apiErrorMessage } from "../utils/apiError";
 import ListPagination from "../components/ListPagination";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 
 const AREA_KEYS = {
   MEMBER_APP_ACCESS: "admin.maintenance.memberApp",
@@ -90,7 +91,8 @@ export default function MaintenanceScheduleListPage() {
   const navigate = useNavigate();
   const [schedules, setSchedules] = useState([]);
   const [locks, setLocks] = useState([]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -495,7 +497,7 @@ export default function MaintenanceScheduleListPage() {
                     )}
                     <button
                       type="button"
-                      onClick={() => navigate(`/admin/maintenance/${schedule.id}`)}
+                      onClick={() => navigate(`/admin/maintenance/${schedule.id}`, { state: { returnTo } })}
                       className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#51456f] px-2.5 text-xs text-[#d8d1e8] transition hover:bg-[#231b40]"
                       style={{ backgroundColor: "#17112d", color: "#d8d1e8" }}
                     >

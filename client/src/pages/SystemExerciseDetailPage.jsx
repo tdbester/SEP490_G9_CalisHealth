@@ -1,5 +1,5 @@
 import { Link as RouterLink, useParams, useSearchParams } from "react-router-dom";
-import { useBackTo } from "../hooks/usePageParam";
+import { useBackTo, useReturnTo } from "../hooks/usePageParam";
 import { Component, useEffect, useState } from "react";
 import {
   Alert,
@@ -23,6 +23,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { contentManagerApi, mediaUrl } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import { isDuplicateNameMessage } from "../utils/apiError";
+import { toUploadProgressHandler } from "../utils/uploadProgress";
 import { normaliseEquipment } from "../utils/equipment";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader } from "../components/ContentShared";
@@ -195,6 +196,7 @@ function SystemExerciseDetailContent() {
   const { t } = useTranslation();
   const { code = "" } = useParams();
   const backToList = useBackTo(CONTENT_PATHS.exercises);
+  const returnToDetail = useReturnTo();
   const { levels: LEVEL_OPTIONS } = useLevelNames();
   const { data: entry, isLoading, error, refetch } = useApiQuery(
     () => contentManagerApi.exercise(code),
@@ -207,6 +209,8 @@ function SystemExerciseDetailContent() {
   const [video, setVideo] = useState(null);
   const [image, setImage] = useState(null);
   const [saveError, setSaveError] = useState("");
+  /** 0-100 trong lúc tải video/ảnh lên; null = chưa tải. */
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [videoError, setVideoError] = useState(null);
   const [imageError, setImageError] = useState(null);
   const [physiology, setPhysiology] = useState(EMPTY_PHYSIOLOGY);
@@ -257,13 +261,17 @@ function SystemExerciseDetailContent() {
   }, [entry]);
 
   const saveMutation = useApiMutation(
-    ({ data, demoVideo, anatomyImage }) => contentManagerApi.updateExercise(code, data, demoVideo, anatomyImage),
+    ({ data, demoVideo, anatomyImage }) =>
+      contentManagerApi.updateExercise(
+        code, data, demoVideo, anatomyImage, toUploadProgressHandler(setUploadProgress),
+      ),
     {
       onSuccess: () => {
         setEditing(false);
         setVideo(null);
         setImage(null);
         setSaveError("");
+        setUploadProgress(null);
         // Bỏ cờ deep-link sau khi lưu để F5 không mở lại form sửa.
         if (searchParams.get("edit")) {
           const next = new URLSearchParams(searchParams);
@@ -273,6 +281,7 @@ function SystemExerciseDetailContent() {
         refetch();
       },
       onError: (requestError) => {
+        setUploadProgress(null);
         const message = requestError.message || "";
         setSaveError(isDuplicateNameMessage(message) ? t("contentManager.form.errDuplicateName") : message);
       },
@@ -280,6 +289,7 @@ function SystemExerciseDetailContent() {
   );
 
   const chooseUpload = (kind, file) => {
+    setUploadProgress(null);
     const message = validateExerciseUpload(file, kind);
     if (kind === "video") {
       setVideoError(message);
@@ -297,6 +307,7 @@ function SystemExerciseDetailContent() {
     setVideoError(null);
     setImageError(null);
     setSaveError("");
+    setUploadProgress(null);
     if (searchParams.get("edit")) {
       const next = new URLSearchParams(searchParams);
       next.delete("edit");
@@ -386,6 +397,7 @@ function SystemExerciseDetailContent() {
                 <Button
                   component={RouterLink}
                   to={`${CONTENT_PATHS.progressionRules}/tree?highlight=${encodeURIComponent(entry.code || "")}`}
+                  state={{ returnTo: returnToDetail }}
                   variant="contained"
                   sx={{
                     backgroundColor: "#7c5dfa",
@@ -495,6 +507,7 @@ function SystemExerciseDetailContent() {
             onMovementGroupChange={setMovementGroup}
             equipment={equipment}
             onEquipmentChange={setEquipment}
+            uploadProgress={uploadProgress}
           />
           {saveError && <Alert severity="error" sx={{ mt: 2 }}>{saveError}</Alert>}
           <Divider sx={{ mt: 3 }} />

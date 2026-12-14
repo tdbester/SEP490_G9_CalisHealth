@@ -121,6 +121,11 @@ export default function ExerciseDetailPreview() {
    * <p>Không có lịch sử (mở thẳng bằng link) -> về nơi bắt đầu buổi tập.</p>
    */
   const goBack = () => {
+    // Danh sách truyền `returnTo` (URL kèm ?page= và bộ lọc) -> về đúng trang đó.
+    if (state?.returnTo) {
+      navigate(state.returnTo);
+      return;
+    }
     if (window.history.length > 1) {
       navigate(-1);
       return;

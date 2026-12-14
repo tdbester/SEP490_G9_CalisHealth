@@ -10,6 +10,8 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import GoToPageInput from "../components/GoToPageInput";
+import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { useSystemLevels } from "../useSystemLevels";
 import {
   getApiErrorMessage,
@@ -227,7 +229,10 @@ export default function CommunityExerciseListPage() {
   const [searchInput, setSearchInput] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("All levels");
   const [sortOrder, setSortOrder] = useState("Newest");
-  const [currentPage, setCurrentPage] = useState(0);
+  // Trang nằm trong URL (`?page=`, 0-based như API) để quay lại từ chi tiết
+  // vẫn đúng trang đang xem.
+  const [currentPage, setCurrentPage] = usePageParam();
+  const returnTo = useReturnTo();
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -334,6 +339,7 @@ export default function CommunityExerciseListPage() {
       state: {
         author: item.author?.name,
         postedTime: item.postedTime,
+        returnTo,
       },
     });
   };
@@ -639,6 +645,7 @@ export default function CommunityExerciseListPage() {
             {t("member.catalog.showingRows", { from: currentPage * pageSize + 1, to: Math.min((currentPage + 1) * pageSize, totalElements), count: totalElements, unit: t("member.catalog.exercises") })}
           </p>
           <div className="flex items-center gap-2">
+            <GoToPageInput page={currentPage + 1} totalPages={totalPages} onJump={(target) => setCurrentPage(target - 1)} />
             <button
               type="button"
               onClick={() => setCurrentPage((page) => Math.max(0, page - 1))}

@@ -100,7 +100,7 @@ export default {
   },
   posePanel: {
     title: "Exercise details",
-    body: "The muscles worked, equipment needed and form tips appear here.",
+    body: "Your rep count, form score and current joint angle appear here. While the guide is open, the timer and counters pause.",
   },
   poseDemo: {
     title: "Watch the demo",

@@ -200,19 +200,21 @@ console.log("\n[6] Client: tu dong chuyen sang audio server khi thieu giong");
   // về cả 3 nguồn: native / server / browser).
   check("co hook useVoiceSource", voiceCoach.includes("useVoiceSource"), true);
   check("khong con hook cu useServerVoice", voiceCoach.includes("useServerVoice"), false);
+  // Màn tracking đã bỏ phần HIỂN THỊ TEXT của voice coach, nhưng voice coach
+  // vẫn hoạt động: nút bật/tắt giọng ở topbar và logic chọn nguồn phát âm giữ nguyên.
   check(
-    "UI hien thi thong bao dung nguon phat am",
-    trackingPage.includes("voiceSource.native"),
+    "logic chon nguon phat am van con trong voiceCoach",
+    voiceCoach.includes("useVoiceSource"),
     true,
   );
   check(
-    "UI co nhanh 'may chua co gi ong nao' -> huong dan cai giong",
-    trackingPage.includes("voiceNoSourceTitle"),
-    true,
+    "tracking khong con hien thi text cua voice coach",
+    trackingPage.includes("pt-card--voice"),
+    false,
   );
   check(
-    "UI co nhanh 'dung giong server' -> noi ro KHONG can cai gi",
-    trackingPage.includes("voiceServerBody"),
+    "tracking van con nut bat/tat giong",
+    trackingPage.includes("VoiceToggleButton"),
     true,
   );
 }

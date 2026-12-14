@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import { Box, Pagination, PaginationItem, TextField, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { CM } from "../theme-content";
+import useGoToPage from "../hooks/useGoToPage";
 
 /**
  * Thanh phân trang dùng chung cho các bảng danh sách.
@@ -35,32 +35,15 @@ export default function ListPagination({
   const from = safePage * pageSize + 1;
   const to = Math.min((safePage + 1) * pageSize, count);
 
-  // Ô nhập số trang: chỉ đồng bộ lại từ `page` khi người dùng KHÔNG đang gõ,
-  // nếu không mỗi lần bấm Next sẽ ghi đè lên chữ đang nhập dở.
-  const [draft, setDraft] = useState(String(safePage + 1));
-  const [editing, setEditing] = useState(false);
-
-  useEffect(() => {
-    if (!editing) setDraft(String(safePage + 1));
-  }, [safePage, editing]);
+  // Ô nhập số trang dùng chung với các thanh phân trang tự vẽ ở khu Member
+  // (`useGoToPage`): chỉ commit khi nhấn Enter, kẹp trong 1..totalPages.
+  const { draft, onChange, onKeyDown, onBlur } = useGoToPage(
+    safePage + 1,
+    totalPages,
+    (target) => onPageChange(target - 1),
+  );
 
   if (!count) return null;
-
-  /**
-   * Nhảy tới trang đã nhập. Giá trị ngoài khoảng được kẹp vào 1..totalPages,
-   * chữ không phải số thì bỏ qua và trả ô nhập về trang hiện tại.
-   */
-  const goToPage = () => {
-    const wanted = Number.parseInt(draft, 10);
-    setEditing(false);
-    if (!Number.isFinite(wanted)) {
-      setDraft(String(safePage + 1));
-      return;
-    }
-    const target = Math.min(Math.max(wanted, 1), totalPages) - 1;
-    setDraft(String(target + 1));
-    if (target !== safePage) onPageChange(target);
-  };
 
   return (
     <Box
@@ -85,18 +68,9 @@ export default function ListPagination({
         <TextField
           size="small"
           value={draft}
-          onChange={(event) => {
-            setEditing(true);
-            // Chỉ giữ chữ số: ô này là số trang, không nhận dấu / chữ.
-            setDraft(event.target.value.replace(/[^\d]/g, ""));
-          }}
-          onBlur={goToPage}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              goToPage();
-            }
-          }}
+          onChange={onChange}
+          onBlur={onBlur}
+          onKeyDown={onKeyDown}
           inputProps={{
             inputMode: "numeric",
             "aria-label": t("common.pagination.goToPageAria"),

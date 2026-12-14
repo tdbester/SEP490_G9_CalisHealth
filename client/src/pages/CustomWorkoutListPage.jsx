@@ -5,6 +5,8 @@ import { getCommunityWorkouts } from "../api/library";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
+import GoToPageInput from "../components/GoToPageInput";
+import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
@@ -286,7 +288,9 @@ export default function CustomWorkoutListPage() {
   const [sort, setSort] = useState("newest");
   /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — server lọc + phân trang luôn. */
   const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
-  const [currentPage, setCurrentPage] = useState(1);
+  // Trang nằm trong URL (`?page=`) để quay lại từ chi tiết vẫn đúng trang.
+  const [currentPage, setCurrentPage] = usePageParam1();
+  const returnTo = useReturnTo();
   const pageSize = 5;
 
   // Level do Content Manager cấu hình động nên danh sách lọc lấy từ hệ thống.
@@ -427,11 +431,11 @@ export default function CustomWorkoutListPage() {
             key={workout.id}
             role="button"
             tabIndex={0}
-            onClick={() => navigate(`/library/custom/${workout.id}`)}
+            onClick={() => navigate(`/library/custom/${workout.id}`, { state: { returnTo } })}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                navigate(`/library/custom/${workout.id}`);
+                navigate(`/library/custom/${workout.id}`, { state: { returnTo } });
               }
             }}
             className="rounded-2xl border border-[#231b46] bg-[#120d29]/90 p-5 flex items-start gap-4 hover:border-[#3b2d75] transition-all cursor-pointer"
@@ -481,6 +485,7 @@ export default function CustomWorkoutListPage() {
             {t("member.catalog.showingRows", { from: ((currentPage - 1) * pageSize) + 1, to: Math.min(currentPage * pageSize, filteredWorkouts.length), count: filteredWorkouts.length, unit: t("member.catalog.workouts") })}
           </p>
           <div className="flex items-center gap-2">
+            <GoToPageInput page={currentPage} totalPages={totalPages} onJump={setCurrentPage} />
             <button
               type="button"
               onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}

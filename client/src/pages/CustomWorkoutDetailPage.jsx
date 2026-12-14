@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { getCommunityWorkout } from "../api/library";
@@ -13,6 +13,7 @@ export default function CustomWorkoutDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [workout, setWorkout] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -66,11 +67,13 @@ export default function CustomWorkoutDetailPage() {
     }
   };
 
+  const backTo = location.state?.returnTo || "/library/custom";
+
   return (
     <div className="mx-auto max-w-5xl space-y-5 pb-12 text-white">
       <button
         type="button"
-        onClick={() => navigate("/library/custom")}
+        onClick={() => navigate(backTo)}
         className="text-slate-300 hover:text-white bg-[#1f1a3a] border border-[#3b2d68] hover:bg-[#2c2452] px-3 py-1.5 rounded-lg text-sm transition-all flex items-center gap-2"
       >
         <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
