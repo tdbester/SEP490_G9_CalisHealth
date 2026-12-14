@@ -31,13 +31,41 @@ contentApi.interceptors.response.use(
   },
 );
 
-/** Media (video/anatomy) được backend phục vụ ở origin gốc, không kèm /api. */
+/**
+ * Resolve URL media (video demo / ảnh giải phẫu / avatar) về URL tuyệt đối.
+ *
+ * <p>Ba dạng cần xử lý:</p>
+ * <ul>
+ *   <li>URL tuyệt đối (Cloudinary, http(s)://...) -> giữ nguyên;</li>
+ *   <li>`/media/exercise-demos/x.mp4` (file lưu local trên backend) -> phải
+ *       resolve theo <b>origin web</b>, không phải origin API. Ở deploy Docker,
+ *       nginx web và API cùng domain nên `/media/...` đi qua nginx tới server.
+ *       Nếu nối theo `VITE_API_URL` thì khi API là `/api` hoặc domain khác, ta
+ *       sẽ ra `http://localhost/api/media/...` -> ảnh/video biến mất sau deploy;</li>
+ *   <li>`media/exercise-demos/x.mp4` (thiếu dấu / đầu) -> chuẩn hoá.</li>
+ * </ul>
+ *
+ * @param {string|null|undefined} value URL lưu trong DB
+ * @returns {string|null} URL dùng được trong <img>/<video>, hoặc null
+ */
 export function mediaUrl(value) {
-  if (!value) return null;
+  if (!value || typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
   try {
-    return new URL(value, new URL(API_URL, window.location.origin)).toString();
+    // URL tuyệt đối (https://res.cloudinary.com/... hoặc http://host:8080/...)
+    // giữ nguyên; chỉ xử lý path tương đối.
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return new URL(trimmed).href;
+
+    // Origin web là nguồn phục vụ nginx/app -> /media/... của backend.
+    // Khi chạy dev Vite (5173) mà backend ở 8080 thì /media không có trên
+    // Vite, nên dev phải dùng proxy tới API (xem vite.config.js); ở deploy
+    // nginx đã proxy /media -> server nên dùng window.location.origin là đúng.
+    const base = new URL(import.meta.env.VITE_MEDIA_ORIGIN || window.location.origin);
+    const path = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+    return new URL(path, base).href;
   } catch {
-    return value;
+    return trimmed;
   }
 }
 

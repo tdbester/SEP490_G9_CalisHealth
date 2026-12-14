@@ -17,8 +17,12 @@
 export function getUploadedDemoVideoUrl(value) {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
-    const apiUrl = new URL(import.meta.env.VITE_API_URL || "http://localhost:8080/api", window.location.origin);
-    const videoUrl = new URL(value.trim(), apiUrl.origin);
+    const apiUrl = new URL(import.meta.env.VITE_API_URL || "/api", window.location.origin);
+    // Video do backend phục vụ nằm ở origin web (nginx /media -> server),
+    // không phải origin API. Dùng apiUrl.origin ở đây sẽ trả sai domain khi
+    // deploy (VITE_API_URL=/api hoăc API nằm domain riêng).
+    const mediaOrigin = import.meta.env.VITE_MEDIA_ORIGIN || window.location.origin;
+    const videoUrl = new URL(value.trim(), mediaOrigin);
     const isLocalUpload =
       videoUrl.origin === apiUrl.origin &&
       /^\/media\/exercise-demos\/[^/]+\.(mp4|mov|webm)$/i.test(videoUrl.pathname);
