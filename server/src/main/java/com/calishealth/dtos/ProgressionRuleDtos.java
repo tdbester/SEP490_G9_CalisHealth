@@ -53,7 +53,7 @@ public final class ProgressionRuleDtos {
 
     /** Một bài tập xuất hiện trong ít nhất một rule; là node của Exercise Tree. */
     public record TreeNode(String code, String name, String type, String category, String difficultyLevel,
-                           List<String> muscleGroups) {}
+                           List<String> muscleGroups, String equipment) {}
 
     /** Một rule dưới dạng cạnh có hướng prerequisite -> exercise (bài được mở khóa). */
     public record TreeEdge(
