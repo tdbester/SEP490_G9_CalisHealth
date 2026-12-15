@@ -13,6 +13,7 @@ import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime } from "../c
 import { CM } from "../theme-content";
 import MediaWithFallback from "../components/common/MediaWithFallback";
 import { GuideSteps } from "./SystemExerciseDetailPage";
+import DemoScoreReviewPanel from "../components/exercise/DemoScoreReviewPanel";
 import { exerciseTypeLabel, levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
 
 const rise = keyframes`
@@ -163,6 +164,12 @@ export default function ExerciseModerationDetailPage() {
           </Grid>
         </CardContent>
       </Card>
+
+      {/* CM kiểm tra lại dữ liệu chấm điểm demo của member trước khi duyệt/từ chối.
+          Chỉ đọc: quyền bật/tắt reference vẫn thuộc về member vì video là của họ. */}
+      {!isHistoryOnly && entry.code && (
+        <DemoScoreReviewPanel exerciseCode={entry.code} />
+      )}
 
       <Dialog
         open={reasonOpen}

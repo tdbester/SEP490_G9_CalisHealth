@@ -80,7 +80,7 @@ function LevelBadge({ level }) {
 }
 
 /* -------------------- CARD COMPONENT -------------------- */
-function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDeleteAccepted, navigate, returnTo }) {
+function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDeleteAccepted, onDeleteDraft, navigate, returnTo }) {
   const { t } = useTranslation();
   // `returnTo` đi kèm mọi lần mở màn khác để nút Back quay lại đúng trang
   // danh sách (kèm ?page= và bộ lọc).
@@ -133,6 +133,11 @@ function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDe
               </button>
             </>
           )}
+          {activeTab === "draft" && (
+            <span className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold text-slate-200 bg-slate-800/70 border border-slate-500/70">
+              {t("member.catalog.tabDraft")}
+            </span>
+          )}
           {activeTab === "rejected" && (
             <span className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold text-rose-200 bg-rose-950/70 border border-rose-600/70">
               <XCircleIcon className="w-4 h-4" /> {t("member.catalog.tabRejected")}
@@ -152,6 +157,16 @@ function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDe
       )}
       {activeTab !== "pending" && (
         <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-[#29204d]">
+        {activeTab === "draft" && (
+          <>
+            <button type="button" onClick={(event) => { event.stopPropagation(); onDeleteDraft(item); }} className="rounded-xl border border-[#59477f] bg-[#201a3b] hover:bg-[#30245b] text-slate-100 text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
+              {t("member.catalog.delete")}
+            </button>
+            <button type="button" onClick={(event) => { event.stopPropagation(); navigate(`/library/personal/${item.id}/edit`, { state: { exercise: item, returnTo } }); }} className="rounded-xl border border-[#8065ff] bg-[#643bf6] hover:bg-[#7554ff] text-white text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
+              {t("member.catalog.continueEditing")}
+            </button>
+          </>
+        )}
         {activeTab === "rejected" && (
           <>
             <button type="button" onClick={(event) => { event.stopPropagation(); onDeleteRejected(item); }} className="rounded-xl border border-[#59477f] bg-[#201a3b] hover:bg-[#30245b] text-slate-100 text-sm font-semibold px-5 py-2.5 transition-colors active:scale-95">
@@ -189,6 +204,7 @@ export default function MyExerciseListPage() {
 
   const paramStatus = searchParams.get("status")?.toLowerCase();
   const [activeTab, setActiveTab] = useState([
+    "draft",
     "pending",
     "rejected",
     "accepted",
@@ -196,7 +212,7 @@ export default function MyExerciseListPage() {
 
   useEffect(() => {
     const s = searchParams.get("status")?.toLowerCase();
-    if (["pending", "rejected", "accepted"].includes(s) && s !== activeTab) setActiveTab(s);
+    if (["draft", "pending", "rejected", "accepted"].includes(s) && s !== activeTab) setActiveTab(s);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -208,7 +224,7 @@ export default function MyExerciseListPage() {
   const returnTo = useReturnTo();
   const pageSize = 5;
   const [exercises, setExercises] = useState([]);
-  const [statusCounts, setStatusCounts] = useState({ pending: 0, rejected: 0, accepted: 0 });
+  const [statusCounts, setStatusCounts] = useState({ draft: 0, pending: 0, rejected: 0, accepted: 0 });
   // Level do Content Manager cấu hình động nên danh sách lọc lấy từ hệ thống.
   const { levels: levelNames } = useSystemLevels();
   const [totalElements, setTotalElements] = useState(0);
@@ -289,6 +305,7 @@ export default function MyExerciseListPage() {
           setCurrentPage(pageData.totalPages);
         }
         setStatusCounts({
+          draft: counts?.draftCount || 0,
           pending: counts?.pendingCount || 0,
           rejected: counts?.rejectedCount || 0,
           accepted: counts?.acceptedCount || 0,
@@ -300,7 +317,7 @@ export default function MyExerciseListPage() {
           setExercises([]);
           setTotalElements(0);
           setTotalPages(0);
-          setStatusCounts({ pending: 0, rejected: 0, accepted: 0 });
+          setStatusCounts({ draft: 0, pending: 0, rejected: 0, accepted: 0 });
           setLoadError(t("member.catalog.loadFailed"));
         }
       })
@@ -342,6 +359,7 @@ export default function MyExerciseListPage() {
   const handleCancelPending = handleDeleteExercise;
   const handleDeleteRejected = handleDeleteExercise;
   const handleDeleteAccepted = handleDeleteExercise;
+  const handleDeleteDraft = handleDeleteExercise;
 
   const activeItems = exercises;
 
@@ -360,6 +378,7 @@ export default function MyExerciseListPage() {
       </div>
       <div className="flex items-center gap-2 mt-6 border-b border-[#2a224b] select-none">
         {[
+          { key: "draft", label: t("member.catalog.tabDraft"), count: statusCounts.draft, pill: "bg-slate-400/15 text-slate-300" },
           { key: "pending", label: t("member.catalog.tabPending"), count: statusCounts.pending, pill: "bg-amber-400/15 text-amber-300" },
           { key: "rejected", label: t("member.catalog.tabRejected"), count: statusCounts.rejected, pill: "bg-rose-400/15 text-rose-300" },
           { key: "accepted", label: t("member.catalog.tabAccepted"), count: statusCounts.accepted, pill: "bg-emerald-400/15 text-emerald-300" },
@@ -379,6 +398,11 @@ export default function MyExerciseListPage() {
           </button>
         ))}
       </div>
+      {activeTab === "draft" && (
+        <div className="rounded-xl border border-slate-600/50 bg-[#1a1730] px-5 py-3.5 mt-4 shadow-sm shadow-slate-950/30">
+          <p className="text-[13px] font-medium text-slate-200">{t("member.catalog.draftNotice")}</p>
+        </div>
+      )}
       {activeTab === "pending" && (
         <div className="rounded-xl border border-amber-700/50 bg-[#2b200f] px-5 py-3.5 mt-4 shadow-sm shadow-amber-950/30">
           <p className="text-[13px] font-medium text-amber-100">{t("member.catalog.pendingNotice")}</p>
@@ -426,7 +450,7 @@ export default function MyExerciseListPage() {
           </div>
         ) : (
           activeItems.map((it) => (
-            <ExerciseCard key={it.id} item={it} activeTab={activeTab} onCancelPending={handleCancelPending} onDeleteRejected={handleDeleteRejected} onDeleteAccepted={handleDeleteAccepted} navigate={navigate} returnTo={returnTo} />
+            <ExerciseCard key={it.id} item={it} activeTab={activeTab} onCancelPending={handleCancelPending} onDeleteRejected={handleDeleteRejected} onDeleteAccepted={handleDeleteAccepted} onDeleteDraft={handleDeleteDraft} navigate={navigate} returnTo={returnTo} />
           ))
         )}
       </div>

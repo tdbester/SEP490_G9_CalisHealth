@@ -132,8 +132,11 @@ public class PersonalExerciseService {
             exercise.setAuthor(member);
             exercise.setCreatedBy(member);
             exercise.setSource(ExerciseService.SOURCE_CUSTOM);
+            // Bài mới LUÔN được lưu ở trạng thái DRAFT khi qua bộ lọc nội dung: chưa có
+            // video demo nào được MediaPipe phân tích nên chưa đủ điều kiện vào hàng chờ.
+            // Member quét demo rồi gọi `submit` để chuyển sang PENDING.
             exercise.setStatus(result.isPassed()
-                    ? Exercise.EntryStatus.PENDING
+                    ? Exercise.EntryStatus.DRAFT
                     : Exercise.EntryStatus.REJECTED);
             exercise.setActive(false);
             exercise.setLevel(resolveLevelName(request.level()));
@@ -152,10 +155,10 @@ public class PersonalExerciseService {
             saved = exercises.save(saved);
             if (!result.isPassed()) {
                 recordRejection(saved, result.rejectionReason());
-            } else {
-                systemNotifications.notifyContentManagersPendingApproval(saved.getName());
+                return toResponse(saved, result.rejectionReason());
             }
-            return toResponse(saved, result.isPassed() ? null : result.rejectionReason());
+            // Nháp không vào hàng chờ duyệt nên không thông báo cho Content Manager.
+            return toResponse(saved, null);
         } catch (RuntimeException exception) {
             mediaRegistry.release(videoUrl, "Upload not saved");
             mediaRegistry.release(anatomyImageUrl, "Upload not saved");
@@ -222,7 +225,9 @@ public class PersonalExerciseService {
                 exercises.countByAuthorAndSourceAndModerationStatuses(
                         memberId, "CUSTOM", List.of("REJECTED")),
                 exercises.countByAuthorAndSourceAndModerationStatuses(
-                        memberId, "CUSTOM", List.of("ACTIVE", "ACCEPTED")));
+                        memberId, "CUSTOM", List.of("ACTIVE", "ACCEPTED")),
+                exercises.countByAuthorAndSourceAndModerationStatuses(
+                        memberId, "CUSTOM", List.of("DRAFT")));
     }
 
     @Transactional(readOnly = true)
@@ -253,8 +258,10 @@ public class PersonalExerciseService {
         User member = requireMember(memberEmail);
         Exercise exercise = exercises.findByIdAndCreatedBy_IdAndSource(exerciseId, member.getId(), "CUSTOM")
                 .orElseThrow(() -> new ResourceNotFoundException("Personal exercise not found"));
-        if (!"REJECTED".equals(exercise.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only rejected exercises can be resubmitted");
+        if (!Exercise.EntryStatus.REJECTED.name().equals(exercise.getStatus())
+                && !Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only rejected or draft exercises can be resubmitted");
         }
 
         String textReason = moderation.checkText(
@@ -306,16 +313,32 @@ public class PersonalExerciseService {
             if (request.shareWithCommunity() != null) {
                 exercise.setShareWithCommunity(request.shareWithCommunity());
             }
-            exercise.setStatus(rejectionReason == null
-                    ? Exercise.EntryStatus.PENDING
-                    : Exercise.EntryStatus.REJECTED);
+            if (replacementVideoUrl != null) {
+                // Video mới -> dữ liệu tham chiếu của video cũ không còn đúng:
+                // phải quét lại MediaPipe trước khi được gửi duyệt.
+                exercise.setHasReference(false);
+                exercise.setDemoScore(null);
+                exercise.setDemoAnalyzedAt(null);
+            }
+            // Gửi lại chỉ vào hàng chờ khi demo đã có góc khớp; nếu chưa thì giữ
+            // ở DRAFT để member quay lại quét và gửi tiếp. Bản nháp sửa nhiều lần
+            // vẫn ở DRAFT cho tới khi member bấm "Gửi duyệt" (submitPersonalExercise).
+            boolean wasDraft = Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus());
+            boolean demoReady = exercise.isHasReference();
+            exercise.setStatus(rejectionReason != null
+                    ? Exercise.EntryStatus.REJECTED
+                    : wasDraft
+                        ? Exercise.EntryStatus.DRAFT
+                        : demoReady
+                            ? Exercise.EntryStatus.PENDING
+                            : Exercise.EntryStatus.DRAFT);
             exercise.setActive(false);
             applyMovementGroup(exercise, request);
             applyEquipment(exercise, request);
             Exercise saved = exercises.save(exercise);
             if (rejectionReason != null) {
                 recordRejection(saved, rejectionReason);
-            } else {
+            } else if (!wasDraft && demoReady) {
                 systemNotifications.notifyContentManagersPendingApproval(saved.getName());
             }
             if (replacementVideoUrl != null && previousVideoUrl != null) {
@@ -339,6 +362,39 @@ public class PersonalExerciseService {
             MultipartFile videoFile
     ) {
         return updateAcceptedPersonalExercise(memberEmail, exerciseId, request, videoFile, null);
+    }
+
+    /**
+     * Gửi duyệt một bản nháp: DRAFT -> PENDING.
+     *
+     * <p>Đây là cổng chặn thật sự của luồng "chỉ nhận bài có video demo đã được
+     * MediaPipe trích được góc khớp": bài chỉ vào hàng chờ duyệt khi đã có dữ
+     * liệu tham chiếu ({@code hasReference}) từ video demo của chính member.
+     * Thiếu dữ liệu đó thì bài ở lại DRAFT và member nhận lỗi rõ ràng để sửa
+     * video rồi quét lại.</p>
+     */
+    @Transactional
+    public PersonalExerciseResponseDTO submitPersonalExercise(String memberEmail, Long exerciseId) {
+        User member = requireMember(memberEmail);
+        Exercise exercise = exercises.findByIdAndCreatedBy_IdAndSource(exerciseId, member.getId(), "CUSTOM")
+                .orElseThrow(() -> new ResourceNotFoundException("Personal exercise not found"));
+        if (!Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only draft exercises can be submitted for review");
+        }
+        if (exercise.getVideoUrl() == null || exercise.getVideoUrl().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Upload a demo video before submitting");
+        }
+        if (!exercise.isHasReference()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Analyze the demo video first: MediaPipe could not read joint angles from it");
+        }
+        exercise.setStatus(Exercise.EntryStatus.PENDING);
+        exercise.setActive(false);
+        Exercise saved = exercises.save(exercise);
+        systemNotifications.notifyContentManagersPendingApproval(saved.getName());
+        return toResponse(saved, null);
     }
 
     @Transactional
@@ -583,7 +639,10 @@ public class PersonalExerciseService {
                 exercise.getCreatedAt(),
                 exercise.getUpdatedAt(),
                 exercise.getMovementGroup() == null ? null : exercise.getMovementGroup().name(),
-                exercise.getEquipment());
+                exercise.getEquipment(),
+                exercise.isHasReference(),
+                exercise.getDemoScore(),
+                exercise.getCode());
     }
 
     private String latestRejectionReason(Exercise exercise) {

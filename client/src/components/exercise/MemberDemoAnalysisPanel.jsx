@@ -48,7 +48,7 @@ function waitForVideo(video) {
     });
 }
 
-export default function MemberDemoAnalysisPanel({ exerciseCode, videoUrl }) {
+export default function MemberDemoAnalysisPanel({ exerciseCode, videoUrl, onSaved }) {
     const { t } = useTranslation();
     const videoRef = useRef(null);
     /** Các frame đã quét (2D + 3D) — dùng để tính toán sau khi quét xong. */
@@ -144,12 +144,14 @@ export default function MemberDemoAnalysisPanel({ exerciseCode, videoUrl }) {
             setRepCount(Number(saved?.repCount ?? result.reps.length));
             setPhase("done");
             toast.success(t("member.personal.demoAnalysis.success"));
+            // Cho trang cha biết dữ liệu góc khớp đã sẵn sàng (để bật nút Gửi duyệt).
+            onSaved?.(saved);
         } catch (err) {
             console.error("Failed to save demo analysis:", err);
             setError(err?.message || t("member.personal.demoAnalysis.saveFailed"));
             setPhase("idle");
         }
-    }, [resolvedVideoUrl, exerciseCode, scan, t]);
+    }, [resolvedVideoUrl, exerciseCode, scan, t, onSaved]);
 
     const isScanning = phase === "scanning" || modelStatus === "scanning";
     const modelLoading = modelStatus === "loading";

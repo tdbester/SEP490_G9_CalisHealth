@@ -95,6 +95,20 @@ public class PersonalExerciseController {
                 authentication.getName(), id, request, videoFile, anatomyImageFile));
     }
 
+    /**
+     * Gửi duyệt một bản nháp (DRAFT -> PENDING).
+     *
+     * <p>Server từ chối nếu video demo chưa được MediaPipe trích được góc khớp,
+     * nên member không thể đẩy bài lên hàng chờ bằng một video không dùng được.</p>
+     */
+    @PostMapping("/{id}/submit")
+    public ResponseEntity<PersonalExerciseResponseDTO> submit(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(personalExercises.submitPersonalExercise(authentication.getName(), id));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id, Authentication authentication) {
         personalExercises.deletePersonalExercise(authentication.getName(), id);

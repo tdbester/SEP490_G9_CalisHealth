@@ -807,6 +807,12 @@ public class ExerciseService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found");
         }
         boolean custom = SOURCE_CUSTOM.equalsIgnoreCase(exercise.getSource());
+        // Bản nháp (DRAFT) chưa được member gửi duyệt nên Content Manager không được
+        // quyết định duyệt/từ chối nó.
+        if (custom && Exercise.EntryStatus.DRAFT.name().equalsIgnoreCase(exercise.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This exercise is still a draft and has not been submitted for review");
+        }
         // Chỉ bài cộng đồng mới cần lý do từ chối.
         if (custom && !active && (rejectionReason == null || rejectionReason.isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A rejection reason is required");

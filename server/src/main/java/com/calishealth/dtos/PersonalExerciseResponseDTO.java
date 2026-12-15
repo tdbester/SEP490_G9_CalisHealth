@@ -22,7 +22,13 @@ public record PersonalExerciseResponseDTO(
         /** Nhóm chuyển động: PUSH | PULL | LEGS | CORE — dùng để gợi ý ngưỡng chấm form. */
         String movementGroup,
         /** Mã dụng cụ bài cần (chuẩn trong {@link EquipmentCodes}); rỗng = không cần dụng cụ. */
-        String equipment
+        String equipment,
+        /** Video demo đã có dữ liệu tham chiếu (MediaPipe trích được góc khớp) hay chưa. */
+        Boolean hasReference,
+        /** Điểm demo đã tính từ video demo (null khi chưa phân tích). */
+        java.math.BigDecimal demoScore,
+        /** Mã bài tập (dùng cho API phân tích demo của member). */
+        String code
 ) {
 
     /** Constructor tương thích ngược — bài tạo trước khi có trường nhóm chuyển động. */
@@ -45,7 +51,7 @@ public record PersonalExerciseResponseDTO(
     ) {
         this(id, title, description, level, guideSteps, videoUrl, anatomyImageUrl, status,
                 rejectionReason, targetMuscle, defaultSets, defaultReps, defaultDuration,
-                createdAt, updatedAt, null, null);
+                createdAt, updatedAt, null, null, null, null, null);
     }
 
     /** Constructor tương thích ngược — bài tạo trước khi có trường equipment. */
@@ -69,6 +75,6 @@ public record PersonalExerciseResponseDTO(
     ) {
         this(id, title, description, level, guideSteps, videoUrl, anatomyImageUrl, status,
                 rejectionReason, targetMuscle, defaultSets, defaultReps, defaultDuration,
-                createdAt, updatedAt, movementGroup, null);
+                createdAt, updatedAt, movementGroup, null, null, null, null);
     }
 }

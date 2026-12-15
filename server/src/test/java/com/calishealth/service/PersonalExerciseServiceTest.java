@@ -180,8 +180,8 @@ class PersonalExerciseServiceTest {
     }
 
     @Test
-    @DisplayName("create: thanh cong -> PENDING va thong bao content manager")
-    void createStoresPendingExercise() {
+    @DisplayName("create: thanh cong -> DRAFT va KHONG thong bao content manager")
+    void createStoresDraftExercise() {
         when(exercises.save(any(Exercise.class))).thenAnswer(inv -> {
             Exercise e = inv.getArgument(0);
             e.setId(12L);
@@ -190,11 +190,13 @@ class PersonalExerciseServiceTest {
 
         PersonalExerciseResponseDTO response = service.createPersonalExercise(EMAIL, request("Beginner"), null);
 
-        assertThat(response.status()).isEqualTo(Exercise.EntryStatus.PENDING.name());
+        // Bài mới chưa được phân tích video demo nên chỉ lưu nháp; member phải
+        // quét demo rồi gọi submit mới vào hàng chờ duyệt.
+        assertThat(response.status()).isEqualTo(Exercise.EntryStatus.DRAFT.name());
         assertThat(response.title()).isEqualTo("Push Up");
         assertThat(response.level()).isEqualTo("Beginner");
         assertThat(response.guideSteps()).containsExactly("step one", "step two");
-        verify(systemNotifications).notifyContentManagersPendingApproval("Push Up");
+        verify(systemNotifications, never()).notifyContentManagersPendingApproval(anyString());
         verify(moderationHistory, never()).insert(anyString(), anyString(), any(), any(), any(), any(),
                 any(), any(), any(), any(), any(), anyString(), anyString());
     }
@@ -347,9 +349,28 @@ class PersonalExerciseServiceTest {
     }
 
     @Test
-    @DisplayName("resubmit: giu video cu -> PENDING")
-    void resubmitKeepsCurrentVideo() {
+    @DisplayName("resubmit: giu video cu nhung chua co goc khop -> DRAFT")
+    void resubmitKeepsCurrentVideoWithoutReferenceStaysDraft() {
         Exercise rejected = exercise(24L, Exercise.EntryStatus.REJECTED.name());
+        when(exercises.findByIdAndCreatedBy_IdAndSource(24L, 7L, "CUSTOM")).thenReturn(Optional.of(rejected));
+        when(exercises.save(any(Exercise.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CreatePersonalExerciseRequestDTO keep = new CreatePersonalExerciseRequestDTO(
+                "Push Up", "desc", "Beginner", List.of("s"), "Chest",
+                3, 10, null, true, true, "reps_sets", null, null, null);
+
+        PersonalExerciseResponseDTO response = service.resubmitPersonalExercise(EMAIL, 24L, keep, null);
+
+        // Chưa có dữ liệu góc khớp từ demo -> chưa được vào hàng chờ duyệt.
+        assertThat(response.status()).isEqualTo(Exercise.EntryStatus.DRAFT.name());
+        verify(videoStorage, never()).store(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("resubmit: giu video cu va da co goc khop -> PENDING")
+    void resubmitKeepsCurrentVideoWithReferenceGoesPending() {
+        Exercise rejected = exercise(24L, Exercise.EntryStatus.REJECTED.name());
+        rejected.setHasReference(true);
         when(exercises.findByIdAndCreatedBy_IdAndSource(24L, 7L, "CUSTOM")).thenReturn(Optional.of(rejected));
         when(exercises.save(any(Exercise.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -361,6 +382,46 @@ class PersonalExerciseServiceTest {
 
         assertThat(response.status()).isEqualTo(Exercise.EntryStatus.PENDING.name());
         verify(videoStorage, never()).store(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("submit: bai nhap chua co goc khop -> 400, khong vao hang cho")
+    void submitDraftWithoutReferenceIsRejected() {
+        Exercise draft = exercise(40L, Exercise.EntryStatus.DRAFT.name());
+        when(exercises.findByIdAndCreatedBy_IdAndSource(40L, 7L, "CUSTOM")).thenReturn(Optional.of(draft));
+
+        assertThatThrownBy(() -> service.submitPersonalExercise(EMAIL, 40L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
+                        .isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(systemNotifications, never()).notifyContentManagersPendingApproval(anyString());
+    }
+
+    @Test
+    @DisplayName("submit: bai nhap da co goc khop -> PENDING va thong bao CM")
+    void submitDraftWithReferenceGoesPending() {
+        Exercise draft = exercise(41L, Exercise.EntryStatus.DRAFT.name());
+        draft.setHasReference(true);
+        when(exercises.findByIdAndCreatedBy_IdAndSource(41L, 7L, "CUSTOM")).thenReturn(Optional.of(draft));
+        when(exercises.save(any(Exercise.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PersonalExerciseResponseDTO response = service.submitPersonalExercise(EMAIL, 41L);
+
+        assertThat(response.status()).isEqualTo(Exercise.EntryStatus.PENDING.name());
+        verify(systemNotifications).notifyContentManagersPendingApproval("Push Up");
+    }
+
+    @Test
+    @DisplayName("submit: bai da gui roi -> 409")
+    void submitNonDraftIsRejected() {
+        Exercise pending = exercise(42L, Exercise.EntryStatus.PENDING.name());
+        pending.setHasReference(true);
+        when(exercises.findByIdAndCreatedBy_IdAndSource(42L, 7L, "CUSTOM")).thenReturn(Optional.of(pending));
+
+        assertThatThrownBy(() -> service.submitPersonalExercise(EMAIL, 42L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
+                        .isEqualTo(HttpStatus.CONFLICT));
     }
 
     @Test

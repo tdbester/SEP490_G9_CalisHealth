@@ -1150,6 +1150,23 @@ export default {
     saveChanges: "Lưu thay đổi",
     demoVideo: "Video hướng dẫn",
     noUploadedDemo: "Chưa có video hướng dẫn được tải lên. Hãy tải video bằng chức năng Chỉnh sửa bài tập.",
+    /** Kiểm tra lại dữ liệu chấm điểm demo của member (chỉ đọc, dùng khi duyệt bài). */
+    demoReview: {
+      title: "Kiểm tra chấm điểm theo video demo",
+      caption: "Xem lại dữ liệu góc khớp mà member đã trích từ video demo trước khi quyết định duyệt.",
+      ready: "Đã có dữ liệu góc khớp",
+      missing: "Chưa có dữ liệu góc khớp",
+      readyHint: "Video demo đã được phân tích: {{reps}} rep có góc khớp tham chiếu.",
+      missingHint: "Bài này chưa có dữ liệu góc khớp từ video demo. Nếu duyệt, member sẽ không tập được vì không đếm được rep.",
+      demoScore: "Điểm demo",
+      repCount: "Số rep",
+      frameCount: "Số frame",
+      colRep: "Rep",
+      colJoint: "Khớp",
+      colTop: "Góc trên",
+      colBottom: "Góc dưới",
+      colRom: "Biên độ",
+    },
     /** Chấm điểm theo demo (giai đoạn 6) — CM quét video demo rồi kích hoạt. */
     demoScoring: {
       title: "Chấm điểm theo video demo",

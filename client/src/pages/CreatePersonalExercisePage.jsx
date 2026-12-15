@@ -386,11 +386,16 @@ export default function CreatePersonalExercisePage() {
       }
       setTextCheckStatus("passed");
       setVideoCheckStatus("passed");
-      toast.success(t("member.personal.exerciseCreated"));
-      setSuccessMessage(t("member.personal.autoChecksPassed"));
+      // Bài mới được lưu ở dạng NHÁP: member phải phân tích video demo (MediaPipe
+      // trích góc khớp) rồi mới gửi duyệt được. Chuyển sang màn chỉnh sửa, nơi có
+      // panel phân tích demo và nút "Gửi duyệt".
+      toast.success(t("member.personal.draftSaved"));
+      setSuccessMessage(t("member.personal.draftSavedHint"));
       setTimeout(() => {
-        navigate("/library/personal?status=pending");
-      }, 1000);
+        navigate(`/library/personal/${created.id}/edit`, {
+          state: { exercise: created, returnTo: "/library/personal?status=draft" },
+        });
+      }, 900);
     } catch (err) {
       if (!textScanComplete) {
         setTextCheckStatus("failed");
