@@ -116,7 +116,8 @@ public class ProgressionRuleService {
                         exercise.getMuscleGroups().stream()
                                 .map(link -> link.getMuscleGroup().getName())
                                 .sorted(String.CASE_INSENSITIVE_ORDER)
-                                .toList()))
+                                .toList(),
+                        exercise.getEquipment()))
                 .toList();
         List<TreeEdge> edges = all.stream()
                 .map(rule -> new TreeEdge(rule.getId(), rule.getStatus(), rule.getMeasureType(), rule.getRequiredSets(),

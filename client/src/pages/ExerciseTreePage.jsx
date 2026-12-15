@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Alert, Box, Button, Card, CircularProgress, InputAdornment, MenuItem, Pagination,
+  Alert, Box, Button, Card, CircularProgress, InputAdornment, MenuItem,
   Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
@@ -9,14 +9,19 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import ListRoundedIcon from "@mui/icons-material/ListRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
 import { useBackTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill } from "../components/ContentShared";
+import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import { contentText } from "../utils/exerciseLabels";
+import {
+  EQUIPMENT_ALL, EQUIPMENT_CODES, EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS,
+  EQUIPMENT_NONE, normaliseEquipment,
+} from "../utils/equipment";
 import { GAP_X, GAP_Y, NODE_H, NODE_W, layoutChain, rootsOf } from "../exerciseTreeLayout";
 import { routeEdges } from "../exerciseTreeRouting";
 
@@ -78,6 +83,8 @@ function summarizeChain(nodes, edges, root) {
   const chain = layoutChain(nodes, edges, root.code);
   const maxCol = chain.cols - 1;
   const ends = chain.items.filter((item) => item.col === maxCol).map((item) => item.node);
+  // Dụng cụ của cả cây: union các bài trong chuỗi (đã chuẩn hoá về mã chuẩn).
+  const equipment = [...new Set(chain.items.map((item) => normaliseEquipment(item.node.equipment)))].sort();
   return {
     root,
     exerciseCount: chain.items.length,
@@ -85,6 +92,9 @@ function summarizeChain(nodes, edges, root) {
     activeRules: chain.edges.filter((e) => e.status === "ACTIVE").length,
     depth: chain.cols,
     ends,
+    equipment,
+    /** Có bài nào cần đúng dụng cụ này không. */
+    usesEquipment: (code) => chain.items.some((item) => normaliseEquipment(item.node.equipment) === code),
     searchText: [root.code, root.name, root.nameVi,
       ...chain.items.flatMap((item) => [item.node.code, item.node.name, item.node.nameVi])].map(norm).join(" "),
     hasHighlight: (code) => chain.items.some((item) => item.node.code === code),
@@ -100,6 +110,11 @@ function summarizeChain(nodes, edges, root) {
  */
 export default function ExerciseTreePage() {
   const { t } = useTranslation();
+  const equipmentLabel = (code) => {
+    const key = EQUIPMENT_LABEL_KEYS[code];
+    const translated = key ? t(key, { defaultValue: "" }) : "";
+    return translated || EQUIPMENT_FALLBACK_LABELS[code] || code;
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -109,8 +124,21 @@ export default function ExerciseTreePage() {
 
   const [reverse, setReverse] = useState(false);
   const [selectedCode, setSelectedCode] = useState(null);
-  const [search, setSearch] = useState(params.get("q") || "");
-  const [page, setPage] = useState(1);
+  // Search / filter dụng cụ / trang nằm trên URL để Back và F5 giữ nguyên trạng thái.
+  const search = params.get("q") || "";
+  const equipment = params.get("equipment") || EQUIPMENT_ALL;
+  const rawPage = Number.parseInt(params.get("page") || "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+  const setListParams = (patch, { keepChain = false } = {}) => {
+    const next = new URLSearchParams(keepChain ? params : {});
+    if (!keepChain) { next.delete("chain"); next.delete("highlight"); }
+    Object.entries(patch).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "" || value === EQUIPMENT_ALL || (key === "page" && Number(value) === 1)) next.delete(key);
+      else next.set(key, String(value));
+    });
+    setParams(next, { state: location.state });
+    setSelectedCode(null);
+  };
   const viewportRef = useRef(null);
   const drag = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -166,17 +194,7 @@ export default function ExerciseTreePage() {
   const inDetail = Boolean(selectedSummary);
 
   const openChain = (code, highlight) => {
-    const next = new URLSearchParams();
-    next.set("chain", code);
-    if (highlight) next.set("highlight", highlight);
-    setParams(next, { state: location.state });
-    setSelectedCode(null);
-  };
-  const openList = (keepSearch = true) => {
-    const next = new URLSearchParams();
-    if (keepSearch && search.trim()) next.set("q", search.trim());
-    setParams(next, { state: location.state });
-    setSelectedCode(null);
+    setListParams({ chain: code, highlight: highlight || undefined }, { keepChain: true });
   };
 
   if (query.isLoading) return <Box sx={{ py: 10, display: "grid", placeItems: "center" }}><CircularProgress /></Box>;
@@ -203,9 +221,17 @@ export default function ExerciseTreePage() {
   /* ----------------------------- DANH SÁCH CHUỖI ----------------------------- */
   if (!inDetail) {
     const keyword = norm(search.trim());
-    const filtered = keyword
-      ? summaries.filter((s) => s.searchText.includes(keyword))
-      : summaries;
+    const filtered = summaries.filter((s) => {
+      const matchesSearch = !keyword || s.searchText.includes(keyword);
+      // Dụng cụ: cây khớp khi có ÍT NHẤT MỘT bài trong cây cần dụng cụ đó.
+      // NONE = chỉ những cây hoàn toàn không cần dụng cụ.
+      const matchesEquipment =
+        equipment === EQUIPMENT_ALL ||
+        (equipment === EQUIPMENT_NONE
+          ? s.equipment.every((code) => code === "BODYWEIGHT_ONLY")
+          : s.usesEquipment(equipment));
+      return matchesSearch && matchesEquipment;
+    });
     const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     const safePage = Math.min(page, pageCount);
     const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -230,14 +256,21 @@ export default function ExerciseTreePage() {
             </Typography>
           </Box>
         </Stack>
-        <TextField
-          size="small"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          placeholder={t("contentManager.exerciseTree.searchPlaceholder")}
-          sx={{ width: { xs: "100%", md: 380 } }}
-          InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> }}
-        />
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ width: { xs: "100%", md: "auto" } }}>
+          <TextField
+            size="small"
+            value={search}
+            onChange={(e) => setListParams({ q: e.target.value, page: 1 })}
+            placeholder={t("contentManager.exerciseTree.searchPlaceholder")}
+            sx={{ width: { xs: "100%", sm: 300, lg: 360 } }}
+            InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> }}
+          />
+          <EquipmentFilterSelect
+            value={equipment}
+            onChange={(value) => setListParams({ equipment: value, page: 1 })}
+            label={t("contentManager.exerciseTree.filterByEquipment")}
+          />
+        </Stack>
       </Stack>
 
       <Card sx={{ mt: 2, overflow: "hidden" }}>
@@ -247,7 +280,7 @@ export default function ExerciseTreePage() {
               <Box component="tr" sx={{ bgcolor: "rgba(139,92,246,0.08)", textAlign: "left" }}>
                 {[t("contentManager.exerciseTree.colTree"), t("contentManager.exerciseTree.colExercises"),
                   t("contentManager.exerciseTree.colRules"), t("contentManager.exerciseTree.colDepth"),
-                  t("contentManager.exerciseTree.colEnds"), ""].map((h, i) => (
+                  t("contentManager.exerciseTree.colEquipment"), t("contentManager.exerciseTree.colEnds"), ""].map((h, i) => (
                   <Box component="th" key={i} sx={{ ...cellSx, color: CM.textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: ".06em" }}>{h}</Box>
                 ))}
               </Box>
@@ -264,6 +297,15 @@ export default function ExerciseTreePage() {
                   <Box component="td" sx={cellSx}>{s.exerciseCount}</Box>
                   <Box component="td" sx={cellSx}>{s.ruleCount}{s.activeRules !== s.ruleCount ? ` (${s.activeRules} ${t("contentManager.exerciseTree.activeShort")})` : ""}</Box>
                   <Box component="td" sx={cellSx}>{t("contentManager.exerciseTree.depthValue", { count: s.depth })}</Box>
+                  <Box component="td" sx={{ ...cellSx, maxWidth: 240 }}>
+                    <Stack direction="row" gap={0.5} flexWrap="wrap" useFlexGap>
+                      {s.equipment.map((code) => (
+                        <DarkPill key={code} tone={code === "BODYWEIGHT_ONLY" ? "teal" : "sky"} sx={{ fontSize: 10, height: 20 }}>
+                          {equipmentLabel(code)}
+                        </DarkPill>
+                      ))}
+                    </Stack>
+                  </Box>
                   <Box component="td" sx={{ ...cellSx, color: CM.textMuted, maxWidth: 320 }}>
                     <Typography variant="body2" noWrap title={s.ends.map((n) => n.name).join(", ")}>{s.ends.map((n) => contentText(n.name, n.nameVi)).join(", ") || "—"}</Typography>
                   </Box>
@@ -285,12 +327,14 @@ export default function ExerciseTreePage() {
           </Box>
         </Box>
         {pageCount > 1 && (
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 2, py: 1.5 }}>
-            <Typography variant="caption" sx={{ color: CM.textMuted }}>
-              {t("contentManager.exerciseTree.showing", { from: (safePage - 1) * PAGE_SIZE + 1, to: Math.min(filtered.length, safePage * PAGE_SIZE), count: filtered.length })}
-            </Typography>
-            <Pagination count={pageCount} page={safePage} onChange={(_, v) => setPage(v)} size="small" />
-          </Stack>
+          <Box sx={{ px: 2, pb: 1.5 }}>
+            <ListPagination
+              page={safePage - 1}
+              pageSize={PAGE_SIZE}
+              count={filtered.length}
+              onPageChange={(next) => setListParams({ page: next + 1 })}
+            />
+          </Box>
         )}
       </Card>
     </Box>;
@@ -320,9 +364,6 @@ export default function ExerciseTreePage() {
 
     <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ xs: "stretch", md: "center" }} gap={1.5} sx={{ mt: 2.5 }}>
       <Stack direction="row" gap={1.25} alignItems="center" flexWrap="wrap">
-        <Button variant="outlined" size="small" startIcon={<ListRoundedIcon />} onClick={() => openList(false)} sx={{ borderRadius: 999 }}>
-          {t("contentManager.exerciseTree.allTrees")}
-        </Button>
         <TextField
           select size="small" value={rootCode} label={t("contentManager.exerciseTree.pickTree")}
           onChange={(e) => openChain(e.target.value)}
