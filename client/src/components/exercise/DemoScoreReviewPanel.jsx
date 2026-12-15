@@ -21,11 +21,6 @@ import {
   Chip,
   CircularProgress,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   Typography,
 } from "@mui/material";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
@@ -129,34 +124,55 @@ export default function DemoScoreReviewPanel({ exerciseCode }) {
             )}
 
             {reps.length > 0 && (
-              <Box sx={{ border: `1px solid ${CM.border}`, borderRadius: 1.5, overflow: "hidden" }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>{t("contentManager.detail.demoReview.colRep")}</TableCell>
-                      <TableCell>{t("contentManager.detail.demoReview.colJoint")}</TableCell>
-                      <TableCell align="right">{t("contentManager.detail.demoReview.colTop")}</TableCell>
-                      <TableCell align="right">{t("contentManager.detail.demoReview.colBottom")}</TableCell>
-                      <TableCell align="right">{t("contentManager.detail.demoReview.colRom")}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {reps.map((rep, index) => {
-                      const rom = rep.topAngle != null && rep.bottomAngle != null
-                        ? Math.abs(Number(rep.topAngle) - Number(rep.bottomAngle)).toFixed(1)
-                        : "—";
-                      return (
-                        <TableRow key={`${rep.repIndex}-${rep.joint}-${index}`}>
-                          <TableCell>{Number(rep.repIndex) + 1}</TableCell>
-                          <TableCell>{rep.joint}</TableCell>
-                          <TableCell align="right">{rep.topAngle ?? "—"}</TableCell>
-                          <TableCell align="right">{rep.bottomAngle ?? "—"}</TableCell>
-                          <TableCell align="right">{rom}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+              // Danh sách dạng cuộn thay vì bảng: bài nhiều rep sẽ dài vô hạn
+              // trong màn duyệt, nên giới hạn chiều cao và cho cuộn bên trong.
+              <Box
+                sx={{
+                  border: `1px solid ${CM.border}`,
+                  borderRadius: 1.5,
+                  maxHeight: 320,
+                  overflowY: "auto",
+                  bgcolor: "rgba(19,10,39,0.5)",
+                }}
+              >
+                {reps.map((rep, index) => {
+                  const rom = rep.topAngle != null && rep.bottomAngle != null
+                    ? Math.abs(Number(rep.topAngle) - Number(rep.bottomAngle)).toFixed(1)
+                    : "—";
+                  return (
+                    <Box
+                      key={`${rep.repIndex}-${rep.joint}-${index}`}
+                      sx={{
+                        display: "grid",
+                        gridTemplateColumns: { xs: "1fr", sm: "72px 1fr auto" },
+                        gap: { xs: 0.5, sm: 1.5 },
+                        alignItems: "center",
+                        px: 1.75,
+                        py: 1.25,
+                        borderBottom: `1px solid ${CM.border}`,
+                        "&:last-of-type": { borderBottom: "none" },
+                      }}
+                    >
+                      <Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700 }}>
+                        {t("contentManager.detail.demoReview.colRep")} {Number(rep.repIndex) + 1}
+                      </Typography>
+                      <Typography variant="body2" fontWeight={600} sx={{ color: "#fff" }}>
+                        {rep.joint}
+                      </Typography>
+                      <Stack direction="row" spacing={1.5} flexWrap="wrap">
+                        <Typography variant="caption" sx={{ color: CM.textMuted }}>
+                          {t("contentManager.detail.demoReview.colTop")}: {rep.topAngle ?? "—"}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: CM.textMuted }}>
+                          {t("contentManager.detail.demoReview.colBottom")}: {rep.bottomAngle ?? "—"}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: "#a78bfa", fontWeight: 700 }}>
+                          {t("contentManager.detail.demoReview.colRom")}: {rom}
+                        </Typography>
+                      </Stack>
+                    </Box>
+                  );
+                })}
               </Box>
             )}
           </>

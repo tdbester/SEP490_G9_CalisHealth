@@ -116,10 +116,13 @@ public class PersonalExerciseService {
         contentNameGuard.assertExerciseNameNotUsedByExercise(request.title(), null);
         // Level phải đang ACTIVE (giống quy tắc Content Manager áp cho bài hệ thống).
         assertLevelUsable(request.level(), null);
-        videoStorage.validateVideoFile(videoFile, true);
-        String videoReason = moderation.checkVideo(videoFile);
+        // Nháp được phép chưa có video: member lưu thông tin trước, bổ sung video sau.
+        boolean asDraft = Boolean.TRUE.equals(request.asDraft());
+        boolean hasVideo = videoFile != null && !videoFile.isEmpty();
+        videoStorage.validateVideoFile(videoFile, !asDraft);
+        String videoReason = hasVideo ? moderation.checkVideo(videoFile) : null;
         ContentModerationService.ModerationResult result = moderation.combine(textReason, videoReason);
-        String videoUrl = videoReason == null ? videoStorage.store(videoFile, memberEmail) : null;
+        String videoUrl = hasVideo && videoReason == null ? videoStorage.store(videoFile, memberEmail) : null;
         String anatomyImageUrl = null;
         try {
             anatomyImageUrl = storeAnatomyImage(anatomyImageFile, memberEmail);
@@ -132,10 +135,12 @@ public class PersonalExerciseService {
             exercise.setAuthor(member);
             exercise.setCreatedBy(member);
             exercise.setSource(ExerciseService.SOURCE_CUSTOM);
-            // Bài mới LUÔN được lưu ở trạng thái DRAFT khi qua bộ lọc nội dung: chưa có
-            // video demo nào được MediaPipe phân tích nên chưa đủ điều kiện vào hàng chờ.
-            // Member quét demo rồi gọi `submit` để chuyển sang PENDING.
-            exercise.setStatus(result.isPassed()
+            // Bài mới luôn được lưu ở trạng thái DRAFT: chưa có video demo nào được
+            // MediaPipe phân tích nên chưa đủ điều kiện vào hàng chờ. Member quét
+            // demo rồi gọi `submit` để chuyển sang PENDING.
+            // Lưu nháp có video bị đánh giá xấu thì vẫn giữ DRAFT (không đẩy sang
+            // REJECTED) vì nháp chưa phải là lần gửi chính thức.
+            exercise.setStatus(asDraft || result.isPassed()
                     ? Exercise.EntryStatus.DRAFT
                     : Exercise.EntryStatus.REJECTED);
             exercise.setActive(false);
@@ -153,11 +158,15 @@ public class PersonalExerciseService {
             saved.setCode(customExerciseCode(saved.getId()));
             muscleGroupCatalog.assign(saved, request.targetMuscle());
             saved = exercises.save(saved);
+            if (asDraft) {
+                // Nháp: giữ nguyên DRAFT, không ghi lý do từ chối và không thông báo CM.
+                return toResponse(saved, null);
+            }
             if (!result.isPassed()) {
                 recordRejection(saved, result.rejectionReason());
                 return toResponse(saved, result.rejectionReason());
             }
-            // Nháp không vào hàng chờ duyệt nên không thông báo cho Content Manager.
+            // Chưa có dữ liệu góc khớp từ demo nên chưa vào hàng chờ duyệt.
             return toResponse(saved, null);
         } catch (RuntimeException exception) {
             mediaRegistry.release(videoUrl, "Upload not saved");
@@ -273,16 +282,23 @@ public class PersonalExerciseService {
         contentNameGuard.assertExerciseNameNotUsedByExercise(request.title(), exercise.getId());
         // Giữ nguyên level cũ vẫn sửa được; chỉ chặn khi đổi sang level đang không active.
         assertLevelUsable(request.level(), exercise.getLevel());
+        boolean wasDraft = Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus());
         boolean hasNewVideo = videoFile != null && !videoFile.isEmpty();
         if (hasNewVideo) {
             videoStorage.validateVideoFile(videoFile, true);
         }
         boolean keepCurrentVideo = Boolean.TRUE.equals(request.keepCurrentVideo()) && !hasNewVideo;
+        // Bản nháp được lưu mà chưa cần video: chưa có video nào và cũng không tải mới
+        // thì đây là nháp chưa hoàn chỉnh, không phải lần gửi bị từ chối.
+        boolean draftWithoutVideo = wasDraft && !hasNewVideo
+                && exercise.getVideoUrl() == null;
         String videoReason = hasNewVideo
                 ? moderation.checkVideo(videoFile)
                 : keepCurrentVideo && exercise.getVideoUrl() != null
                     ? null
-                    : "Video check: we could not detect a full body in most frames. Re-record in better light with your whole body in frame.";
+                    : draftWithoutVideo
+                        ? null
+                        : "Video check: we could not detect a full body in most frames. Re-record in better light with your whole body in frame.";
         String rejectionReason = Stream.of(textReason, videoReason)
                 .filter(value -> value != null && !value.isBlank())
                 .reduce((left, right) -> left + " " + right)
@@ -320,10 +336,7 @@ public class PersonalExerciseService {
                 exercise.setDemoScore(null);
                 exercise.setDemoAnalyzedAt(null);
             }
-            // Gửi lại chỉ vào hàng chờ khi demo đã có góc khớp; nếu chưa thì giữ
-            // ở DRAFT để member quay lại quét và gửi tiếp. Bản nháp sửa nhiều lần
-            // vẫn ở DRAFT cho tới khi member bấm "Gửi duyệt" (submitPersonalExercise).
-            boolean wasDraft = Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus());
+            // Bản nháp sửa nhiều lần vẫn ở DRAFT cho tới khi member bấm "Gửi duyệt".
             boolean demoReady = exercise.isHasReference();
             exercise.setStatus(rejectionReason != null
                     ? Exercise.EntryStatus.REJECTED

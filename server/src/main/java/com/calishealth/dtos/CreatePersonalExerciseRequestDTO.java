@@ -41,7 +41,14 @@ public record CreatePersonalExerciseRequestDTO(
          */
         @Pattern(regexp = "BODYWEIGHT_ONLY|PULL_UP_BAR|DIP_BARS|PULLUP_BARS|RINGS|RESISTANCE_BAND|DUMBBELLS|BENCH",
                 message = "Equipment is invalid")
-        String equipment
+        String equipment,
+        /**
+         * Lưu thành bản NHÁP: cho phép chưa có video demo và không chạy kiểm tra video.
+         *
+         * <p>Member có thể lưu thông tin đã nhập, quay lại bổ sung video và phân tích
+         * demo sau. Null/false = luồng tạo bài bình thường (bắt buộc video).</p>
+         */
+        Boolean asDraft
 ) {
 
     /**
@@ -66,7 +73,7 @@ public record CreatePersonalExerciseRequestDTO(
     ) {
         this(title, description, level, guideSteps, targetMuscle, defaultSets, defaultReps,
                 defaultDuration, shareWithCommunity, keepCurrentVideo, countType, sets, reps,
-                duration, null, null);
+                duration, null, null, null);
     }
 
     /** Constructor tương thích ngược — bài tạo trước khi có trường equipment. */
@@ -89,6 +96,6 @@ public record CreatePersonalExerciseRequestDTO(
     ) {
         this(title, description, level, guideSteps, targetMuscle, defaultSets, defaultReps,
                 defaultDuration, shareWithCommunity, keepCurrentVideo, countType, sets, reps,
-                duration, movementGroup, null);
+                duration, movementGroup, null, null);
     }
 }

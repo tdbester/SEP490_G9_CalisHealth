@@ -35,7 +35,7 @@ public class PersonalExerciseController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<PersonalExerciseResponseDTO> create(
             @Valid @RequestPart("data") CreatePersonalExerciseRequestDTO request,
-            @RequestPart("videoFile") MultipartFile videoFile,
+            @RequestPart(value = "videoFile", required = false) MultipartFile videoFile,
             @RequestPart(value = "anatomyImageFile", required = false) MultipartFile anatomyImageFile,
             Authentication authentication
     ) {

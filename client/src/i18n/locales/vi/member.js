@@ -1600,6 +1600,8 @@ export default {
     exerciseCreated: "Đã tạo bài tập thành công!",
     draftSaved: "Đã lưu bản nháp bài tập.",
     draftSavedHint: "Bài đã được lưu ở dạng nháp. Hãy phân tích video demo rồi bấm Gửi duyệt để đưa bài lên hàng chờ.",
+    saveDraft: "Lưu nháp",
+    savingDraft: "Đang lưu nháp...",
     submitForReview: "Gửi duyệt",
     submitting: "Đang gửi duyệt...",
     submittedForReview: "Đã gửi bài tập để duyệt!",

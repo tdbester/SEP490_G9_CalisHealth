@@ -152,6 +152,7 @@ export default function CreatePersonalExercisePage() {
   const [textCheckError, setTextCheckError] = useState("");
   const [videoCheckStatus, setVideoCheckStatus] = useState("idle"); // 'idle' | 'checking' | 'passed' | 'failed'
   const [isCreating, setIsCreating] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [touchedFields, setTouchedFields] = useState({});
   const [errorMessage, setErrorMessage] = useState("");
@@ -296,6 +297,81 @@ export default function CreatePersonalExercisePage() {
   };
 
   // Trigger automated scanning and submission
+  /**
+   * Lưu bản nháp.
+   *
+   * <p>Khác với {@link handleCreate}: KHÔNG bắt buộc video, KHÔNG chạy quét an toàn
+   * video. Member có thể lưu thông tin đã nhập rồi quay lại bổ sung video và phân
+   * tích demo sau. Server nhận `asDraft` và giữ bài ở trạng thái DRAFT.</p>
+   */
+  const handleSaveDraft = async () => {
+    setHasSubmitted(true);
+    if (submissionLock.current) return;
+    if (videoUploadsUnderMaintenance) {
+      const message = t("member.personal.maintenanceWarning");
+      setErrorMessage(message);
+      toast.warning(message);
+      return;
+    }
+    // Chỉ kiểm tra các trường bắt buộc của phần thông tin, bỏ qua video.
+    const draftErrors = validatePersonalExercise({
+      title,
+      description,
+      level,
+      steps: guideSteps,
+      videoFile: null,
+      requireVideo: false,
+    });
+    if (Object.keys(draftErrors).length > 0 || targetMuscles.length === 0) {
+      setErrorMessage("");
+      toast.warning(t("member.personal.fillRequiredFields"));
+      focusFirstInvalidField(draftErrors);
+      return;
+    }
+    submissionLock.current = true;
+    setErrorMessage("");
+    setIsSavingDraft(true);
+    try {
+      const created = await createPersonalExercise({
+        title: title.trim(),
+        description: description.trim(),
+        level: level.trim(),
+        guideSteps: guideSteps.map((step) => step.trim()).filter(Boolean),
+        targetMuscle: targetMuscles.join(", "),
+        countType,
+        sets: countType === "reps_sets" ? sets : 1,
+        reps: countType === "reps_sets" ? reps : null,
+        duration: countType === "duration" ? duration : null,
+        defaultSets: countType === "reps_sets" ? sets : 1,
+        defaultReps: countType === "reps_sets" ? reps : null,
+        defaultDuration: countType === "duration" ? duration : null,
+        shareWithCommunity: true,
+        movementGroup: movementGroup || null,
+        equipment: equipment || null,
+        asDraft: true,
+      }, videoFile, anatomyImageFile);
+      toast.success(t("member.personal.draftSaved"));
+      navigate(`/library/personal/${created.id}/edit`, {
+        state: { exercise: created, returnTo: "/library/personal?status=draft" },
+      });
+    } catch (err) {
+      const responseData = err?.response?.data;
+      const errorMsg = isDuplicateNameError(err)
+        ? getDuplicateNameMessage(err, {
+          workout: "member.personal.nameMatchesWorkout",
+          exercise: "member.customExercise.duplicateName",
+        })
+        : typeof responseData === "string"
+          ? responseData
+          : responseData?.message || getApiErrorMessage(err, t("member.personal.couldNotSaveExercise"));
+      setErrorMessage(errorMsg);
+      toast.error(errorMsg);
+    } finally {
+      submissionLock.current = false;
+      setIsSavingDraft(false);
+    }
+  };
+
   const handleCreate = async (e) => {
     if (e) {
       e.preventDefault();
@@ -1142,10 +1218,20 @@ export default function CreatePersonalExercisePage() {
           {t("member.personal.cancel")}
         </button>
 
+        {/* Nút Lưu nháp: lưu thông tin hiện tại mà chưa cần video/scan */}
+        <button
+          type="button"
+          disabled={isCreating || isSavingDraft || videoUploadsUnderMaintenance || maintenanceStatusLoading}
+          onClick={handleSaveDraft}
+          className="rounded-xl border border-[#493b79] bg-[#17112f] hover:border-[#8065ff] hover:bg-[#241a46] text-slate-200 hover:text-white text-xs font-semibold px-6 py-2.5 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSavingDraft ? t("member.personal.savingDraft") : t("member.personal.saveDraft")}
+        </button>
+
         {/* Nút Create */}
         <button
           type="button"
-          disabled={isCreating || videoUploadsUnderMaintenance || maintenanceStatusLoading}
+          disabled={isCreating || isSavingDraft || videoUploadsUnderMaintenance || maintenanceStatusLoading}
           onClick={handleCreate}
           className="rounded-xl bg-[#643bf6] hover:bg-[#522cd9] text-white text-xs font-semibold px-7 py-2.5 shadow-md active:scale-95 transition-all cursor-pointer flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
