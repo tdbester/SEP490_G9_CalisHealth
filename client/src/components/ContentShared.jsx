@@ -2,6 +2,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { Box, Breadcrumbs, Link, Stack, Typography, Chip } from "@mui/material";
 import NavigateNextRoundedIcon from "@mui/icons-material/NavigateNextRounded";
 import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import { CM } from "../theme-content";
 
 export function PageBreadcrumb({ items }) {
@@ -173,9 +174,11 @@ export function DarkPill({ children, tone = "primary", icon, sx }) {
   );
 }
 
+const intlLocale = () => (i18n.language === "vi" ? "vi-VN" : "en-US");
+
 export function formatDate(value) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(intlLocale(), {
     month: "short",
     day: "2-digit",
     year: "numeric",
@@ -184,7 +187,7 @@ export function formatDate(value) {
 
 export function formatDateTime(value) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(
+  return new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(value),
   );
 }

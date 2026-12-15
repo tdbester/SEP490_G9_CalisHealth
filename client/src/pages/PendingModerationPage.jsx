@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Alert, Avatar, Box, Button, Card, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogContentText, DialogTitle, InputAdornment, MenuItem, Stack, Table,
-  TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
+  TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
   Tooltip, Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
@@ -16,10 +16,13 @@ import { useApiMutation, useApiQuery } from "../hooks";
 import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
 import { useLevelNames } from "../useLevelNames";
-import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
+import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDateTime } from "../components/ContentShared";
 import ContentDataCard, { DbSourceNote, EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
-import { levelLabel, muscleGroupLabel, movementGroupLabel } from "../utils/exerciseLabels";
+import { levelLabel } from "../utils/exerciseLabels";
+
+const PAGE_SIZE = 10;
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -42,14 +45,6 @@ function FitnessIconSmall() {
   );
 }
 
-function relativeAge(value, t) {
-  if (!value) return "—";
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000);
-  if (days <= 0) return t("admin.moderation.today");
-  if (days === 1) return t("admin.moderation.oneDayAgo");
-  return t("admin.moderation.daysAgo", { count: days });
-}
-
 export default function PendingModerationPage() {
   const { t } = useTranslation();
   const location = useLocation();
@@ -63,7 +58,6 @@ export default function PendingModerationPage() {
     level: "all",
     sort: "oldest",
     type: "all",
-    movement: "all",
     equipment: "ALL",
     reference: "all",
     category: "all",
@@ -71,13 +65,12 @@ export default function PendingModerationPage() {
     to: "",
   });
   const {
-    search, level, sort, type, movement: movementGroup,
+    search, level, sort, type,
     equipment, reference, category, from: fromDate, to: toDate,
   } = filters;
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [confirmAction, setConfirmAction] = useState(null);
   const [hiddenCodes, setHiddenCodes] = useState(() => new Set());
   const [successNotice, setSuccessNotice] = useState("");
@@ -121,7 +114,6 @@ export default function PendingModerationPage() {
       .filter((row) => (!term || [row.name, row.code, row.createdByName].some((value) => String(value || "").toLowerCase().includes(term))))
       .filter((row) => level === "all" || String(row.level || "").toLowerCase() === level)
       .filter((row) => type === "all" || String(row.type || "").toLowerCase() === type)
-      .filter((row) => movementGroup === "all" || String(row.movementGroup || "").toUpperCase() === movementGroup)
       .filter((row) => category === "all" || String(row.category || "").toUpperCase() === category)
       .filter((row) => {
         if (equipment === "ALL") return true;
@@ -144,11 +136,11 @@ export default function PendingModerationPage() {
         const delta = new Date(a.submittedAt || 0).getTime() - new Date(b.submittedAt || 0).getTime();
         return sort === "newest" ? -delta : delta;
       });
-  }, [rows, search, level, sort, type, movementGroup, equipment, reference, category, fromDate, toDate]);
-  const visibleRows = filteredRows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+  }, [rows, search, level, sort, type, equipment, reference, category, fromDate, toDate]);
+  const visibleRows = filteredRows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   // Hook useListFilters đã tự đưa trang về 1 khi đổi bộ lọc.
-  const resetPage = (key) => (event) => setFilter(key, event.target.value);
+  const resetPage = useCallback((key) => (event) => setFilter(key, event.target.value), [setFilter]);
   const handleApprove = (row) => setConfirmAction({ type: "approve", row });
   const handleReject = (row) => {
     setRejectionReason("");
@@ -204,38 +196,34 @@ export default function PendingModerationPage() {
       )}
 
       <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}`, flexWrap: "wrap", rowGap: 1.5 }}>
-          <TextField size="small" fullWidth value={search} onChange={resetPage("search")} placeholder={t("admin.moderation.searchPlaceholder")} inputProps={{ "aria-label": t("admin.moderation.searchPlaceholder") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: 0, sm: 200 } }} />
-          <TextField select size="small" value={type} onChange={resetPage("type")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByType") } }} sx={{ minWidth: { xs: 0, sm: 120 } }}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems="flex-start" sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}`, flexWrap: "wrap", rowGap: 1.5 }}>
+          <TextField size="small" value={search} onChange={resetPage("search")} placeholder={t("admin.moderation.searchPlaceholder")} inputProps={{ "aria-label": t("admin.moderation.searchPlaceholder") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: "100%", sm: 200 }, flexShrink: 0 }} />
+          <TextField select size="small" value={type} onChange={resetPage("type")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByType") } }} sx={{ width: { xs: "100%", sm: 120 }, flexShrink: 0 }}>
             <MenuItem value="all">{t("admin.moderation.allTypes")}</MenuItem>
             <MenuItem value="health">{t("contentManager.exercises.typeHealth")}</MenuItem>
             <MenuItem value="skill">{t("contentManager.exercises.typeSkill")}</MenuItem>
           </TextField>
-          <TextField select size="small" value={level} onChange={resetPage("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByLevel") } }} sx={{ minWidth: { xs: 0, sm: 150 } }}>
-            <MenuItem value="all">{t("admin.moderation.allLevels")}</MenuItem>{levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" value={movementGroup} onChange={resetPage("movement")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByMovement") } }} sx={{ minWidth: { xs: 0, sm: 130 } }}>
-            <MenuItem value="all">{t("admin.moderation.allMovements")}</MenuItem>
-            {["PUSH", "PULL", "LEGS", "CORE"].map((value) => <MenuItem key={value} value={value}>{movementGroupLabel(value, t)}</MenuItem>)}
+          <TextField select size="small" value={level} onChange={resetPage("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByLevel") } }} sx={{ width: { xs: "100%", sm: 150 }, flexShrink: 0 }}>
+            <MenuItem value="all">{t("admin.moderation.allLevels")}</MenuItem>{levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{levelLabel(name)}</MenuItem>)}
           </TextField>
           <EquipmentFilterSelect value={equipment} onChange={(event) => setFilter("equipment", event.target.value)} label={t("admin.moderation.filterByEquipment")} />
-          <TextField select size="small" value={category} onChange={resetPage("category")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByCategory") } }} sx={{ minWidth: { xs: 0, sm: 130 } }}>
+          <TextField select size="small" value={category} onChange={resetPage("category")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByCategory") } }} sx={{ width: { xs: "100%", sm: 130 }, flexShrink: 0 }}>
             <MenuItem value="all">{t("admin.moderation.allCategories")}</MenuItem>
             <MenuItem value="REPS">{t("admin.moderation.categoryReps")}</MenuItem>
             <MenuItem value="HOLD">{t("admin.moderation.categoryHold")}</MenuItem>
           </TextField>
-          <TextField select size="small" value={reference} onChange={resetPage("reference")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByReference") } }} sx={{ minWidth: { xs: 0, sm: 160 } }}>
+          <TextField select size="small" value={reference} onChange={resetPage("reference")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByReference") } }} sx={{ width: { xs: "100%", sm: 160 }, flexShrink: 0 }}>
             <MenuItem value="all">{t("admin.moderation.allReferences")}</MenuItem>
             <MenuItem value="yes">{t("admin.moderation.referenceReady")}</MenuItem>
             <MenuItem value="no">{t("admin.moderation.referenceMissing")}</MenuItem>
           </TextField>
-          <TextField size="small" type="date" label={t("admin.moderation.submittedFrom")} value={fromDate} onChange={resetPage("from")} InputLabelProps={{ shrink: true }} inputProps={{ max: toDate || undefined }} sx={{ minWidth: { xs: "100%", sm: 150 } }} />
-          <TextField size="small" type="date" label={t("admin.moderation.submittedTo")} value={toDate} onChange={resetPage("to")} InputLabelProps={{ shrink: true }} inputProps={{ min: fromDate || undefined }} sx={{ minWidth: { xs: "100%", sm: 150 } }} />
-          <TextField select size="small" value={sort} onChange={resetPage("sort")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.sortSubmissions") } }} sx={{ minWidth: { xs: 0, sm: 145 } }}>
+          <TextField size="small" type="date" label={t("admin.moderation.submittedFrom")} value={fromDate} onChange={resetPage("from")} InputLabelProps={{ shrink: true }} inputProps={{ max: toDate || undefined }} sx={{ width: { xs: "100%", sm: 150 }, flexShrink: 0 }} />
+          <TextField size="small" type="date" label={t("admin.moderation.submittedTo")} value={toDate} onChange={resetPage("to")} InputLabelProps={{ shrink: true }} inputProps={{ min: fromDate || undefined }} sx={{ width: { xs: "100%", sm: 150 }, flexShrink: 0 }} />
+          <TextField select size="small" value={sort} onChange={resetPage("sort")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.sortSubmissions") } }} sx={{ width: { xs: "100%", sm: 145 }, flexShrink: 0 }}>
             <MenuItem value="oldest">{t("admin.moderation.oldestFirst")}</MenuItem><MenuItem value="newest">{t("admin.moderation.newestFirst")}</MenuItem>
           </TextField>
           <Tooltip title={t("admin.moderation.clearFilters")}>
-            <Button onClick={resetFilters} variant="text" sx={{ minWidth: 0 }}>{t("admin.moderation.clearFilters")}</Button>
+            <Button onClick={resetFilters} variant="text" sx={{ minWidth: 0, flexShrink: 0 }}>{t("admin.moderation.clearFilters")}</Button>
           </Tooltip>
           <Tooltip title={t("admin.moderation.refresh")}>
             <span>
@@ -255,20 +243,18 @@ export default function PendingModerationPage() {
             <TableContainer>
               <Table size="small" sx={{ minWidth: 900 }}>
                 <TableHead><TableRow sx={HEAD_ROW_SX}>
-                  <TableCell sx={{ textAlign: "left !important", pl: 3 }}>{t("admin.moderation.colExercise")}</TableCell><TableCell>{t("admin.moderation.colUploadedBy")}</TableCell><TableCell>{t("admin.moderation.colMuscleGroup")}</TableCell><TableCell>{t("admin.moderation.colLevel")}</TableCell><TableCell>{t("admin.moderation.colSubmitted")}</TableCell><TableCell align="center">{t("admin.moderation.colAction")}</TableCell>
+                  <TableCell sx={{ textAlign: "left !important", pl: 3 }}>{t("admin.moderation.colExercise")}</TableCell><TableCell>{t("admin.moderation.colUploadedBy")}</TableCell><TableCell>{t("admin.moderation.colLevel")}</TableCell><TableCell>{t("admin.moderation.colSubmitted")}</TableCell><TableCell align="center">{t("admin.moderation.colAction")}</TableCell>
                 </TableRow></TableHead>
-                <TableBody>{visibleRows.map((row, idx) => {
+                <TableBody>{visibleRows.map((row) => {
                   return (
                     <TableRow key={row.code} hover sx={{
                       transition: "all .2s ease",
                       "&:hover": { bgcolor: "rgba(139,92,246,0.06)" },
-                      ...enter(240 + idx * 25),
                     }}>
                       <TableCell sx={{ textAlign: "left !important", pl: 3, "& > .MuiStack-root": { justifyContent: "flex-start" } }}><Stack direction="row" spacing={1.25} alignItems="center"><Box sx={{ width: 32, height: 32, borderRadius: 1.5, display: "grid", placeItems: "center", flexShrink: 0, bgcolor: "rgba(168,155,208,0.14)", color: CM.textMuted }}><FitnessIconSmall /></Box><Box sx={{ minWidth: 0, textAlign: "left" }}><Typography variant="body2" fontWeight={600} sx={{ color: "#fff" }}>{row.name}</Typography><Typography variant="caption" sx={{ color: CM.textDim }}>{row.code}</Typography></Box></Stack></TableCell>
                       <TableCell><Stack direction="row" spacing={1} alignItems="center"><Avatar sx={{ width: 28, height: 28, fontSize: 11, fontWeight: 700, bgcolor: "rgba(65,201,173,0.2)", color: "#8dd8c5" }}>{initials(row.createdByName)}</Avatar><Typography variant="caption" sx={{ color: CM.textMuted }}>{row.createdByName || t("admin.moderation.unknown")}</Typography></Stack></TableCell>
-                      <TableCell><Typography variant="caption" sx={{ color: CM.textMuted }}>{muscleGroupLabel(row.muscleGroup) || "—"}</Typography></TableCell>
                       <TableCell><DarkPill tone={levelTone(row.level)}>{levelLabel(row.level) || "—"}</DarkPill></TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap" }}><Typography variant="caption" sx={{ color: CM.textDim }}>{relativeAge(row.submittedAt, t)}</Typography></TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}><Typography variant="caption" sx={{ color: CM.textDim }}>{formatDateTime(row.submittedAt)}</Typography></TableCell>
                       <TableCell align="center"><Stack direction="row" spacing={0.75} justifyContent="center" alignItems="center" flexWrap="wrap">
                         <Button size="small" variant="outlined" component={RouterLink} to={`${CONTENT_PATHS.exercises}/moderation/${encodeURIComponent(row.code)}`} state={{ returnTo }} sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0 }}>{t("admin.moderation.review")}</Button>
                         <Button size="small" variant="contained" disabled={busyCode === row.code} onClick={() => handleApprove(row)} sx={{ py: 0.25, px: 1.5, fontSize: 11.5, minWidth: 0 }}>{approve.isPending && busyCode === row.code ? t("admin.moderation.approving") : t("admin.moderation.approve")}</Button>
@@ -279,7 +265,7 @@ export default function PendingModerationPage() {
                 })}</TableBody>
               </Table>
             </TableContainer>
-            <TablePagination component="div" count={filteredRows.length} page={page} onPageChange={(_, nextPage) => setPage(nextPage)} rowsPerPage={rowsPerPage} onRowsPerPageChange={(event) => { setRowsPerPage(parseInt(event.target.value, 10)); setPage(0); }} rowsPerPageOptions={[10, 20, 50]} labelDisplayedRows={({ from, to, count }) => t("admin.moderation.showingRows", { from, to, count })} />
+            <ListPagination page={page} pageSize={PAGE_SIZE} count={filteredRows.length} onPageChange={setPage} countLabelKey="admin.moderation.showingRows" />
             <Box sx={{ px: 2, py: 1.5 }}><DbSourceNote>{t("admin.moderation.awaitingApproval", { count: filteredRows.length })}</DbSourceNote></Box>
           </>
         )}

@@ -424,10 +424,10 @@ export default function CommunityExerciseListPage() {
             className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-10 text-xs md:text-sm font-medium text-white outline-none focus:border-[#6340f1] cursor-pointer transition-all"
             value={equipmentFilter}
             onChange={(e) => setFilter("equipment", e.target.value)}
-            aria-label={t("member.catalog.filterByEquipment")}
+            aria-label={t("member.library.filterByEquipment")}
           >
-            <option value={EQUIPMENT_ALL} className="bg-[#120d29] text-white">{t("member.catalog.allEquipment")}</option>
-            <option value={EQUIPMENT_NONE} className="bg-[#120d29] text-white">{t("member.catalog.noEquipment")}</option>
+            <option value={EQUIPMENT_ALL} className="bg-[#120d29] text-white">{t("member.library.allEquipment")}</option>
+            <option value={EQUIPMENT_NONE} className="bg-[#120d29] text-white">{t("member.library.noEquipment")}</option>
             {EQUIPMENT_CODES.map((code) => (
               <option key={code} value={code} className="bg-[#120d29] text-white">{t(EQUIPMENT_LABEL_KEYS[code])}</option>
             ))}

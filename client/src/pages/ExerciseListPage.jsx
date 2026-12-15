@@ -53,7 +53,7 @@ import {
 } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
-import { levelLabel } from "../utils/exerciseLabels";
+import { levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -329,7 +329,7 @@ export default function ExerciseListPage() {
           >
             <MenuItem value="all">{t("contentManager.exercises.allLevels")}</MenuItem>
             {levelNames.map((name) => (
-              <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>
+              <MenuItem key={name} value={name.toLowerCase()}>{levelLabel(name)}</MenuItem>
             ))}
           </TextField>
           <TextField
@@ -462,7 +462,7 @@ export default function ExerciseListPage() {
                         </TableCell>
                         <TableCell>
                           <Typography variant="caption" sx={{ color: CM.textMuted }}>
-                            {entry.muscleGroup || "—"}
+                            {muscleGroupLabel(entry.muscleGroup) || "—"}
                           </Typography>
                         </TableCell>
                         <TableCell>
