@@ -1,23 +1,16 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
 import { useTranslation } from "react-i18next";
-import { createMemberExercise, getMemberExerciseList, findExerciseByName } from "../api/library";
+import { getMemberExerciseList } from "../api/library";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
-import ConfirmDialog from "../components/common/ConfirmDialog";
 import GoToPageInput from "../components/GoToPageInput";
 import usePageParam, { useReturnTo } from "../hooks/usePageParam";
 import { useSystemLevels } from "../useSystemLevels";
-import {
-  getApiErrorMessage,
-  getDuplicateNameMessage,
-  isDuplicateNameError,
-} from "./libraryFormValidation";
 
 // Mock data matching mockup 100%
 const INITIAL_COMMUNITY_EXERCISES = [
@@ -239,7 +232,7 @@ export default function CommunityExerciseListPage() {
   const [loadError, setLoadError] = useState("");
   const pageSize = 5;
   // Level do Content Manager cấu hình động nên danh sách lọc lấy từ hệ thống.
-  const { levels: levelNames, activeLevels } = useSystemLevels();
+  const { levels: levelNames } = useSystemLevels();
 
   useEffect(() => {
     let active = true;
@@ -302,33 +295,7 @@ export default function CommunityExerciseListPage() {
     };
   }, [searchInput, selectedLevel, sortOrder, currentPage]);
 
-  // Modal Create Exercise State
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [formSuccess, setFormSuccess] = useState(null);
-  const [createForm, setCreateForm] = useState({
-    title: "",
-    level: "",
-    muscles: "Chest, triceps",
-    sets: 3,
-    repsOrDuration: "8 reps",
-    description: "",
-    videoUrl: "",
-  });
-
   const filteredExercises = exercises;
-
-  // Mặc định chọn level dễ nhất đang active cho form tạo bài tập.
-  useEffect(() => {
-    setCreateForm((current) => {
-      if (current.level && activeLevels.some((name) => name.toLowerCase() === current.level.toLowerCase())) {
-        return current;
-      }
-      if (!activeLevels.length) return current;
-      return { ...current, level: activeLevels[0] };
-    });
-  }, [activeLevels]);
 
   const handleView = (item) => {
     const slug =
@@ -342,69 +309,6 @@ export default function CommunityExerciseListPage() {
         returnTo,
       },
     });
-  };
-
-  // Submit new exercise
-  const handleCreateSubmit = async (e) => {
-    e.preventDefault();
-    if (!createForm.title.trim()) {
-      toast.warning(t("member.customExercise.requiredFields"));
-      return;
-    }
-    // Video demo la bat buoc: khong co video -> bai khong the dem rep / cham diem
-    // theo cong thuc demo-based scoring.
-    if (!createForm.videoUrl.trim()) {
-      toast.warning(t("member.customExercise.demoVideoRequired"));
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      // Check trùng tên ngay trên form (nhanh hơn chờ server trả 409).
-      const duplicated = await findExerciseByName(createForm.title);
-      if (duplicated) {
-        toast.error(t("member.customExercise.duplicateName"));
-        return;
-      }
-      await createMemberExercise({
-        name: createForm.title.trim(),
-        level: createForm.level,
-        muscleGroup: createForm.muscles,
-        sets: Number(createForm.sets) || 3,
-        repsOrDuration: createForm.repsOrDuration,
-        description: createForm.description,
-        demoVideoUrl: createForm.videoUrl,
-      });
-      setFormSuccess(t("member.customExercise.createdSuccess"));
-      toast.success(t("member.customExercise.createdSuccess"));
-      setTimeout(() => {
-        setFormSuccess(null);
-        setShowCreateModal(false);
-        setCreateForm({
-          title: "",
-          level: activeLevels[0] || "",
-          muscles: "Chest, triceps",
-          sets: 3,
-          repsOrDuration: "8 reps",
-          description: "",
-          videoUrl: "",
-        });
-      }, 1200);
-    } catch (error) {
-      console.error("Failed to submit member exercise:", error);
-      // Server trả 409 khi tên bài tập trùng tên một bài tập khác HOẶC trùng tên một
-      // workout nào đó -> báo đúng loại xung đột để member biết phải đổi tên gì.
-      if (isDuplicateNameError(error)) {
-        toast.error(getDuplicateNameMessage(error, {
-          workout: "member.personal.nameMatchesWorkout",
-          exercise: "member.customExercise.duplicateName",
-        }));
-      } else {
-        toast.error(getApiErrorMessage(error, t("member.customExercise.createFailed")));
-      }
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   return (
@@ -428,15 +332,6 @@ export default function CommunityExerciseListPage() {
             {t("member.catalog.communitySubtitle")}
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => navigate("/library/personal/new")}
-          className="mt-1 rounded-xl bg-[#643bf6] hover:bg-[#522cd9] text-white text-xs font-semibold px-5 py-2.5 shadow-md active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
-        >
-          <span className="text-sm font-bold leading-none">+</span>
-          <span>{t("member.catalog.createExercise")}</span>
-        </button>
       </div>
 
       {/* B. NÚT CHUYỂN "MY EXERCISE LIST" & BANNER THÔNG BÁO */}
@@ -667,182 +562,6 @@ export default function CommunityExerciseListPage() {
         </div>
       )}
 
-      {/* MODAL TẠO BÀI TẬP (+ CREATE EXERCISE MODAL) */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-[#2b2257] bg-[#120d29] p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-4 border-b border-[#231b46]">
-              <h2 className="text-lg font-bold text-white tracking-tight">
-                {t("member.customExercise.modalTitle")}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setConfirmCancel(true)}
-                className="w-8 h-8 rounded-full bg-[#1e1548] text-slate-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={t("common.common.close")}
-              >
-                ✕
-              </button>
-            </div>
-
-            {formSuccess && (
-              <div className="mt-4 p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/80 text-emerald-400 text-xs font-medium">
-                {formSuccess}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {t("member.customExercise.fieldName")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder={t("member.customExercise.namePlaceholder")}
-                  value={createForm.title}
-                  onChange={(e) =>
-                    setCreateForm((p) => ({ ...p, title: e.target.value }))
-                  }
-                  className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#643bf6]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {t("member.customExercise.fieldLevel")}
-                  </label>
-                  <select
-                    value={createForm.level}
-                    onChange={(e) =>
-                      setCreateForm((p) => ({ ...p, level: e.target.value }))
-                    }
-                    className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white outline-none focus:border-[#643bf6] cursor-pointer"
-                  >
-                    {activeLevels.map((name) => (
-                      <option key={name} value={name}>{getLevelLabel(name)}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {t("member.customExercise.fieldMuscleGroup")}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t("member.customExercise.fieldTarget")}
-                    value={createForm.muscles}
-                    onChange={(e) =>
-                      setCreateForm((p) => ({ ...p, muscles: e.target.value }))
-                    }
-                    className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#643bf6]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {t("member.catalog.sets")}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={createForm.sets}
-                    onChange={(e) =>
-                      setCreateForm((p) => ({ ...p, sets: e.target.value }))
-                    }
-                    className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white outline-none focus:border-[#643bf6]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {t("member.customExercise.fieldTarget")}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t("member.customExercise.targetPlaceholder")}
-                    value={createForm.repsOrDuration}
-                    onChange={(e) =>
-                      setCreateForm((p) => ({
-                        ...p,
-                        repsOrDuration: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#643bf6]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {t("member.customExercise.fieldInstructions")}
-                </label>
-                <textarea
-                  rows="3"
-                  placeholder={t("member.customExercise.instructionsPlaceholder")}
-                  value={createForm.description}
-                  onChange={(e) =>
-                    setCreateForm((p) => ({ ...p, description: e.target.value }))
-                  }
-                  className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#643bf6] resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {t("member.library.demoVideo")} (URL) *
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder={t("member.library.placeholder.videoUrlPlaceholder")}
-                  value={createForm.videoUrl}
-                  onChange={(e) =>
-                    setCreateForm((p) => ({ ...p, videoUrl: e.target.value }))
-                  }
-                  className="w-full rounded-xl bg-[#1a123d] border border-[#2b2257] px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#643bf6]"
-                />
-                <p className="mt-1.5 text-[11px] text-slate-500">
-                  {t("member.customExercise.demoVideoRequired")}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#231b46]">
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(true)}
-                  className="rounded-xl border border-[#2b2257] bg-[#161133] hover:bg-[#20174a] text-slate-300 text-xs font-semibold px-4 py-2 transition-all cursor-pointer"
-                >
-                  {t("member.customExercise.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded-xl bg-[#643bf6] hover:bg-[#522cd9] text-white text-xs font-semibold px-5 py-2 transition-all shadow-md active:scale-95 cursor-pointer disabled:opacity-50"
-                >
-                  {submitting ? t("common.common.saving") : t("member.customExercise.saveExercise")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      <ConfirmDialog
-        open={confirmCancel}
-        title={t("member.customExercise.discardTitle")}
-        message={t("member.customExercise.discardMessage")}
-        confirmLabel={t("member.customExercise.discardConfirm")}
-        onCancel={() => setConfirmCancel(false)}
-        onConfirm={() => {
-          setConfirmCancel(false);
-          setShowCreateModal(false);
-        }}
-      />
     </div>
   );
 }

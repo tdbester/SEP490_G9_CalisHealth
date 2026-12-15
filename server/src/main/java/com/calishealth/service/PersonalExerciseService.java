@@ -130,7 +130,7 @@ public class PersonalExerciseService {
             exercise.setCode(temporaryExerciseCode());
             exercise.setName(request.title().trim());
             exercise.setDescription(request.description() == null ? "" : request.description().trim());
-            exercise.setType(Exercise.EntryType.HEALTH);
+            exercise.setType(resolveExerciseType(request.type()));
             exercise.setSystem(false);
             exercise.setAuthor(member);
             exercise.setCreatedBy(member);
@@ -534,8 +534,18 @@ public class PersonalExerciseService {
         if (duration == null || duration < 1 || duration > 3600) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration must be between 1 and 3600 seconds");
         }
+        // Bài HOLD cũng có số hiệp như bài REPS: một plank 3 hiệp × 30 giây là
+        // cấu hình hợp lệ. Trước đây nhánh này luôn ép 1 hiệp nên member không
+        // thể khai nhiều hiệp cho bài giữ tư thế.
+        Integer sets = request.sets() != null ? request.sets() : request.defaultSets();
+        if (sets == null) {
+            sets = 1;
+        }
+        if (sets < 1 || sets > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sets must be between 1 and 20");
+        }
         exercise.setCategory("HOLD");
-        exercise.setDefaultSets(1);
+        exercise.setDefaultSets(sets);
         exercise.setDefaultReps(null);
         exercise.setDefaultDuration(duration);
     }
@@ -609,6 +619,26 @@ public class PersonalExerciseService {
             }
         }
         return false;
+    }
+
+    /**
+     * Loại bài member chọn khi tạo ({@code HEALTH} hoặc {@code SKILL}).
+     *
+     * <p>Null/rỗng = {@code HEALTH} để client cũ không gửi trường này vẫn chạy
+     * như trước. Không suy ra nhóm kỹ năng chi tiết (handstand, muscle-up...) —
+     * đúng phạm vi đã chốt.</p>
+     */
+    private static Exercise.EntryType resolveExerciseType(String type) {
+        if (type == null || type.isBlank()) {
+            return Exercise.EntryType.HEALTH;
+        }
+        String normalized = type.trim().toUpperCase(Locale.ROOT);
+        return switch (normalized) {
+            case "HEALTH" -> Exercise.EntryType.HEALTH;
+            case "SKILL" -> Exercise.EntryType.SKILL;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Exercise type must be HEALTH or SKILL");
+        };
     }
 
     private User requireMember(String email) {

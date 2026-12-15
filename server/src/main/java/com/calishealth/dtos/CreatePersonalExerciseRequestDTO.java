@@ -48,7 +48,15 @@ public record CreatePersonalExerciseRequestDTO(
          * <p>Member có thể lưu thông tin đã nhập, quay lại bổ sung video và phân tích
          * demo sau. Null/false = luồng tạo bài bình thường (bắt buộc video).</p>
          */
-        Boolean asDraft
+        Boolean asDraft,
+        /**
+         * Loại bài: HEALTH | SKILL.
+         *
+         * <p>Member tự chọn khi tạo bài (mặc định HEALTH khi null) để bài của họ
+         * được xếp đúng nhóm như bài hệ thống. Không kèm nhóm kỹ năng chi tiết.</p>
+         */
+        @Pattern(regexp = "HEALTH|SKILL", message = "Exercise type is invalid")
+        String type
 ) {
 
     /**
@@ -73,7 +81,7 @@ public record CreatePersonalExerciseRequestDTO(
     ) {
         this(title, description, level, guideSteps, targetMuscle, defaultSets, defaultReps,
                 defaultDuration, shareWithCommunity, keepCurrentVideo, countType, sets, reps,
-                duration, null, null, null);
+                duration, null, null, null, null);
     }
 
     /** Constructor tương thích ngược — bài tạo trước khi có trường equipment. */
@@ -96,6 +104,6 @@ public record CreatePersonalExerciseRequestDTO(
     ) {
         this(title, description, level, guideSteps, targetMuscle, defaultSets, defaultReps,
                 defaultDuration, shareWithCommunity, keepCurrentVideo, countType, sets, reps,
-                duration, movementGroup, null, null);
+                duration, movementGroup, null, null, null);
     }
 }

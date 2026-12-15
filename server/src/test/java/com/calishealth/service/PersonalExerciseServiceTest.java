@@ -244,6 +244,87 @@ class PersonalExerciseServiceTest {
     }
 
     @Test
+    @DisplayName("create: bài HOLD nhận nhiều hiệp thay vì luôn ép 1 hiệp")
+    void createHoldKeepsConfiguredSets() {
+        CreatePersonalExerciseRequestDTO hold = new CreatePersonalExerciseRequestDTO(
+                "Plank", "desc", "Beginner", List.of("s"), "Core",
+                3, null, null, true, false, "duration", 4, null, 30,
+                null, null, null, null);
+        when(exercises.save(any(Exercise.class))).thenAnswer(inv -> {
+            Exercise e = inv.getArgument(0);
+            e.setId(21L);
+            return e;
+        });
+
+        PersonalExerciseResponseDTO response = service.createPersonalExercise(EMAIL, hold, null);
+
+        assertThat(response.defaultSets()).isEqualTo(4);
+        assertThat(response.defaultDuration()).isEqualTo(30);
+    }
+
+    @Test
+    @DisplayName("create: sets của bài HOLD ngoài khoảng 1..20 -> nem 400")
+    void createRejectsInvalidHoldSets() {
+        CreatePersonalExerciseRequestDTO bad = new CreatePersonalExerciseRequestDTO(
+                "Plank", "desc", "Beginner", List.of("s"), "Core",
+                null, null, null, true, false, "duration", 21, null, 30,
+                null, null, null, null);
+
+        assertThatThrownBy(() -> service.createPersonalExercise(EMAIL, bad, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Sets must be");
+    }
+
+    @Test
+    @DisplayName("create: member chọn SKILL -> bài lưu type SKILL")
+    void createStoresSkillType() {
+        CreatePersonalExerciseRequestDTO skill = new CreatePersonalExerciseRequestDTO(
+                "Handstand", "desc", "Beginner", List.of("s"), "Shoulders",
+                3, 10, null, true, false, "reps_sets", null, null, null,
+                null, null, null, "SKILL");
+        when(exercises.save(any(Exercise.class))).thenAnswer(inv -> {
+            Exercise e = inv.getArgument(0);
+            e.setId(22L);
+            return e;
+        });
+
+        service.createPersonalExercise(EMAIL, skill, null);
+
+        ArgumentCaptor<Exercise> captor = ArgumentCaptor.forClass(Exercise.class);
+        verify(exercises, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        assertThat(captor.getValue().getType()).isEqualTo(Exercise.EntryType.SKILL.name());
+    }
+
+    @Test
+    @DisplayName("create: không gửi type -> mặc định HEALTH")
+    void createDefaultsToHealthType() {
+        when(exercises.save(any(Exercise.class))).thenAnswer(inv -> {
+            Exercise e = inv.getArgument(0);
+            e.setId(23L);
+            return e;
+        });
+
+        service.createPersonalExercise(EMAIL, request("Beginner"), null);
+
+        ArgumentCaptor<Exercise> captor = ArgumentCaptor.forClass(Exercise.class);
+        verify(exercises, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        assertThat(captor.getValue().getType()).isEqualTo(Exercise.EntryType.HEALTH.name());
+    }
+
+    @Test
+    @DisplayName("create: type la -> nem 400")
+    void createRejectsUnknownType() {
+        CreatePersonalExerciseRequestDTO bad = new CreatePersonalExerciseRequestDTO(
+                "Push Up", "desc", "Beginner", List.of("s"), "Chest",
+                3, 10, null, true, false, "reps_sets", null, null, null,
+                null, null, null, "CARDIO");
+
+        assertThatThrownBy(() -> service.createPersonalExercise(EMAIL, bad, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("HEALTH or SKILL");
+    }
+
+    @Test
     @DisplayName("create: level dang INACTIVE -> nem 400")
     void createRejectsInactiveLevel() {
         FitnessLevel inactive = new FitnessLevel();

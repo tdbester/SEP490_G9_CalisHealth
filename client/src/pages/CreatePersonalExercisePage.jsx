@@ -57,7 +57,10 @@ export default function CreatePersonalExercisePage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [countType, setCountType] = useState("reps_sets");
+  // Số hiệp dùng chung cho cả REPS và HOLD: một plank 3 hiệp × 30 giây là hợp lệ.
   const [sets, setSets] = useState(3);
+  // Member tự xếp bài vào nhóm HEALTH/SKILL, mặc định HEALTH như bài hệ thống.
+  const [exerciseType, setExerciseType] = useState("HEALTH");
   const [reps, setReps] = useState(12);
   const [duration, setDuration] = useState(30);
   const [targetMuscles, setTargetMuscles] = useState(["Full Body"]);
@@ -108,6 +111,7 @@ export default function CreatePersonalExercisePage() {
     progress: videoScanProgress,
     reason: videoScanReason,
     scan: runVideoScan,
+    cancel: cancelVideoScan,
     reset: resetVideoScan,
   } = videoScan;
   useEffect(() => {
@@ -339,15 +343,16 @@ export default function CreatePersonalExercisePage() {
         guideSteps: guideSteps.map((step) => step.trim()).filter(Boolean),
         targetMuscle: targetMuscles.join(", "),
         countType,
-        sets: countType === "reps_sets" ? sets : 1,
+        sets,
         reps: countType === "reps_sets" ? reps : null,
         duration: countType === "duration" ? duration : null,
-        defaultSets: countType === "reps_sets" ? sets : 1,
+        defaultSets: sets,
         defaultReps: countType === "reps_sets" ? reps : null,
         defaultDuration: countType === "duration" ? duration : null,
         shareWithCommunity: true,
         movementGroup: movementGroup || null,
         equipment: equipment || null,
+        type: exerciseType,
         asDraft: true,
       }, videoFile, anatomyImageFile);
       toast.success(t("member.personal.draftSaved"));
@@ -441,10 +446,10 @@ export default function CreatePersonalExercisePage() {
         guideSteps: guideSteps.map((step) => step.trim()).filter(Boolean),
         targetMuscle: targetMuscles.join(", "),
         countType,
-        sets: countType === "reps_sets" ? sets : 1,
+        sets,
         reps: countType === "reps_sets" ? reps : null,
         duration: countType === "duration" ? duration : null,
-        defaultSets: countType === "reps_sets" ? sets : 1,
+        defaultSets: sets,
         defaultReps: countType === "reps_sets" ? reps : null,
         defaultDuration: countType === "duration" ? duration : null,
         shareWithCommunity: true,
@@ -452,6 +457,7 @@ export default function CreatePersonalExercisePage() {
         movementGroup: movementGroup || null,
         // Dụng cụ: `BODYWEIGHT_ONLY` = không dụng cụ, còn lại là mã dụng cụ chuẩn.
         equipment: equipment || null,
+        type: exerciseType,
       }, videoFile, anatomyImageFile);
       if (created.status === "REJECTED") {
         setTextCheckStatus("failed");
@@ -509,6 +515,22 @@ export default function CreatePersonalExercisePage() {
     } finally {
       submissionLock.current = false;
       setIsCreating(false);
+    }
+  };
+
+  /**
+   * Quét video demo theo yêu cầu của member.
+   *
+   * <p>Member tự bấm để thấy ngay kết quả MediaPipe và đổi video nếu cần, thay
+   * vì chỉ biết lúc bấm Create. Không thay đổi cổng chặn: Create vẫn quét lại
+   * khi video chưa được xác minh nên không thể tạo bài mà bỏ qua bước này.</p>
+   */
+  const handleManualScan = async () => {
+    if (!videoFile || videoScanStatus === "scanning") return;
+    markFieldTouched("video");
+    const result = await runVideoScan();
+    if (!result.passed && result.reason !== "cancelled") {
+      toast.error(videoScanMessage(result.reason));
     }
   };
 
@@ -731,6 +753,37 @@ export default function CreatePersonalExercisePage() {
           <p className="mt-1 text-[11px] text-slate-500">{t("member.personal.anatomyHint")}</p>
         </div>
 
+        {/* Exercise type: member tự xếp bài vào nhóm HEALTH hoặc SKILL */}
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-slate-300">
+            {t("member.personal.exerciseType")}
+          </span>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {[
+              { value: "HEALTH", label: t("member.personal.exerciseTypeHealth") },
+              { value: "SKILL", label: t("member.personal.exerciseTypeSkill") },
+            ].map((option) => {
+              const isSelected = exerciseType === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setExerciseType(option.value)}
+                  aria-pressed={isSelected}
+                  className={`rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors ${
+                    isSelected
+                      ? "border-[#9b83ff] bg-[#2a1d4f] text-white"
+                      : "border-[#44366f] bg-[#100b26] text-slate-300 hover:border-[#6b54a8]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[11px] text-slate-500">{t("member.personal.exerciseTypeHint")}</p>
+        </div>
+
         {/* Count type and exercise dosage */}
         <div className="space-y-3">
           <span className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -785,17 +838,30 @@ export default function CreatePersonalExercisePage() {
               </label>
             </div>
           ) : (
-            <label className="block text-xs font-medium text-slate-300">
-              <span className="mb-1.5 block">{t("member.personal.durationSeconds")}</span>
-              <input
-                type="number"
-                min="1"
-                max="3600"
-                value={duration}
-                onChange={(event) => setDuration(Number(event.target.value))}
-                className="w-full rounded-xl border border-[#44366f] bg-[#100b26] px-4 py-2.5 text-sm text-white outline-none focus:border-[#9b83ff]"
-              />
-            </label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-slate-300">
+                <span className="mb-1.5 block">{t("member.personal.sets")}</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={sets}
+                  onChange={(event) => setSets(Number(event.target.value))}
+                  className="w-full rounded-xl border border-[#44366f] bg-[#100b26] px-4 py-2.5 text-sm text-white outline-none focus:border-[#9b83ff]"
+                />
+              </label>
+              <label className="block text-xs font-medium text-slate-300">
+                <span className="mb-1.5 block">{t("member.personal.durationSeconds")}</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="3600"
+                  value={duration}
+                  onChange={(event) => setDuration(Number(event.target.value))}
+                  className="w-full rounded-xl border border-[#44366f] bg-[#100b26] px-4 py-2.5 text-sm text-white outline-none focus:border-[#9b83ff]"
+                />
+              </label>
+            </div>
           )}
         </div>
 
@@ -1011,10 +1077,12 @@ export default function CreatePersonalExercisePage() {
                 })
               : t("member.personal.videoHint")}
           </p>
+        </div>
 
-          {/* Trạng thái quét MediaPipe */}
-          {videoFile && videoScanStatus !== "idle" && (
-            <div className="mt-4 w-full max-w-md space-y-2">
+        {/* Trạng thái quét MediaPipe + nút quét thủ công (ngay dưới khung upload) */}
+        {videoFile && (
+          <div className="rounded-xl border border-[#2b2257] bg-[#161133] p-3 space-y-2">
+            {videoScanStatus !== "idle" && (
               <div className="flex items-center gap-2 text-[11px]">
                 {videoScanStatus === "scanning" && (
                   <>
@@ -1042,30 +1110,58 @@ export default function CreatePersonalExercisePage() {
                   </>
                 )}
               </div>
+            )}
 
-              {videoScanStatus === "scanning" && (
-                <div className="h-1 w-full rounded-full bg-[#241b4d] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-purple-500 transition-all"
-                    style={{ width: `${videoScanProgress}%` }}
-                  />
-                </div>
-              )}
+            {videoScanStatus === "scanning" && (
+              <div className="h-1 w-full rounded-full bg-[#241b4d] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-purple-500 transition-all"
+                  style={{ width: `${videoScanProgress}%` }}
+                />
+              </div>
+            )}
 
-              {videoScanStatus === "failed" && videoScanReason && (
-                <p className="text-[11px] text-rose-300/90">
-                  {videoScanMessage(videoScanReason)}
-                </p>
-              )}
+            {videoScanStatus === "failed" && videoScanReason && (
+              <p className="text-[11px] text-rose-300/90">
+                {videoScanMessage(videoScanReason)}
+              </p>
+            )}
 
-              {videoScanStatus === "passed" && (
-                <p className="text-[11px] text-slate-400">
-                  {t("member.videoScan.passedHint")}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+            {videoScanStatus === "passed" && (
+              <p className="text-[11px] text-slate-400">
+                {t("member.videoScan.passedHint")}
+              </p>
+            )}
+
+            {/*
+              Quét thủ công: member tự bấm để xem kết quả và đổi video ngay
+              nếu thấy có vấn đề. Nút Create vẫn quét lại khi video chưa
+              được xác minh, nên bỏ qua bước này không thể tạo bài.
+            */}
+            <button
+              type="button"
+              onClick={handleManualScan}
+              disabled={videoScanStatus === "scanning"}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#6b54a8] bg-[#24194f] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:border-[#a58bff] hover:bg-[#302066] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {videoScanStatus === "scanning"
+                ? t("member.videoScan.scanningShort")
+                : videoScanStatus === "idle"
+                  ? t("member.videoScan.scanNow")
+                  : t("member.videoScan.scanAgain")}
+            </button>
+
+            {videoScanStatus === "scanning" && (
+              <button
+                type="button"
+                onClick={cancelVideoScan}
+                className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-950/60 px-3 py-1.5 text-[11px] font-semibold text-rose-200 transition-colors hover:border-rose-400 hover:bg-rose-900/70 hover:text-white"
+              >
+                {t("member.videoScan.cancelScan")}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Chú thích */}
         <p className="text-[11px] text-slate-500">
