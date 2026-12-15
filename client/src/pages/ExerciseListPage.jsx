@@ -32,7 +32,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
@@ -132,11 +132,15 @@ export default function ExerciseListPage() {
   const { data, isLoading, error, isFetching, refetch, setData } = useApiQuery(() =>
     contentManagerApi.exercises(),
   );
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [type, setType] = useState("all");
-  const [level, setLevel] = useState("all");
-  const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
+  // Bộ lọc nằm trong URL để quay lại từ màn chi tiết không bị mất.
+  const { filters, setFilter } = useListFilters({
+    search: "",
+    status: "all",
+    type: "all",
+    level: "all",
+    equipment: EQUIPMENT_ALL,
+  });
+  const { search, status, type, level, equipment } = filters;
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
@@ -158,13 +162,7 @@ export default function ExerciseListPage() {
     { onSuccess: () => refetch() },
   );
 
-  const entries = useMemo(() => {
-    if (!Array.isArray(data)) return [];
-    return data.filter(
-      (entry) =>
-        String(entry.source || "").toUpperCase() !== "CUSTOM" || entry.active,
-    );
-  }, [data]);
+  const entries = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   // Trạng thái publish của RIÊNG bài (bỏ qua level). Nếu dùng `active`
   // (đã nhân với levelActive) thì khi level inactive, `active` luôn false và
   // nút toggle sẽ không bao giờ đổi trạng thái.
@@ -213,9 +211,9 @@ export default function ExerciseListPage() {
 
   const pageEntries = ordered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
-  const resetPage = (setter) => (event) => {
-    setter(event.target.value);
-    setPage(0);
+  // Đổi bộ lọc: hook đã tự đưa trang về 1 nên không cần setPage ở đây.
+  const resetPage = (key) => (event) => {
+    setFilter(key, event.target.value);
   };
 
   const closeMenu = () => setMenu({ anchor: null, entry: null });
@@ -297,7 +295,7 @@ export default function ExerciseListPage() {
             size="small"
             fullWidth
             value={search}
-            onChange={resetPage(setSearch)}
+            onChange={resetPage("search")}
             placeholder={t("contentManager.exercises.searchPlaceholder")}
             inputProps={{ "aria-label": t("contentManager.exercises.searchAria") }}
             InputProps={{
@@ -313,7 +311,7 @@ export default function ExerciseListPage() {
             select
             size="small"
             value={status}
-            onChange={resetPage(setStatus)}
+            onChange={resetPage("status")}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByStatus") } }}
             sx={{ minWidth: { xs: 0, sm: 130 } }}
           >
@@ -325,7 +323,7 @@ export default function ExerciseListPage() {
             select
             size="small"
             value={level}
-            onChange={resetPage(setLevel)}
+            onChange={resetPage("level")}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByLevel") } }}
             sx={{ minWidth: { xs: 0, sm: 130 } }}
           >
@@ -338,7 +336,7 @@ export default function ExerciseListPage() {
             select
             size="small"
             value={type}
-            onChange={resetPage(setType)}
+            onChange={resetPage("type")}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByType") } }}
             sx={{ minWidth: { xs: 0, sm: 120 } }}
           >            <MenuItem value="all">{t("contentManager.exercises.allTypes")}</MenuItem>
@@ -348,7 +346,7 @@ export default function ExerciseListPage() {
           </TextField>
           <EquipmentFilterSelect
             value={equipment}
-            onChange={resetPage(setEquipment)}
+            onChange={(value) => setFilter("equipment", value)}
             label={t("contentManager.exercises.filterByEquipment")}
           />
           <Tooltip title={t("contentManager.exercises.refresh")}>

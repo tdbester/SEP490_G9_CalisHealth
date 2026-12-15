@@ -9,8 +9,9 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
 import GoToPageInput from "../components/GoToPageInput";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import { useSystemLevels } from "../useSystemLevels";
+import { EQUIPMENT_ALL, EQUIPMENT_CODES, EQUIPMENT_LABEL_KEYS, EQUIPMENT_NONE } from "../utils/equipment";
 
 // Mock data matching mockup 100%
 const INITIAL_COMMUNITY_EXERCISES = [
@@ -219,9 +220,20 @@ export default function CommunityExerciseListPage() {
   }, [t]);
 
   const [exercises, setExercises] = useState([]);
-  const [searchInput, setSearchInput] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState("All levels");
-  const [sortOrder, setSortOrder] = useState("Newest");
+  // Bộ lọc nằm trong URL (?page= đã có sẵn) để quay lại từ chi tiết không mất.
+  const { filters, setFilter } = useListFilters({
+    search: "",
+    level: "All levels",
+    sort: "Newest",
+    equipment: EQUIPMENT_ALL,
+  });
+  const searchInput = filters.search;
+  const selectedLevel = filters.level;
+  const sortOrder = filters.sort;
+  const equipmentFilter = filters.equipment;
+  const setSearchInput = (value) => setFilter("search", value);
+  const setSelectedLevel = (value) => setFilter("level", value);
+  const setSortOrder = (value) => setFilter("sort", value);
   // Trang nằm trong URL (`?page=`, 0-based như API) để quay lại từ chi tiết
   // vẫn đúng trang đang xem.
   const [currentPage, setCurrentPage] = usePageParam();
@@ -242,6 +254,7 @@ export default function CommunityExerciseListPage() {
       tab: "COMMUNITY",
       search: searchInput.trim() || undefined,
       level: selectedLevel === "All levels" ? undefined : selectedLevel,
+      equipment: equipmentFilter === "ALL" ? undefined : equipmentFilter,
       sortBy: sortOrder === "Most saved" ? "MOST_SAVED" : sortOrder === "Oldest" ? "OLDEST" : "NEWEST",
       page: currentPage,
       size: pageSize,
@@ -293,7 +306,7 @@ export default function CommunityExerciseListPage() {
     return () => {
       active = false;
     };
-  }, [searchInput, selectedLevel, sortOrder, currentPage]);
+  }, [searchInput, selectedLevel, sortOrder, equipmentFilter, currentPage]);
 
   const filteredExercises = exercises;
 
@@ -405,6 +418,24 @@ export default function CommunityExerciseListPage() {
           </div>
         </div>
 
+        {/* Dropdown dụng cụ */}
+        <div className="w-40 flex-shrink-0 relative flex items-center">
+          <select
+            className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-10 text-xs md:text-sm font-medium text-white outline-none focus:border-[#6340f1] cursor-pointer transition-all"
+            value={equipmentFilter}
+            onChange={(e) => setFilter("equipment", e.target.value)}
+            aria-label={t("member.catalog.filterByEquipment")}
+          >
+            <option value={EQUIPMENT_ALL} className="bg-[#120d29] text-white">{t("member.catalog.allEquipment")}</option>
+            <option value={EQUIPMENT_NONE} className="bg-[#120d29] text-white">{t("member.catalog.noEquipment")}</option>
+            {EQUIPMENT_CODES.map((code) => (
+              <option key={code} value={code} className="bg-[#120d29] text-white">{t(EQUIPMENT_LABEL_KEYS[code])}</option>
+            ))}
+          </select>
+          <div className="absolute right-3.5 pointer-events-none text-slate-400 flex items-center justify-center">
+            <ChevronDownIcon className="w-4 h-4" />
+          </div>
+        </div>
         {/* Dropdown "Newest" */}
         <div className="w-36 flex-shrink-0 relative flex items-center">
           <select

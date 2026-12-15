@@ -13,12 +13,13 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
+import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ContentDataCard, { DbSourceNote, EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
 import { CM } from "../theme-content";
-import { levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
+import { levelLabel, muscleGroupLabel, movementGroupLabel } from "../utils/exerciseLabels";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -56,10 +57,24 @@ export default function PendingModerationPage() {
   const query = useApiQuery(() => contentManagerApi.pendingExercises());
   const historyQuery = useApiQuery(() => contentManagerApi.exerciseApprovalHistory());
   const [busyCode, setBusyCode] = useState(null);
-  const [search, setSearch] = useState("");
-  const [level, setLevel] = useState("all");
+  // Bộ lọc nằm trong URL: quay lại từ màn duyệt chi tiết vẫn giữ nguyên lựa chọn.
+  const { filters, setFilter, resetFilters } = useListFilters({
+    search: "",
+    level: "all",
+    sort: "oldest",
+    type: "all",
+    movement: "all",
+    equipment: "ALL",
+    reference: "all",
+    category: "all",
+    from: "",
+    to: "",
+  });
+  const {
+    search, level, sort, type, movement: movementGroup,
+    equipment, reference, category, from: fromDate, to: toDate,
+  } = filters;
   const { levels: levelNames, levelTone } = useLevelNames();
-  const [sort, setSort] = useState("oldest");
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -100,17 +115,40 @@ export default function PendingModerationPage() {
   const reviewedThisWeek = (Array.isArray(historyQuery.data) ? historyQuery.data : []).filter((row) => row.reviewedAt && new Date(row.reviewedAt) >= weekStart).length;
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
+    const fromTime = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
+    const toTime = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
     return rows
       .filter((row) => (!term || [row.name, row.code, row.createdByName].some((value) => String(value || "").toLowerCase().includes(term))))
       .filter((row) => level === "all" || String(row.level || "").toLowerCase() === level)
+      .filter((row) => type === "all" || String(row.type || "").toLowerCase() === type)
+      .filter((row) => movementGroup === "all" || String(row.movementGroup || "").toUpperCase() === movementGroup)
+      .filter((row) => category === "all" || String(row.category || "").toUpperCase() === category)
+      .filter((row) => {
+        if (equipment === "ALL") return true;
+        const code = String(row.equipment || "").toUpperCase();
+        if (equipment === "NONE") return !code || code === "BODYWEIGHT_ONLY";
+        return code === equipment;
+      })
+      // Chưa phân tích demo = chưa đủ điều kiện duyệt, nên trạng thái này
+      // cần lọc được để CM biết bài nào phải chờ member quét lại video.
+      .filter((row) => {
+        if (reference === "all") return true;
+        return reference === "yes" ? Boolean(row.hasReference) : !row.hasReference;
+      })
+      .filter((row) => {
+        if (!fromTime && !toTime) return true;
+        const submitted = new Date(row.submittedAt || 0).getTime();
+        return (!fromTime || submitted >= fromTime) && (!toTime || submitted <= toTime);
+      })
       .sort((a, b) => {
         const delta = new Date(a.submittedAt || 0).getTime() - new Date(b.submittedAt || 0).getTime();
         return sort === "newest" ? -delta : delta;
       });
-  }, [rows, search, level, sort]);
+  }, [rows, search, level, sort, type, movementGroup, equipment, reference, category, fromDate, toDate]);
   const visibleRows = filteredRows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
-  const resetPage = (setter) => (event) => { setter(event.target.value); setPage(0); };
+  // Hook useListFilters đã tự đưa trang về 1 khi đổi bộ lọc.
+  const resetPage = (key) => (event) => setFilter(key, event.target.value);
   const handleApprove = (row) => setConfirmAction({ type: "approve", row });
   const handleReject = (row) => {
     setRejectionReason("");
@@ -166,14 +204,39 @@ export default function PendingModerationPage() {
       )}
 
       <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
-          <TextField size="small" fullWidth value={search} onChange={resetPage(setSearch)} placeholder={t("admin.moderation.searchPlaceholder")} inputProps={{ "aria-label": t("admin.moderation.searchPlaceholder") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: 0, sm: 200 } }} />
-          <TextField select size="small" value={level} onChange={resetPage(setLevel)} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByLevel") } }} sx={{ minWidth: { xs: 0, sm: 150 } }}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}`, flexWrap: "wrap", rowGap: 1.5 }}>
+          <TextField size="small" fullWidth value={search} onChange={resetPage("search")} placeholder={t("admin.moderation.searchPlaceholder")} inputProps={{ "aria-label": t("admin.moderation.searchPlaceholder") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: 0, sm: 200 } }} />
+          <TextField select size="small" value={type} onChange={resetPage("type")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByType") } }} sx={{ minWidth: { xs: 0, sm: 120 } }}>
+            <MenuItem value="all">{t("admin.moderation.allTypes")}</MenuItem>
+            <MenuItem value="health">{t("contentManager.exercises.typeHealth")}</MenuItem>
+            <MenuItem value="skill">{t("contentManager.exercises.typeSkill")}</MenuItem>
+          </TextField>
+          <TextField select size="small" value={level} onChange={resetPage("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByLevel") } }} sx={{ minWidth: { xs: 0, sm: 150 } }}>
             <MenuItem value="all">{t("admin.moderation.allLevels")}</MenuItem>{levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>)}
           </TextField>
-          <TextField select size="small" value={sort} onChange={resetPage(setSort)} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.sortSubmissions") } }} sx={{ minWidth: { xs: 0, sm: 145 } }}>
+          <TextField select size="small" value={movementGroup} onChange={resetPage("movement")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByMovement") } }} sx={{ minWidth: { xs: 0, sm: 130 } }}>
+            <MenuItem value="all">{t("admin.moderation.allMovements")}</MenuItem>
+            {["PUSH", "PULL", "LEGS", "CORE"].map((value) => <MenuItem key={value} value={value}>{movementGroupLabel(value, t)}</MenuItem>)}
+          </TextField>
+          <EquipmentFilterSelect value={equipment} onChange={(event) => setFilter("equipment", event.target.value)} label={t("admin.moderation.filterByEquipment")} />
+          <TextField select size="small" value={category} onChange={resetPage("category")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByCategory") } }} sx={{ minWidth: { xs: 0, sm: 130 } }}>
+            <MenuItem value="all">{t("admin.moderation.allCategories")}</MenuItem>
+            <MenuItem value="REPS">{t("admin.moderation.categoryReps")}</MenuItem>
+            <MenuItem value="HOLD">{t("admin.moderation.categoryHold")}</MenuItem>
+          </TextField>
+          <TextField select size="small" value={reference} onChange={resetPage("reference")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByReference") } }} sx={{ minWidth: { xs: 0, sm: 160 } }}>
+            <MenuItem value="all">{t("admin.moderation.allReferences")}</MenuItem>
+            <MenuItem value="yes">{t("admin.moderation.referenceReady")}</MenuItem>
+            <MenuItem value="no">{t("admin.moderation.referenceMissing")}</MenuItem>
+          </TextField>
+          <TextField size="small" type="date" label={t("admin.moderation.submittedFrom")} value={fromDate} onChange={resetPage("from")} InputLabelProps={{ shrink: true }} inputProps={{ max: toDate || undefined }} sx={{ minWidth: { xs: "100%", sm: 150 } }} />
+          <TextField size="small" type="date" label={t("admin.moderation.submittedTo")} value={toDate} onChange={resetPage("to")} InputLabelProps={{ shrink: true }} inputProps={{ min: fromDate || undefined }} sx={{ minWidth: { xs: "100%", sm: 150 } }} />
+          <TextField select size="small" value={sort} onChange={resetPage("sort")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.sortSubmissions") } }} sx={{ minWidth: { xs: 0, sm: 145 } }}>
             <MenuItem value="oldest">{t("admin.moderation.oldestFirst")}</MenuItem><MenuItem value="newest">{t("admin.moderation.newestFirst")}</MenuItem>
           </TextField>
+          <Tooltip title={t("admin.moderation.clearFilters")}>
+            <Button onClick={resetFilters} variant="text" sx={{ minWidth: 0 }}>{t("admin.moderation.clearFilters")}</Button>
+          </Tooltip>
           <Tooltip title={t("admin.moderation.refresh")}>
             <span>
               <Button onClick={() => query.refetch()} disabled={query.isFetching} variant="outlined" aria-label={t("admin.moderation.refreshAria")} sx={{ minWidth: { xs: 0, sm: 40 }, width: 40, px: 0, transition: "all .2s ease", "&:hover": { borderColor: CM.violetBright, bgcolor: "rgba(139,92,246,0.1)" } }}>

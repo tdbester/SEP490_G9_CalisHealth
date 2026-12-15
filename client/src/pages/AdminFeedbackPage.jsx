@@ -27,7 +27,7 @@ import { useTranslation } from "react-i18next";
 import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
 import { DarkPill } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import { CM } from "../theme-content";
 
 /** Số dòng mỗi trang — giống /admin/users để các bảng phân trang đồng nhất. */
@@ -166,12 +166,21 @@ function formatDateTime(value) {
  */
 export default function AdminFeedbackPage() {
   const { t } = useTranslation();
-  const [filter, setFilter] = useState("ALL");
-  const [category, setCategory] = useState("ALL");
-  const [search, setSearch] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  // Bộ lọc nằm trong URL để quay lại từ chi tiết phản hồi không bị mất.
+  const { filters, setFilter, resetFilters } = useListFilters({
+    status: "ALL",
+    category: "ALL",
+    search: "",
+    from: "",
+    to: "",
+  });
+  const filter = filters.status;
+  const category = filters.category;
+  const search = filters.search;
+  const fromDate = filters.from;
+  const toDate = filters.to;
+  // Ô tìm kiếm giữ state cục bộ để không giật khi gõ; `?search=` là giá trị đã chốt.
+  const [searchInput, setSearchInput] = useState(filters.search);
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
   const [data, setData] = useState(null);
@@ -180,7 +189,7 @@ export default function AdminFeedbackPage() {
 
   // Ô tìm kiếm chỉ gửi đi sau khi người dùng ngừng gõ 400ms.
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearch(searchInput.trim()), 400);
+    const timer = window.setTimeout(() => setFilter("search", searchInput.trim()), 400);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
@@ -209,10 +218,6 @@ export default function AdminFeedbackPage() {
   }, [filter, category, search, fromDate, toDate]);
 
   const items = useMemo(() => (Array.isArray(data?.items) ? data.items : []), [data]);
-  // Đổi bộ lọc thì quay về trang đầu, tránh rơi vào trang trống.
-  useEffect(() => {
-    setPage(0);
-  }, [filter, category, search, fromDate, toDate]);
   const safePage = Math.min(page, Math.max(0, Math.ceil(items.length / PAGE_SIZE) - 1));
   const pageItems = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
@@ -224,12 +229,8 @@ export default function AdminFeedbackPage() {
     Boolean(toDate);
 
   const clearFilters = () => {
-    setFilter("ALL");
-    setCategory("ALL");
-    setSearch("");
+    resetFilters();
     setSearchInput("");
-    setFromDate("");
-    setToDate("");
   };
 
   return (
@@ -326,7 +327,7 @@ export default function AdminFeedbackPage() {
             select
             size="small"
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => setFilter("status", event.target.value)}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.feedback.filterByStatus") } }}
             sx={{ minWidth: { xs: 0, sm: 180 } }}
           >
@@ -341,7 +342,7 @@ export default function AdminFeedbackPage() {
             select
             size="small"
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
+            onChange={(event) => setFilter("category", event.target.value)}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.feedback.filterByCategory") } }}
             sx={{ minWidth: { xs: 0, sm: 180 } }}
           >
@@ -373,11 +374,7 @@ export default function AdminFeedbackPage() {
             type="date"
             label={t("admin.feedback.fromDate")}
             value={fromDate}
-            onChange={(event) => {
-              const next = event.target.value;
-              setFromDate(next);
-              if (toDate && next && toDate < next) setToDate(next);
-            }}
+            onChange={(event) => setFilter("from", event.target.value)}
             InputLabelProps={{ shrink: true }}
             inputProps={{
               max: toDate || undefined,
@@ -391,11 +388,7 @@ export default function AdminFeedbackPage() {
             type="date"
             label={t("admin.feedback.toDate")}
             value={toDate}
-            onChange={(event) => {
-              const next = event.target.value;
-              setToDate(next);
-              if (fromDate && next && next < fromDate) setFromDate(next);
-            }}
+            onChange={(event) => setFilter("to", event.target.value)}
             InputLabelProps={{ shrink: true }}
             inputProps={{
               min: fromDate || undefined,

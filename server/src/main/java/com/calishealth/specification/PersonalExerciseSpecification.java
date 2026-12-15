@@ -17,7 +17,8 @@ public final class PersonalExerciseSpecification {
             Exercise.EntryStatus status,
             String search,
             String level,
-            String equipmentFilter
+            String equipmentFilter,
+            String type
     ) {
         return (root, query, builder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
@@ -49,6 +50,12 @@ public final class PersonalExerciseSpecification {
                         builder.isNull(root.get("equipment"))));
             } else if (!EquipmentFilter.ALL.equals(equipment)) {
                 predicates.add(builder.equal(root.get("equipment"), equipment));
+            }
+            // Nhóm bài HEALTH/SKILL member tự chọn khi tạo.
+            if (type != null && !type.isBlank() && !"all".equalsIgnoreCase(type)) {
+                predicates.add(builder.equal(
+                        builder.upper(root.get("type")),
+                        type.trim().toUpperCase(Locale.ROOT)));
             }
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };

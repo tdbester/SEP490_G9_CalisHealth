@@ -187,7 +187,7 @@ public class PersonalExerciseService {
             int page,
             int size
     ) {
-        return getMemberSubmissions(memberEmail, status, search, level, null, page, size);
+        return getMemberSubmissions(memberEmail, status, search, level, null, null, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -197,6 +197,7 @@ public class PersonalExerciseService {
             String search,
             String level,
             String equipment,
+            String type,
             int page,
             int size
     ) {
@@ -206,7 +207,7 @@ public class PersonalExerciseService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Submission status is required");
         }
         Page<Exercise> result = exercises.findAll(
-                PersonalExerciseSpecification.withFilters(member.getId(), status, search, level, equipment),
+                PersonalExerciseSpecification.withFilters(member.getId(), status, search, level, equipment, type),
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         List<Exercise> content = result.getContent();
         Map<String, String> rejectionReasons = moderationHistory.findLatestRejectionReasons(

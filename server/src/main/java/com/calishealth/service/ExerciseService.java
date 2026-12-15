@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Comparator;
 import java.util.List;
@@ -496,7 +497,7 @@ public class ExerciseService {
                 // Bản dịch tên/mô tả không phải nội dung bị ẩn: guest vẫn thấy
                 // chúng ở màn chi tiết công khai. Riêng `guideVi` đi kèm với
                 // `guide` (đã bị gỡ ở trên) nên cũng phải gỡ để không lộ hướng dẫn.
-                response.nameVi(), response.descriptionVi(), null);
+                response.nameVi(), response.descriptionVi(), null, response.moderationStatus());
     }
 
     @Transactional(readOnly = true)
@@ -559,7 +560,7 @@ public class ExerciseService {
                 response.demoScore(),
                 response.equipment(),
                 locked,
-                response.nameVi(), response.descriptionVi(), response.guideVi());
+                response.nameVi(), response.descriptionVi(), response.guideVi(), response.moderationStatus());
     }
 
     /** Bài do hệ thống tạo (không phải member tự tạo) hay không. */
@@ -868,17 +869,125 @@ public class ExerciseService {
         return moderationHistory.findAll();
     }
 
+    /**
+     * Lịch sử duyệt có lọc.
+     *
+     * <p>Mọi tiêu chí đều được AND với nhau (không loại trừ nhau). Truyền
+     * {@code null} = không lọc tiêu chí đó.</p>
+     */
+    @Transactional(readOnly = true)
+    public List<ExerciseModerationHistoryResponse> findApprovalHistory(
+            String decision,
+            String type,
+            String level,
+            String muscleGroup,
+            String search,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        String normalizedDecision = normalizeFilter(decision);
+        String normalizedType = normalizeFilter(type);
+        String normalizedLevel = normalizeFilter(level);
+        String normalizedMuscle = normalizeFilter(muscleGroup);
+        String term = normalizeFilter(search);
+        return moderationHistory.findAll().stream()
+                .filter(row -> normalizedDecision == null
+                        || normalizedDecision.equalsIgnoreCase(String.valueOf(row.decision())))
+                .filter(row -> normalizedType == null
+                        || normalizedType.equalsIgnoreCase(String.valueOf(row.type())))
+                .filter(row -> normalizedLevel == null
+                        || normalizedLevel.equalsIgnoreCase(String.valueOf(row.level())))
+                .filter(row -> normalizedMuscle == null || containsIgnoreCase(row.muscleGroup(), normalizedMuscle))
+                .filter(row -> term == null
+                        || containsIgnoreCase(row.name(), term)
+                        || containsIgnoreCase(row.code(), term)
+                        || containsIgnoreCase(row.createdByName(), term))
+                .filter(row -> withinRange(row.reviewedAt(), fromDate, toDate))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<ExerciseResponse> findPendingModeration() {
+        return findPendingModeration(null, null, null, "ALL", null, null, null, null, null);
+    }
+
+    /**
+     * Hàng chờ duyệt có lọc.
+     *
+     * <p>Chỉ trả về bài CUSTOM đang PENDING và chưa được duyệt; các tiêu chí còn
+     * lại AND với nhau. {@code equipment} dùng cùng quy ước với danh sách CM
+     * ({@code ALL} = không lọc, {@code NONE} = bài không cần dụng cụ).</p>
+     */
+    @Transactional(readOnly = true)
+    public List<ExerciseResponse> findPendingModeration(
+            String type,
+            String level,
+            String movementGroup,
+            String equipment,
+            Boolean hasReference,
+            String category,
+            String search,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
         Map<String, Boolean> activity = levelActivity();
+        String normalizedType = normalizeFilter(type);
+        String normalizedLevel = normalizeFilter(level);
+        String normalizedMovement = normalizeFilter(movementGroup);
+        String normalizedCategory = normalizeFilter(category);
+        String term = normalizeFilter(search);
         return exercises.findAll().stream()
                 .filter(exercise -> SOURCE_CUSTOM.equalsIgnoreCase(exercise.getSource())
                         && Exercise.EntryStatus.PENDING.name().equalsIgnoreCase(exercise.getStatus())
                         && !exercise.isActive()
                         && !STATUS_REJECTED.equalsIgnoreCase(exercise.getModerationStatus()))
+                .filter(exercise -> normalizedType == null
+                        || normalizedType.equalsIgnoreCase(exercise.getType()))
+                .filter(exercise -> normalizedLevel == null
+                        || normalizedLevel.equalsIgnoreCase(exercise.getDifficultyLevel()))
+                .filter(exercise -> normalizedMovement == null
+                        || normalizedMovement.equalsIgnoreCase(
+                                exercise.getMovementGroup() == null ? null : exercise.getMovementGroup().name()))
+                .filter(exercise -> normalizedCategory == null
+                        || normalizedCategory.equalsIgnoreCase(exercise.getCategory()))
+                .filter(exercise -> hasReference == null || hasReference == exercise.isHasReference())
+                .filter(exercise -> EquipmentFilter.isActive(equipment)
+                        ? EquipmentFilter.matches(equipment, exercise.getEquipment())
+                        : true)
+                .filter(exercise -> term == null
+                        || containsIgnoreCase(exercise.getName(), term)
+                        || containsIgnoreCase(exercise.getCode(), term)
+                        || containsIgnoreCase(exercise.getCreatedBy() == null ? null : exercise.getCreatedBy().getFullName(), term))
+                .filter(exercise -> withinRange(exercise.getUpdatedAt(), fromDate, toDate))
                 .sorted((first, second) -> second.getUpdatedAt().compareTo(first.getUpdatedAt()))
                 .map(exercise -> toResponse(exercise, activity))
                 .toList();
+    }
+
+    /** Giá trị lọc rỗng / "all" = không lọc. */
+    private static String normalizeFilter(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() || "all".equalsIgnoreCase(trimmed) ? null : trimmed;
+    }
+
+    private static boolean containsIgnoreCase(String value, String term) {
+        return value != null && value.toLowerCase(java.util.Locale.ROOT)
+                .contains(term.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Khoảng ngày (bao gồm cả hai đầu); {@code null} = không giới hạn phía đó. */
+    private static boolean withinRange(java.time.LocalDateTime timestamp, LocalDate from, LocalDate to) {
+        if (from == null && to == null) {
+            return true;
+        }
+        if (timestamp == null) {
+            return false;
+        }
+        LocalDate day = timestamp.toLocalDate();
+        return (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to));
     }
 
     private String autoCheckStatus(Exercise exercise) {
@@ -1027,7 +1136,8 @@ public class ExerciseService {
                 null,
                 exercise.getNameVi(),
                 exercise.getInstructionsVi(),
-                exercise.getExecutionStepsVi()
+                exercise.getExecutionStepsVi(),
+                exercise.getStatus()
         );
     }
 }

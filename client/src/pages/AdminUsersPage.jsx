@@ -28,7 +28,7 @@ import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import useGoToPage from "../hooks/useGoToPage";
 import { CM } from "../theme-content";
 
@@ -131,12 +131,17 @@ export default function AdminUsersPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [q, setQ] = useState("");
-  const [role, setRole] = useState("");
-  const [status, setStatus] = useState("");
-  const [joinedOn, setJoinedOn] = useState("");
-  const [sort, setSort] = useState("newest");
+  // Bộ lọc nằm trong URL để quay lại từ trang chi tiết người dùng không bị mất.
+  const { filters, setFilter } = useListFilters({
+    q: "",
+    role: "",
+    status: "",
+    joinedOn: "",
+    sort: "newest",
+  });
+  const { q, role, status, joinedOn, sort } = filters;
+  // Ô tìm kiếm giữ state cục bộ để không giật khi gõ; giá trị đã chốt nằm ở `?q=`.
+  const [searchInput, setSearchInput] = useState(filters.q);
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
   const [selected, setSelected] = useState(() => new Set());
@@ -157,11 +162,10 @@ export default function AdminUsersPage() {
 
   // Debounce the search box so we do not call the API on every keystroke.
   useEffect(() => {
-    const t = setTimeout(() => {
-      setQ(searchInput.trim());
-      setPage(0);
+    const timer = setTimeout(() => {
+      setFilter("q", searchInput.trim());
     }, 300);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [searchInput]);
 
   const load = useCallback(async () => {
@@ -283,10 +287,7 @@ export default function AdminUsersPage() {
         <TextField
           select
           value={role}
-          onChange={(e) => {
-            setRole(e.target.value);
-            setPage(0);
-          }}
+          onChange={(e) => setFilter("role", e.target.value)}
           inputProps={{ "aria-label": t("admin.users.filterByRole") }}
           SelectProps={{
             displayEmpty: true,
@@ -305,10 +306,7 @@ export default function AdminUsersPage() {
         <TextField
           select
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(0);
-          }}
+          onChange={(e) => setFilter("status", e.target.value)}
           inputProps={{ "aria-label": t("admin.users.filterByStatus") }}
           SelectProps={{
             displayEmpty: true,
@@ -328,10 +326,7 @@ export default function AdminUsersPage() {
           type="date"
           label={t("admin.users.joinedDate")}
           value={joinedOn}
-          onChange={(e) => {
-            setJoinedOn(e.target.value);
-            setPage(0);
-          }}
+          onChange={(e) => setFilter("joinedOn", e.target.value)}
           InputLabelProps={{ shrink: true }}
           inputProps={{ "aria-label": t("admin.users.filterByJoinedDate") }}
           sx={{
@@ -345,9 +340,8 @@ export default function AdminUsersPage() {
           <Button
             color="inherit"
             onClick={() => {
-              setStatus("");
-              setJoinedOn("");
-              setPage(0);
+              setFilter("status", "");
+              setFilter("joinedOn", "");
             }}
             sx={{ borderRadius: "10px" }}
           >
@@ -357,10 +351,7 @@ export default function AdminUsersPage() {
         <TextField
           select
           value={sort}
-          onChange={(e) => {
-            setSort(e.target.value);
-            setPage(0);
-          }}
+          onChange={(e) => setFilter("sort", e.target.value)}
           inputProps={{ "aria-label": t("admin.users.sortUsers") }}
           sx={{ ...fieldSx, width: { xs: "100%", sm: 230 } }}
         >

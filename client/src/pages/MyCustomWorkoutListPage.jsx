@@ -8,7 +8,7 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
 import useUndoDelete from "../hooks/useUndoDelete";
-import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import GoToPageInput from "../components/GoToPageInput";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
@@ -210,12 +210,19 @@ export default function MyCustomWorkoutListPage() {
   // Level do Content Manager cấu hình động nên danh sách lọc lấy từ hệ thống.
   const { levels: levelNames } = useSystemLevels();
   const [workouts, setWorkouts] = useState([]);
-  const [query, setQuery] = useState("");
-  const [level, setLevel] = useState("all");
-  const [length, setLength] = useState("all");
-  const [sort, setSort] = useState("newest");
-  /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — server lọc + phân trang luôn. */
-  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
+  // Bộ lọc nằm trong URL để quay lại từ màn sửa/chi tiết không bị mất.
+  const { filters, setFilter } = useListFilters({
+    q: "",
+    level: "all",
+    length: "all",
+    sort: "newest",
+    equipment: EQUIPMENT_FILTER_ALL,
+  });
+  const query = filters.q;
+  const level = filters.level;
+  const length = filters.length;
+  const sort = filters.sort;
+  const equipment = filters.equipment;
   const [errorMessage, setErrorMessage] = useState("");
   const [startingWorkoutId, setStartingWorkoutId] = useState(null);
   // Trang nằm trong URL (`?page=`) để quay lại từ màn sửa vẫn đúng trang.
@@ -353,20 +360,14 @@ export default function MyCustomWorkoutListPage() {
             aria-label={t("member.catalog.searchByWorkoutName")}
             placeholder={t("member.catalog.searchByWorkoutName")}
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(event) => setFilter("q", event.target.value)}
             className="w-full rounded-xl border border-[#231b46] bg-[#120d29] py-3 pl-10 pr-3 text-xs text-slate-300 placeholder-slate-500 focus:border-[#643bf6] focus:outline-none"
           />
         </div>
         <FilterDropdown
           label={t("member.catalog.filterByLevel")}
           value={level}
-          onChange={(value) => {
-            setLevel(value);
-            setCurrentPage(1);
-          }}
+          onChange={(value) => setFilter("level", value)}
           options={[
             { value: "all", label: "All levels" },
             ...levelNames.map((name) => ({ value: name, label: name })),
@@ -375,10 +376,7 @@ export default function MyCustomWorkoutListPage() {
         <FilterDropdown
           label={t("member.catalog.filterByLength")}
           value={length}
-          onChange={(value) => {
-            setLength(value);
-            setCurrentPage(1);
-          }}
+          onChange={(value) => setFilter("length", value)}
           options={[
             { value: "all", label: "Any length" },
             { value: "short", label: "Under 10 min" },
@@ -389,10 +387,7 @@ export default function MyCustomWorkoutListPage() {
         <FilterDropdown
           label={t("member.catalog.sortWorkouts")}
           value={sort}
-          onChange={(value) => {
-            setSort(value);
-            setCurrentPage(1);
-          }}
+          onChange={(value) => setFilter("sort", value)}
           options={[
             { value: "newest", label: "Newest" },
             { value: "oldest", label: "Oldest" },
@@ -402,10 +397,7 @@ export default function MyCustomWorkoutListPage() {
         <FilterDropdown
           label={t("common.equipment.filterLabel")}
           value={equipment}
-          onChange={(value) => {
-            setEquipment(value);
-            setCurrentPage(1);
-          }}
+          onChange={(value) => setFilter("equipment", value)}
           options={EQUIPMENT_OPTIONS}
         />
       </div>

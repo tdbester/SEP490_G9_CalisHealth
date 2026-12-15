@@ -9,7 +9,7 @@ import useUndoDelete from "../hooks/useUndoDelete";
 import { useTranslation } from "react-i18next";
 import BackButton from "../components/common/BackButton";
 import GoToPageInput from "../components/GoToPageInput";
-import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { useSystemLevels } from "../useSystemLevels";
@@ -216,8 +216,15 @@ export default function MyExerciseListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  const [searchInput, setSearchInput] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState("All levels");
+  // Bộ lọc nằm trong URL (cùng ?status= và ?page=) để quay lại từ màn chi tiết
+  // không bị mất lựa chọn tìm kiếm / trình độ.
+  const { filters, setFilter } = useListFilters({ search: "", level: "All levels", type: "all" });
+  const searchInput = filters.search;
+  const selectedLevel = filters.level;
+  const selectedType = filters.type;
+  const setSearchInput = (value) => setFilter("search", value);
+  const setSelectedLevel = (value) => setFilter("level", value);
+  const setSelectedType = (value) => setFilter("type", value);
   // Trang nằm trong URL (`?page=`) cùng `?status=` để nút Back từ màn chi tiết
   // quay về đúng trang đang xem.
   const [currentPage, setCurrentPage] = usePageParam1();
@@ -260,6 +267,7 @@ export default function MyExerciseListPage() {
       ...(includeFilters && {
         search: searchInput.trim() || undefined,
         level: selectedLevel === "All levels" ? undefined : selectedLevel.toUpperCase(),
+        type: selectedType === "all" ? undefined : selectedType,
       }),
     });
     Promise.all([
@@ -327,9 +335,25 @@ export default function MyExerciseListPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, currentPage, searchInput, selectedLevel, refreshKey]);
+  }, [activeTab, currentPage, searchInput, selectedLevel, selectedType, refreshKey]);
 
-  const handleTabSwitch = (tab) => { setActiveTab(tab); setSearchParams({ status: tab }); setSearchInput(""); setSelectedLevel("All levels"); setCurrentPage(1); };
+  const handleTabSwitch = (tab) => {
+    setActiveTab(tab);
+    // Giữ nguyên các bộ lọc khác trên URL thay vì ghi đè cả query string.
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      params.set("status", tab);
+      params.delete("search");
+      params.delete("level");
+      params.delete("type");
+      params.delete("page");
+      return params;
+    });
+    setSearchInput("");
+    setSelectedLevel("All levels");
+    setSelectedType("all");
+    setCurrentPage(1);
+  };
   const handleDeleteExercise = (item) => {
     const itemIndex = exercises.findIndex((exercise) => String(exercise.id) === String(item.id));
     const status = (item.status || activeTab).toLowerCase();
@@ -421,10 +445,10 @@ export default function MyExerciseListPage() {
       <div className="flex items-center gap-3 mt-5 flex-wrap md:flex-nowrap">
         <div className="flex-1 min-w-[220px] relative flex items-center">
           <div className="absolute left-3.5 pointer-events-none text-slate-400"><SearchIcon className="w-4 h-4" /></div>
-          <input type="text" className="w-full rounded-xl bg-[#120d29] border border-[#231b46] pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-[#6340f1] outline-none transition-all" placeholder={t("member.catalog.searchByTitle")} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setCurrentPage(1); }} />
+          <input type="text" className="w-full rounded-xl bg-[#120d29] border border-[#231b46] pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-[#6340f1] outline-none transition-all" placeholder={t("member.catalog.searchByTitle")} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
         </div>
         <div className="w-44 flex-shrink-0 relative flex items-center">
-          <select className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-9 text-sm text-slate-300 outline-none focus:border-[#6340f1] cursor-pointer" value={selectedLevel} onChange={(e) => { setSelectedLevel(e.target.value); setCurrentPage(1); }}>
+          <select className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-9 text-sm text-slate-300 outline-none focus:border-[#6340f1] cursor-pointer" value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)}>
             <option value="All levels" className="bg-[#120d29] text-white">
               {t("member.catalog.allLevels")}
             </option>
@@ -433,6 +457,19 @@ export default function MyExerciseListPage() {
                 {getLevelLabel(lvl)}
               </option>
             ))}
+          </select>
+          <div className="absolute right-3 pointer-events-none text-slate-400"><ChevronDownIcon className="w-4 h-4" /></div>
+        </div>
+        <div className="w-44 flex-shrink-0 relative flex items-center">
+          <select
+            className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-9 text-sm text-slate-300 outline-none focus:border-[#6340f1] cursor-pointer"
+            value={selectedType}
+            onChange={(e) => setSelectedType(e.target.value)}
+            aria-label={t("member.catalog.filterByGroup")}
+          >
+            <option value="all" className="bg-[#120d29] text-white">{t("member.catalog.allGroups")}</option>
+            <option value="HEALTH" className="bg-[#120d29] text-white">{t("member.personal.exerciseTypeHealth")}</option>
+            <option value="SKILL" className="bg-[#120d29] text-white">{t("member.personal.exerciseTypeSkill")}</option>
           </select>
           <div className="absolute right-3 pointer-events-none text-slate-400"><ChevronDownIcon className="w-4 h-4" /></div>
         </div>

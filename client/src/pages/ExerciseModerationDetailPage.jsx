@@ -6,6 +6,7 @@ import {
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { contentManagerApi, mediaUrl } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
@@ -14,7 +15,8 @@ import { CM } from "../theme-content";
 import MediaWithFallback from "../components/common/MediaWithFallback";
 import { GuideSteps } from "./SystemExerciseDetailPage";
 import DemoScoreReviewPanel from "../components/exercise/DemoScoreReviewPanel";
-import { exerciseTypeLabel, levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
+import { exerciseTypeLabel, levelLabel, muscleGroupLabel, movementGroupLabel } from "../utils/exerciseLabels";
+import { EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS } from "../utils/equipment";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -25,8 +27,23 @@ const enter = (delay = 0) => ({
   "@media (prefers-reduced-motion: reduce)": { animation: "none" },
 });
 
-function DetailField({ label, value, full = false, sx }) {
-  return (
+/** Nhãn dụng cụ: ưu tiên bản dịch, rơi về nhãn tiếng Anh của mã. */
+function equipmentLabel(code) {
+  if (!code) return null;
+  const key = EQUIPMENT_LABEL_KEYS[code];
+  return (key && i18n.t(key)) || EQUIPMENT_FALLBACK_LABELS[code] || code;
+}
+
+/** Nhãn trạng thái duyệt hiện tại của bài. */
+function moderationStatusLabel(status, t) {
+  const normalized = String(status || "").toUpperCase();
+  if (normalized === "DRAFT") return t("admin.moderationDetail.statusDraft");
+  if (normalized === "PENDING") return t("admin.moderationDetail.statusPending");
+  if (normalized === "REJECTED") return t("admin.moderationDetail.statusRejected");
+  return t("admin.moderationDetail.statusActive");
+}
+
+function DetailField({ label, value, full = false, sx }) {  return (
     <Grid item xs={12} sm={full ? 12 : 4} sx={sx}>
       <Box sx={{
         position: "relative",
@@ -73,6 +90,11 @@ export default function ExerciseModerationDetailPage() {
     demoVideoUrl: historyRow.demoVideoUrl,
     anatomyImageUrl: historyRow.anatomyImageUrl,
     createdByName: historyRow.createdByName,
+    movementGroup: historyRow.movementGroup,
+    equipment: historyRow.equipment,
+    hasReference: historyRow.hasReference,
+    demoScore: historyRow.demoScore,
+    moderationStatus: historyRow.decision,
     active: false,
   } : null);
   const [actionError, setActionError] = useState("");
@@ -86,11 +108,12 @@ export default function ExerciseModerationDetailPage() {
   };
 
   const approve = useApiMutation(() => contentManagerApi.updateExerciseStatus(code, true), {
-    onSuccess: () => navigate(CONTENT_PATHS.pendingExerciseModeration, { state: { successMessage: t("admin.moderationDetail.approvedSuccess", { name: entry?.name || t("admin.moderation.exercise") }) } }),
+    // Quay lại đúng danh sách đã lọc (returnTo mang theo bộ lọc trong URL).
+    onSuccess: () => navigate(backTo, { state: { successMessage: t("admin.moderationDetail.approvedSuccess", { name: entry?.name || t("admin.moderation.exercise") }) } }),
     onError: (error) => setActionError(error.message),
   });
   const reject = useApiMutation((reason) => contentManagerApi.updateExerciseStatus(code, false, reason), {
-    onSuccess: () => navigate(CONTENT_PATHS.pendingExerciseModeration, { state: { successMessage: t("admin.moderationDetail.rejectedSuccess", { name: entry?.name || t("admin.moderation.exercise") }) } }),
+    onSuccess: () => navigate(backTo, { state: { successMessage: t("admin.moderationDetail.rejectedSuccess", { name: entry?.name || t("admin.moderation.exercise") }) } }),
     onError: (error) => setActionError(error.message),
   });
   const busy = approve.isPending || reject.isPending;
@@ -149,8 +172,19 @@ export default function ExerciseModerationDetailPage() {
                 <DetailField label={t("admin.moderationDetail.muscleGroup")} value={muscleGroupLabel(entry.muscleGroup)} full />
                 <DetailField label={t("admin.moderationDetail.type")} value={exerciseTypeLabel(entry.type, t)} full />
                 <DetailField label={t("admin.moderationDetail.level")} value={levelLabel(entry.level)} full />
+                {/* Nhóm chuyển động + dụng cụ: tiêu chí member khai khi tạo bài. */}
+                <DetailField label={t("admin.moderationDetail.movementGroup")} value={entry.movementGroup ? movementGroupLabel(entry.movementGroup, t) : "—"} full />
+                <DetailField label={t("admin.moderationDetail.equipment")} value={equipmentLabel(entry.equipment)} full />
+                {/* Bài HOLD phải hiện cả thời lượng, nếu không CM chỉ thấy số hiệp. */}
                 <DetailField label={t("admin.moderationDetail.defaultSets")} value={entry.defaultSets} full />
-                <DetailField label={t("admin.moderationDetail.defaultReps")} value={entry.defaultReps} full />
+                <DetailField
+                  label={entry.category === "HOLD" ? t("admin.moderationDetail.durationSeconds") : t("admin.moderationDetail.defaultReps")}
+                  value={entry.category === "HOLD" ? entry.duration : entry.defaultReps}
+                  full
+                />
+                {entry.moderationStatus && (
+                  <DetailField label={t("admin.moderationDetail.moderationStatus")} value={moderationStatusLabel(entry.moderationStatus, t)} full />
+                )}
               </Grid>
             </Grid>
           </Grid>

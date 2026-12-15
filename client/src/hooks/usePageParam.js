@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 
 /**
@@ -87,4 +87,66 @@ export function useReturnTo() {
 export function useBackTo(defaultPath) {
   const location = useLocation();
   return location.state?.returnTo || defaultPath;
+}
+
+/**
+ * Bộ lọc của một danh sách, lưu trong URL thay vì `useState`.
+ *
+ * <p>Trước đây mỗi màn danh sách giữ bộ lọc trong state của component, nên khi
+ * mở chi tiết rồi quay lại, danh sách mount lại và mất hết lựa chọn (chỉ còn
+ * `?page=`). Đưa bộ lọc lên query string làm cho `returnTo`, nút Back của
+ * trình duyệt và việc chia sẻ/bookmark đường dẫn đều giữ nguyên bộ lọc.</p>
+ *
+ * <p>Quy ước: giá trị {@code defaultValue} không được ghi lên URL để đường dẫn
+ * giữ gọn. Dùng {@code replace: true} để đổi bộ lọc không tạo thêm lịch sử.</p>
+ *
+ * @param {object} defaults giá trị mặc định của từng bộ lọc
+ * @returns {{filters: object, setFilter: (key: string, value: string) => void,
+ *            resetFilters: () => void}}
+ */
+export function useListFilters(defaults = {}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // `defaults` là object literal mới ở mỗi lần render; giữ bản mới nhất trong ref
+  // để callback không bị đóng băng trên giá trị của lần render đầu.
+  const defaultsRef = useRef(defaults);
+  defaultsRef.current = defaults;
+
+  const filters = useMemo(() => {
+    const result = {};
+    Object.entries(defaultsRef.current).forEach(([key, fallback]) => {
+      result[key] = searchParams.get(key) ?? fallback;
+    });
+    return result;
+  }, [searchParams]);
+
+  /**
+   * Đổi một bộ lọc và đưa trang về 1 (bộ lọc mới làm thay đổi tập kết quả).
+   * Các bộ lọc khác được giữ nguyên.
+   */
+  const setFilter = useCallback((key, value) => {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      const fallback = defaultsRef.current[key];
+      if (value === undefined || value === null || value === "" || value === fallback) {
+        params.delete(key);
+      } else {
+        params.set(key, String(value));
+      }
+      // Đổi bộ lọc thì trang hiện tại không còn nghĩa.
+      params.delete("page");
+      return params;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  /** Xoá toàn bộ bộ lọc về giá trị mặc định. */
+  const resetFilters = useCallback(() => {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      Object.keys(defaultsRef.current).forEach((key) => params.delete(key));
+      params.delete("page");
+      return params;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  return { filters, setFilter, resetFilters };
 }

@@ -10,7 +10,7 @@ import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import api from "../api/client";
 import { contentText } from "../utils/exerciseLabels";
 import useUndoDelete from "../hooks/useUndoDelete";
-import { usePageParam1 } from "../hooks/usePageParam";
+import { useListFilters, usePageParam1 } from "../hooks/usePageParam";
 import GoToPageInput from "../components/GoToPageInput";
 import NotificationDetailModal from "../components/notifications/NotificationDetailModal";
 import "../styles/notification.css";
@@ -112,7 +112,10 @@ function getNotificationAudience(notification) {
 export default function NotificationListPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const [activeType, setActiveType] = useState("ALL");
+  // Tab lọc nằm trong URL để quay lại từ chi tiết không bị mất.
+  const { filters, setFilter } = useListFilters({ type: "ALL" });
+  const activeType = filters.type;
+  const setActiveType = (value) => setFilter("type", value);
   // Trang nằm trong URL (`?page=`) để giữ nguyên vị trí khi quay lại màn này.
   const [currentPage, setCurrentPage] = usePageParam1();
   const [notifications, setNotifications] = useState([]);
@@ -154,7 +157,6 @@ export default function NotificationListPage() {
 
   useEffect(() => {
     setSelectedIds([]);
-    setCurrentPage(1);
     loadNotifications();
   }, [loadNotifications]);
 

@@ -6,7 +6,7 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
 import GoToPageInput from "../components/GoToPageInput";
-import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { localizeSeed } from "../utils/seedText";
@@ -282,12 +282,24 @@ export default function CustomWorkoutListPage() {
   const navigate = useNavigate();
   const [workouts, setWorkouts] = useState([]);
   const [errorMessage, setErrorMessage] = useState("");
-  const [query, setQuery] = useState("");
-  const [level, setLevel] = useState("all");
-  const [length, setLength] = useState("all");
-  const [sort, setSort] = useState("newest");
-  /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — server lọc + phân trang luôn. */
-  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
+  // Bộ lọc nằm trong URL để quay lại từ chi tiết workout không bị mất.
+  const { filters, setFilter } = useListFilters({
+    q: "",
+    level: "all",
+    length: "all",
+    sort: "newest",
+    equipment: EQUIPMENT_FILTER_ALL,
+  });
+  const query = filters.q;
+  const level = filters.level;
+  const length = filters.length;
+  const sort = filters.sort;
+  const equipment = filters.equipment;
+  const setQuery = (value) => setFilter("q", value);
+  const setLevel = (value) => setFilter("level", value);
+  const setLength = (value) => setFilter("length", value);
+  const setSort = (value) => setFilter("sort", value);
+  const setEquipment = (value) => setFilter("equipment", value);
   // Trang nằm trong URL (`?page=`) để quay lại từ chi tiết vẫn đúng trang.
   const [currentPage, setCurrentPage] = usePageParam1();
   const returnTo = useReturnTo();
@@ -407,18 +419,15 @@ export default function CustomWorkoutListPage() {
           <input
             type="text"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder={t("member.catalog.searchByWorkoutOrMember")}
             className="h-7 w-full rounded-lg border border-[#302653] bg-[#1b1538] pl-[26px] pr-2 text-[10px] leading-none text-slate-200 placeholder-slate-400 focus:outline-none focus:border-[#6340f1]"
           />
         </div>
-        <FilterDropdown value={level} onChange={(value) => { setLevel(value); setCurrentPage(1); }} options={levelOptions} widthClass="w-full" />
-        <FilterDropdown value={length} onChange={(value) => { setLength(value); setCurrentPage(1); }} options={LENGTH_OPTIONS} widthClass="w-full" />
-        <FilterDropdown value={sort} onChange={(value) => { setSort(value); setCurrentPage(1); }} options={SORT_OPTIONS} widthClass="w-full" />
-        <FilterDropdown value={equipment} onChange={(value) => { setEquipment(value); setCurrentPage(1); }} options={EQUIPMENT_OPTIONS} widthClass="w-full" />
+        <FilterDropdown value={level} onChange={setLevel} options={levelOptions} widthClass="w-full" />
+        <FilterDropdown value={length} onChange={setLength} options={LENGTH_OPTIONS} widthClass="w-full" />
+        <FilterDropdown value={sort} onChange={setSort} options={SORT_OPTIONS} widthClass="w-full" />
+        <FilterDropdown value={equipment} onChange={setEquipment} options={EQUIPMENT_OPTIONS} widthClass="w-full" />
       </div>
 
       <p className="text-xs font-medium text-slate-400 my-3">

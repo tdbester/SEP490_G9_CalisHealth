@@ -11,7 +11,7 @@ import { contentText } from "../utils/exerciseLabels";
 import { useSystemLevels } from "../useSystemLevels";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
-import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import GoToPageInput from "../components/GoToPageInput";
 import "./MemberExerciseListPage.css";
 
@@ -101,13 +101,25 @@ export default function MemberExerciseListPage() {
     [systemLevels]
   );
 
-  // Search & Filter States
-  const [searchInput, setSearchInput] = useState("");
+  // Search & Filter States — lưu trong URL để quay lại từ trang chi tiết không mất.
+  const { filters, setFilter, resetFilters } = useListFilters({
+    q: "",
+    level: "All levels",
+    muscle: "",
+    equipment: EQUIPMENT_FILTER_ALL,
+  });
+  const searchInput = filters.q;
+  const selectedLevel = filters.level;
+  const equipment = filters.equipment;
+  const setSearchInput = (value) => setFilter("q", value);
+  const setSelectedLevel = (value) => setFilter("level", value);
+  const setEquipment = (value) => setFilter("equipment", value);
+  const selectedMuscles = useMemo(
+    () => (filters.muscle ? filters.muscle.split(",").filter(Boolean) : ["All"]),
+    [filters.muscle]
+  );
+  const setSelectedMuscles = (next) => setFilter("muscle", next.includes("All") ? "" : next.join(","));
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState("All levels");
-  const [selectedMuscles, setSelectedMuscles] = useState(["All"]);
-  /** Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ) — gửi lên server để lọc + phân trang. */
-  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
 
   // Trang nằm trong URL (`?page=`) để mở chi tiết rồi quay lại vẫn đúng trang.
   const [currentPage, setCurrentPage] = usePageParam1();
@@ -185,34 +197,18 @@ export default function MemberExerciseListPage() {
   const handleMuscleToggle = (mg) => {
     if (mg === "All") {
       setSelectedMuscles(["All"]);
-      setCurrentPage(1);
       return;
     }
-
-    setSelectedMuscles((prev) => {
-      const withoutAll = prev.filter((item) => item !== "All");
-      let updated;
-      if (withoutAll.includes(mg)) {
-        updated = withoutAll.filter((item) => item !== mg);
-      } else {
-        updated = [...withoutAll, mg];
-      }
-
-      if (updated.length === 0) {
-        return ["All"];
-      }
-      return updated;
-    });
-    setCurrentPage(1);
+    const withoutAll = selectedMuscles.filter((item) => item !== "All");
+    const updated = withoutAll.includes(mg)
+      ? withoutAll.filter((item) => item !== mg)
+      : [...withoutAll, mg];
+    setSelectedMuscles(updated.length ? updated : ["All"]);
   };
 
   const handleClearFilters = () => {
-    setSearchInput("");
     setDebouncedSearch("");
-    setSelectedLevel("All levels");
-    setSelectedMuscles(["All"]);
-    setEquipment(EQUIPMENT_FILTER_ALL);
-    setCurrentPage(1);
+    resetFilters();
   };
 
   const handleCreateSubmit = async (e) => {
@@ -308,10 +304,7 @@ export default function MemberExerciseListPage() {
             <select
               className="level-select"
               value={selectedLevel}
-              onChange={(e) => {
-                setSelectedLevel(e.target.value);
-                setCurrentPage(1);
-              }}
+              onChange={(e) => setSelectedLevel(e.target.value)}
             >
               {levelOptions.map((value) => (
                 <option key={value} value={value}>
@@ -323,13 +316,7 @@ export default function MemberExerciseListPage() {
           </div>
 
           {/* Bộ lọc dụng cụ: có dụng cụ / không dụng cụ / từng loại dụng cụ. */}
-          <EquipmentFilter
-            value={equipment}
-            onChange={(next) => {
-              setEquipment(next);
-              setCurrentPage(1);
-            }}
-          />
+          <EquipmentFilter value={equipment} onChange={setEquipment} />
         </div>
 
         {/* Row 2: Multi-select Muscle Group Chips */}

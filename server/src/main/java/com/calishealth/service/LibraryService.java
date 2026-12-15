@@ -197,6 +197,8 @@ public class LibraryService {
         List<ExerciseListItem> allExercises = loadAllExercises(userEmail);
 
         // 1. Filter by Type and Source
+        // Hai bộ lọc độc lập: trước đây là if/else-if nên gửi cả `type` và
+        // `source` thì `source` bị bỏ qua hoàn toàn.
         if (type != null && !type.equalsIgnoreCase("all") && !type.isBlank()) {
             final String normalizedType = type.trim().toLowerCase(Locale.ROOT);
             if (normalizedType.equals("member")) {
@@ -216,7 +218,9 @@ public class LibraryService {
                         .filter(e -> e.type() != null && e.type().toLowerCase(Locale.ROOT).contains(normalizedType))
                         .toList();
             }
-        } else if (source != null && !source.equalsIgnoreCase("all") && !source.isBlank()) {
+        }
+
+        if (source != null && !source.equalsIgnoreCase("all") && !source.isBlank()) {
             final String normalizedSource = source.trim().toLowerCase(Locale.ROOT);
             if (normalizedSource.equals("member")) {
                 allExercises = allExercises.stream()
@@ -238,7 +242,12 @@ public class LibraryService {
         }
 
         // 3. Filter by Muscle Groups (Multi-select: OR logic / Set intersection)
-        String muscleParam = (muscles != null && !muscles.isBlank()) ? muscles : muscleGroup;
+        // Gộp cả `muscles` và `muscleGroup` thay vì ưu tiên cái này bỏ cái kia:
+        // client cũ gửi `muscleGroup`, client multi-select gửi `muscles`, và
+        // trước đây gửi cả hai thì `muscleGroup` bị bỏ qua im lặng.
+        String muscleParam = java.util.stream.Stream.of(muscles, muscleGroup)
+                .filter(value -> value != null && !value.isBlank())
+                .collect(java.util.stream.Collectors.joining(","));
         if (muscleParam != null && !muscleParam.equalsIgnoreCase("all") && !muscleParam.isBlank()) {
             List<String> selectedMuscles = Arrays.stream(muscleParam.split(","))
                     .map(String::trim)

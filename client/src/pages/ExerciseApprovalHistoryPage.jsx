@@ -11,7 +11,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime, SummaryCard } from "../components/ContentShared";
 import ContentDataCard, { DbSourceNote, EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
@@ -70,11 +70,15 @@ export default function ExerciseApprovalHistoryPage() {
   const rows = Array.isArray(query.data)
     ? query.data.filter((row) => row.decision === "APPROVED" || row.decision === "REJECTED")
     : [];
-  const [decision, setDecision] = useState("all");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("newest");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  // Bộ lọc nằm trong URL để quay lại từ màn chi tiết không bị mất.
+  const { filters, setFilter } = useListFilters({
+    decision: "all",
+    search: "",
+    sort: "newest",
+    from: "",
+    to: "",
+  });
+  const { decision, search, sort, from: fromDate, to: toDate } = filters;
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -101,7 +105,7 @@ export default function ExerciseApprovalHistoryPage() {
       });
   }, [rows, decision, search, sort, fromDate, toDate]);
   const visibleRows = filteredRows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
-  const updateFilter = (setter) => (event) => { setter(event.target.value); setPage(0); };
+  const updateFilter = (key) => (event) => setFilter(key, event.target.value);
 
   return (
     <Box sx={{ maxWidth: 1280, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2.5, sm: 3 } }}>
@@ -123,14 +127,15 @@ export default function ExerciseApprovalHistoryPage() {
       </Box>
 
       <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
-        <Tabs value={decision} onChange={(_, value) => { setDecision(value); setPage(0); }} variant="scrollable" scrollButtons="auto" sx={{ px: 1.5, borderBottom: `1px solid ${CM.border}`, "& .MuiTab-root": { minHeight: 48, textTransform: "none", fontWeight: 600 } }}>
+        <Tabs value={decision} onChange={(_, value) => setFilter("decision", value)} variant="scrollable" scrollButtons="auto" sx={{ px: 1.5, borderBottom: `1px solid ${CM.border}`, "& .MuiTab-root": { minHeight: 48, textTransform: "none", fontWeight: 600 } }}>
           {DECISION_TABS.map((tab) => <Tab key={tab.value} value={tab.value} label={t(tab.labelKey)} />)}
         </Tabs>
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
-          <TextField size="small" fullWidth value={search} onChange={updateFilter(setSearch)} placeholder={t("admin.approvalHistory.searchPlaceholder")} inputProps={{ "aria-label": t("admin.approvalHistory.searchAria") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: 0, sm: 220 } }} />
-          <TextField size="small" type="date" label={t("admin.approvalHistory.fromDate")} value={fromDate} onChange={(event) => { const nextFromDate = event.target.value; setFromDate(nextFromDate); if (toDate && nextFromDate && toDate < nextFromDate) setToDate(nextFromDate); setPage(0); }} InputLabelProps={{ shrink: true }} inputProps={{ max: toDate || undefined, "aria-label": t("admin.approvalHistory.reviewedFromAria") }} sx={{ ...dateFilterSx, minWidth: { xs: "100%", md: 155 } }} />
-          <TextField size="small" type="date" label={t("admin.approvalHistory.toDate")} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(0); }} InputLabelProps={{ shrink: true }} inputProps={{ min: fromDate || undefined, "aria-label": t("admin.approvalHistory.reviewedToAria") }} sx={{ ...dateFilterSx, minWidth: { xs: "100%", md: 155 } }} />
-          <TextField select size="small" value={sort} onChange={updateFilter(setSort)} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.sortAria") } }} sx={{ minWidth: { xs: 0, sm: 150 } }}>
+          <TextField size="small" fullWidth value={search} onChange={updateFilter("search")} placeholder={t("admin.approvalHistory.searchPlaceholder")} inputProps={{ "aria-label": t("admin.approvalHistory.searchAria") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: 0, sm: 220 } }} />
+          {/* Hai ô ngày độc lập: trước đây đặt "From" muộn hơn "To" thì tự ghi đè "To". */}
+          <TextField size="small" type="date" label={t("admin.approvalHistory.fromDate")} value={fromDate} onChange={updateFilter("from")} InputLabelProps={{ shrink: true }} inputProps={{ "aria-label": t("admin.approvalHistory.reviewedFromAria") }} sx={{ ...dateFilterSx, minWidth: { xs: "100%", md: 155 } }} />
+          <TextField size="small" type="date" label={t("admin.approvalHistory.toDate")} value={toDate} onChange={updateFilter("to")} InputLabelProps={{ shrink: true }} inputProps={{ "aria-label": t("admin.approvalHistory.reviewedToAria") }} sx={{ ...dateFilterSx, minWidth: { xs: "100%", md: 155 } }} />
+          <TextField select size="small" value={sort} onChange={updateFilter("sort")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.sortAria") } }} sx={{ minWidth: { xs: 0, sm: 150 } }}>
             <MenuItem value="newest">{t("admin.approvalHistory.newestFirst")}</MenuItem><MenuItem value="oldest">{t("admin.approvalHistory.oldestFirst")}</MenuItem>
           </TextField>
         </Stack>
