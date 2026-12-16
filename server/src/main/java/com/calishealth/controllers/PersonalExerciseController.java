@@ -51,12 +51,15 @@ public class PersonalExerciseController {
             @RequestParam(required = false) String level,
             @RequestParam(required = false, defaultValue = "ALL") String equipment,
             @RequestParam(required = false) String type,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String muscleGroup,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "6") int size,
             Authentication authentication
     ) {
         return ResponseEntity.ok(personalExercises.getMemberSubmissions(
-                authentication.getName(), status, search, level, equipment, type, page, size));
+                authentication.getName(), status, search, level, equipment, type,
+                category, muscleGroup, page, size));
     }
 
     @GetMapping("/counts")

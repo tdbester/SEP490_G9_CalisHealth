@@ -4,7 +4,9 @@ import {
   deletePersonalExercise,
   getPersonalExerciseCounts,
   getPersonalExercises,
+  getMuscleGroups,
 } from "../api/library";
+import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
 import useUndoDelete from "../hooks/useUndoDelete";
 import { useTranslation } from "react-i18next";
 import BackButton from "../components/common/BackButton";
@@ -218,13 +220,30 @@ export default function MyExerciseListPage() {
 
   // Bộ lọc nằm trong URL (cùng ?status= và ?page=) để quay lại từ màn chi tiết
   // không bị mất lựa chọn tìm kiếm / trình độ.
-  const { filters, setFilter } = useListFilters({ search: "", level: "All levels", type: "all" });
+  const {
+    filters,
+    setFilter,
+    resetFilters,
+  } = useListFilters({
+    search: "",
+    level: "All levels",
+    type: "all",
+    category: "all",
+    muscle: "all",
+    equipment: EQUIPMENT_FILTER_ALL,
+  });
   const searchInput = filters.search;
   const selectedLevel = filters.level;
   const selectedType = filters.type;
+  const selectedCategory = filters.category;
+  const selectedMuscle = filters.muscle;
+  const equipment = filters.equipment;
   const setSearchInput = (value) => setFilter("search", value);
   const setSelectedLevel = (value) => setFilter("level", value);
   const setSelectedType = (value) => setFilter("type", value);
+  const setSelectedCategory = (value) => setFilter("category", value);
+  const setSelectedMuscle = (value) => setFilter("muscle", value);
+  const setEquipment = (value) => setFilter("equipment", value);
   // Trang nằm trong URL (`?page=`) cùng `?status=` để nút Back từ màn chi tiết
   // quay về đúng trang đang xem.
   const [currentPage, setCurrentPage] = usePageParam1();
@@ -234,6 +253,20 @@ export default function MyExerciseListPage() {
   const [statusCounts, setStatusCounts] = useState({ draft: 0, pending: 0, rejected: 0, accepted: 0 });
   // Level do Content Manager cấu hình động nên danh sách lọc lấy từ hệ thống.
   const { levels: levelNames } = useSystemLevels();
+  // Nhóm cơ cũng là catalog động (`muscle_groups`) chứ không hard-code.
+  const [muscleGroupNames, setMuscleGroupNames] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    getMuscleGroups()
+      .then((groups) => {
+        if (!alive || !Array.isArray(groups)) return;
+        setMuscleGroupNames(groups.map((group) => group.name).filter(Boolean));
+      })
+      .catch((err) => console.error("Failed to load muscle groups:", err));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -268,6 +301,9 @@ export default function MyExerciseListPage() {
         search: searchInput.trim() || undefined,
         level: selectedLevel === "All levels" ? undefined : selectedLevel.toUpperCase(),
         type: selectedType === "all" ? undefined : selectedType,
+        category: selectedCategory === "all" ? undefined : selectedCategory,
+        muscleGroup: selectedMuscle === "all" ? undefined : selectedMuscle,
+        equipment: equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment,
       }),
     });
     Promise.all([
@@ -335,23 +371,19 @@ export default function MyExerciseListPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, currentPage, searchInput, selectedLevel, selectedType, refreshKey]);
+  }, [activeTab, currentPage, searchInput, selectedLevel, selectedType, selectedCategory, selectedMuscle, equipment, refreshKey]);
 
   const handleTabSwitch = (tab) => {
     setActiveTab(tab);
-    // Giữ nguyên các bộ lọc khác trên URL thay vì ghi đè cả query string.
+    // Đổi tab = làm mới cả bộ lọc, nên dùng resetFilters thay vì set từng filter
+    // (mỗi setFilter đều ghi URL riêng, dễ ghi đè lẫn nhau).
+    resetFilters();
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
       params.set("status", tab);
-      params.delete("search");
-      params.delete("level");
-      params.delete("type");
       params.delete("page");
       return params;
     });
-    setSearchInput("");
-    setSelectedLevel("All levels");
-    setSelectedType("all");
     setCurrentPage(1);
   };
   const handleDeleteExercise = (item) => {
@@ -473,6 +505,34 @@ export default function MyExerciseListPage() {
           </select>
           <div className="absolute right-3 pointer-events-none text-slate-400"><ChevronDownIcon className="w-4 h-4" /></div>
         </div>
+        <div className="w-44 flex-shrink-0 relative flex items-center">
+          <select
+            className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-9 text-sm text-slate-300 outline-none focus:border-[#6340f1] cursor-pointer"
+            value={selectedMuscle}
+            onChange={(e) => setSelectedMuscle(e.target.value)}
+            aria-label={t("member.catalog.muscleGroup")}
+          >
+            <option value="all" className="bg-[#120d29] text-white">{t("member.catalog.allMuscles")}</option>
+            {muscleGroupNames.map((name) => (
+              <option key={name} value={name} className="bg-[#120d29] text-white">{name}</option>
+            ))}
+          </select>
+          <div className="absolute right-3 pointer-events-none text-slate-400"><ChevronDownIcon className="w-4 h-4" /></div>
+        </div>
+        <div className="w-44 flex-shrink-0 relative flex items-center">
+          <select
+            className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-9 text-sm text-slate-300 outline-none focus:border-[#6340f1] cursor-pointer"
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            aria-label={t("member.personal.countType")}
+          >
+            <option value="all" className="bg-[#120d29] text-white">{t("member.catalog.allCountTypes")}</option>
+            <option value="REPS" className="bg-[#120d29] text-white">{t("member.personal.countReps")}</option>
+            <option value="HOLD" className="bg-[#120d29] text-white">{t("member.personal.countHold")}</option>
+          </select>
+          <div className="absolute right-3 pointer-events-none text-slate-400"><ChevronDownIcon className="w-4 h-4" /></div>
+        </div>
+        <EquipmentFilter value={equipment} onChange={setEquipment} />
       </div>
       <div className="space-y-4 mt-5">
         {loading ? (

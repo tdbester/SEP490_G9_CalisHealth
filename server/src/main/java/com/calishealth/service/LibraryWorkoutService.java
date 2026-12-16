@@ -444,7 +444,8 @@ public class LibraryWorkoutService {
                         exercise.getMuscleGroup(),
                         exercise.getDefaultSets(),
                         exercise.getDefaultReps(),
-                        exercise.getDefaultDuration()))
+                        exercise.getDefaultDuration(),
+                        exercise.getSource()))
                 .toList();
     }
 
@@ -460,18 +461,25 @@ public class LibraryWorkoutService {
         return found.stream().collect(Collectors.toMap(Exercise::getId, Function.identity()));
     }
 
+    /**
+     * Bài được phép đưa vào buổi tập cá nhân: bài SYSTEM, hoặc bài CUSTOM do
+     * CHÍNH member này tạo và đã được duyệt.
+     *
+     * <p>Không dùng {@code shareWithCommunity}: bài của member khác dù có chia sẻ
+     * cộng đồng vẫn không thuộc quyền của member này, nên không được xuất hiện ở
+     * danh sách "Bài tập đã được duyệt" của họ.</p>
+     */
     private Specification<Exercise> allowedExerciseSpecification(Long memberId) {
         return (root, query, builder) -> {
             var system = builder.equal(root.get("source"), "SYSTEM");
-            var memberExercise = builder.and(
+            var ownAccepted = builder.and(
                     builder.equal(root.get("source"), "CUSTOM"),
-                    builder.or(
-                            builder.equal(root.get("createdBy").get("id"), memberId),
-                            builder.isTrue(root.get("shareWithCommunity"))));
+                    builder.equal(root.get("createdBy").get("id"), memberId),
+                    builder.upper(root.get("moderationStatus")).in("ACTIVE", "ACCEPTED"));
             return builder.and(
                     builder.isTrue(root.get("active")),
                     builder.upper(root.get("moderationStatus")).in("ACTIVE", "ACCEPTED"),
-                    builder.or(system, memberExercise));
+                    builder.or(system, ownAccepted));
         };
     }
 
