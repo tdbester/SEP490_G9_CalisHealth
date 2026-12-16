@@ -221,7 +221,7 @@ export default function CommunityExerciseListPage() {
 
   const [exercises, setExercises] = useState([]);
   // Bộ lọc nằm trong URL (?page= đã có sẵn) để quay lại từ chi tiết không mất.
-  const { filters, setFilter } = useListFilters({
+  const { filters, setFilter, resetFilters } = useListFilters({
     search: "",
     level: "All levels",
     sort: "Newest",
@@ -387,10 +387,7 @@ export default function CommunityExerciseListPage() {
             className="w-full rounded-xl bg-[#120d29] border border-[#231b46] pl-10 pr-4 py-2.5 text-xs md:text-sm text-white placeholder-slate-500 outline-none focus:border-[#6340f1] transition-all"
             placeholder={t("member.catalog.searchByTitleOrMember")}
             value={searchInput}
-            onChange={(e) => {
-              setSearchInput(e.target.value);
-              setCurrentPage(0);
-            }}
+            onChange={(e) => setSearchInput(e.target.value)}
           />
         </div>
 
@@ -399,10 +396,7 @@ export default function CommunityExerciseListPage() {
           <select
             className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-10 text-xs md:text-sm font-medium text-white outline-none focus:border-[#6340f1] cursor-pointer transition-all"
             value={selectedLevel}
-            onChange={(e) => {
-              setSelectedLevel(e.target.value);
-              setCurrentPage(0);
-            }}
+            onChange={(e) => setSelectedLevel(e.target.value)}
           >
             <option value="All levels" className="bg-[#120d29] text-white">
               {t("member.catalog.allLevels")}
@@ -441,10 +435,7 @@ export default function CommunityExerciseListPage() {
           <select
             className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-10 text-xs md:text-sm font-medium text-white outline-none focus:border-[#6340f1] cursor-pointer transition-all"
             value={sortOrder}
-            onChange={(e) => {
-              setSortOrder(e.target.value);
-              setCurrentPage(0);
-            }}
+            onChange={(e) => setSortOrder(e.target.value)}
           >
             <option value="Newest" className="bg-[#120d29] text-white">
               {t("member.catalog.sortNewest")}
@@ -481,12 +472,7 @@ export default function CommunityExerciseListPage() {
             </p>
             <button
               type="button"
-              onClick={() => {
-                setSearchInput("");
-                setSelectedLevel("All levels");
-                setSortOrder("Newest");
-                setCurrentPage(0);
-              }}
+              onClick={resetFilters}
               className="bg-[#643bf6] hover:bg-[#522cd9] text-white text-xs font-semibold px-4 py-2 rounded-xl transition-all cursor-pointer"
             >
               {t("member.catalog.resetFilters")}

@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 @Service
@@ -552,19 +551,16 @@ public class PersonalExerciseService {
     }
 
     /**
-     * Gán nhóm chuyển động cho bài của member.
+     * Không gán nhóm chuyển động cho bài của member.
      *
-     * <p>Member khai báo nhóm khi tạo bài; nếu không khai báo thì suy ra từ tên
-     * bài và nhóm cơ đã chọn — dùng cùng quy tắc với client
-     * ({@code utils/exerciseMedia.js}) để gợi ý ngưỡng khớp với nhóm mà
-     * màn Exercise Tree đang hiển thị.
+     * <p>Form tạo bài của member KHÔNG có field chọn nhóm chuyển động — client
+     * luôn gửi {@code movementGroup = null}. Việc tự suy ra từ tên bài từng làm
+     * sai (vd "Chin-up Negative" bị gán PUSH thay vì PULL) và tạo ra field mà
+     * member không hề khai báo. Chấm form khi tập dùng quỹ đạo MediaPipe từ
+     * video demo, không cần group này.</p>
      */
     private void applyMovementGroup(Exercise exercise, CreatePersonalExerciseRequestDTO request) {
-        String group = request.movementGroup();
-        if (group == null || group.isBlank()) {
-            group = inferMovementGroup(exercise.getName(), request.targetMuscle());
-        }
-        exercise.setMovementGroup(Exercise.MovementGroup.valueOf(group));
+        exercise.setMovementGroup(null);
     }
 
     /**
@@ -579,47 +575,6 @@ public class PersonalExerciseService {
             return;
         }
         exercise.setEquipment(EquipmentCodes.normalise(equipment));
-    }
-
-    /**
-     * Suy ra nhóm chuyển động từ tên bài và nhóm cơ — dùng khi member không
-     * chọn nhóm.
-     *
-     * <p>Dùng cùng quy tắc với {@link ExerciseService#inferMovementGroup} để
-     * gợi ý ngưỡng khớp với nhóm mà màn Exercise Tree đang hiển thị.
-     */
-    private String inferMovementGroup(String name, String targetMuscle) {
-        String text = ((name == null ? "" : name) + " " + (targetMuscle == null ? "" : targetMuscle))
-                .toLowerCase(Locale.ROOT);
-        if (matchesKeyword(text, "pull", "row", "lever", "muscle up", "chin up", "ring row", "hang")) {
-            return "PULL";
-        }
-        if (matchesKeyword(text, "plank", "hollow", "sit", "flag", "abs", "core",
-                "leg raise", "knee tuck", "knee raise")) {
-            return "CORE";
-        }
-        if (matchesKeyword(text, "squat", "lunge", "calf", "leg", "nordic", "pistol")) {
-            return "LEGS";
-        }
-        if (matchesKeyword(text, "push", "dip", "press", "planche", "handstand")) {
-            return "PUSH";
-        }
-        return "PUSH";
-    }
-
-    /**
-     * Kiểm tra văn bản có chứa một trong các từ khoá hay không.
-     *
-     * <p>Từ khoá được so khớp theo ranh giới từ và cho phép hậu tố số nhiều
-     * ("s" hoặc "es") để "squats"/"push-ups" vẫn khớp với "squat"/"push".
-     */
-    private static boolean matchesKeyword(String text, String... keywords) {
-        for (String keyword : keywords) {
-            if (text.matches(".*\\b" + Pattern.quote(keyword) + "(s|es)?\\b.*")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
