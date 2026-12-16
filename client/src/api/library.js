@@ -163,6 +163,17 @@ export const updateAcceptedPersonalExercise = async (id, data, videoFile, anatom
   return response.data;
 };
 
+/**
+ * Gửi duyệt một bản nháp (DRAFT -> PENDING).
+ *
+ * <p>Server chỉ nhận khi video demo đã được MediaPipe trích được góc khớp
+ * (`hasReference`), nên lỗi ở đây nghĩa là member phải quét/chỉnh lại video.</p>
+ */
+export const submitPersonalExercise = async (id) => {
+  const response = await api.post(`/v1/library/personal-exercises/${id}/submit`);
+  return response.data;
+};
+
 export const deletePersonalExercise = async (id) => {
   await api.delete(`/v1/library/personal-exercises/${id}`);
 };
@@ -307,6 +318,7 @@ export default {
   getPersonalExercise,
   getPersonalExerciseCounts,
   resubmitPersonalExercise,
+  submitPersonalExercise,
   deletePersonalExercise,
   getCommunityWorkouts,
   getMyWorkouts,

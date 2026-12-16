@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 @Service
@@ -116,10 +115,13 @@ public class PersonalExerciseService {
         contentNameGuard.assertExerciseNameNotUsedByExercise(request.title(), null);
         // Level phải đang ACTIVE (giống quy tắc Content Manager áp cho bài hệ thống).
         assertLevelUsable(request.level(), null);
-        videoStorage.validateVideoFile(videoFile, true);
-        String videoReason = moderation.checkVideo(videoFile);
+        // Nháp được phép chưa có video: member lưu thông tin trước, bổ sung video sau.
+        boolean asDraft = Boolean.TRUE.equals(request.asDraft());
+        boolean hasVideo = videoFile != null && !videoFile.isEmpty();
+        videoStorage.validateVideoFile(videoFile, !asDraft);
+        String videoReason = hasVideo ? moderation.checkVideo(videoFile) : null;
         ContentModerationService.ModerationResult result = moderation.combine(textReason, videoReason);
-        String videoUrl = videoReason == null ? videoStorage.store(videoFile, memberEmail) : null;
+        String videoUrl = hasVideo && videoReason == null ? videoStorage.store(videoFile, memberEmail) : null;
         String anatomyImageUrl = null;
         try {
             anatomyImageUrl = storeAnatomyImage(anatomyImageFile, memberEmail);
@@ -127,13 +129,18 @@ public class PersonalExerciseService {
             exercise.setCode(temporaryExerciseCode());
             exercise.setName(request.title().trim());
             exercise.setDescription(request.description() == null ? "" : request.description().trim());
-            exercise.setType(Exercise.EntryType.HEALTH);
+            exercise.setType(resolveExerciseType(request.type()));
             exercise.setSystem(false);
             exercise.setAuthor(member);
             exercise.setCreatedBy(member);
             exercise.setSource(ExerciseService.SOURCE_CUSTOM);
-            exercise.setStatus(result.isPassed()
-                    ? Exercise.EntryStatus.PENDING
+            // Bài mới luôn được lưu ở trạng thái DRAFT: chưa có video demo nào được
+            // MediaPipe phân tích nên chưa đủ điều kiện vào hàng chờ. Member quét
+            // demo rồi gọi `submit` để chuyển sang PENDING.
+            // Lưu nháp có video bị đánh giá xấu thì vẫn giữ DRAFT (không đẩy sang
+            // REJECTED) vì nháp chưa phải là lần gửi chính thức.
+            exercise.setStatus(asDraft || result.isPassed()
+                    ? Exercise.EntryStatus.DRAFT
                     : Exercise.EntryStatus.REJECTED);
             exercise.setActive(false);
             exercise.setLevel(resolveLevelName(request.level()));
@@ -150,12 +157,16 @@ public class PersonalExerciseService {
             saved.setCode(customExerciseCode(saved.getId()));
             muscleGroupCatalog.assign(saved, request.targetMuscle());
             saved = exercises.save(saved);
+            if (asDraft) {
+                // Nháp: giữ nguyên DRAFT, không ghi lý do từ chối và không thông báo CM.
+                return toResponse(saved, null);
+            }
             if (!result.isPassed()) {
                 recordRejection(saved, result.rejectionReason());
-            } else {
-                systemNotifications.notifyContentManagersPendingApproval(saved.getName());
+                return toResponse(saved, result.rejectionReason());
             }
-            return toResponse(saved, result.isPassed() ? null : result.rejectionReason());
+            // Chưa có dữ liệu góc khớp từ demo nên chưa vào hàng chờ duyệt.
+            return toResponse(saved, null);
         } catch (RuntimeException exception) {
             mediaRegistry.release(videoUrl, "Upload not saved");
             mediaRegistry.release(anatomyImageUrl, "Upload not saved");
@@ -175,7 +186,7 @@ public class PersonalExerciseService {
             int page,
             int size
     ) {
-        return getMemberSubmissions(memberEmail, status, search, level, null, page, size);
+        return getMemberSubmissions(memberEmail, status, search, level, null, null, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -185,6 +196,7 @@ public class PersonalExerciseService {
             String search,
             String level,
             String equipment,
+            String type,
             int page,
             int size
     ) {
@@ -194,7 +206,7 @@ public class PersonalExerciseService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Submission status is required");
         }
         Page<Exercise> result = exercises.findAll(
-                PersonalExerciseSpecification.withFilters(member.getId(), status, search, level, equipment),
+                PersonalExerciseSpecification.withFilters(member.getId(), status, search, level, equipment, type),
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         List<Exercise> content = result.getContent();
         Map<String, String> rejectionReasons = moderationHistory.findLatestRejectionReasons(
@@ -222,7 +234,9 @@ public class PersonalExerciseService {
                 exercises.countByAuthorAndSourceAndModerationStatuses(
                         memberId, "CUSTOM", List.of("REJECTED")),
                 exercises.countByAuthorAndSourceAndModerationStatuses(
-                        memberId, "CUSTOM", List.of("ACTIVE", "ACCEPTED")));
+                        memberId, "CUSTOM", List.of("ACTIVE", "ACCEPTED")),
+                exercises.countByAuthorAndSourceAndModerationStatuses(
+                        memberId, "CUSTOM", List.of("DRAFT")));
     }
 
     @Transactional(readOnly = true)
@@ -253,8 +267,10 @@ public class PersonalExerciseService {
         User member = requireMember(memberEmail);
         Exercise exercise = exercises.findByIdAndCreatedBy_IdAndSource(exerciseId, member.getId(), "CUSTOM")
                 .orElseThrow(() -> new ResourceNotFoundException("Personal exercise not found"));
-        if (!"REJECTED".equals(exercise.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only rejected exercises can be resubmitted");
+        if (!Exercise.EntryStatus.REJECTED.name().equals(exercise.getStatus())
+                && !Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only rejected or draft exercises can be resubmitted");
         }
 
         String textReason = moderation.checkText(
@@ -266,16 +282,23 @@ public class PersonalExerciseService {
         contentNameGuard.assertExerciseNameNotUsedByExercise(request.title(), exercise.getId());
         // Giữ nguyên level cũ vẫn sửa được; chỉ chặn khi đổi sang level đang không active.
         assertLevelUsable(request.level(), exercise.getLevel());
+        boolean wasDraft = Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus());
         boolean hasNewVideo = videoFile != null && !videoFile.isEmpty();
         if (hasNewVideo) {
             videoStorage.validateVideoFile(videoFile, true);
         }
         boolean keepCurrentVideo = Boolean.TRUE.equals(request.keepCurrentVideo()) && !hasNewVideo;
+        // Bản nháp được lưu mà chưa cần video: chưa có video nào và cũng không tải mới
+        // thì đây là nháp chưa hoàn chỉnh, không phải lần gửi bị từ chối.
+        boolean draftWithoutVideo = wasDraft && !hasNewVideo
+                && exercise.getVideoUrl() == null;
         String videoReason = hasNewVideo
                 ? moderation.checkVideo(videoFile)
                 : keepCurrentVideo && exercise.getVideoUrl() != null
                     ? null
-                    : "Video check: we could not detect a full body in most frames. Re-record in better light with your whole body in frame.";
+                    : draftWithoutVideo
+                        ? null
+                        : "Video check: we could not detect a full body in most frames. Re-record in better light with your whole body in frame.";
         String rejectionReason = Stream.of(textReason, videoReason)
                 .filter(value -> value != null && !value.isBlank())
                 .reduce((left, right) -> left + " " + right)
@@ -306,16 +329,29 @@ public class PersonalExerciseService {
             if (request.shareWithCommunity() != null) {
                 exercise.setShareWithCommunity(request.shareWithCommunity());
             }
-            exercise.setStatus(rejectionReason == null
-                    ? Exercise.EntryStatus.PENDING
-                    : Exercise.EntryStatus.REJECTED);
+            if (replacementVideoUrl != null) {
+                // Video mới -> dữ liệu tham chiếu của video cũ không còn đúng:
+                // phải quét lại MediaPipe trước khi được gửi duyệt.
+                exercise.setHasReference(false);
+                exercise.setDemoScore(null);
+                exercise.setDemoAnalyzedAt(null);
+            }
+            // Bản nháp sửa nhiều lần vẫn ở DRAFT cho tới khi member bấm "Gửi duyệt".
+            boolean demoReady = exercise.isHasReference();
+            exercise.setStatus(rejectionReason != null
+                    ? Exercise.EntryStatus.REJECTED
+                    : wasDraft
+                        ? Exercise.EntryStatus.DRAFT
+                        : demoReady
+                            ? Exercise.EntryStatus.PENDING
+                            : Exercise.EntryStatus.DRAFT);
             exercise.setActive(false);
             applyMovementGroup(exercise, request);
             applyEquipment(exercise, request);
             Exercise saved = exercises.save(exercise);
             if (rejectionReason != null) {
                 recordRejection(saved, rejectionReason);
-            } else {
+            } else if (!wasDraft && demoReady) {
                 systemNotifications.notifyContentManagersPendingApproval(saved.getName());
             }
             if (replacementVideoUrl != null && previousVideoUrl != null) {
@@ -339,6 +375,39 @@ public class PersonalExerciseService {
             MultipartFile videoFile
     ) {
         return updateAcceptedPersonalExercise(memberEmail, exerciseId, request, videoFile, null);
+    }
+
+    /**
+     * Gửi duyệt một bản nháp: DRAFT -> PENDING.
+     *
+     * <p>Đây là cổng chặn thật sự của luồng "chỉ nhận bài có video demo đã được
+     * MediaPipe trích được góc khớp": bài chỉ vào hàng chờ duyệt khi đã có dữ
+     * liệu tham chiếu ({@code hasReference}) từ video demo của chính member.
+     * Thiếu dữ liệu đó thì bài ở lại DRAFT và member nhận lỗi rõ ràng để sửa
+     * video rồi quét lại.</p>
+     */
+    @Transactional
+    public PersonalExerciseResponseDTO submitPersonalExercise(String memberEmail, Long exerciseId) {
+        User member = requireMember(memberEmail);
+        Exercise exercise = exercises.findByIdAndCreatedBy_IdAndSource(exerciseId, member.getId(), "CUSTOM")
+                .orElseThrow(() -> new ResourceNotFoundException("Personal exercise not found"));
+        if (!Exercise.EntryStatus.DRAFT.name().equals(exercise.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only draft exercises can be submitted for review");
+        }
+        if (exercise.getVideoUrl() == null || exercise.getVideoUrl().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Upload a demo video before submitting");
+        }
+        if (!exercise.isHasReference()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Analyze the demo video first: MediaPipe could not read joint angles from it");
+        }
+        exercise.setStatus(Exercise.EntryStatus.PENDING);
+        exercise.setActive(false);
+        Exercise saved = exercises.save(exercise);
+        systemNotifications.notifyContentManagersPendingApproval(saved.getName());
+        return toResponse(saved, null);
     }
 
     @Transactional
@@ -465,26 +534,33 @@ public class PersonalExerciseService {
         if (duration == null || duration < 1 || duration > 3600) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration must be between 1 and 3600 seconds");
         }
+        // Bài HOLD cũng có số hiệp như bài REPS: một plank 3 hiệp × 30 giây là
+        // cấu hình hợp lệ. Trước đây nhánh này luôn ép 1 hiệp nên member không
+        // thể khai nhiều hiệp cho bài giữ tư thế.
+        Integer sets = request.sets() != null ? request.sets() : request.defaultSets();
+        if (sets == null) {
+            sets = 1;
+        }
+        if (sets < 1 || sets > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sets must be between 1 and 20");
+        }
         exercise.setCategory("HOLD");
-        exercise.setDefaultSets(1);
+        exercise.setDefaultSets(sets);
         exercise.setDefaultReps(null);
         exercise.setDefaultDuration(duration);
     }
 
     /**
-     * Gán nhóm chuyển động cho bài của member.
+     * Không gán nhóm chuyển động cho bài của member.
      *
-     * <p>Member khai báo nhóm khi tạo bài; nếu không khai báo thì suy ra từ tên
-     * bài và nhóm cơ đã chọn — dùng cùng quy tắc với client
-     * ({@code utils/exerciseMedia.js}) để gợi ý ngưỡng khớp với nhóm mà
-     * màn Exercise Tree đang hiển thị.
+     * <p>Form tạo bài của member KHÔNG có field chọn nhóm chuyển động — client
+     * luôn gửi {@code movementGroup = null}. Việc tự suy ra từ tên bài từng làm
+     * sai (vd "Chin-up Negative" bị gán PUSH thay vì PULL) và tạo ra field mà
+     * member không hề khai báo. Chấm form khi tập dùng quỹ đạo MediaPipe từ
+     * video demo, không cần group này.</p>
      */
     private void applyMovementGroup(Exercise exercise, CreatePersonalExerciseRequestDTO request) {
-        String group = request.movementGroup();
-        if (group == null || group.isBlank()) {
-            group = inferMovementGroup(exercise.getName(), request.targetMuscle());
-        }
-        exercise.setMovementGroup(Exercise.MovementGroup.valueOf(group));
+        exercise.setMovementGroup(null);
     }
 
     /**
@@ -502,44 +578,23 @@ public class PersonalExerciseService {
     }
 
     /**
-     * Suy ra nhóm chuyển động từ tên bài và nhóm cơ — dùng khi member không
-     * chọn nhóm.
+     * Loại bài member chọn khi tạo ({@code HEALTH} hoặc {@code SKILL}).
      *
-     * <p>Dùng cùng quy tắc với {@link ExerciseService#inferMovementGroup} để
-     * gợi ý ngưỡng khớp với nhóm mà màn Exercise Tree đang hiển thị.
+     * <p>Null/rỗng = {@code HEALTH} để client cũ không gửi trường này vẫn chạy
+     * như trước. Không suy ra nhóm kỹ năng chi tiết (handstand, muscle-up...) —
+     * đúng phạm vi đã chốt.</p>
      */
-    private String inferMovementGroup(String name, String targetMuscle) {
-        String text = ((name == null ? "" : name) + " " + (targetMuscle == null ? "" : targetMuscle))
-                .toLowerCase(Locale.ROOT);
-        if (matchesKeyword(text, "pull", "row", "lever", "muscle up", "chin up", "ring row", "hang")) {
-            return "PULL";
+    private static Exercise.EntryType resolveExerciseType(String type) {
+        if (type == null || type.isBlank()) {
+            return Exercise.EntryType.HEALTH;
         }
-        if (matchesKeyword(text, "plank", "hollow", "sit", "flag", "abs", "core",
-                "leg raise", "knee tuck", "knee raise")) {
-            return "CORE";
-        }
-        if (matchesKeyword(text, "squat", "lunge", "calf", "leg", "nordic", "pistol")) {
-            return "LEGS";
-        }
-        if (matchesKeyword(text, "push", "dip", "press", "planche", "handstand")) {
-            return "PUSH";
-        }
-        return "PUSH";
-    }
-
-    /**
-     * Kiểm tra văn bản có chứa một trong các từ khoá hay không.
-     *
-     * <p>Từ khoá được so khớp theo ranh giới từ và cho phép hậu tố số nhiều
-     * ("s" hoặc "es") để "squats"/"push-ups" vẫn khớp với "squat"/"push".
-     */
-    private static boolean matchesKeyword(String text, String... keywords) {
-        for (String keyword : keywords) {
-            if (text.matches(".*\\b" + Pattern.quote(keyword) + "(s|es)?\\b.*")) {
-                return true;
-            }
-        }
-        return false;
+        String normalized = type.trim().toUpperCase(Locale.ROOT);
+        return switch (normalized) {
+            case "HEALTH" -> Exercise.EntryType.HEALTH;
+            case "SKILL" -> Exercise.EntryType.SKILL;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Exercise type must be HEALTH or SKILL");
+        };
     }
 
     private User requireMember(String email) {
@@ -583,7 +638,10 @@ public class PersonalExerciseService {
                 exercise.getCreatedAt(),
                 exercise.getUpdatedAt(),
                 exercise.getMovementGroup() == null ? null : exercise.getMovementGroup().name(),
-                exercise.getEquipment());
+                exercise.getEquipment(),
+                exercise.isHasReference(),
+                exercise.getDemoScore(),
+                exercise.getCode());
     }
 
     private String latestRejectionReason(Exercise exercise) {

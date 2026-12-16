@@ -23,7 +23,9 @@ public final class WorkoutSpecification {
             if (community) {
                 predicates.add(builder.equal(root.get("templateStatus"), "PUBLISHED"));
                 predicates.add(builder.isTrue(root.get("sharedWithCommunity")));
-                predicates.add(builder.equal(root.get("moderationStatus"), "ACTIVE"));
+                // Cùng quy ước với bài tập: ACCEPTED là trạng thái đã duyệt cũ,
+                // so sánh không phân biệt hoa thường để dữ liệu cũ không bị ẩn.
+                predicates.add(builder.upper(root.get("moderationStatus")).in("ACTIVE", "ACCEPTED"));
             } else {
                 predicates.add(builder.equal(root.get("createdBy").get("id"), memberId));
             }
@@ -77,7 +79,7 @@ public final class WorkoutSpecification {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(builder.equal(root.get("source"), "SYSTEM"));
             predicates.add(builder.equal(root.get("templateStatus"), "PUBLISHED"));
-            predicates.add(builder.equal(root.get("moderationStatus"), "ACTIVE"));
+            predicates.add(builder.upper(root.get("moderationStatus")).in("ACTIVE", "ACCEPTED"));
             if (excludedWorkoutIds != null && !excludedWorkoutIds.isEmpty()) {
                 predicates.add(builder.not(root.get("id").in(excludedWorkoutIds)));
             }

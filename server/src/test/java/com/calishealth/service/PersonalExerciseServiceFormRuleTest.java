@@ -114,138 +114,59 @@ class PersonalExerciseServiceFormRuleTest {
     }
 
     @Test
-    @DisplayName("create: member khai bao nhom chuyen dong -> luu nhom do")
-    void createStoresMovementGroup() {
+    @DisplayName("create: client gui nhom chuyen dong -> server van bo qua (khong co field nay trong form member)")
+    void createIgnoresMovementGroup() {
         var response = service.createPersonalExercise(
                 EMAIL, request("Bench Press", "PULL"), null);
 
-        assertThat(response.movementGroup()).isEqualTo("PULL");
+        assertThat(response.movementGroup()).isNull();
     }
 
     @Test
-    @DisplayName("create: khong khai bao nhom -> suy ra tu ten bai (pull-up -> PULL)")
-    void createInfersMovementGroupFromName() {
+    @DisplayName("create: khong suy ra nhom chuyen dong tu ten bai")
+    void createDoesNotInferMovementGroupFromName() {
         var response = service.createPersonalExercise(
                 EMAIL, request("Barbell Row", null), null);
 
-        assertThat(response.movementGroup()).isEqualTo("PULL");
+        assertThat(response.movementGroup()).isNull();
     }
 
     @Test
-    @DisplayName("create: ten khong khop -> fallback PUSH")
-    void createFallsBackToPush() {
-        var response = service.createPersonalExercise(
-                EMAIL, request("Mystery Move", null), null);
+    @DisplayName("create: ten kieu squat/push-up/plank cung khong duoc gan nhom")
+    void createLeavesMovementGroupNullForAnyName() {
+        for (String title : List.of("Bodyweight Squats", "Push-ups", "Leg Raise", "Knee Tuck", "Side Plank")) {
+            var response = service.createPersonalExercise(
+                    EMAIL, request(title, null), null);
 
-        assertThat(response.movementGroup()).isEqualTo("PUSH");
+            assertThat(response.movementGroup()).as(title).isNull();
+        }
     }
 
     @Test
-    @DisplayName("create: ten co 'squat' -> LEGS")
-    void createInfersLegs() {
-        var response = service.createPersonalExercise(
-                EMAIL, request("Bulgarian Squat", null), null);
-
-        assertThat(response.movementGroup()).isEqualTo("LEGS");
-    }
-
-    @Test
-    @DisplayName("create: ten so nhiều 'squats' -> LEGS")
-    void createInfersLegsFromPluralName() {
-        var response = service.createPersonalExercise(
-                EMAIL, request("Bodyweight Squats", null), null);
-
-        assertThat(response.movementGroup()).isEqualTo("LEGS");
-    }
-
-    @Test
-    @DisplayName("create: ten co 'push-ups' -> PUSH")
-    void createInfersPushFromPluralName() {
-        var response = service.createPersonalExercise(
-                EMAIL, request("Push-ups", null), null);
-
-        assertThat(response.movementGroup()).isEqualTo("PUSH");
-    }
-
-    @Test
-    @DisplayName("create: ten co 'leg raise' -> CORE")
-    void createInfersCoreFromLegRaise() {
-        var response = service.createPersonalExercise(
-                EMAIL, request("Leg Raise", null), null);
-
-        assertThat(response.movementGroup()).isEqualTo("CORE");
-    }
-
-    @Test
-    @DisplayName("create: ten co 'knee tuck' -> CORE")
-    void createInfersCoreFromKneeTuck() {
-        var response = service.createPersonalExercise(
-                EMAIL, request("Knee Tuck", null), null);
-
-        assertThat(response.movementGroup()).isEqualTo("CORE");
-    }
-
-    @Test
-    @DisplayName("create: ten co 'plank' -> CORE")
-    void createInfersCore() {
-        var response = service.createPersonalExercise(
-                EMAIL, request("Side Plank", null), null);
-
-        assertThat(response.movementGroup()).isEqualTo("CORE");
-    }
-
-    @Test
-    @DisplayName("resubmit: khai bao nhom chuyen dong -> luu nhom do")
-    void resubmitStoresMovementGroup() {
+    @DisplayName("resubmit: nhom chuyen dong luon null du client gui gi")
+    void resubmitIgnoresMovementGroup() {
         Exercise existing = rejectedExercise();
         when(exercises.findByIdAndCreatedBy_IdAndSource(9L, 7L, "CUSTOM"))
                 .thenReturn(Optional.of(existing));
 
         MultipartFile video = new MockMultipartFile("v", "a.mp4", "video/mp4", new byte[]{1});
         var response = service.resubmitPersonalExercise(EMAIL, 9L,
-                request("Push Up", "CORE"), video);
+                request("Pull-up", "CORE"), video);
 
-        assertThat(response.movementGroup()).isEqualTo("CORE");
+        assertThat(response.movementGroup()).isNull();
     }
 
     @Test
-    @DisplayName("resubmit: khong khai bao nhom -> suy ra tu ten bai")
-    void resubmitInfersMovementGroup() {
-        Exercise existing = rejectedExercise();
-        when(exercises.findByIdAndCreatedBy_IdAndSource(9L, 7L, "CUSTOM"))
-                .thenReturn(Optional.of(existing));
-
-        MultipartFile video = new MockMultipartFile("v", "a.mp4", "video/mp4", new byte[]{1});
-        var response = service.resubmitPersonalExercise(EMAIL, 9L,
-                request("Pull-up", null), video);
-
-        assertThat(response.movementGroup()).isEqualTo("PULL");
-    }
-
-    @Test
-    @DisplayName("edit bai da duyet: khai bao nhom chuyen dong -> luu nhom do")
-    void editStoresMovementGroup() {
+    @DisplayName("edit bai da duyet: nhom chuyen dong luon null du client gui gi")
+    void editIgnoresMovementGroup() {
         Exercise existing = acceptedExercise();
         when(exercises.findByIdAndCreatedBy_IdAndSource(9L, 7L, "CUSTOM"))
                 .thenReturn(Optional.of(existing));
 
         var response = service.updateAcceptedPersonalExercise(EMAIL, 9L,
-                request("Push Up", "LEGS"), null);
+                request("Side Plank", "LEGS"), null);
 
-        assertThat(response.movementGroup()).isEqualTo("LEGS");
-    }
-
-    @Test
-    @DisplayName("edit bai da duyet: khong khai bao nhom -> suy ra tu ten bai")
-    void editInfersMovementGroup() {
-        Exercise existing = acceptedExercise();
-        when(exercises.findByIdAndCreatedBy_IdAndSource(9L, 7L, "CUSTOM"))
-                .thenReturn(Optional.of(existing));
-
-        var response = service.updateAcceptedPersonalExercise(EMAIL, 9L,
-                request("Side Plank", null), null);
-
-        assertThat(response.movementGroup()).isEqualTo("CORE");
+        assertThat(response.movementGroup()).isNull();
     }
 
     private Exercise acceptedExercise() {

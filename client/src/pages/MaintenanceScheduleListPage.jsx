@@ -14,7 +14,7 @@ import useUndoDelete from "../hooks/useUndoDelete";
 import notificationToast from "../utils/notificationToast";
 import { apiErrorMessage } from "../utils/apiError";
 import ListPagination from "../components/ListPagination";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 
 const AREA_KEYS = {
   MEMBER_APP_ACCESS: "admin.maintenance.memberApp",
@@ -98,9 +98,18 @@ export default function MaintenanceScheduleListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [searchText, setSearchText] = useState("");
-  const [titleFilter, setTitleFilter] = useState("");
-  const [startDate, setStartDate] = useState("");
+  // Bộ lọc nằm trong URL để quay lại từ chi tiết lịch bảo trì không bị mất.
+  const { filters, setFilter, resetFilters } = useListFilters({
+    q: "",
+    title: "",
+    from: "",
+  });
+  const searchText = filters.q;
+  const titleFilter = filters.title;
+  const startDate = filters.from;
+  const setSearchText = (value) => setFilter("q", value);
+  const setTitleFilter = (value) => setFilter("title", value);
+  const setStartDate = (value) => setFilter("from", value);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [lockBusyArea, setLockBusyArea] = useState(null);
@@ -154,15 +163,11 @@ export default function MaintenanceScheduleListPage() {
 
   const handleSearch = (event) => {
     event.preventDefault();
-    setPage(0);
     setTitleFilter(searchText);
   };
 
   const clearFilters = () => {
-    setSearchText("");
-    setTitleFilter("");
-    setStartDate("");
-    setPage(0);
+    resetFilters();
   };
 
   const handleStart = async (schedule) => {
@@ -326,7 +331,7 @@ export default function MaintenanceScheduleListPage() {
                 id="filter-start-date"
                 type="date"
                 value={startDate}
-                onChange={(event) => { setStartDate(event.target.value); setPage(0); }}
+                onChange={(event) => setStartDate(event.target.value)}
                 className="mt-2 w-full rounded-lg border border-[#51456f] bg-[#17112d] px-3 py-2 text-sm text-white outline-none [color-scheme:dark]"
               />
               <p className="mt-1 text-[11px] text-[#857ba3]">{t("admin.maintenance.filterStartDateHint")}</p>

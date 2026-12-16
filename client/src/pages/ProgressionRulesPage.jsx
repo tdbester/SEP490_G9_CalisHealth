@@ -27,7 +27,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
-import usePageParam from "../hooks/usePageParam";
+import usePageParam, { useListFilters } from "../hooks/usePageParam";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
@@ -227,10 +227,16 @@ export default function ProgressionRulesPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const query = useApiQuery(() => contentManagerApi.progressionRules());
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  // Bộ lọc nằm trong URL để quay lại từ màn chi tiết không bị mất.
+  const { filters, setFilter } = useListFilters({ q: "", status: "all", from: "", to: "" });
+  const search = filters.q;
+  const status = filters.status;
+  const startDate = filters.from;
+  const endDate = filters.to;
+  const setSearch = (value) => setFilter("q", value);
+  const setStatus = (value) => setFilter("status", value);
+  const setStartDate = (value) => setFilter("from", value);
+  const setEndDate = (value) => setFilter("to", value);
   const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, entry: null });
   const [deleting, setDeleting] = useState(null);
@@ -284,8 +290,8 @@ export default function ProgressionRulesPage() {
       <Stack direction={{ xs: "column", lg: "row" }} spacing={1.5} justifyContent="space-between" alignItems={{ xs: "stretch", lg: "center" }} sx={{ p: 2, borderBottom: `1px solid ${CM.border}` }}>
         <SectionTitle icon={AccountTreeRoundedIcon} accent title={t("contentManager.progressionRules.listTitle")} caption={t("contentManager.progressionRules.listCaption")} />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
-          <TextField size="small" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder={t("contentManager.progressionRules.searchPlaceholder")} sx={{ width: { xs: "100%", sm: 360, lg: 420 } }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> }} />
-          <TextField select size="small" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} sx={{ minWidth: { xs: 0, sm: 145 } }}>
+          <TextField size="small" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("contentManager.progressionRules.searchPlaceholder")} sx={{ width: { xs: "100%", sm: 360, lg: 420 } }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> }} />
+          <TextField select size="small" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ minWidth: { xs: 0, sm: 145 } }}>
             <MenuItem value="all">{t("contentManager.progressionRules.allStatus")}</MenuItem><MenuItem value="active">{t("contentManager.progressionRules.active")}</MenuItem><MenuItem value="inactive">{t("contentManager.progressionRules.inactive")}</MenuItem>
           </TextField>
           <Tooltip title={t("contentManager.progressionRules.refresh")}><span><IconButton onClick={query.refetch} disabled={query.isFetching} aria-label={t("contentManager.progressionRules.refresh")} sx={{ border: `1px solid ${CM.border}`, borderRadius: 1.25, transition: "all .2s ease", "&:hover": { borderColor: CM.violetBright, bgcolor: "rgba(139,92,246,0.1)" } }}>{query.isFetching ? <CircularProgress size={17} /> : <RefreshRoundedIcon />}</IconButton></span></Tooltip>
@@ -297,15 +303,15 @@ export default function ProgressionRulesPage() {
           {t("contentManager.progressionRules.dateFilterLabel")}
         </Typography>
         <TextField size="small" type="date" label={t("contentManager.progressionRules.startDate")} value={startDate}
-          onChange={(e) => { const next = e.target.value; setStartDate(next); setPage(0); if (endDate && next && endDate < next) setEndDate(next); }}
+          onChange={(e) => setStartDate(e.target.value)}
           InputLabelProps={{ shrink: true }} inputProps={{ max: endDate || undefined, "aria-label": t("contentManager.progressionRules.startDate") }}
           sx={{ minWidth: { xs: "100%", sm: 170 } }} />
         <TextField size="small" type="date" label={t("contentManager.progressionRules.endDate")} value={endDate}
-          onChange={(e) => { setEndDate(e.target.value); setPage(0); }}
+          onChange={(e) => setEndDate(e.target.value)}
           InputLabelProps={{ shrink: true }} inputProps={{ min: startDate || undefined, "aria-label": t("contentManager.progressionRules.endDate") }}
           sx={{ minWidth: { xs: "100%", sm: 170 } }} />
         {(startDate || endDate) && (
-          <Button size="small" onClick={() => { setStartDate(""); setEndDate(""); setPage(0); }}>
+          <Button size="small" onClick={() => { setStartDate(""); setEndDate(""); }}>
             {t("contentManager.progressionRules.clearDates")}
           </Button>
         )}

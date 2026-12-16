@@ -1151,6 +1151,23 @@ export default {
     saveChanges: "Save changes",
     demoVideo: "Demo video",
     noUploadedDemo: "No uploaded demo video. Upload a video file using Edit exercise.",
+    /** Read-only review of a member's demo scoring data before approving. */
+    demoReview: {
+      title: "Demo scoring check",
+      caption: "Review the joint angles the member extracted from the demo video before you decide.",
+      ready: "Joint data available",
+      missing: "No joint data",
+      readyHint: "The demo video was analysed: {{reps}} reps with reference joint angles.",
+      missingHint: "This exercise has no joint data from its demo video. If approved, the member cannot practise it because reps cannot be counted.",
+      demoScore: "Demo score",
+      repCount: "Reps",
+      frameCount: "Frames",
+      colRep: "Rep",
+      colJoint: "Joint",
+      colTop: "Top angle",
+      colBottom: "Bottom angle",
+      colRom: "ROM",
+    },
     /** Demo-based scoring — CM scans the demo video then activates it. */
     demoScoring: {
       title: "Demo-based scoring",

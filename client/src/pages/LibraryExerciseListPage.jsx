@@ -12,7 +12,7 @@ import { contentText } from "../utils/exerciseLabels";
 import { localizeSeed } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import { useSystemLevels } from "../useSystemLevels";
-import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import GoToPageInput from "../components/GoToPageInput";
 import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
@@ -392,36 +392,38 @@ export default function ExerciseListPage() {
 
   const [activeTab, setActiveTab] = useState(initialTab);
 
-  // Debounced Search: searchInput hiển thị tức thì, debouncedSearch gọi API sau 300ms
-  const [searchInput, setSearchInput] = useState("");
+  // Bộ lọc nằm trong URL (?page= đã có) để mở chi tiết rồi quay lại vẫn giữ.
+  const { filters, setFilter, resetFilters } = useListFilters({
+    q: "",
+    level: ALL_LEVELS,
+    lock: LOCK_STATUS_ALL,
+    equipment: EQUIPMENT_FILTER_ALL,
+    muscle: "",
+  });
+  const searchInput = filters.q;
+  const selectedLevel = filters.level;
+  const lockStatus = filters.lock;
+  const equipment = filters.equipment;
+  const setSearchInput = (value) => setFilter("q", value);
+  const setSelectedLevel = (value) => setFilter("level", value);
+  const setLockStatus = (value) => setFilter("lock", value);
+  const setEquipment = (value) => setFilter("equipment", value);
+  // Multi-select nhóm cơ lưu dạng danh sách phân tách bằng dấu phẩy trong `?muscle=`
+  // (cùng param mà Dashboard dùng để deep-link "Muscle Focus").
+  const selectedMuscles = useMemo(() => {
+    const raw = filters.muscle;
+    return raw ? raw.split(",").filter(Boolean) : ["All"];
+  }, [filters.muscle]);
+  const setSelectedMuscles = (next) => setFilter("muscle", next.includes("All") ? "" : next.join(","));
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  const [selectedLevel, setSelectedLevel] = useState(ALL_LEVELS);
-
-  /**
-   * Bộ lọc trạng thái khoá (ALL / UNLOCKED / LOCKED).
-   *
-   * GUEST chưa đăng nhập không có trạng thái khoá (mọi bài đều "mở") nên bộ lọc
-   * bị vô hiệu hoá — server cũng trả `locked = null` cho guest.
-   */
-  const [lockStatus, setLockStatus] = useState(LOCK_STATUS_ALL);
+  /** GUEST chưa đăng nhập không có trạng thái khoá nên bộ lọc bị vô hiệu hoá. */
   const isGuest = isGuestSession();
   const lockFilterDisabled = isGuest;
-
-  /**
-   * Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ).
-   *
-   * <p>Gửi lên server để server lọc + phân trang luôn (không lọc ở client để
-   * không lệch số lượng với phân trang server).</p>
-   */
-  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
 
   // Level của hệ thống lấy động: Content Manager có thể thêm/đổi tên level nên
   // dropdown filter không được hard-code danh sách level.
   const { levels: levelNames } = useSystemLevels();
-
-  // Multi-select Muscle Groups
-  const [selectedMuscles, setSelectedMuscles] = useState(["All"]);
 
   // Danh mục MUSCLE GROUP (catalog `muscle_groups`) + số bài thật của từng nhóm.
   const [muscleGroups, setMuscleGroups] = useState(FALLBACK_MUSCLE_GROUPS);
@@ -489,15 +491,8 @@ export default function ExerciseListPage() {
     setActiveTab(isSkill ? "skill" : "health");
   }, [tab, searchParams]);
 
-  // `?muscle=Chest` (bấm từ Muscle Focus của Dashboard) chọn sẵn nhóm cơ đó.
-  // Phụ thuộc vào CHUỖI trong URL chứ không phải object searchParams: object này
-  // đổi identity mỗi render, khiến effect chạy lại liên tục và ghi đè lựa chọn
-  // người dùng vừa bấm ở sidebar.
-  const muscleParam = searchParams.get("muscle");
-  useEffect(() => {
-    setSelectedMuscles(muscleParam ? [muscleParam] : ["All"]);
-    setCurrentPage(1);
-  }, [muscleParam]);
+  // `?muscle=` đã là nguồn dữ liệu của selectedMuscles nên không cần effect
+  // đồng bộ nữa: deep-link từ Dashboard ghi thẳng vào URL.
 
   // Debounce handler (300ms)
   useEffect(() => {
@@ -560,13 +555,16 @@ export default function ExerciseListPage() {
   // Event handlers
   const handleTabSwitch = (newTab) => {
     setActiveTab(newTab);
-    setCurrentPage(1);
-    setSelectedMuscles(["All"]);
-    setLockStatus(LOCK_STATUS_ALL);
+    // Đổi tab thì bỏ các bộ lọc cũ nhưng giữ các param không liên quan.
+    resetFilters();
     if (tab) {
       navigate(`/library/exercises/${newTab === "skill" ? "skill" : "health"}`);
     } else {
-      setSearchParams({ type: newTab === "skill" ? "skills" : "health" });
+      setSearchParams((current) => {
+        const params = new URLSearchParams(current);
+        params.set("type", newTab === "skill" ? "skills" : "health");
+        return params;
+      });
     }
   };
 
@@ -576,41 +574,23 @@ export default function ExerciseListPage() {
 
   const handleLevelChange = (e) => {
     setSelectedLevel(e.target.value);
-    setCurrentPage(1);
   };
 
   const handleMuscleToggle = (mg) => {
     if (mg === "All") {
       setSelectedMuscles(["All"]);
-      setCurrentPage(1);
       return;
     }
-
-    setSelectedMuscles((prev) => {
-      const withoutAll = prev.filter((item) => item !== "All");
-      let updated;
-      if (withoutAll.includes(mg)) {
-        updated = withoutAll.filter((item) => item !== mg);
-      } else {
-        updated = [...withoutAll, mg];
-      }
-
-      if (updated.length === 0) {
-        return ["All"];
-      }
-      return updated;
-    });
-    setCurrentPage(1);
+    const withoutAll = selectedMuscles.filter((item) => item !== "All");
+    const updated = withoutAll.includes(mg)
+      ? withoutAll.filter((item) => item !== mg)
+      : [...withoutAll, mg];
+    setSelectedMuscles(updated.length ? updated : ["All"]);
   };
 
   const handleClearFilters = () => {
-    setSearchInput("");
     setDebouncedSearch("");
-    setSelectedLevel(ALL_LEVELS);
-    setSelectedMuscles(["All"]);
-    setLockStatus(LOCK_STATUS_ALL);
-    setEquipment(EQUIPMENT_FILTER_ALL);
-    setCurrentPage(1);
+    resetFilters();
   };
 
   const handleCardClick = (item) => {

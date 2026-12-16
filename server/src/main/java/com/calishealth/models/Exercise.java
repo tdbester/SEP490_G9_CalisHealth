@@ -18,7 +18,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 public class Exercise {
     public enum EntryType { HEALTH, SKILL }
-    public enum EntryStatus { ACCEPTED, PENDING, REJECTED }
+    public enum EntryStatus { ACCEPTED, PENDING, REJECTED, DRAFT }
     public enum EntryGoal { LOSE_WEIGHT, BUILD_MUSCLE, STAY_FIT }
     public enum EntryTargetSkill { HANDSTAND, MUSCLE_UP, FRONT_LEVER, PLANCHE }
     public enum MovementGroup { PUSH, PULL, LEGS, CORE }
@@ -297,6 +297,7 @@ public class Exercise {
         return switch (moderationStatus == null ? "" : moderationStatus.toUpperCase(java.util.Locale.ROOT)) {
             case "PENDING" -> EntryStatus.PENDING.name();
             case "REJECTED" -> EntryStatus.REJECTED.name();
+            case "DRAFT" -> EntryStatus.DRAFT.name();
             default -> EntryStatus.ACCEPTED.name();
         };
     }
@@ -316,6 +317,7 @@ public class Exercise {
             case "ACCEPTED", "ACTIVE" -> "ACTIVE";
             case "PENDING" -> "PENDING";
             case "REJECTED" -> "REJECTED";
+            case "DRAFT" -> "DRAFT";
             default -> status;
         };
     }

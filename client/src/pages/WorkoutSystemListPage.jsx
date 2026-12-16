@@ -7,7 +7,7 @@ import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
 import GoToPageInput from "../components/GoToPageInput";
-import { usePageParam1, useReturnTo } from "../hooks/usePageParam";
+import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { useSystemLevels } from "../useSystemLevels";
@@ -541,25 +541,33 @@ export default function WorkoutSystemListPage() {
     || (!selectedType && location.pathname.endsWith("/skill"))
     ? "skills"
     : "health";
-  const [searchInput, setSearchInput] = useState("");
+  // Bộ lọc nằm trong URL (?page= đã có) để quay lại từ chi tiết không mất lựa chọn.
+  const { filters, setFilter, resetFilters } = useListFilters({
+    q: "",
+    level: "All levels",
+    lock: LOCK_STATUS_ALL,
+    equip: EQUIPMENT_FILTER_ALL,
+  });
+  const searchInput = filters.q;
+  const selectedLevel = filters.level;
+  const lockStatus = filters.lock;
+  const equipment = filters.equip;
+  const setSearchInput = (value) => setFilter("q", value);
+  const setSelectedLevel = (value) => setFilter("level", value);
+  const setLockStatus = (value) => setFilter("lock", value);
+  const setEquipment = (value) => setFilter("equip", value);
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState("All levels");
-  const [selectedMuscles, setSelectedMuscles] = useState(["All"]);
   /**
-   * Bộ lọc trạng thái khoá (ALL / UNLOCKED / LOCKED).
-   *
-   * GUEST chưa đăng nhập không có trạng thái khoá nên bộ lọc bị vô hiệu hoá.
+   * Nhóm cơ đang chọn, lưu ở `?muscle=` (cùng param mà Dashboard dùng để
+   * deep-link "Muscle Focus Workout"), nên quay lại từ chi tiết vẫn giữ.
    */
-  const [lockStatus, setLockStatus] = useState(LOCK_STATUS_ALL);
+  const muscleParam = searchParams.get("muscle");
+  const selectedMuscles = useMemo(
+    () => (muscleParam ? muscleParam.split(",").filter(Boolean) : ["All"]),
+    [muscleParam]
+  );
   const isGuest = isGuestSession();
   const lockFilterDisabled = isGuest;
-  /**
-   * Bộ lọc dụng cụ (ALL / NONE / mã dụng cụ).
-   *
-   * <p>Dụng cụ của workout suy ra từ các bài tập bên trong — server lọc + phân
-   * trang luôn nên client chỉ gửi giá trị lọc lên.</p>
-   */
-  const [equipment, setEquipment] = useState(EQUIPMENT_FILTER_ALL);
   // Trang nằm trong URL (`?page=`) để quay lại từ chi tiết vẫn đúng trang.
   const [currentPage, setCurrentPage] = usePageParam1();
   const returnTo = useReturnTo();
@@ -585,25 +593,27 @@ export default function WorkoutSystemListPage() {
     setLoading(true);
     setErrorMessage("");
     try {
-      // Bộ lọc trạng thái khoá do server tính (từ Cây bài tập) rồi phân trang.
+      // Bộ lọc trạng thái khoá, dụng cụ, nhóm cơ do server tính (từ các bài tập
+      // bên trong workout) rồi phân trang. Tìm kiếm và trình độ cũng gửi lên
+      // server: trước đây chúng được lọc ở client SAU khi phân trang nên trang
+      // có thể rỗng dù vẫn còn kết quả ở trang khác.
       const lockParam = lockFilterDisabled ? undefined : lockStatus;
       const equipmentParam = equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment;
-      const firstPage = await getSystemWorkouts({
+      const muscleParam = selectedMuscles.includes("All") || selectedMuscles.length === 0
+        ? undefined
+        : selectedMuscles.join(",");
+      const queryParams = {
         type: activeTab === "skills" ? "SKILL" : "HEALTH",
         lockStatus: lockParam,
         equipment: equipmentParam,
-        page: 0,
-        size: PAGE_SIZE,
-      });
+        muscleGroup: muscleParam,
+        search: debouncedSearch.trim() || undefined,
+        level: selectedLevel === "All levels" ? undefined : selectedLevel,
+      };
+      const firstPage = await getSystemWorkouts({ ...queryParams, page: 0, size: PAGE_SIZE });
       const remainingPages = await Promise.all(
         Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-          getSystemWorkouts({
-            type: activeTab === "skills" ? "SKILL" : "HEALTH",
-            lockStatus: lockParam,
-            equipment: equipmentParam,
-            page: index + 1,
-            size: PAGE_SIZE,
-          }),
+          getSystemWorkouts({ ...queryParams, page: index + 1, size: PAGE_SIZE }),
         ),
       );
       const allWorkouts = [firstPage, ...remainingPages].flatMap((response) => response?.content || []);
@@ -626,26 +636,14 @@ export default function WorkoutSystemListPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, lockStatus, lockFilterDisabled, equipment]);
+  }, [activeTab, lockStatus, lockFilterDisabled, equipment, selectedLevel, selectedMuscles, debouncedSearch]);
 
   useEffect(() => {
     fetchWorkouts();
   }, [fetchWorkouts]);
 
-  const filteredWorkouts = useMemo(() => {
-    const search = debouncedSearch.trim().toLowerCase();
-    const allActive = selectedMuscles.includes("All") || selectedMuscles.length === 0;
-    return workouts.filter((workout) => {
-      const matchesSearch = !search
-        || workout.title.toLowerCase().includes(search)
-        || workout.description.toLowerCase().includes(search)
-        || workout.muscleGroup.toLowerCase().includes(search);
-      const matchesLevel = selectedLevel === "All levels"
-        || String(workout.level || "").toLowerCase() === selectedLevel.toLowerCase();
-      const matchesMuscle = allActive || selectedMuscles.some((muscle) => matchesMuscleGroup(workout, muscle));
-      return matchesSearch && matchesLevel && matchesMuscle;
-    });
-  }, [workouts, debouncedSearch, selectedLevel, selectedMuscles]);
+  // Server đã lọc theo tìm kiếm / trình độ / nhóm cơ nên client chỉ còn sắp xếp.
+  const filteredWorkouts = workouts;
 
   const totalPages = Math.ceil(filteredWorkouts.length / PAGE_SIZE);
   const visibleWorkouts = filteredWorkouts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -656,34 +654,23 @@ export default function WorkoutSystemListPage() {
     setCurrentPage((page) => Math.min(page, Math.max(totalPages, 1)));
   }, [totalPages]);
 
-  // `?muscle=Chest` (bấm từ "Muscle Focus Workout" của Dashboard) chọn sẵn nhóm cơ đó.
-  const muscleParam = searchParams.get("muscle");
-  useEffect(() => {
-    setSelectedMuscles(muscleParam ? [muscleParam] : ["All"]);
-    setCurrentPage(1);
-  }, [muscleParam]);
-
   const handleTabSwitch = (tab) => {
-    setSelectedMuscles(["All"]);
-    setSelectedLevel("All levels");
-    setLockStatus(LOCK_STATUS_ALL);
     setCurrentPage(1);
+    // Đổi tab thì xoá bộ lọc cũ nhưng giữ param `type` mới.
     setSearchParams({ type: tab === "skills" ? "skills" : "health" });
   };
 
   const handleMuscleToggle = (muscle) => {
     if (muscle === "All") {
-      setSelectedMuscles(["All"]);
+      setFilter("muscle", "");
       setCurrentPage(1);
       return;
     }
-    setSelectedMuscles((current) => {
-      const withoutAll = current.filter((value) => value !== "All");
-      const next = withoutAll.includes(muscle)
-        ? withoutAll.filter((value) => value !== muscle)
-        : [...withoutAll, muscle];
-      return next.length ? next : ["All"];
-    });
+    const withoutAll = selectedMuscles.filter((value) => value !== "All");
+    const next = withoutAll.includes(muscle)
+      ? withoutAll.filter((value) => value !== muscle)
+      : [...withoutAll, muscle];
+    setFilter("muscle", next.join(","));
     setCurrentPage(1);
   };
 
@@ -706,11 +693,9 @@ export default function WorkoutSystemListPage() {
   };
 
   const clearFilters = () => {
-    setSearchInput("");
     setDebouncedSearch("");
-    setSelectedLevel("All levels");
-    setSelectedMuscles(["All"]);
-    setLockStatus(LOCK_STATUS_ALL);
+    resetFilters();
+    setFilter("muscle", "");
     setCurrentPage(1);
   };
 

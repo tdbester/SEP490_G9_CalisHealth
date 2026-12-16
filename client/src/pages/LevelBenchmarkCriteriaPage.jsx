@@ -29,7 +29,7 @@ import { useApiMutation, useApiQuery } from "../hooks";
 import { buildLevelToneMap } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
 import { CM } from "../theme-content";
-import usePageParam from "../hooks/usePageParam";
+import usePageParam, { useListFilters } from "../hooks/usePageParam";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -231,8 +231,11 @@ export default function LevelBenchmarkCriteriaPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const query = useApiQuery(() => contentManagerApi.levelBenchmarkConfiguration());
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const { filters, setFilter } = useListFilters({ q: "", status: "all" });
+  const search = filters.q;
+  const status = filters.status;
+  const setSearch = (value) => setFilter("q", value);
+  const setStatus = (value) => setFilter("status", value);
   const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, entry: null });
   const statusMutation = useApiMutation(({ level, nextStatus }) => contentManagerApi.updateLevelBenchmarkStatus(level, nextStatus), { onSuccess: query.refetch });
@@ -286,8 +289,8 @@ export default function LevelBenchmarkCriteriaPage() {
             </Box>
           </Stack>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
-            <TextField size="small" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder={t("contentManager.levelBenchmark.searchPlaceholder")} sx={{ width: { xs: "100%", sm: 360, lg: 460 } }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> }} />
-            <TextField select size="small" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} sx={{ minWidth: { xs: 0, sm: 145 } }}>
+            <TextField size="small" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("contentManager.levelBenchmark.searchPlaceholder")} sx={{ width: { xs: "100%", sm: 360, lg: 460 } }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> }} />
+            <TextField select size="small" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ minWidth: { xs: 0, sm: 145 } }}>
               <MenuItem value="all">{t("contentManager.levelBenchmark.allStatus")}</MenuItem><MenuItem value="active">{t("contentManager.levelBenchmark.active")}</MenuItem><MenuItem value="inactive">{t("contentManager.levelBenchmark.inactive")}</MenuItem>
             </TextField>
             <Tooltip title={t("contentManager.levelBenchmark.refresh")}><span><IconButton onClick={query.refetch} disabled={query.isFetching} sx={{ border: `1px solid ${CM.border}`, borderRadius: 1.25, transition: "all .2s ease", "&:hover": { borderColor: CM.violetBright, bgcolor: "rgba(139,92,246,0.1)" } }}>{query.isFetching ? <CircularProgress size={17} /> : <RefreshRoundedIcon />}</IconButton></span></Tooltip>

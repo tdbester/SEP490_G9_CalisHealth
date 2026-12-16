@@ -38,9 +38,16 @@ public class WorkoutFilterRequestDTO {
             flags = Pattern.Flag.CASE_INSENSITIVE)
     private String equipment = "ALL";
 
+    /**
+     * Lọc theo nhóm cơ.
+     *
+     * <p>Nhóm cơ của workout suy ra từ các bài tập bên trong nên phải lọc trong
+     * Java (giống dụng cụ) để phân trang vẫn đúng. Null/rỗng = không lọc.</p>
+     */
+    private String muscleGroup;
+
     @Min(0)
     private int page = 0;
-
     @Min(1)
     @Max(100)
     private int size = 6;

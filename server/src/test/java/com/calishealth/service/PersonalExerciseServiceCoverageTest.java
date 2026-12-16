@@ -323,7 +323,7 @@ class PersonalExerciseServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("resubmit: giu video cu va khong upload moi -> chap nhan")
+    @DisplayName("resubmit: giu video cu va khong upload moi -> chap nhan (o lai DRAFT khi chua co goc khop)")
     void resubmitKeepsCurrentVideo() {
         Exercise exercise = exercise(1L, Exercise.EntryStatus.REJECTED);
         exercise.setVideoUrl("https://video/old.mp4");
@@ -336,7 +336,8 @@ class PersonalExerciseServiceCoverageTest {
 
         var response = service.resubmitPersonalExercise(EMAIL, 1L, request, null);
 
-        assertThat(response.status()).isEqualTo("PENDING");
+        // Video cũ được giữ, nhưng chưa có dữ liệu góc khớp từ demo nên bài vẫn là nháp.
+        assertThat(response.status()).isEqualTo("DRAFT");
         verify(videoStorage, never()).store(any(MultipartFile.class), anyString());
     }
 

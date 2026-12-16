@@ -79,16 +79,17 @@ public class LibraryWorkoutService {
         String lockStatus = ExerciseService.normalizeLockStatus(filter.getLockStatus());
         boolean filterByLock = !ExerciseService.LOCK_STATUS_ALL.equals(lockStatus);
         boolean filterByEquipment = EquipmentFilter.isActive(filter.getEquipment());
+        boolean filterByMuscle = filter.getMuscleGroup() != null && !filter.getMuscleGroup().isBlank();
 
         // Workout đang nằm trong Daily Training Plan chỉ vào được từ kế hoạch ngày
         // (/plan), không hiện trong thư viện của member. Loại ở tầng SQL để phân
         // trang vẫn đúng tổng số.
         List<Long> dailyPlanWorkoutIds = dailyPlanTemplates.findScheduledWorkoutIds();
 
-        // Lọc dụng cụ hoặc trạng thái khoá đều phải xét trong Java (dữ liệu nằm ở
-        // các bài tập của workout), nên lấy toàn bộ workout khớp bộ lọc SQL rồi
-        // lọc tiếp rồi mới phân trang.
-        if (filterByLock || filterByEquipment) {
+        // Lọc dụng cụ, nhóm cơ hoặc trạng thái khoá đều phải xét trong Java (dữ
+        // liệu nằm ở các bài tập của workout), nên lấy toàn bộ workout khớp bộ
+        // lọc SQL rồi lọc tiếp rồi mới phân trang.
+        if (filterByLock || filterByEquipment || filterByMuscle) {
             List<WorkoutEntry> candidates = workouts.findAll(
                     WorkoutSpecification.withSystemFilters(filter, types, dailyPlanWorkoutIds),
                     Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
@@ -97,6 +98,7 @@ public class LibraryWorkoutService {
                     .filter(workout -> !filterByLock || matchesLockStatus(
                             toListItem(workout, lockedExerciseIds).locked(), lockStatus))
                     .filter(workout -> !filterByEquipment || matchesEquipment(workout, filter.getEquipment()))
+                    .filter(workout -> !filterByMuscle || matchesMuscleGroup(workout, filter.getMuscleGroup()))
                     .map(workout -> toListItem(workout, lockedExerciseIds))
                     .toList();
             return paginate(all, filter);
@@ -148,8 +150,7 @@ public class LibraryWorkoutService {
      * @param locked     workout đang khoá hay không
      * @param lockStatus UNLOCKED hoặc LOCKED
      */
-    private boolean matchesLockStatus(boolean locked, String lockStatus) {
-        return ExerciseService.LOCK_STATUS_LOCKED.equals(lockStatus) == locked;
+    private boolean matchesLockStatus(boolean locked, String lockStatus) {        return ExerciseService.LOCK_STATUS_LOCKED.equals(lockStatus) == locked;
     }
 
     /**
@@ -203,6 +204,30 @@ public class LibraryWorkoutService {
             return codes.isEmpty();
         }
         return codes.contains(normalised);
+    }
+
+    /**
+     * Workout có nhóm cơ khớp bộ lọc không.
+     *
+     * <p>Nhóm cơ của workout là hợp nhóm cơ của các bài tập bên trong, nên một
+     * workout có thể khớp nhiều nhóm và bộ lọc chỉ cần khớp một.</p>
+     *
+     * @param workout workout cần kiểm tra
+     * @param filter  tên nhóm cơ (null/rỗng = không lọc)
+     */
+    private boolean matchesMuscleGroup(WorkoutEntry workout, String filter) {
+        if (filter == null || filter.isBlank()) {
+            return true;
+        }
+        String wanted = filter.trim().toLowerCase(Locale.ROOT);
+        return workout.getExercises().stream()
+                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .flatMap(exercise -> exercise.getMuscleGroups().stream())
+                .map(link -> link.getMuscleGroup() == null ? null : link.getMuscleGroup().getName())
+                .filter(java.util.Objects::nonNull)
+                .map(name -> name.toLowerCase(Locale.ROOT))
+                .anyMatch(name -> name.contains(wanted) || wanted.contains(name));
     }
 
     /**
@@ -279,15 +304,25 @@ public class LibraryWorkoutService {
                 ? Sort.by(Sort.Order.desc("saveCount"), Sort.Order.desc("createdAt"))
                 : Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
-        // Lọc dụng cụ phải xét trong Java (dụng cụ nằm ở các bài tập của workout)
-        // nên phải lấy toàn bộ workout khớp bộ lọc SQL rồi lọc tiếp rồi phân trang.
-        if (EquipmentFilter.isActive(filter.getEquipment())) {
+        // Lọc dụng cụ hoặc trạng thái khoá đều phải xét trong Java (dữ liệu nằm ở
+        // các bài tập của workout), nên lấy toàn bộ workout khớp bộ lọc SQL rồi
+        // lọc tiếp rồi mới phân trang.
+        // `lockStatus` trước đây chỉ được áp dụng ở getSystemWorkouts nên hai
+        // endpoint custom/my-workouts nhận param mà không lọc gì.
+        String lockStatus = ExerciseService.normalizeLockStatus(filter.getLockStatus());
+        boolean filterByLock = !ExerciseService.LOCK_STATUS_ALL.equals(lockStatus);
+        boolean filterByEquipment = EquipmentFilter.isActive(filter.getEquipment());
+
+        if (filterByLock || filterByEquipment) {
             List<WorkoutEntry> candidates = workouts.findAll(
                     WorkoutSpecification.withFilters(filter, member.getId(), community),
                     sort);
+            Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
             List<WorkoutListItemDTO> all = candidates.stream()
-                    .filter(workout -> matchesEquipment(workout, filter.getEquipment()))
-                    .map(this::toListItem)
+                    .filter(workout -> !filterByLock || matchesLockStatus(
+                            toListItem(workout, lockedExerciseIds).locked(), lockStatus))
+                    .filter(workout -> !filterByEquipment || matchesEquipment(workout, filter.getEquipment()))
+                    .map(workout -> toListItem(workout, lockedExerciseIds))
                     .toList();
             return paginate(all, filter);
         }

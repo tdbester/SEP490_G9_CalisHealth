@@ -56,7 +56,15 @@ public final class ExerciseDtos {
             /** Bản tiếng Việt do content manager nhập; null = chưa dịch (client rơi về tiếng Anh). */
             String nameVi,
             String descriptionVi,
-            String guideVi
+            String guideVi,
+            /**
+             * Trạng thái duyệt hiện tại: ACTIVE (đã duyệt) | PENDING | REJECTED | DRAFT.
+             *
+             * <p>Màn duyệt của Content Manager cần biết bài đang ở trạng thái nào,
+             * đặc biệt là DRAFT: bài nháp của member chưa được gửi duyệt nên không
+             * thể duyệt/từ chối.</p>
+             */
+            String moderationStatus
     ) {
         /** Constructor tương thích ngược — trước khi có cờ demo-based scoring. */
         public ExerciseResponse(
@@ -87,7 +95,7 @@ public final class ExerciseDtos {
             this(code, movementGroup, name, type, description, category, muscleGroup, level,
                     guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
                     duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
-                    selfActive, levelActive, physiology, false, null, null, null, null, null, null);
+                    selfActive, levelActive, physiology, false, null, null, null, null, null, null, null);
         }
 
         /** Constructor tương thích ngược — trước khi có trường equipment. */
@@ -121,7 +129,7 @@ public final class ExerciseDtos {
             this(code, movementGroup, name, type, description, category, muscleGroup, level,
                     guide, demoVideoUrl, anatomyImageUrl, source, createdByName, defaultReps,
                     duration, active, updatedAt, submittedAt, autoCheckStatus, defaultSets,
-                    selfActive, levelActive, physiology, hasReference, demoScore, null, null, null, null, null);
+                    selfActive, levelActive, physiology, hasReference, demoScore, null, null, null, null, null, null);
         }
     }
 

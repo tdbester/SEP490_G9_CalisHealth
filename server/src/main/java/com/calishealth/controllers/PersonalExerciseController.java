@@ -35,7 +35,7 @@ public class PersonalExerciseController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<PersonalExerciseResponseDTO> create(
             @Valid @RequestPart("data") CreatePersonalExerciseRequestDTO request,
-            @RequestPart("videoFile") MultipartFile videoFile,
+            @RequestPart(value = "videoFile", required = false) MultipartFile videoFile,
             @RequestPart(value = "anatomyImageFile", required = false) MultipartFile anatomyImageFile,
             Authentication authentication
     ) {
@@ -50,12 +50,13 @@ public class PersonalExerciseController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String level,
             @RequestParam(required = false, defaultValue = "ALL") String equipment,
+            @RequestParam(required = false) String type,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "6") int size,
             Authentication authentication
     ) {
         return ResponseEntity.ok(personalExercises.getMemberSubmissions(
-                authentication.getName(), status, search, level, equipment, page, size));
+                authentication.getName(), status, search, level, equipment, type, page, size));
     }
 
     @GetMapping("/counts")
@@ -93,6 +94,20 @@ public class PersonalExerciseController {
     ) {
         return ResponseEntity.ok(personalExercises.updateAcceptedPersonalExercise(
                 authentication.getName(), id, request, videoFile, anatomyImageFile));
+    }
+
+    /**
+     * Gửi duyệt một bản nháp (DRAFT -> PENDING).
+     *
+     * <p>Server từ chối nếu video demo chưa được MediaPipe trích được góc khớp,
+     * nên member không thể đẩy bài lên hàng chờ bằng một video không dùng được.</p>
+     */
+    @PostMapping("/{id}/submit")
+    public ResponseEntity<PersonalExerciseResponseDTO> submit(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(personalExercises.submitPersonalExercise(authentication.getName(), id));
     }
 
     @DeleteMapping("/{id}")

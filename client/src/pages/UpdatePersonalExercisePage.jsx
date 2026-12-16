@@ -13,6 +13,7 @@ import {
 import {
   getPersonalExercise,
   resubmitPersonalExercise,
+  submitPersonalExercise,
   updateAcceptedPersonalExercise,
 } from '../api/library';
 import { getLevelLabel } from '../utils/levelLabel';
@@ -22,6 +23,7 @@ import {
   EQUIPMENT_LABEL_KEYS,
 } from '../utils/equipment';
 import { useSystemLevels } from '../useSystemLevels';
+import MemberDemoAnalysisPanel from '../components/exercise/MemberDemoAnalysisPanel';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
 
@@ -116,6 +118,7 @@ export default function UpdatePersonalExercisePage() {
   const [equipment, setEquipment] = useState('BODYWEIGHT_ONLY');
 
   const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [baseline, setBaseline] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -335,7 +338,10 @@ export default function UpdatePersonalExercisePage() {
       event.preventDefault();
       event.stopPropagation();
     }
-    if (!isDirty || !exercise || submissionLock.current) return;
+    // Bản nháp chưa có gì để so sánh: luôn cho lưu, kể cả khi chưa sửa gì,
+    // để member có thể lưu nhiều lần trong lúc bổ sung dữ liệu.
+    const isDraftExercise = exercise?.status === 'DRAFT';
+    if ((!isDirty && !isDraftExercise) || !exercise || submissionLock.current) return;
     setHasSubmitted(true);
     if (Object.keys(validationErrors).length > 0 || targetMuscles.length === 0) {
       toast.warning(t("member.personal.fillRequiredFields"));
@@ -400,6 +406,28 @@ export default function UpdatePersonalExercisePage() {
       if (updatedExercise.status === 'REJECTED') {
         toast.error(updatedExercise.rejectionReason || t("member.personal.exerciseDidNotPass"));
         navigate('/library/personal?status=rejected');
+      } else if (updatedExercise.status === 'DRAFT') {
+        // Chưa có dữ liệu góc khớp từ video demo -> vẫn là nháp. Ở LẠI trang này
+        // để member quét demo ngay, thay vì bắt họ mở lại bài từ danh sách.
+        setExercise((current) => ({ ...current, ...updatedExercise }));
+        setBaseline(JSON.stringify({
+          title: updatedExercise.title || '',
+          description: updatedExercise.description || '',
+          level: updatedExercise.level || '',
+          guide: Array.isArray(updatedExercise.guideSteps) ? updatedExercise.guideSteps : [],
+          video: updatedExercise.videoUrl
+            ? { name: updatedExercise.videoUrl.split('/').pop(), size: 'Uploaded' }
+            : null,
+          targetMuscles: parseMuscleGroups(updatedExercise.targetMuscle),
+          equipment: updatedExercise.equipment || 'BODYWEIGHT_ONLY',
+        }));
+        setUploadedFile(null);
+        setAnatomyImageFile(null);
+        setVideo(updatedExercise.videoUrl
+          ? { name: updatedExercise.videoUrl.split('/').pop(), size: 'Uploaded' }
+          : null);
+        setReplaceVideo(false);
+        toast.success(t("member.personal.draftSaved"));
       } else if (updatedExercise.status === 'PENDING') {
         toast.success(t("member.personal.exerciseResubmitted"));
         navigate('/library/personal?status=pending');
@@ -429,7 +457,6 @@ export default function UpdatePersonalExercisePage() {
       console.error("Edit exercise failed:", error?.response || error);
       toast.error(errorMsg);
       setErrorMessage(errorMsg);
-      alert(errorMsg);
     } finally {
       submissionLock.current = false;
       setSaving(false);
@@ -437,6 +464,39 @@ export default function UpdatePersonalExercisePage() {
   };
 
   if (!exercise && !errorMessage) return null;
+  const isDraftExercise = exercise?.status === 'DRAFT';
+
+  /**
+   * Gửi duyệt bản nháp.
+   *
+   * <p>Server là nơi quyết định cuối cùng: nếu video demo chưa được MediaPipe
+   * trích được góc khớp thì trả lỗi và bài vẫn ở DRAFT. Vì vậy ở đây chỉ cần
+   * hiển thị lỗi đó cho member biết phải sửa video rồi quét lại.</p>
+   */
+  const handleSubmitForReview = async () => {
+    if (submissionLock.current) return;
+    submissionLock.current = true;
+    setSubmitting(true);
+    setErrorMessage('');
+    try {
+      if (isDirty) {
+        // Còn thay đổi chưa lưu: yêu cầu lưu trước để server kiểm tra đúng dữ liệu mới nhất.
+        toast.warning(t("member.personal.saveBeforeSubmit"));
+        return;
+      }
+      const updated = await submitPersonalExercise(id);
+      toast.success(t("member.personal.submittedForReview"));
+      navigate(`/library/personal?status=${updated?.status === 'PENDING' ? 'pending' : 'draft'}`);
+    } catch (error) {
+      const message = error?.response?.data?.message
+        || getApiErrorMessage(error, t("member.personal.couldNotSubmitExercise"));
+      setErrorMessage(message);
+      toast.error(message);
+    } finally {
+      submissionLock.current = false;
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="create-personal-exercise-page w-full max-w-5xl mx-auto space-y-6 pb-12 text-white" style={{ fontFamily: 'var(--font-app)' }}>
@@ -788,6 +848,18 @@ export default function UpdatePersonalExercisePage() {
         <p className="text-[11px] text-slate-500">{t("member.personal.contentCheckNoteUpdate")}</p>
       </section>
 
+      {/* Phân tích video demo: bắt buộc trước khi gửi duyệt. Chỉ hiện khi bài đã có
+          video (bài nháp vừa tạo hoặc bài bị từ chối cần gửi lại). */}
+      {exercise?.code && exercise?.videoUrl && (
+        <MemberDemoAnalysisPanel
+          exerciseCode={exercise.code}
+          videoUrl={exercise.videoUrl}
+          onSaved={(saved) => setExercise((current) => (
+            current ? { ...current, hasReference: Boolean(saved?.hasReference) } : current
+          ))}
+        />
+      )}
+
       <footer className="flex items-center justify-between gap-4 border-t border-[#1c163a] pt-4">
         <span className={`text-xs ${isDirty ? 'text-amber-300' : 'text-slate-500'}`}>
           {isDirty ? t("member.personal.unsavedChanges") : t("member.personal.noChangesYet")}
@@ -799,12 +871,24 @@ export default function UpdatePersonalExercisePage() {
           <button
             type="button"
             onClick={handleSave}
-            disabled={!isDirty || saving || Object.keys(validationErrors).length > 0 || targetMuscles.length === 0}
+            disabled={(!isDirty && !isDraftExercise) || saving || Object.keys(validationErrors).length > 0 || targetMuscles.length === 0}
             className="rounded-xl border border-[#8065ff] bg-[#643bf6] hover:bg-[#7554ff] text-white text-sm font-semibold px-7 py-2.5 shadow-md shadow-purple-950/40 active:scale-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {saving && <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             {saving ? t("member.personal.saving") : t("member.personal.save")}
           </button>
+          {isDraftExercise && (
+            <button
+              type="button"
+              onClick={handleSubmitForReview}
+              disabled={submitting || isDirty || !exercise?.hasReference || Object.keys(validationErrors).length > 0 || targetMuscles.length === 0}
+              title={!exercise?.hasReference ? t("member.personal.needDemoReference") : undefined}
+              className="rounded-xl border border-emerald-500/70 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold px-7 py-2.5 shadow-md shadow-emerald-950/40 active:scale-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {submitting && <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />}
+              {submitting ? t("member.personal.submitting") : t("member.personal.submitForReview")}
+            </button>
+          )}
         </div>
       </footer>
       <ConfirmDialog

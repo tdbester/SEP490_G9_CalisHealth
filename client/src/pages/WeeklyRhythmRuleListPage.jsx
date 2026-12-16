@@ -15,7 +15,7 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
-import usePageParam from "../hooks/usePageParam";
+import usePageParam, { useListFilters } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
@@ -57,10 +57,12 @@ export default function WeeklyRhythmRuleListPage() {
   const navigate = useNavigate();
   const routedSuccess = location.state?.successMessage;
   const [successMessage, setSuccessMessage] = useState(routedSuccess || null);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [level, setLevel] = useState("all");
-  const [goal, setGoal] = useState("all");
+  // Bộ lọc nằm trong URL để quay lại từ màn sửa không bị mất.
+  const { filters, setFilter } = useListFilters({ q: "", status: "all", level: "all", goal: "all" });
+  const search = filters.q;
+  const status = filters.status;
+  const level = filters.level;
+  const goal = filters.goal;
   const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, rule: null });
   const { levels: levelNames, levelTone } = useLevelNames();
@@ -99,7 +101,7 @@ export default function WeeklyRhythmRuleListPage() {
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   const rows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
   const closeMenu = () => setMenu({ anchor: null, rule: null });
-  const resetPage = (setter) => (event) => { setter(event.target.value); setPage(0); };
+  const resetPage = (key) => (event) => setFilter(key, event.target.value);
   const headSx = {
     bgcolor: "rgba(19,10,39,0.85)", color: CM.textMuted, fontWeight: 700, fontSize: 11,
     textTransform: "uppercase", letterSpacing: 0.6, whiteSpace: "nowrap", py: 1.5,
@@ -132,21 +134,21 @@ export default function WeeklyRhythmRuleListPage() {
       <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }} data-guide="cm-rhythm-list">
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
           <TextField
-            size="small" fullWidth value={search} onChange={resetPage(setSearch)}
+            size="small" fullWidth value={search} onChange={resetPage("q")}
             placeholder={t("contentManager.rhythmRules.searchPlaceholder")} inputProps={{ "aria-label": t("contentManager.rhythmRules.searchAria") }}
             InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }}
             sx={{ flex: 1, minWidth: { xs: 0, sm: 200 } }}
           />
-          <TextField select size="small" value={status} onChange={resetPage(setStatus)} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByStatus") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+          <TextField select size="small" value={status} onChange={resetPage("status")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByStatus") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
             <MenuItem value="all">{t("contentManager.rhythmRules.allStatus")}</MenuItem>
             <MenuItem value="active">{t("contentManager.rhythmRules.active")}</MenuItem>
             <MenuItem value="inactive">{t("contentManager.rhythmRules.inactive")}</MenuItem>
           </TextField>
-          <TextField select size="small" value={level} onChange={resetPage(setLevel)} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByLevel") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+          <TextField select size="small" value={level} onChange={resetPage("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByLevel") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
             <MenuItem value="all">{t("contentManager.rhythmRules.allLevels")}</MenuItem>
             {levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>)}
           </TextField>
-          <TextField select size="small" value={goal} onChange={resetPage(setGoal)} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByGoal") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+          <TextField select size="small" value={goal} onChange={resetPage("goal")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByGoal") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
             <MenuItem value="all">{t("contentManager.rhythmRules.allGoals")}</MenuItem>
             <MenuItem value="HEALTH">{t("contentManager.detail.goal_health")}</MenuItem>
             <MenuItem value="SKILLS">{t("contentManager.detail.goal_skills")}</MenuItem>

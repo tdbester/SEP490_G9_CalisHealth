@@ -200,15 +200,24 @@ export default function useVideoSafetyScan({ file }) {
     }
   }, [file, ensureModel]);
 
+  /** Dừng lần quét đang chạy (member đổi ý hoặc muốn đổi video ngay). */
+  const cancel = useCallback(() => {
+    cancelRef.current = true;
+    setStatus("idle");
+    setProgress(0);
+    setReason("");
+  }, []);
+
   /** Cho phép chạy lại khi đổi file. */
   const reset = useCallback(() => {
+    cancelRef.current = true;
     setStatus("idle");
     setProgress(0);
     setReason("");
     setDuration(0);
   }, []);
 
-  return { status, progress, reason, duration, scan, reset };
+  return { status, progress, reason, duration, scan, cancel, reset };
 }
 
 /** Chờ browser đọc xong metadata (duration, kích thước). */

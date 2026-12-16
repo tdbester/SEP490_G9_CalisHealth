@@ -8,11 +8,13 @@ import com.calishealth.service.ExerciseVideoStorageService;
 import com.calishealth.service.ExerciseService;
 import com.calishealth.service.MediaRegistryService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -31,13 +33,32 @@ public class ExerciseController {
     }
 
     @GetMapping("/approval-history")
-    public List<ExerciseModerationHistoryResponse> approvalHistory() {
-        return exercises.findApprovalHistory();
+    public List<ExerciseModerationHistoryResponse> approvalHistory(
+            @RequestParam(required = false) String decision,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) String muscleGroup,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate
+    ) {
+        return exercises.findApprovalHistory(decision, type, level, muscleGroup, search, fromDate, toDate);
     }
 
     @GetMapping("/pending-moderation")
-    public List<ExerciseResponse> pendingModeration() {
-        return exercises.findPendingModeration();
+    public List<ExerciseResponse> pendingModeration(
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) String movementGroup,
+            @RequestParam(required = false, defaultValue = "ALL") String equipment,
+            @RequestParam(required = false) Boolean hasReference,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate
+    ) {
+        return exercises.findPendingModeration(type, level, movementGroup, equipment, hasReference,
+                category, search, fromDate, toDate);
     }
 
     @GetMapping("/{code}")

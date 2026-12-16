@@ -16,7 +16,6 @@ import {
   TableCell,
   TableContainer,
   TableHead,
-  TablePagination,
   TableRow,
   TextField,
   Tooltip,
@@ -32,8 +31,8 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
-import GoToPageInput from "../components/GoToPageInput";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
+import ListPagination from "../components/ListPagination";
 import { useLevelNames } from "../useLevelNames";
 import ContentListToolbar from "../components/ContentListToolbar";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
@@ -49,8 +48,11 @@ import {
   SummaryCard,
   formatDate,
 } from "../components/ContentShared";
+import { levelLabel } from "../utils/exerciseLabels";
 import { CM } from "../theme-content";
 import "./WorkoutListPage.css";
+
+const PAGE_SIZE = 10;
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -68,7 +70,9 @@ const BREADCRUMB = [
 ];
 
 function LevelChip({ level, toneOf }) {
-  return <DarkPill tone={toneOf(level)}>{level || "—"}</DarkPill>;
+  // Level là tên do CM cấu hình động: levelLabel dịch các level mặc định,
+  // level tự đặt không có bản dịch thì giữ nguyên tên gốc.
+  return <DarkPill tone={toneOf(level)}>{levelLabel(level) || "—"}</DarkPill>;
 }
 
 function StatusDot({ active }) {
@@ -98,15 +102,18 @@ export default function WorkoutListPage() {
   const navigate = useNavigate();
   const routedSuccess = location.state?.successMessage;
   const [successMessage, setSuccessMessage] = useState(routedSuccess || null);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [source, setSource] = useState("all");
-  const [level, setLevel] = useState("all");
-  const [equipment, setEquipment] = useState(EQUIPMENT_ALL);
+  // Bộ lọc nằm trong URL để quay lại từ màn chi tiết không bị mất.
+  const { filters, setFilter } = useListFilters({
+    search: "",
+    status: "all",
+    source: "all",
+    level: "all",
+    equipment: EQUIPMENT_ALL,
+  });
+  const { search, status, source, level, equipment } = filters;
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [menu, setMenu] = useState({ anchor: null, workout: null });
 
   const { data, isLoading, error, isFetching, refetch, setData } = useApiQuery(() =>
@@ -182,7 +189,7 @@ export default function WorkoutListPage() {
     return [...filtered].sort((first, second) => rank(first) - rank(second));
   }, [filtered]);
 
-  const rows = ordered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+  const rows = ordered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
   const closeMenu = () => setMenu({ anchor: null, workout: null });
 
   return (
@@ -246,10 +253,7 @@ export default function WorkoutListPage() {
             size="small"
             fullWidth
             value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(0);
-            }}
+            onChange={(event) => setFilter("search", event.target.value)}
             placeholder={t("contentManager.exercises.workoutSearchPlaceholder")}
             inputProps={{ "aria-label": t("contentManager.exercises.workoutSearchAria") }}
             InputProps={{
@@ -265,10 +269,7 @@ export default function WorkoutListPage() {
             select
             size="small"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(0);
-            }}
+            onChange={(event) => setFilter("status", event.target.value)}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByStatus") } }}
             sx={{ minWidth: { xs: 0, sm: 125 } }}
           >
@@ -280,26 +281,20 @@ export default function WorkoutListPage() {
             select
             size="small"
             value={level}
-            onChange={(event) => {
-              setLevel(event.target.value);
-              setPage(0);
-            }}
+            onChange={(event) => setFilter("level", event.target.value)}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByLevel") } }}
             sx={{ minWidth: { xs: 0, sm: 125 } }}
           >
             <MenuItem value="all">{t("contentManager.exercises.allLevels")}</MenuItem>
             {levelNames.map((name) => (
-              <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>
+              <MenuItem key={name} value={name.toLowerCase()}>{levelLabel(name)}</MenuItem>
             ))}
           </TextField>
           <TextField
             select
             size="small"
             value={source}
-            onChange={(event) => {
-              setSource(event.target.value);
-              setPage(0);
-            }}
+            onChange={(event) => setFilter("source", event.target.value)}
             SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByType") } }}
             sx={{ minWidth: { xs: 0, sm: 125 } }}
           >
@@ -309,10 +304,7 @@ export default function WorkoutListPage() {
           </TextField>
           <EquipmentFilterSelect
             value={equipment}
-            onChange={(event) => {
-              setEquipment(event.target.value);
-              setPage(0);
-            }}
+            onChange={(event) => setFilter("equipment", event.target.value)}
             label={t("contentManager.exercises.workoutFilterByEquipment")}
           />
           <Tooltip title={t("contentManager.exercises.refresh")}>
@@ -465,24 +457,13 @@ export default function WorkoutListPage() {
                 </TableBody>
               </Table>
             </TableContainer>
-            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 2, px: 2, py: 1 }}>
-              <GoToPageInput
-                page={Math.min(page, Math.max(0, Math.ceil(ordered.length / rowsPerPage) - 1)) + 1}
-                totalPages={Math.max(1, Math.ceil(ordered.length / rowsPerPage))}
-                onJump={(target) => setPage(target - 1)}
-              />
-              <TablePagination
-                component="div"
+            <Box sx={{ px: 2, py: 1 }}>
+              <ListPagination
+                page={page}
+                pageSize={PAGE_SIZE}
                 count={ordered.length}
-                page={Math.min(page, Math.max(0, Math.ceil(ordered.length / rowsPerPage) - 1))}
-                onPageChange={(_, nextPage) => setPage(nextPage)}
-                rowsPerPage={rowsPerPage}
-                onRowsPerPageChange={(event) => {
-                  setRowsPerPage(parseInt(event.target.value, 10));
-                  setPage(0);
-                }}
-                rowsPerPageOptions={[10, 20, 50]}
-                labelDisplayedRows={({ from, to, count }) => t("contentManager.exercises.workoutShowingRows", { from, to, count })}
+                onPageChange={setPage}
+                countLabelKey="contentManager.exercises.workoutShowingRows"
               />
             </Box>
           </>

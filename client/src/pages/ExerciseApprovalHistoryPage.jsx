@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import {
-  Avatar, Box, Button, Card, InputAdornment, MenuItem, Stack, Tab, Tabs, Table,
-  TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow,
-  TextField, Typography,
+  Avatar, Box, Button, Card, InputAdornment, MenuItem, Stack, Table,
+  TableBody, TableCell, TableContainer, TableHead, TableRow,
+  TextField, Tooltip, Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
@@ -11,13 +11,17 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
-import usePageParam, { useReturnTo } from "../hooks/usePageParam";
+import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime, SummaryCard } from "../components/ContentShared";
 import ContentDataCard, { DbSourceNote, EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
+import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
+import { muscleGroupLabel } from "../utils/exerciseLabels";
+
+const PAGE_SIZE = 10;
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -57,27 +61,30 @@ const dateFilterSx = {
   },
 };
 
-const DECISION_TABS = [
-  { value: "all", labelKey: "admin.approvalHistory.tabAll" },
-  { value: "APPROVED", labelKey: "admin.approvalHistory.approved" },
-  { value: "REJECTED", labelKey: "admin.approvalHistory.rejected" },
-];
-
 export default function ExerciseApprovalHistoryPage() {
   const { t } = useTranslation();
   const query = useApiQuery(() => contentManagerApi.exerciseApprovalHistory());
-  const { levelTone } = useLevelNames();
+  const { levels: levelNames } = useLevelNames();
   const rows = Array.isArray(query.data)
     ? query.data.filter((row) => row.decision === "APPROVED" || row.decision === "REJECTED")
     : [];
-  const [decision, setDecision] = useState("all");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("newest");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  // Bộ lọc nằm trong URL để quay lại từ màn chi tiết không bị mất.
+  const { filters, setFilter, resetFilters } = useListFilters({
+    decision: "all",
+    type: "all",
+    level: "all",
+    muscleGroup: "all",
+    category: "all",
+    search: "",
+    sort: "newest",
+    from: "",
+    to: "",
+  });
+  const {
+    decision, type, level, muscleGroup, category, search, sort, from: fromDate, to: toDate,
+  } = filters;
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const historyDetailPath = (row) => `${CONTENT_PATHS.exercises}/moderation/${encodeURIComponent(row.code)}`;
 
   const approvedCount = rows.filter((row) => row.decision === "APPROVED").length;
@@ -89,6 +96,11 @@ export default function ExerciseApprovalHistoryPage() {
     const toTimestamp = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
     return rows
       .filter((row) => decision === "all" || row.decision === decision)
+      .filter((row) => type === "all" || String(row.type || "").toLowerCase() === type)
+      .filter((row) => level === "all" || String(row.level || "").toLowerCase() === level)
+      .filter((row) => muscleGroup === "all"
+        || String(row.muscleGroup || "").toLowerCase().includes(muscleGroup.toLowerCase()))
+      .filter((row) => category === "all" || String(row.category || "").toUpperCase() === category)
       .filter((row) => {
         const reviewedAt = new Date(row.reviewedAt || 0).getTime();
         return (!fromTimestamp || reviewedAt >= fromTimestamp) && (!toTimestamp || reviewedAt <= toTimestamp);
@@ -99,9 +111,9 @@ export default function ExerciseApprovalHistoryPage() {
         const delta = new Date(first.reviewedAt || 0).getTime() - new Date(second.reviewedAt || 0).getTime();
         return sort === "oldest" ? delta : -delta;
       });
-  }, [rows, decision, search, sort, fromDate, toDate]);
-  const visibleRows = filteredRows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
-  const updateFilter = (setter) => (event) => { setter(event.target.value); setPage(0); };
+  }, [rows, decision, type, level, muscleGroup, category, search, sort, fromDate, toDate]);
+  const visibleRows = filteredRows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const updateFilter = (key) => (event) => setFilter(key, event.target.value);
 
   return (
     <Box sx={{ maxWidth: 1280, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2.5, sm: 3 } }}>
@@ -123,16 +135,36 @@ export default function ExerciseApprovalHistoryPage() {
       </Box>
 
       <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }}>
-        <Tabs value={decision} onChange={(_, value) => { setDecision(value); setPage(0); }} variant="scrollable" scrollButtons="auto" sx={{ px: 1.5, borderBottom: `1px solid ${CM.border}`, "& .MuiTab-root": { minHeight: 48, textTransform: "none", fontWeight: 600 } }}>
-          {DECISION_TABS.map((tab) => <Tab key={tab.value} value={tab.value} label={t(tab.labelKey)} />)}
-        </Tabs>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
-          <TextField size="small" fullWidth value={search} onChange={updateFilter(setSearch)} placeholder={t("admin.approvalHistory.searchPlaceholder")} inputProps={{ "aria-label": t("admin.approvalHistory.searchAria") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: 0, sm: 220 } }} />
-          <TextField size="small" type="date" label={t("admin.approvalHistory.fromDate")} value={fromDate} onChange={(event) => { const nextFromDate = event.target.value; setFromDate(nextFromDate); if (toDate && nextFromDate && toDate < nextFromDate) setToDate(nextFromDate); setPage(0); }} InputLabelProps={{ shrink: true }} inputProps={{ max: toDate || undefined, "aria-label": t("admin.approvalHistory.reviewedFromAria") }} sx={{ ...dateFilterSx, minWidth: { xs: "100%", md: 155 } }} />
-          <TextField size="small" type="date" label={t("admin.approvalHistory.toDate")} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(0); }} InputLabelProps={{ shrink: true }} inputProps={{ min: fromDate || undefined, "aria-label": t("admin.approvalHistory.reviewedToAria") }} sx={{ ...dateFilterSx, minWidth: { xs: "100%", md: 155 } }} />
-          <TextField select size="small" value={sort} onChange={updateFilter(setSort)} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.sortAria") } }} sx={{ minWidth: { xs: 0, sm: 150 } }}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems="flex-start" sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}`, flexWrap: "wrap", rowGap: 1.5 }}>
+          <TextField size="small" value={search} onChange={updateFilter("search")} placeholder={t("admin.approvalHistory.searchPlaceholder")} inputProps={{ "aria-label": t("admin.approvalHistory.searchAria") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }} sx={{ flex: 1, minWidth: { xs: "100%", sm: 220 }, flexShrink: 0 }} />
+          <TextField select size="small" value={decision} onChange={updateFilter("decision")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.filterByDecision") } }} sx={{ width: { xs: "100%", sm: 160 }, flexShrink: 0 }}>
+            <MenuItem value="all">{t("admin.approvalHistory.tabAll")}</MenuItem>
+            <MenuItem value="APPROVED">{t("admin.approvalHistory.approved")}</MenuItem>
+            <MenuItem value="REJECTED">{t("admin.approvalHistory.rejected")}</MenuItem>
+          </TextField>
+          <TextField select size="small" value={type} onChange={updateFilter("type")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.filterByType") } }} sx={{ width: { xs: "100%", sm: 120 }, flexShrink: 0 }}>
+            <MenuItem value="all">{t("admin.approvalHistory.allTypes")}</MenuItem>
+            <MenuItem value="health">{t("contentManager.exercises.typeHealth")}</MenuItem>
+            <MenuItem value="skill">{t("contentManager.exercises.typeSkill")}</MenuItem>
+          </TextField>
+          <TextField select size="small" value={level} onChange={updateFilter("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.filterByLevel") } }} sx={{ width: { xs: "100%", sm: 150 }, flexShrink: 0 }}>
+            <MenuItem value="all">{t("admin.approvalHistory.allLevels")}</MenuItem>
+            {levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{getLevelLabel(name)}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" value={category} onChange={updateFilter("category")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.filterByCategory") } }} sx={{ width: { xs: "100%", sm: 130 }, flexShrink: 0 }}>
+            <MenuItem value="all">{t("admin.approvalHistory.allCategories")}</MenuItem>
+            <MenuItem value="REPS">{t("admin.approvalHistory.categoryReps")}</MenuItem>
+            <MenuItem value="HOLD">{t("admin.approvalHistory.categoryHold")}</MenuItem>
+          </TextField>
+          {/* Hai ô ngày độc lập: trước đây đặt "From" muộn hơn "To" thì tự ghi đè "To". */}
+          <TextField size="small" type="date" label={t("admin.approvalHistory.fromDate")} value={fromDate} onChange={updateFilter("from")} InputLabelProps={{ shrink: true }} inputProps={{ "aria-label": t("admin.approvalHistory.reviewedFromAria"), max: toDate || undefined }} sx={{ ...dateFilterSx, width: { xs: "100%", md: 155 }, flexShrink: 0 }} />
+          <TextField size="small" type="date" label={t("admin.approvalHistory.toDate")} value={toDate} onChange={updateFilter("to")} InputLabelProps={{ shrink: true }} inputProps={{ "aria-label": t("admin.approvalHistory.reviewedToAria"), min: fromDate || undefined }} sx={{ ...dateFilterSx, width: { xs: "100%", md: 155 }, flexShrink: 0 }} />
+          <TextField select size="small" value={sort} onChange={updateFilter("sort")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.approvalHistory.sortAria") } }} sx={{ width: { xs: "100%", sm: 150 }, flexShrink: 0 }}>
             <MenuItem value="newest">{t("admin.approvalHistory.newestFirst")}</MenuItem><MenuItem value="oldest">{t("admin.approvalHistory.oldestFirst")}</MenuItem>
           </TextField>
+          <Tooltip title={t("admin.approvalHistory.clearFilters")}>
+            <Button onClick={resetFilters} variant="text" sx={{ minWidth: 0, flexShrink: 0 }}>{t("admin.approvalHistory.clearFilters")}</Button>
+          </Tooltip>
         </Stack>
 
         <ContentDataCard query={query} title={t("admin.approvalHistory.title")}>
@@ -143,15 +175,14 @@ export default function ExerciseApprovalHistoryPage() {
                   <TableHead><TableRow sx={HEAD_ROW_SX}>
                     <TableCell sx={{ textAlign: "left !important", pl: 3 }}>{t("admin.approvalHistory.colExercise")}</TableCell><TableCell>{t("admin.approvalHistory.colUploadedBy")}</TableCell><TableCell>{t("admin.approvalHistory.colMuscleGroup")}</TableCell><TableCell>{t("admin.approvalHistory.colLevel")}</TableCell><TableCell>{t("admin.approvalHistory.colDecision")}</TableCell><TableCell>{t("admin.approvalHistory.colReviewed")}</TableCell><TableCell align="center">{t("admin.approvalHistory.colAction")}</TableCell>
                   </TableRow></TableHead>
-                  <TableBody>{visibleRows.map((row, idx) => (
+                  <TableBody>{visibleRows.map((row) => (
                     <TableRow key={row.id} hover sx={{
                       transition: "all .2s ease",
                       "&:hover": { bgcolor: "rgba(139,92,246,0.06)" },
-                      ...enter(240 + idx * 25),
                     }}>
                       <TableCell sx={{ textAlign: "left !important", pl: 3, "& > .MuiStack-root": { justifyContent: "flex-start" } }}><Stack direction="row" spacing={1.25} alignItems="center"><Box sx={{ width: 32, height: 32, borderRadius: 1.5, display: "grid", placeItems: "center", flexShrink: 0, bgcolor: "rgba(168,155,208,0.14)", color: CM.textMuted }}><FitnessIconSmall /></Box><Box sx={{ minWidth: 0, textAlign: "left" }}><Typography variant="body2" fontWeight={600} sx={{ color: "#fff" }}>{row.name}</Typography><Typography variant="caption" sx={{ color: CM.textDim }}>{row.code}</Typography></Box></Stack></TableCell>
                       <TableCell><Stack direction="row" spacing={1} alignItems="center"><Avatar sx={{ width: 28, height: 28, fontSize: 11, fontWeight: 700, bgcolor: "rgba(65,201,173,0.2)", color: "#8dd8c5" }}>{initials(row.createdByName)}</Avatar><Typography variant="caption" sx={{ color: CM.textMuted }}>{row.createdByName || t("admin.approvalHistory.unknown")}</Typography></Stack></TableCell>
-                      <TableCell><Typography variant="caption" sx={{ color: CM.textMuted }}>{row.muscleGroup || "—"}</Typography></TableCell>
+                      <TableCell><Typography variant="caption" sx={{ color: CM.textMuted }}>{muscleGroupLabel(row.muscleGroup) || "—"}</Typography></TableCell>
                       <TableCell>
                         <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${getLevelBadgeStyle(row.level)}`}>
                           {row.level ? getLevelLabel(row.level) : t("admin.approvalHistory.defaultLevel")}
@@ -164,7 +195,9 @@ export default function ExerciseApprovalHistoryPage() {
                   ))}</TableBody>
                 </Table>
               </TableContainer>
-              <TablePagination component="div" count={filteredRows.length} page={page} onPageChange={(_, nextPage) => setPage(nextPage)} rowsPerPage={rowsPerPage} onRowsPerPageChange={(event) => { setRowsPerPage(parseInt(event.target.value, 10)); setPage(0); }} rowsPerPageOptions={[10, 20, 50]} labelDisplayedRows={({ from, to, count }) => t("admin.approvalHistory.showingRows", { from, to, count })} />
+              <Box sx={{ px: 2, py: 1 }}>
+                <ListPagination page={page} pageSize={PAGE_SIZE} count={filteredRows.length} onPageChange={setPage} countLabelKey="admin.approvalHistory.showingRows" />
+              </Box>
               <Box sx={{ px: 2, py: 1.5 }}><DbSourceNote>{t("admin.approvalHistory.decisionsNote", { count: filteredRows.length })}</DbSourceNote></Box>
             </>
           )}
