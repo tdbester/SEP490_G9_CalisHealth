@@ -180,7 +180,10 @@ export function analyzeDemoFrames(frames, { depthRatio = 0.35, maxFramesPerRep =
       points: [{ x: Number.isFinite(value) ? value : 0, y: 0, z: 0 }],
     }));
     const result = smoothSavitzkyGolay(fake, { windowSize: 5, polyOrder: 2 });
-    smoothed[joint] = result.map((frame) => frame.points[0].x);
+    // Savitzky-Golay co the overshoot ra ngoai mien gia tri goc -> goc sau lam
+    // muot co the vuot 180 (bat kha thi ve hinh hoc) va bi API tu choi
+    // (@DecimalMax("180")). Kep lai trong mien goc hop le.
+    smoothed[joint] = result.map((frame) => Math.min(180, Math.max(0, frame.points[0].x)));
   }
 
   const primaryJoint = pickPrimaryJoint(smoothed);
