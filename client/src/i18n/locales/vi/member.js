@@ -1417,6 +1417,8 @@ export default {
     equipmentTitle: "Dụng cụ:",
     demoVideo: "Video hướng dẫn",
     noDemoVideoYet: "Chưa có video hướng dẫn",
+    /** File video đã bị xoá khỏi Cloudinary nhưng bài tập vẫn trỏ tới URL đó. */
+    demoVideoUnavailable: "Video hướng dẫn không còn khả dụng",
     description: "Mô tả",
     noDescriptionYet: "Chưa có mô tả.",
     targetMuscles: "Nhóm cơ mục tiêu",

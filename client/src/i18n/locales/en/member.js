@@ -1413,6 +1413,7 @@ export default {
     equipmentTitle: "Equipment:",
     demoVideo: "Demo video",
     noDemoVideoYet: "No demo video yet",
+    demoVideoUnavailable: "Demo video is no longer available",
     description: "Description",
     noDescriptionYet: "No description yet.",
     targetMuscles: "Target muscles",
