@@ -60,7 +60,7 @@ export default function EquipmentFilter({ value, onChange, disabled = false, cla
   ];
 
   return (
-    <div className={`w-48 flex-shrink-0 relative flex items-center ${className}`.trim()}>
+    <div className={`w-full sm:w-48 max-w-full sm:flex-shrink-0 relative flex items-center ${className}`.trim()}>
       <select
         aria-label={t("common.equipment.filterLabel")}
         title={t("common.equipment.filterLabel")}

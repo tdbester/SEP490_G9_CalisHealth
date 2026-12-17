@@ -100,8 +100,12 @@ function ExerciseCard({ item, activeTab, onCancelPending, onDeleteRejected, onDe
       onKeyDown={handleCardKeyDown}
       role={activeTab === "accepted" ? "link" : undefined}
       tabIndex={activeTab === "accepted" ? 0 : undefined}
-      className={`rounded-2xl border border-[#33285f] bg-[#15102e] hover:border-[#6046a6] hover:shadow-lg hover:shadow-purple-950/20 transition-all shadow-sm ${
-        activeTab === "accepted" ? "cursor-pointer hover:border-[#523d8c]" : ""
+      className={`rounded-2xl border border-[#33285f] bg-[#15102e] transition-all shadow-sm ${
+        // Chỉ thẻ ở tab "Đã duyệt" mở được chi tiết, nên chỉ thẻ đó có hiệu ứng
+        // hover/con trỏ. Thẻ đang chờ duyệt trông "tĩnh" để không gợi ý là bấm được.
+        activeTab === "accepted"
+          ? "cursor-pointer hover:border-[#523d8c] hover:shadow-lg hover:shadow-purple-950/20"
+          : ""
       }`}
     >
       <div className="flex items-start gap-4 p-5">
@@ -419,6 +423,22 @@ export default function MyExerciseListPage() {
 
   const activeItems = exercises;
 
+  /**
+   * Số trang hiển thị trên thanh phân trang: luôn có trang đầu và trang cuối,
+   * quanh trang hiện tại tối đa 1 trang mỗi bên, phần bị lược bỏ thay bằng "…".
+   * Danh sách bài tập có thể dài hàng chục trang nên không vẽ hết mọi số.
+   */
+  const pageNumbers = (() => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+    const numbers = new Set([1, totalPages, currentPage]);
+    if (currentPage - 1 > 1) numbers.add(currentPage - 1);
+    if (currentPage + 1 < totalPages) numbers.add(currentPage + 1);
+    const sorted = [...numbers].sort((a, b) => a - b);
+    return sorted.flatMap((page, index) => {
+      const previous = sorted[index - 1];
+      return previous && page - previous > 1 ? ["ellipsis", page] : [page];
+    });
+  })();
   return (
     <div className="my-ex-list w-full max-w-5xl mx-auto text-white pb-16">
       <BackButton to="/library">{t("member.catalog.backToLibrary")}</BackButton>
@@ -474,12 +494,15 @@ export default function MyExerciseListPage() {
           <p className="text-[13px] font-medium text-emerald-100">{t("member.catalog.acceptedNotice")}</p>
         </div>
       )}
-      <div className="flex items-center gap-3 mt-5 flex-wrap md:flex-nowrap">
+      {/* Hàng filter: luôn cho xuống dòng thay vì tràn ngang. Trước đây
+          `md:flex-nowrap` ép tất cả control nằm trên một hàng nên ô dụng cụ bị
+          đẩy ra ngoài khung khi màn hẹp. */}
+      <div className="flex flex-wrap items-center gap-3 mt-5">
         <div className="flex-1 min-w-[220px] relative flex items-center">
           <div className="absolute left-3.5 pointer-events-none text-slate-400"><SearchIcon className="w-4 h-4" /></div>
           <input type="text" className="w-full rounded-xl bg-[#120d29] border border-[#231b46] pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-[#6340f1] outline-none transition-all" placeholder={t("member.catalog.searchByTitle")} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
         </div>
-        <div className="w-44 flex-shrink-0 relative flex items-center">
+        <div className="w-44 max-w-full flex-shrink-0 relative flex items-center">
           <select className="w-full appearance-none rounded-xl bg-[#120d29] border border-[#231b46] px-4 py-2.5 pr-9 text-sm text-slate-300 outline-none focus:border-[#6340f1] cursor-pointer" value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)}>
             <option value="All levels" className="bg-[#120d29] text-white">
               {t("member.catalog.allLevels")}
@@ -552,11 +575,11 @@ export default function MyExerciseListPage() {
         )}
       </div>
       {totalPages > 0 && (
-        <div className="mt-5 flex items-center justify-between border-t border-[#1f193f] pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#1f193f] pt-4">
           <p className="text-xs text-slate-400">
             {t("member.catalog.showingRows", { from: ((currentPage - 1) * pageSize) + 1, to: Math.min(currentPage * pageSize, totalElements), count: totalElements, unit: t("member.catalog.exercises") })}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <GoToPageInput page={currentPage} totalPages={totalPages} onJump={setCurrentPage} />
             <button
               type="button"
@@ -566,20 +589,26 @@ export default function MyExerciseListPage() {
             >
               {t("member.catalog.previous")}
             </button>
-            {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-              <button
-                key={page}
-                type="button"
-                onClick={() => setCurrentPage(page)}
-                className={`h-8 min-w-8 rounded-md px-2 text-xs transition-all ${
-                  page === currentPage
-                    ? "bg-[#6340f1] text-white font-bold shadow-sm"
-                    : "border border-[#22184c] bg-[#130d2e] text-[#8a82af] hover:border-[#382672] hover:text-white"
-                }`}
-                aria-current={page === currentPage ? "page" : undefined}
-              >
-                {page}
-              </button>
+            {/* Chỉ hiện các trang quanh trang hiện tại + trang đầu/cuối, để
+                thanh phân trang không tràn khi danh sách có nhiều trang. */}
+            {pageNumbers.map((page, index) => (
+              page === "ellipsis" ? (
+                <span key={`gap-${index}`} className="px-1 text-xs text-[#5b5480]" aria-hidden="true">…</span>
+              ) : (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => setCurrentPage(page)}
+                  className={`h-8 min-w-8 rounded-md px-2 text-xs transition-all ${
+                    page === currentPage
+                      ? "bg-[#6340f1] text-white font-bold shadow-sm"
+                      : "border border-[#22184c] bg-[#130d2e] text-[#8a82af] hover:border-[#382672] hover:text-white"
+                  }`}
+                  aria-current={page === currentPage ? "page" : undefined}
+                >
+                  {page}
+                </button>
+              )
             ))}
             <button
               type="button"
