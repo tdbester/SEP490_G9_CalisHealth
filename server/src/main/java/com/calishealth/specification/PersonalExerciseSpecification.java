@@ -20,6 +20,19 @@ public final class PersonalExerciseSpecification {
             String equipmentFilter,
             String type
     ) {
+        return withFilters(memberId, status, search, level, equipmentFilter, type, null, null);
+    }
+
+    public static Specification<Exercise> withFilters(
+            Long memberId,
+            Exercise.EntryStatus status,
+            String search,
+            String level,
+            String equipmentFilter,
+            String type,
+            String category,
+            String muscleGroup
+    ) {
         return (root, query, builder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(builder.equal(root.get("source"), "CUSTOM"));
@@ -56,6 +69,30 @@ public final class PersonalExerciseSpecification {
                 predicates.add(builder.equal(
                         builder.upper(root.get("type")),
                         type.trim().toUpperCase(Locale.ROOT)));
+            }
+            // Cách đếm: REPS (số lần) hoặc HOLD (giữ).
+            if (category != null && !category.isBlank() && !"all".equalsIgnoreCase(category)) {
+                predicates.add(builder.equal(
+                        builder.upper(root.get("category")),
+                        category.trim().toUpperCase(Locale.ROOT)));
+            }
+            // Nhóm cơ: chỉ join khi thực sự lọc, để không nhân bản dòng kết quả.
+            if (muscleGroup != null && !muscleGroup.isBlank() && !"all".equalsIgnoreCase(muscleGroup)) {
+                var muscleGroupLink = root.join("muscleGroups", jakarta.persistence.criteria.JoinType.LEFT);
+                var muscle = muscleGroupLink.join("muscleGroup", jakarta.persistence.criteria.JoinType.LEFT);
+                query.distinct(true);
+                List<jakarta.persistence.criteria.Predicate> matches = new ArrayList<>();
+                for (String item : muscleGroup.split(",")) {
+                    if (!item.isBlank() && !item.equalsIgnoreCase("all")) {
+                        matches.add(builder.like(
+                                builder.lower(muscle.get("name")),
+                                "%" + item.trim().toLowerCase(Locale.ROOT) + "%"));
+                    }
+                }
+                if (!matches.isEmpty()) {
+                    predicates.add(builder.or(matches.toArray(
+                            jakarta.persistence.criteria.Predicate[]::new)));
+                }
             }
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -11,6 +11,7 @@ import {
   validateWorkoutName,
 } from "./libraryFormValidation";
 import { getAvailableWorkoutExercises, getMyWorkout, updateMyWorkout } from "../api/library";
+import useExerciseDragDrop from "../hooks/useExerciseDragDrop";
 import useUndoDelete from "../hooks/useUndoDelete";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
@@ -20,7 +21,7 @@ import { useSystemLevels } from "../useSystemLevels";
 
 // Số bài mỗi trang, giống màn chỉnh sửa workout của Content Manager.
 const SYSTEM_PAGE_SIZE = 6;
-const ITEM_PAGE_SIZE = 4;
+const ITEM_PAGE_SIZE = 3;
 // Bài tập mẫu dùng khi workout chưa có bài nào. Level của bài mẫu sẽ được thay bằng
 // level thấp nhất của hệ thống lúc runtime (xem `buildDefaultExercises`).
 const DEFAULT_EXERCISES = [
@@ -104,6 +105,19 @@ function ChevronDownIcon() {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
       <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+    </svg>
+  );
+}
+
+function GripIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
+      <circle cx="7" cy="5" r="1.4" />
+      <circle cx="13" cy="5" r="1.4" />
+      <circle cx="7" cy="10" r="1.4" />
+      <circle cx="13" cy="10" r="1.4" />
+      <circle cx="7" cy="15" r="1.4" />
+      <circle cx="13" cy="15" r="1.4" />
     </svg>
   );
 }
@@ -240,6 +254,8 @@ export default function UpdateMyCustomWorkoutPage() {
   const [exerciseSearch, setExerciseSearch] = useState("");
   // Lọc theo cấp độ + phân trang, giống màn chỉnh sửa workout của Content Manager.
   const [exerciseLevelFilter, setExerciseLevelFilter] = useState("");
+  // Lọc nguồn bài: "" = tất cả, SYSTEM = bài hệ thống, CUSTOM = bài cá nhân đã duyệt.
+  const [exerciseSourceFilter, setExerciseSourceFilter] = useState("");
   const [systemPage, setSystemPage] = useState(1);
   const [itemPage, setItemPage] = useState(1);
 
@@ -269,6 +285,8 @@ export default function UpdateMyCustomWorkoutPage() {
           defaultDuration: exercise.defaultDuration,
           countBy: exercise.defaultDuration ? "sec" : "reps",
           reps: exercise.defaultDuration || exercise.defaultReps || 8,
+          // Nguồn bài để bộ lọc phân biệt bài hệ thống với bài cá nhân đã duyệt.
+          source: exercise.source || "SYSTEM",
         }));
         const availableById = new Map(normalizedAvailable.map((exercise) => [String(exercise.id), exercise]));
         const initialExercises = createExerciseList(currentWorkout, levelNames).map((exercise) => {
@@ -417,21 +435,82 @@ export default function UpdateMyCustomWorkoutPage() {
     });
   };
 
-  const addExercise = (exercise) => {
+  /**
+   * Chèn một bài tập vào đúng vị trí `insertAt` của workout.
+   *
+   * <p>Dùng chung cho nút "Thêm" (chèn cuối) và cho kéo thả từ danh sách bài đã
+   * được duyệt vào giữa hai bài bất kỳ.</p>
+   */
+  const insertExerciseAt = (exercise, insertAt) => {
     const byDuration = exercise.countBy === "sec";
-    setExercises((current) => [
-      ...current,
-      {
+    const position = Math.max(0, Math.min(insertAt, exercises.length));
+    setExercises((current) => {
+      const next = [...current];
+      next.splice(Math.max(0, Math.min(position, next.length)), 0, {
         ...exercise,
         uniqueKey: `${exercise.id}_${Date.now()}_${Math.random().toString(36).slice(2)}`,
         exerciseId: exercise.id,
         sets: exercise.defaultSets ?? 3,
         reps: byDuration ? exercise.defaultDuration ?? 30 : exercise.defaultReps ?? 10,
         restSec: 60,
-      },
-    ]);
-    // Chuyển tới trang chứa bài vừa thêm.
-    setItemPage(Math.floor(exercises.length / ITEM_PAGE_SIZE) + 1);
+      });
+      return next;
+    });
+    // Chuyển tới trang chứa bài vừa chèn.
+    setItemPage(Math.floor(position / ITEM_PAGE_SIZE) + 1);
+  };
+
+  /** Nút "Thêm": chèn bài vào cuối workout. */
+  const addExercise = (exercise) => {
+    insertExerciseAt(exercise, exercises.length);
+  };
+
+  /**
+   * Đổi thứ tự bài trong workout theo kiểu "chèn trước vị trí `insertBefore`".
+   *
+   * <p>Khác `moveExercise` (đổi chỗ): sau khi bỏ bài ra khỏi danh sách, các chỉ số
+   * phía sau giảm 1, nên vị trí chèn phải bù lại khi kéo xuống dưới.</p>
+   */
+  const reorderExercise = (fromIndex, insertBefore) => {
+    if (fromIndex < 0 || fromIndex >= exercises.length) return;
+    const target = fromIndex < insertBefore ? insertBefore - 1 : insertBefore;
+    if (target === fromIndex) return;
+    setExercises((current) => {
+      const next = [...current];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(Math.max(0, Math.min(target, next.length)), 0, moved);
+      return next;
+    });
+    setItemPage(Math.floor(target / ITEM_PAGE_SIZE) + 1);
+  };
+
+  /* ---------- Kéo thả (HTML5 Drag and Drop) ---------- */
+
+  const dnd = useExerciseDragDrop({
+    onInsert: (exercise, insertBefore) => insertExerciseAt(exercise, insertBefore),
+    onReorder: (fromIndex, insertBefore) => reorderExercise(fromIndex, insertBefore),
+  });
+
+  /**
+   * Placeholder cho biết bài sẽ rơi vào đâu: cao dần khi đang kéo qua, thay cho
+   * vạch kẻ mảnh để dễ thấy và dễ thả trúng.
+   */
+  const renderDropZone = (insertBefore) => {
+    const active = dnd.isDropTarget(insertBefore);
+    return (
+      <li
+        key={`drop-${insertBefore}`}
+        {...dnd.dropZoneProps(insertBefore)}
+        aria-hidden="true"
+        className={`flex items-center justify-center overflow-hidden rounded-xl border border-dashed transition-all duration-150 ${
+          active
+            ? "my-1 h-14 border-[#8b6cff] bg-[#8b6cff]/10 text-[11px] font-semibold text-[#c4b5fd]"
+            : "h-0 border-transparent text-transparent"
+        }`}
+      >
+        {active ? t("member.personal.dropHere") : null}
+      </li>
+    );
   };
 
   /**
@@ -441,14 +520,17 @@ export default function UpdateMyCustomWorkoutPage() {
   const filteredAvailableExercises = useMemo(() => {
     const needle = exerciseSearch.trim().toLowerCase();
     const level = exerciseLevelFilter.trim().toLowerCase();
+    const source = exerciseSourceFilter.trim().toUpperCase();
     return availableExercises.filter((exercise) => {
       const matchesName = !needle
         || String(exercise.name || "").toLowerCase().includes(needle);
       const matchesLevel = !level
         || String(exercise.level || "").trim().toLowerCase() === level;
-      return matchesName && matchesLevel;
+      const matchesSource = !source
+        || String(exercise.source || "SYSTEM").toUpperCase() === source;
+      return matchesName && matchesLevel && matchesSource;
     });
-  }, [availableExercises, exerciseSearch, exerciseLevelFilter]);
+  }, [availableExercises, exerciseSearch, exerciseLevelFilter, exerciseSourceFilter]);
 
   const systemPageCount = Math.max(1, Math.ceil(filteredAvailableExercises.length / SYSTEM_PAGE_SIZE));
   const currentSystemPage = Math.min(systemPage, systemPageCount);
@@ -464,7 +546,7 @@ export default function UpdateMyCustomWorkoutPage() {
   // Đổi từ khoá hoặc cấp độ thì quay về trang đầu.
   useEffect(() => {
     setSystemPage(1);
-  }, [exerciseSearch, exerciseLevelFilter]);
+  }, [exerciseSearch, exerciseLevelFilter, exerciseSourceFilter]);
 
   const moveExercise = (fromIndex, toIndex) => {
     if (fromIndex === toIndex || toIndex < 0 || toIndex >= exercises.length) return;
@@ -717,14 +799,29 @@ export default function UpdateMyCustomWorkoutPage() {
                       <option key={name} value={name}>{getLevelLabel(name)}</option>
                     ))}
                   </select>
+                  <select
+                    value={exerciseSourceFilter}
+                    onChange={(event) => setExerciseSourceFilter(event.target.value)}
+                    aria-label={t("member.personal.filterBySource")}
+                    className="cursor-pointer rounded-lg border border-[#493b79] bg-[#1b1538] px-3 py-2.5 text-xs text-white focus:border-[#8b6cff] focus:outline-none"
+                  >
+                    <option value="">{t("member.personal.sourceAll")}</option>
+                    <option value="SYSTEM">{t("member.personal.sourceSystem")}</option>
+                    <option value="CUSTOM">{t("member.personal.sourcePersonal")}</option>
+                  </select>
                 </div>
                 <div className="mt-3 space-y-2">
                   {pagedAvailableExercises.map((exercise) => (
                     <div
                       key={exercise.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#493b79] bg-[#1b1538] p-3"
+                      {...dnd.availableItemProps(exercise)}
+                      title={t("member.personal.dragToAddHint")}
+                      className="group flex cursor-grab items-center justify-between gap-3 rounded-xl border border-[#493b79] bg-[#1b1538] p-3 transition-colors hover:border-[#8b6cff]/70 active:cursor-grabbing"
                     >
                       <div className="flex min-w-0 items-center gap-3">
+                        <span className="shrink-0 text-slate-500 transition-colors group-hover:text-[#a78bfa]" aria-hidden="true">
+                          <GripIcon />
+                        </span>
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#211a45]">
                           <DumbbellIcon />
                         </div>
@@ -772,7 +869,14 @@ export default function UpdateMyCustomWorkoutPage() {
                   <p id="workout-exercises" tabIndex={-1} className="mt-2 text-[11px] text-rose-400">{exerciseErrors.list}</p>
                 )}
                 {exercises.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div
+                    {...dnd.dropZoneProps(0)}
+                    className={`flex flex-col items-center justify-center py-12 text-center transition-colors ${
+                      dnd.isDropTarget(0)
+                        ? "rounded-xl border border-dashed border-[#8b6cff] bg-[#8b6cff]/10"
+                        : ""
+                    }`}
+                  >
                     <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#211a45]">
                       <DumbbellIcon size="h-6 w-6" />
                     </div>
@@ -786,8 +890,23 @@ export default function UpdateMyCustomWorkoutPage() {
                       const index = itemOffset + pageIndex;
                       const byDuration = exercise.countBy === "sec" || exercise.countBy === "SECONDS";
                       return (
-                        <li key={exercise.uniqueKey} className="rounded-xl border border-[#493b79] bg-[#1b1538] p-3">
+                        <Fragment key={exercise.uniqueKey}>
+                        {renderDropZone(index)}
+                        <li
+                          {...dnd.workoutItemDropProps(index)}
+                          className={`rounded-xl border border-[#493b79] bg-[#1b1538] p-3 transition-all ${
+                            dnd.isDraggingWorkoutIndex(index) ? "opacity-40" : ""
+                          }`}
+                        >
                           <div className="flex items-center gap-2">
+                            <span
+                              {...dnd.workoutDragHandleProps(index)}
+                              className="shrink-0 cursor-grab text-slate-500 transition-colors hover:text-[#a78bfa] active:cursor-grabbing"
+                              aria-hidden="true"
+                              title={t("member.personal.dragToReorderHint")}
+                            >
+                              <GripIcon />
+                            </span>
                             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[#2a2158] text-[11px] font-bold text-[#a855f7]">
                               {index + 1}
                             </span>
@@ -896,8 +1015,10 @@ export default function UpdateMyCustomWorkoutPage() {
                             </div>
                           </div>
                         </li>
+                        </Fragment>
                       );
                     })}
+                    {renderDropZone(exercises.length)}
                   </ol>
                 )}
                 {exercises.length > 0 && (
