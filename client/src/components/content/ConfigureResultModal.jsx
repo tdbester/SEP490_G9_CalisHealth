@@ -43,7 +43,9 @@ export default function ConfigureResultModal({ open, stepId, onClose, onSaved })
         });
         setForm({
           stepName: step.stepName,
+          stepNameVi: step.stepNameVi ?? "",
           description: step.description ?? "",
+          descriptionVi: step.descriptionVi ?? "",
           values,
         });
         setState({ status: "ready", fields: fields ?? [] });
@@ -99,6 +101,8 @@ export default function ConfigureResultModal({ open, stepId, onClose, onSaved })
       await contentSurveyApi.updateResultConfig(stepId, {
         stepName: form.stepName.trim(),
         description: form.description.trim() || null,
+        stepNameVi: form.stepNameVi?.trim() || null,
+        descriptionVi: form.descriptionVi?.trim() || null,
         config,
       });
       onSaved(t("contentManager.survey.stepSavedMessage", { name: form.stepName.trim() }));
@@ -212,6 +216,11 @@ export default function ConfigureResultModal({ open, stepId, onClose, onSaved })
           </label>
 
           <label className="cs-field">
+            <span className="cs-label">{t("contentManager.survey.stepNameVi")}</span>
+            <input className="cs-input" value={form.stepNameVi ?? ""} maxLength={255} onChange={(e) => setForm((f) => ({ ...f, stepNameVi: e.target.value }))} />
+          </label>
+
+          <label className="cs-field">
             <span className="cs-label">{t("contentManager.survey.description")}</span>
             <textarea
               className="cs-input cs-textarea"
@@ -222,6 +231,20 @@ export default function ConfigureResultModal({ open, stepId, onClose, onSaved })
             />
             <span className="cs-counter">
               {form.description.length} / {DESCRIPTION_MAX}
+            </span>
+          </label>
+
+          <label className="cs-field">
+            <span className="cs-label">{t("contentManager.survey.descriptionVi")}</span>
+            <textarea
+              className="cs-input cs-textarea"
+              rows={3}
+              value={form.descriptionVi ?? ""}
+              maxLength={DESCRIPTION_MAX}
+              onChange={(e) => setForm((f) => ({ ...f, descriptionVi: e.target.value }))}
+            />
+            <span className="cs-counter">
+              {(form.descriptionVi ?? "").length} / {DESCRIPTION_MAX}
             </span>
           </label>
 

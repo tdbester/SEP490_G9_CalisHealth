@@ -138,6 +138,17 @@ export default {
     categoryTechnical: "Lỗi kỹ thuật",
     categoryOther: "Khác",
     resolutionTitle: "Kết quả xử lý",
+    /** Ghi chú xử lý tách theo vai trò trên màn chi tiết. */
+    cmNoteTitle: "Ghi chú của Content Manager",
+    adminNoteTitle: "Ghi chú của Admin",
+    detailTitle: "Chi tiết phiếu",
+    backToDetail: "Xem chi tiết",
+    openDetailAria: "Mở chi tiết phiếu {{title}}",
+    detailLoadFailed: "Không tải được phiếu này.",
+    submittedAt: "Gửi lúc",
+    escalatedAt: "Chuyển lên Admin lúc",
+    resolvedAt: "Đóng lúc",
+    noNote: "Chưa có ghi chú.",
     emptyTitle: "Bạn chưa gửi đơn nào",
     emptyDesc:
       "Bấm “Gửi góp ý mới” để gửi góp ý hoặc khiếu nại của bạn tới ban quản lý.",
@@ -191,6 +202,8 @@ export default {
     searchWorkout: "Tìm buổi tập",
     today: "Hôm nay",
     past: "Đã qua",
+    statusCompleted: "Đã tập",
+    statusSkipped: "Đã bỏ",
     moreItems: "+{count} nữa",
     dropHere: "Thả vào đây",
     footCount: "{used} trong {max} ngày tập{plural} tuần này",
@@ -261,7 +274,7 @@ export default {
      * (đổi giữa tuần -> giá trị mới chờ thứ 2 tuần sau).
      */
     suggestionPendingFrequency:
-      "Lịch này đang chạy {effective} buổi/tuần — số {declared} buổi/tuần bạn khai ở hồ sơ sẽ áp dụng từ {date}.",
+      "Gợi ý bên dưới đã tính theo {declared} buổi/tuần bạn khai ở hồ sơ; lịch tập đang lưu vẫn chạy {effective} buổi/tuần và sẽ chuyển sang số mới từ {date}.",
     suggestionLoading: "Đang tải gợi ý lịch tập...",
     suggestionLoadFailed: "Không tải được gợi ý lịch tập.",
     suggestionEmpty: "Bạn chưa có kế hoạch gợi ý. Hãy làm khảo sát trình độ để nhận kế hoạch phù hợp với bạn.",
@@ -602,6 +615,19 @@ export default {
     periodThisMonth: "tháng này",
     periodLast3Months: "3 tháng gần nhất",
     periodThisYear: "năm nay",
+    /** Nhãn nút chọn khoảng thời gian (1M/3M/1Y). */
+    range1M: "1T",
+    range3M: "3T",
+    range1Y: "1N",
+    /** Trục hoành của biểu đồ volume. */
+    axisWeek: "Tuần {{count}}",
+    axisQuarter: "Quý {{count}} {{year}}",
+    quarterMonths: "{{from}} – {{to}}",
+    /** Nhận xét AI ghép từ số liệu server trả về. */
+    insightTitle_one: "Bạn đã hoàn thành {{reps}} lần{{holdPart}} trong {{count}} buổi tập {{period}}",
+    insightTitle_other: "Bạn đã hoàn thành {{reps}} lần{{holdPart}} trong {{count}} buổi tập {{period}}",
+    insightTitleHold: " và {{holds}} giữ",
+    insightText: "{{ratio}}% số lần tập của bạn đạt chuẩn ({{valid}}/{{total}} lần).",
   },
 
   rest: {
@@ -854,10 +880,6 @@ export default {
     detailSeenThisSet: "Lệch {{value}}° · thấy ở hiệp này",
     detailAvg: "Góc {{angle}} trung bình {{value}}° (mục tiêu {{sign}} {{target}}°)",
     detailScore: "Điểm thành phần {{value}}/100 · thấy ở {{count}}/{{total}} lần tập",
-    /** Góc mục tiêu lấy từ video demo (giai đoạn 9). */
-    demoTargets: "Góc mục tiêu theo video demo",
-    demoTargetsHint: "Bài này đang được chấm theo độ lệch với video demo. Các góc dưới đây là mốc hệ thống dùng để so sánh.",
-    demoTargetAngle: "TB {{avg}}° · min {{min}}° · max {{max}}°",
   },
 
   library: {
@@ -1267,6 +1289,7 @@ export default {
     exerciseListSubtitleSkill: "Khám phá các kỹ năng calisthenics và những bài tập xây dựng nên chúng.",
     workoutListTitle: "Danh sách buổi tập sức khoẻ & kỹ năng",
     workoutListSubtitle: "Khám phá các buổi tập hỗ trợ mục tiêu sức khoẻ và kỹ năng của bạn.",
+    workoutListLoadFailed: "Không tải được danh sách buổi tập. Vui lòng thử lại.",
     communityTitle: "Danh sách bài tập do thành viên đóng góp",
     communitySubtitle: "Xem các bài tập được thành viên khác chia sẻ để tham khảo.",
     createExercise: "Tạo bài tập",
@@ -1337,6 +1360,8 @@ export default {
     rest: "nghỉ",
     setSummary: "{{sets}} hiệp · {{dosage}} · nghỉ {{rest}}",
     startWorkout: "Bắt đầu tập",
+    /** Nút trên màn CHI TIẾT BÀI TẬP (không phải workout) -> nhãn phải là exercise. */
+    startExercise: "Bắt đầu bài tập",
     couldNotStart: "Buổi tập này chưa có bài tập nào để bắt đầu.",
     workoutLockedBadge: "Đang khoá",
     workoutLocked:
@@ -1349,6 +1374,12 @@ export default {
       all: "Tất cả trạng thái",
       unlocked: "Đã mở khoá",
       locked: "Đang khoá",
+    },
+    categoryFilter: {
+      label: "Cách tính",
+      all: "Mọi cách tính",
+      reps: "Đếm số lần",
+      hold: "Giữ (giây)",
     },
     invalidExerciseId: "Bài tập trong buổi tập này không có ID hợp lệ.",
     loadingExercises: "Đang tải bài tập...",
@@ -1432,6 +1463,7 @@ export default {
     rest: "Nghỉ",
     browseFile: "Chọn tệp",
     startWorkout: "Bắt đầu tập",
+    startExercise: "Bắt đầu bài tập",
     openVideoAria: "Mở video hướng dẫn {{name}}",
     /** Bài đang khoá trong Cây bài tập -> không tập được. */
     exerciseLocked:
@@ -1481,6 +1513,8 @@ export default {
     moveDownAria: "Chuyển xuống",
     removeExerciseAria: "Xóa bài tập",
     countBy: "Đếm theo",
+    countByReps: "Số lần",
+    countBySeconds: "Số giây (giữ)",
     countByDuration: "Thời lượng ({{seconds}} giây)",
     countBySetsReps: "Hiệp & Lần",
     sets: "Số hiệp",

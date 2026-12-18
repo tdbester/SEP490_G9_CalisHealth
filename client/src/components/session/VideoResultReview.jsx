@@ -12,9 +12,11 @@ export default function VideoResultReview({ review }) {
   const text = (vn, en) => vi ? vn : en;
   const next = review.nextExercises?.[0];
   const score = Number.isFinite(review.formScore) ? Math.round(review.formScore) : null;
-  const scoreTone = (value) => !Number.isFinite(value) ? "" : value >= 80 ? "vr-score-good" : value >= 60 ? "vr-score-fair" : "vr-score-low";
+  const scoreTone = (value) => !Number.isFinite(value) ? "" : value >= 70 ? "vr-score-good" : value >= 60 ? "vr-score-fair" : "vr-score-low";
   const formatScore = (value) => Number.isFinite(value) ? `${Math.round(value)}%` : "—";
   const setResults = Array.isArray(review.setResults) ? review.setResults : [];
+  const completedBeforeThisVideo = Array.isArray(review.priorSets) ? review.priorSets.length : 0;
+  const nextSetNumber = completedBeforeThisVideo + 1;
   const unit = review.category === "HOLD" ? text("giây", "seconds") : text("lần", "reps");
   const redo = () => navigate(`/exercises/${encodeURIComponent(review.exerciseCode)}`, {
     // Quay lại đúng tiến độ trước video này để lần tải lại thay thế các set của nó.
@@ -26,11 +28,19 @@ export default function VideoResultReview({ review }) {
       preserveWorkout: true,
     },
   });
-  /** Còn thiếu set -> quay lại màn bài tập và mở popup tải video cho set kế. */
+  /**
+   * Còn thiếu set -> quay lại màn bài tập và mở popup tải video cho set kế.
+   *
+   * QUAN TRỌNG: `priorSets` chỉ chứa các set hoàn thành TRƯỚC video vừa quét,
+   * KHÔNG chứa `setResults` (đã gồm set vừa xong). Nếu truyền `setResults`,
+   * VideoScanPage khởi tạo quỹ đạo từ đó rồi cộng thêm set mới -> set bị đẩy
+   * lên và màn hình lại hiện nguyên kết quả cũ (bug "bấm set 2 nhưng vẫn set 1").
+   * Với priorSets cũ, video mới được ghi đúng vào vị trí set đang thiếu.
+   */
   const continueSets = () => navigate(`/exercises/${encodeURIComponent(review.exerciseCode)}`, {
     state: {
       ...review,
-      priorSets: setResults,
+      priorSets: Array.isArray(review.priorSets) ? review.priorSets : [],
       priorSubmissions: Array.isArray(review.priorSubmissions) ? review.priorSubmissions : [],
       reopenUpload: true,
       preserveWorkout: true,
@@ -92,7 +102,7 @@ export default function VideoResultReview({ review }) {
           </p>
           {review.needsMoreSets ? (
             <button type="button" className="rc-skip-btn" onClick={continueSets}>
-              {text(`Tải video cho hiệp ${setResults.length + 1}`, `Upload video for set ${setResults.length + 1}`)}
+              {text(`Tải video cho hiệp ${nextSetNumber}`, `Upload video for set ${nextSetNumber}`)}
             </button>
           ) : (
             next && <section className="rc-next"><div><p className="rc-next-label">{text("Bài tập tiếp theo", "Up next")}</p><h2 className="rc-next-title">{next.exerciseName}</h2></div></section>

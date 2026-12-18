@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import useGuide from "../../guide/useGuide";
+import useMaintenanceLocks from "../../hooks/useMaintenanceLocks";
 import "./StaffLayout.css";
 
 /**
@@ -15,6 +16,10 @@ export default function StaffSidebar({ links, open = false, onNavigate }) {
   const { t } = useTranslation();
   // Khi đang hướng dẫn, sidebar bị khoá — tour không bị phá bởi điều hướng.
   const { tourId } = useGuide();
+  const { isLocked } = useMaintenanceLocks();
+  // Item của chức năng đang bị khoá bảo trì thì ẩn khỏi sidebar; vào thẳng URL
+  // vẫn bị backend trả 503 nên không cần chặn thêm ở đây.
+  const visibleLinks = links.filter((link) => !isLocked(link.featureKey));
 
   return (
     <aside
@@ -22,7 +27,7 @@ export default function StaffSidebar({ links, open = false, onNavigate }) {
       aria-label={t("nav.home")}
     >
       <nav className="staff-nav">
-        {links.map(({ to, labelKey, label, icon: Icon, guideId }) => {
+        {visibleLinks.map(({ to, labelKey, label, icon: Icon, guideId }) => {
           const active =
             to === "/"
               ? pathname === "/"

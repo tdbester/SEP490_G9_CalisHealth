@@ -36,6 +36,10 @@ class AdminUserServiceTest {
     }
 
     private User createAndCapture(String email, UserRole role) {
+        // Actor là admin tổng -> được phép tạo cả admin phụ.
+        User superAdmin = withRole(1, "admin@calishealth.com", UserRole.ADMIN, true);
+        superAdmin.setSuperAdmin(true);
+        when(users.findByEmail("admin@calishealth.com")).thenReturn(java.util.Optional.of(superAdmin));
         when(users.existsByEmail(email.trim().toLowerCase())).thenReturn(false);
         when(encoder.encode("Test@123")).thenReturn("HASH");
         when(users.saveAndFlush(any(User.class))).thenAnswer(i -> {
@@ -158,6 +162,7 @@ class AdminUserServiceTest {
     @Test
     void creatingAccountAndTogglingStatusAreLoggedAsAdminActions() {
         User admin = withRole(1, "admin@calishealth.com", UserRole.ADMIN, true);
+        admin.setSuperAdmin(true);
         when(users.findByEmail("admin@calishealth.com")).thenReturn(java.util.Optional.of(admin));
         createAndCapture("new@x.com", UserRole.ADMIN);
         verify(activity).logAdminAction(1L, 7L, AdminActionType.CREATE_ACCOUNT);

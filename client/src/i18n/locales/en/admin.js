@@ -433,6 +433,21 @@ export default {
     aiPose: "AI pose assessment",
     storage: "Storage",
     adminPortal: "Admin management portal",
+    memberDashboard: "Member dashboard",
+    memberLibrary: "Member library",
+    memberFavorites: "Member favorites",
+    memberLeaderboard: "Member leaderboard",
+    memberFeedback: "Member feedback",
+    memberTracking: "Member tracking",
+    cmAdminPortal: "Content Manager admin portal",
+    cmDashboard: "Content Manager dashboard",
+    cmDailyPlans: "Daily training plans",
+    cmLibrary: "Content library",
+    lockGroupMember: "Member features",
+    lockGroupContentManager: "Content Manager features",
+    lockGroupSystem: "System services",
+    adminPortalBannerLocked:
+      "The admin portal is locked. Only the maintenance console stays available.",
     underMaintenance: "This service is under maintenance.",
     headerDescription:
       "View and manage planned maintenance windows and member notifications.",
@@ -457,6 +472,7 @@ export default {
     lockTitle: "Manual service locks",
     lockHint:
       "The schedule only notifies users. Lock the affected services by hand when the maintenance actually starts.",
+    superAdminOnly: "Only the super admin can lock or unlock the administration portal.",
     locked: "Locked",
     available: "Available",
     lockAction: "Lock",
@@ -804,6 +820,7 @@ export default {
     resolve: "Resolve",
     reject: "Not accepted",
     resolutionLabel: "Note",
+    cmResolutionLabel: "Content Manager note",
     resolveTitle: "Resolve feedback ticket",
     rejectTitle: "Do not accept feedback ticket",
     dialogIntro:

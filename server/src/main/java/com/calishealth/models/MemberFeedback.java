@@ -83,9 +83,22 @@ public class MemberFeedback {
     @Column(nullable = false, length = 20)
     private Status status = Status.PENDING;
 
-    /** Ghi chú của người xử lý — hiển thị lại cho Member. */
+    /** Ghi chú xử lý của người xử lý — hiển thị lại cho Member. */
     @Column(name = "resolution_note", columnDefinition = "TEXT")
     private String resolutionNote;
+
+    /**
+     * Ghi chú của Content Manager (tự giải quyết / lý do chuyển tiếp / lý do từ chối).
+     *
+     * <p>Tách khỏi {@link #adminResolutionNote} để kết luận của Admin không ghi
+     * đè ý kiến của Content Manager.</p>
+     */
+    @Column(name = "cm_resolution_note", columnDefinition = "TEXT")
+    private String cmResolutionNote;
+
+    /** Ghi chú kết luận của Admin cho đơn đã chuyển tiếp. */
+    @Column(name = "admin_resolution_note", columnDefinition = "TEXT")
+    private String adminResolutionNote;
 
     /** Id của người xử lý (Content Manager hoặc Admin). */
     @Column(name = "handled_by")

@@ -794,17 +794,22 @@ public class MemberTrackingRepository {
         // startDate trùng với cột đầu tiên của biểu đồ volume để tổng của biểu đồ khớp với các card
         LocalDate startDate;
         String periodText;
+        /** Khoá kỳ để giao diện dịch ("this month" / "in the last 3 months" / "this year"). */
+        String periodKey;
         if ("3M".equalsIgnoreCase(range)) {
             startDate = YearMonth.now().minusMonths(2).atDay(1);
             periodText = "in the last 3 months";
+            periodKey = "QUARTER";
         } else if ("1Y".equalsIgnoreCase(range)) {
             // 4 quý gần nhất, quý cuối là quý hiện tại
             startDate = currentQuarterStart().minusMonths(9).atDay(1);
             periodText = "this year";
+            periodKey = "YEAR";
         } else {
             // Default 1M: 4 tuần, tuần cuối kết thúc hôm nay
             startDate = LocalDate.now().minusDays(27);
             periodText = "this month";
+            periodKey = "MONTH";
         }
 
         // 1. Reps sạch vs tổng (Clean Rep Ratio) — nguồn sự thật cho điểm form
@@ -860,15 +865,16 @@ public class MemberTrackingRepository {
             // Chia theo 4 tuần
             for (int w = 1; w <= 4; w++) {
                 LocalDate startW = startDate.plusDays((w - 1) * 7L);
-                volumeProgression.add(findVolumeBucket(profileId, "Week " + w, startW, startW.plusDays(6)));
+                volumeProgression.add(findVolumeBucket(profileId, "Week " + w, startW, startW.plusDays(6), "WEEK", w));
             }
         } else if ("1Y".equalsIgnoreCase(range)) {
             // Chia theo quý (3 tháng một cột)
             YearMonth curQuarter = currentQuarterStart();
             for (int q = 3; q >= 0; q--) {
                 YearMonth first = curQuarter.minusMonths(3L * q);
-                String label = "Q" + ((first.getMonthValue() - 1) / 3 + 1) + " " + first.getYear();
-                volumeProgression.add(findVolumeBucket(profileId, label, first.atDay(1), first.plusMonths(2).atEndOfMonth()));
+                int quarterIndex = (first.getMonthValue() - 1) / 3 + 1;
+                String label = "Q" + quarterIndex + " " + first.getYear();
+                volumeProgression.add(findVolumeBucket(profileId, label, first.atDay(1), first.plusMonths(2).atEndOfMonth(), "QUARTER", quarterIndex));
             }
         } else {
             // 3M: chia theo tháng
@@ -876,7 +882,7 @@ public class MemberTrackingRepository {
             DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH);
             for (int m = 2; m >= 0; m--) {
                 YearMonth ym = curYm.minusMonths(m);
-                volumeProgression.add(findVolumeBucket(profileId, ym.format(fmt), ym.atDay(1), ym.atEndOfMonth()));
+                volumeProgression.add(findVolumeBucket(profileId, ym.format(fmt), ym.atDay(1), ym.atEndOfMonth(), "MONTH", ym.getMonthValue()));
             }
         }
 
@@ -924,7 +930,8 @@ public class MemberTrackingRepository {
                     + " in " + sessionCount + (sessionCount == 1 ? " session " : " sessions ") + periodText;
             String text = cleanRatio + "% of your reps were clean ("
                     + validReps + " of " + totalReps + " reps).";
-            aiInsight = new AiInsightDto(title, text);
+            aiInsight = new AiInsightDto(title, text, sessionCount, totalReps, totalHoldSec,
+                    validReps, cleanRatio, periodKey);
         }
 
         return new PerformanceAnalyticsResponse(
@@ -938,7 +945,8 @@ public class MemberTrackingRepository {
         );
     }
 
-    private VolumeProgressionDto findVolumeBucket(Long profileId, String label, LocalDate from, LocalDate to) {
+    private VolumeProgressionDto findVolumeBucket(Long profileId, String label, LocalDate from, LocalDate to,
+                                                  String bucketType, int bucketIndex) {
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 """
                 SELECT COALESCE(SUM(CASE WHEN e.category <> 'HOLD'
@@ -958,7 +966,10 @@ public class MemberTrackingRepository {
         return new VolumeProgressionDto(
                 label,
                 ((Number) row.get("reps")).intValue(),
-                ((Number) row.get("hold_sec")).intValue()
+                ((Number) row.get("hold_sec")).intValue(),
+                bucketType,
+                bucketIndex,
+                from.getYear()
         );
     }
 

@@ -124,6 +124,10 @@ public class AdminUserService {
     public UserItem create(String actingEmail, CreateUserRequest r) {
         if (r.role() == UserRole.MEMBER)
             throw err(HttpStatus.BAD_REQUEST, "Only Admin or Content Manager accounts can be created here");
+        // Chỉ admin tổng được tạo admin phụ. Admin phụ vẫn tạo CM bình thường.
+        User actor = users.findByEmail(actingEmail.toLowerCase(Locale.ROOT)).orElse(null);
+        if (r.role() == UserRole.ADMIN && (actor == null || !actor.isSuperAdmin()))
+            throw err(HttpStatus.FORBIDDEN, "Only the super admin can create administrator accounts");
         String email = r.email().trim().toLowerCase(Locale.ROOT);
         if (users.existsByEmail(email))
             throw err(HttpStatus.CONFLICT, "Email is already registered");
@@ -155,8 +159,13 @@ public class AdminUserService {
         List<User> found = users.findAllById(ids);
         if (found.size() != ids.size())
             throw err(HttpStatus.NOT_FOUND, "Some selected users no longer exist");
-        if (!r.active() && found.stream().anyMatch(u -> u.getEmail().equalsIgnoreCase(actingEmail)))
-            throw err(HttpStatus.BAD_REQUEST, "You cannot deactivate your own account");
+        User actingUser = users.findByEmail(actingEmail.toLowerCase(Locale.ROOT)).orElse(null);
+        boolean actorIsSuper = actingUser != null && actingUser.isSuperAdmin();
+        if (!r.active() && found.stream().anyMatch(u ->
+                u.getEmail().equalsIgnoreCase(actingEmail)
+                        || (u.isSuperAdmin() && !actorIsSuper))) {
+            throw err(HttpStatus.BAD_REQUEST, "You cannot deactivate your own account or the super admin");
+        }
 
         Long adminId = users.findByEmail(actingEmail.toLowerCase(Locale.ROOT)).map(User::getId).orElse(null);
         AdminActionType action = r.active() ? AdminActionType.ACTIVATE : AdminActionType.DEACTIVATE;

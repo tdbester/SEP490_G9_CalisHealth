@@ -15,6 +15,7 @@ import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
 import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
 import EquipmentFilterSelect from "../components/EquipmentFilterSelect";
+import { EQUIPMENT_ALL, EQUIPMENT_NONE, normaliseEquipment, normaliseEquipmentFilter } from "../utils/equipment";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDateTime } from "../components/ContentShared";
 import ContentDataCard, { DbSourceNote, EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
@@ -116,10 +117,14 @@ export default function PendingModerationPage() {
       .filter((row) => type === "all" || String(row.type || "").toLowerCase() === type)
       .filter((row) => category === "all" || String(row.category || "").toUpperCase() === category)
       .filter((row) => {
-        if (equipment === "ALL") return true;
-        const code = String(row.equipment || "").toUpperCase();
-        if (equipment === "NONE") return !code || code === "BODYWEIGHT_ONLY";
-        return code === equipment;
+        // Dùng chung bộ chuẩn hoá với các màn thư viện khác: dữ liệu cũ có thể
+        // là nhãn tự do ("Dumbbell", "Bodyweight"...) chứ không phải mã chuẩn,
+        // nên so sánh chuỗi thô làm bộ lọc bỏ sót bài.
+        const active = normaliseEquipmentFilter(equipment);
+        if (active === EQUIPMENT_ALL) return true;
+        const code = normaliseEquipment(row.equipment);
+        if (active === EQUIPMENT_NONE) return code === "BODYWEIGHT_ONLY";
+        return code === active;
       })
       // Chưa phân tích demo = chưa đủ điều kiện duyệt, nên trạng thái này
       // cần lọc được để CM biết bài nào phải chờ member quét lại video.
@@ -206,7 +211,7 @@ export default function PendingModerationPage() {
           <TextField select size="small" value={level} onChange={resetPage("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByLevel") } }} sx={{ width: { xs: "100%", sm: 150 }, flexShrink: 0 }}>
             <MenuItem value="all">{t("admin.moderation.allLevels")}</MenuItem>{levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{levelLabel(name)}</MenuItem>)}
           </TextField>
-          <EquipmentFilterSelect value={equipment} onChange={(event) => setFilter("equipment", event.target.value)} label={t("admin.moderation.filterByEquipment")} />
+          <EquipmentFilterSelect value={equipment} onChange={(value) => setFilter("equipment", value)} label={t("admin.moderation.filterByEquipment")} />
           <TextField select size="small" value={category} onChange={resetPage("category")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByCategory") } }} sx={{ width: { xs: "100%", sm: 130 }, flexShrink: 0 }}>
             <MenuItem value="all">{t("admin.moderation.allCategories")}</MenuItem>
             <MenuItem value="REPS">{t("admin.moderation.categoryReps")}</MenuItem>

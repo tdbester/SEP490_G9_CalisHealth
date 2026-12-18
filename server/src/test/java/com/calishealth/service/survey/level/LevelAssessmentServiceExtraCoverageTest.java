@@ -151,8 +151,8 @@ class LevelAssessmentServiceExtraCoverageTest {
     }
 
     @Test
-    @DisplayName("assess: fallback level -> gan level vao ho so qua profile sync")
-    void fallbackLevelIsPassedToProfileSync() {
+    @DisplayName("assess: fallback level -> KHONG gan level vao ho so (chi gan khi activatePlan)")
+    void fallbackLevelIsNotPassedToProfileSync() {
         FitnessLevel level = new FitnessLevel();
         level.setId(8L);
         level.setName("Beginner");
@@ -164,8 +164,11 @@ class LevelAssessmentServiceExtraCoverageTest {
 
         service.assess(session(), null, Map.of());
 
+        // Level van duoc cham va luu vao ket qua phien (de man Result hien thi),
+        // nhung KHONG ghi vao ho so member o buoc nay.
         ArgumentCaptor<FitnessLevel> captor = ArgumentCaptor.forClass(FitnessLevel.class);
         verify(profileSync).apply(any(User.class), any(), captor.capture());
-        assertThat(captor.getValue().getId()).isEqualTo(8L);
+        assertThat(captor.getValue()).isNull();
+        verify(results).save(any(SurveyLevelResult.class));
     }
 }

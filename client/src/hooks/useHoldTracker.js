@@ -252,6 +252,10 @@ export default function useHoldTracker({
     setNumber: 1,
     completedSets: [],
     totalFrames: 0,
+    /** Tổng số set của bài (đọc qua ref để onFrame luôn thấy giá trị mới nhất). */
+    maxSets,
+    /** Set hiện tại đã đạt mục tiêu chưa — dùng để đóng băng bộ đếm giây. */
+    setTargetDone: false,
     lastFeedback: "",
     lastFeedbackKey: "",
     feedbackTone: "good",
@@ -290,6 +294,11 @@ export default function useHoldTracker({
     ref.current.bodyRule = bodyRule;
   }, [bodyRule]);
 
+  // Tong so set co the doi khi chuyen bai ma khong remount -> giu ref dong bo.
+  useEffect(() => {
+    ref.current.maxSets = maxSets;
+  }, [maxSets]);
+
   const reset = useCallback((newTargetSeconds) => {
     const previous = ref.current;
     ref.current = {
@@ -301,6 +310,8 @@ export default function useHoldTracker({
       setNumber: 1,
       completedSets: [],
       totalFrames: 0,
+      maxSets: previous.maxSets,
+      setTargetDone: false,
       lastFeedback: "",
       lastFeedbackKey: "",
       feedbackTone: "good",
@@ -371,6 +382,8 @@ export default function useHoldTracker({
       setNumber: nextSetNumber,
       targetSeconds: newTargetSeconds ?? current.targetSeconds,
       completedSets: [...current.completedSets, finishedSet],
+      // Set mới -> mở lại bộ đếm giây.
+      setTargetDone: false,
       lastFeedback: "",
       lastFeedbackKey: "",
       feedbackTone: "good",
@@ -462,6 +475,7 @@ export default function useHoldTracker({
       totalFrames: 0,
       setNumber,
       completedSets: sets,
+      setTargetDone: false,
       lastFeedback: "",
       lastFeedbackKey: "",
       feedbackTone: "good",
@@ -686,7 +700,13 @@ export default function useHoldTracker({
       MAX_FRAME_DELTA,
       Math.max(0, (current.lastTimestamp - previousTimestamp) / 1000),
     );
-    current.holdSeconds += delta;
+    // Set cuối đã đạt mục tiêu -> đóng băng bộ đếm giây.
+    // Trước đây mỗi frame vẫn cộng tiếp nên đồng hồ (và cả thời lượng lưu vào
+    // kết quả) chạy vượt mốc trong lúc chờ sang màn nghỉ/kết quả.
+    const frozenAtTarget = current.setTargetDone && current.setNumber >= current.maxSets;
+    if (!frozenAtTarget) {
+      current.holdSeconds += delta;
+    }
     current.totalFrames += 1;
 
     // --- Cham diem frame so voi tu the cua demo ----------------------------
@@ -717,7 +737,7 @@ export default function useHoldTracker({
     // Chi thoi gian giu DUNG tu the moi dem vao `cleanSeconds`.
     // Set HOLD đạt khi thời gian sạch đạt 70% mục tiêu; tổng thời gian vẫn
     // tiếp tục được theo dõi để giữ nguyên giới hạn timeout.
-    if (frameResult) {
+    if (frameResult && !frozenAtTarget) {
       if (isCorrectForm) {
         current.cleanSeconds += delta;
       } else {
@@ -747,8 +767,7 @@ export default function useHoldTracker({
                 : "member:tracking.feedback.braceCore")
           : "member:tracking.feedback.braceCore";
       tone = "warn";
-    } else if (current.holdSeconds + 1e-6 < current.targetSeconds
-      || current.cleanSeconds + 1e-6 < Math.ceil(current.targetSeconds * HOLD_CLEAN_TARGET_RATIO)) {
+    } else if (current.holdSeconds + 1e-6 < current.targetSeconds) {
       feedbackKey = "member:tracking.feedback.holdSteady";
       tone = "good";
     } else {
@@ -771,10 +790,12 @@ export default function useHoldTracker({
     // Chưa có demo -> null (chưa chấm được), KHÔNG dùng điểm giả định.
     const demoSetScore = current.demoSession?.peekHoldPoseScore();
 
-    // Đủ thời lượng giữ tổng và ít nhất 70% thời lượng mục tiêu được ghi nhận sạch.
-    const requiredCleanSeconds = current.targetSeconds * HOLD_CLEAN_TARGET_RATIO;
-    const setComplete = current.holdSeconds + 1e-6 >= current.targetSeconds
-      && current.cleanSeconds + 1e-6 >= Math.ceil(requiredCleanSeconds);
+    // Set coi là xONG ngay khi giữ đủ số giây mục tiêu (30/30s), không bắt
+    // thêm 70% clean: phần sạch chỉ dùng để TÍNH ĐIỂM accuracy ở màn kết quả.
+    // Nếu chặn bởi ngưỡng clean, member thấy 30/30 nhưng màn không tự chuyển.
+    const setComplete = current.holdSeconds + 1e-6 >= current.targetSeconds;
+    // Nhớ lại để các frame sau biết set đã xong mà không cộng giây nữa.
+    current.setTargetDone = setComplete;
 
     // Canh bao khi da giu qua lau ma tu the van chua dung.
     const overTime = !setComplete

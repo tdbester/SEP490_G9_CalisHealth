@@ -23,6 +23,7 @@ import NotificationBell from "../notifications/NotificationBell";
 import StaffTopbar from "./StaffTopbar";
 import StaffSidebar from "./StaffSidebar";
 import contentTheme, { CM } from "../../theme-content";
+import MaintenanceModePage from "../../pages/MaintenanceModePage";
 import "../../styles/notification.css";
 
 const adminTheme = createTheme(contentTheme, {
@@ -84,6 +85,7 @@ function useAdminGuard() {
             email: data.email,
             fullName: data.fullName,
             role: data.role,
+            superAdmin: Boolean(data.superAdmin),
             avatarUrl: data.avatarUrl || cachedAvatar,
           }),
         );
@@ -165,7 +167,11 @@ function AdminShell({ user, children }) {
       />
 
       <main className="staff-content">
-        {adminMaintenanceActive ? (
+        {adminMaintenanceActive && !location.pathname.startsWith(ADMIN_PATHS.maintenance) ? (
+          // Cổng quản trị đang khoá: chặn luôn route, chỉ mở trang quản lý bảo trì
+          // để admin còn mở khoá được. API admin cũng bị backend trả 503.
+          <MaintenanceModePage />
+        ) : adminMaintenanceActive ? (
           <Alert
             icon={<WarningAmberRoundedIcon fontSize="inherit" />}
             severity="warning"
@@ -181,7 +187,9 @@ function AdminShell({ user, children }) {
           </Alert>
         ) : null}
 
-        {children}
+        {adminMaintenanceActive && !location.pathname.startsWith(ADMIN_PATHS.maintenance)
+          ? null
+          : children}
       </main>
     </div>
   );

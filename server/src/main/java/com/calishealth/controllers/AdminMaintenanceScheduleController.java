@@ -70,8 +70,16 @@ public class AdminMaintenanceScheduleController {
 
     @PatchMapping("/locks")
     public ResponseEntity<com.calishealth.dtos.MaintenanceAreaLockResponseDto> updateLock(
-            @Valid @RequestBody UpdateMaintenanceLockRequestDto request
+            @Valid @RequestBody UpdateMaintenanceLockRequestDto request,
+            Authentication authentication
     ) {
+        // Chỉ admin tổng được đóng/mở CỔNG QUẢN TRỊ. Các cờ bảo trì của member/CM
+        // vẫn do admin phụ thao tác bình thường.
+        if ("ADMIN_MANAGEMENT_PORTAL".equals(request.area())
+                && authentication.getAuthorities().stream()
+                        .noneMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(
                 areaLocks.setLock(request.area(), request.locked(), request.reason())
         );

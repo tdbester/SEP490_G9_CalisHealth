@@ -588,7 +588,7 @@ export default function ExerciseDetailPage() {
   useEffect(() => {
     let isMounted = true;
     async function loadData() {
-      if (!currentExerciseId || isMockSystemExercise) return;
+      if (!currentExerciseId) return;
       try {
         const data = isSystemExercise
           ? await getSystemExerciseDetail(currentExerciseId)
@@ -858,7 +858,7 @@ export default function ExerciseDetailPage() {
                 </svg>
                 {isExerciseLocked
                   ? t("member.catalog.exerciseLockedBadge")
-                  : t("member.catalog.startWorkout")}
+                  : t("member.catalog.startExercise")}
               </button>
             )}
             {/* Bài đang khoá trong Exercise Tree -> member phải mở khoá trước khi tập. */}

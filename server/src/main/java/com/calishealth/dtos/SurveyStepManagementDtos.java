@@ -147,7 +147,14 @@ public class SurveyStepManagementDtos {
             @NotBlank(message = "stepName is required")
             @Size(max = 255, message = "stepName must be at most 255 characters") String stepName,
             @Size(max = 150, message = "description must be at most 150 characters") String description,
-            @NotNull(message = "config is required") ResultConfig config) {}
+            @NotNull(message = "config is required") ResultConfig config,
+            @Size(max = 255, message = "stepNameVi must be at most 255 characters") String stepNameVi,
+            @Size(max = 150, message = "descriptionVi must be at most 150 characters") String descriptionVi) {
+        /** Constructor tương thích ngược — trước khi có tên/mô tả bước song ngữ. */
+        public UpdateResultConfigRequest(String stepName, String description, ResultConfig config) {
+            this(stepName, description, config, null, null);
+        }
+    }
 
     // ---------- Responses ----------
 

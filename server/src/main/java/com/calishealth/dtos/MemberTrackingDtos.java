@@ -166,10 +166,23 @@ public final class MemberTrackingDtos {
     ) {
     }
 
+    /**
+     * Một cột của biểu đồ volume.
+     *
+     * <p>`label` là nhãn tiếng Anh dựng sẵn ở server (giữ để tương thích bản cũ).
+     * Giao diện nên dựng nhãn từ `bucketType` + `bucketIndex` (+ `bucketYear`
+     * với cột theo quý) để hiển thị đúng ngôn ngữ đang chọn.</p>
+     */
     public record VolumeProgressionDto(
             String label,
             int reps,
-            int holdSeconds
+            int holdSeconds,
+            /** WEEK | MONTH | QUARTER */
+            String bucketType,
+            /** Số thứ tự trong khoảng: tuần 1..4, tháng 1..12, quý 1..4. */
+            int bucketIndex,
+            /** Năm của cột (dùng cho cột theo quý). */
+            int bucketYear
     ) {
     }
 
@@ -182,10 +195,23 @@ public final class MemberTrackingDtos {
     ) {
     }
 
-    /** Nhận xét sinh từ số liệu của member; null khi chưa có buổi tập. */
+    /**
+     * Nhận xét sinh từ số liệu của member; null khi chưa có buổi tập.
+     *
+     * <p>Trả cả chuỗi tiếng Anh dựng sẵn (`title`/`text`, tương thích bản cũ) lẫn
+     * các con số rời để giao diện tự dịch theo ngôn ngữ đang chọn.</p>
+     */
     public record AiInsightDto(
             String title,
-            String text
+            String text,
+            int sessionCount,
+            long totalReps,
+            int totalHoldSeconds,
+            /** Số rep sạch trong tổng số rep. */
+            int validReps,
+            int cleanRatio,
+            /** MONTH | QUARTER | YEAR */
+            String periodKey
     ) {
     }
 }

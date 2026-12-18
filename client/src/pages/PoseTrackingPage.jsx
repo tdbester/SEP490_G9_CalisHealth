@@ -35,6 +35,14 @@ const DEFAULT_HOLD_SECONDS = 30;
  * màn hình chuyển sang màn đếm ngược nghỉ.
  */
 const AUTO_REST_DELAY_MS = 1200;
+/**
+ * Màn tracking đọc lại cùng 1 câu nhắc tối đa 1 lần / 8 giây.
+ *
+ * Trước đây phản hồi A -> B -> A (vd "Hạ gót" -> "Tốt" -> "Hạ gót") được đọc
+ * lại ngay sau 2.5s nên member nghe lặp liên tục. Cooldown 8s được áp ngay ở
+ * màn tracking, trên cả cooldown chung của `voiceSpeech.js`.
+ */
+const VOICE_REMINDER_INTERVAL_MS = 8000;
 
 /** Bảng màu lấy từ Figma (frame 549:683). */
 const COLORS = {
@@ -542,7 +550,9 @@ export default function PoseTrackingPage() {
     [speakEnabled, i18n.language],
   );
 
-  const lastSpokenRef = useRef("");
+  const lastSpokenRef = useRef({ text: "", at: 0 });
+  /** Thời điểm đọc câu gần nhất — dùng để giãn lời nhắc ra 8s / lần. */
+  const lastVoiceAtRef = useRef(0);
   /**
    * Phản hồi đang hiển thị + đọc ra.
    *
@@ -561,8 +571,14 @@ export default function PoseTrackingPage() {
       : reps.lastFeedback;
   useEffect(() => {
     if (!activeFeedback) return;
-    if (activeFeedback === lastSpokenRef.current) return;
-    lastSpokenRef.current = activeFeedback;
+    // Dù câu có đổi A -> B -> A thì vẫn chỉ đọc 1 lần / 8s (tránh lời nhắc dồn).
+    const now = Date.now();
+    if (activeFeedback === lastSpokenRef.current.text
+      || now - lastVoiceAtRef.current < VOICE_REMINDER_INTERVAL_MS) return;
+    // Lần đầu vào màn: lastVoiceAtRef = 0 nên luôn đọc ngay. Các lần sau chỉ
+    // đọc khi đã qua 8s (kiểm tra ở trên), rồi cập nhật mốc thời gian mới.
+    lastVoiceAtRef.current = now;
+    lastSpokenRef.current = { text: activeFeedback, at: now };
     speak(activeFeedback);
   }, [activeFeedback, speak]);
 
@@ -703,9 +719,14 @@ export default function PoseTrackingPage() {
     // Đồng hồ thời lượng dừng khi hướng dẫn đang mở: thời gian đọc hướng dẫn
     // không được tính vào bài tập.
     if (!running || prepRemaining > 0 || isTourActive) return undefined;
+    // Set cuối đã đạt mục tiêu -> dừng hẳn đồng hồ. Trước đây đồng hồ vẫn chạy
+    // tiếp trong lúc chờ chuyển màn nghỉ/kết quả nên thời lượng bị đội lên.
+    const lastSetDone = (isHold ? hold.setComplete : reps.setComplete)
+      && (isHold ? hold.setNumber : reps.setNumber) >= config.sets;
+    if (lastSetDone) return undefined;
     const timer = setInterval(() => setElapsed((prev) => prev + 1), 1000);
     return () => clearInterval(timer);
-  }, [running, prepRemaining, isTourActive]);
+  }, [running, prepRemaining, isTourActive, isHold, hold.setComplete, hold.setNumber, reps.setComplete, reps.setNumber, config.sets]);
 
   // ------------------------------------------------------------------ actions
   const togglePause = () => {
@@ -1091,6 +1112,9 @@ export default function PoseTrackingPage() {
   useEffect(() => {
     startRestRef.current = startRest;
   });
+  /** Ref hàm kết thúc bài (async) để effect tự chuyển màn không stale closure. */
+  const finishExerciseRef = useRef(null);
+  finishExerciseRef.current = finishExercise;
 
   /**
    * Tự chuyển sang màn nghỉ khi member đã làm đủ số rep (hoặc giữ đủ thời
@@ -1100,8 +1124,9 @@ export default function PoseTrackingPage() {
    * mới sang màn nghỉ. Giờ đạt đúng mốc là hệ thống tự chuyển sang màn
    * đếm ngược nghỉ, đúng như các app fitness khác.
    *
-   * Chỉ chuyển khi còn set tiếp theo; nếu đây là set cuối thì để member bấm
-   * "Finish" để lưu kết quả và kết thúc bài (nhánh này do màn nghỉ xử lý).
+   * Chỉ chuyển khi còn set tiếp theo; nếu đây là set CUỐI thì tự lưu kết quả
+   * rồi sang bài tiếp theo (màn chi tiết) hoặc màn tổng kết nếu hết buổi.
+   * Member không phải bấm "Finish" nữa — đủ 15/15 reps hoặc 30/30s là xong.
    */
   const autoRestRef = useRef(false);
   useEffect(() => {
@@ -1113,19 +1138,20 @@ export default function PoseTrackingPage() {
       return undefined;
     }
     if (autoRestRef.current) return undefined;
-    // Đã là set cuối -> không tự chuyển, chờ member bấm "Finish".
-    if (currentSetNumber >= config.sets) return undefined;
 
     autoRestRef.current = true;
-    // Voice coach báo hiệp vừa hoàn thành TRƯỚC khi chuyển màn nghỉ ->
-    // member biết chính xác họ vừa làm xong hiệp nào, không phải đoán.
-    //
-    // Câu này được MÀN NGHỈ đọc (truyền qua `announce`) vì màn tracking sẽ bị
-    // dọn giọng ngay khi rời màn -> nếu đọc ở đây thì câu bị cắt giữa chừng.
-    //
     // Chờ thêm một nhịp để member thấy bộ đếm dừng ở mốc rồi mới chuyển màn.
+    const isLastSet = currentSetNumber >= config.sets;
     const timer = setTimeout(() => {
-      startRestRef.current();
+      if (isLastSet) {
+        // Set cuối: lưu kết quả rồi đi tiếp (bài sau hoặc màn tổng kết).
+        // Không cần qua màn nghỉ — yêu cầu là chuyển thẳng sau khi đếm xong.
+        finishExerciseRef.current?.();
+      } else {
+        // Các set trước: sang màn nghỉ. Câu báo set hoàn thành do MÀN NGHỈ
+        // đọc (truyền qua `announce`) vì màn tracking dọn giọng khi rời màn.
+        startRestRef.current();
+      }
     }, AUTO_REST_DELAY_MS);
     return () => clearTimeout(timer);
   }, [setReachedTarget, running, currentSetNumber, config.sets, speak, t, isTourActive]);
@@ -1223,9 +1249,11 @@ export default function PoseTrackingPage() {
   const hasFormScore = prepRemaining <= 0
     && typeof formScore === "number"
     && Number.isFinite(formScore);
+  // Ngưỡng xanh hạ xuống 70 để khớp công thức điểm (dưới 70 mới được nâng
+  // nhẹ) -> điểm đã nâng vẫn hiện xanh, không rơi vào màu cảnh báo.
   const formTone = !hasFormScore
     ? "good"
-    : formScore >= 80 ? "good" : formScore >= 60 ? "warn" : "bad";
+    : formScore >= 70 ? "good" : formScore >= 60 ? "warn" : "bad";
 
   /** Thông số chính: reps cho bài REPS, giây cho bài HOLD. */
   const primaryMetric = useMemo(() => {
@@ -1268,9 +1296,6 @@ export default function PoseTrackingPage() {
       <SessionTopbar
         onBack={stopSession}
         onBrand={goToDashboard}
-        right={
-          <VoiceToggleButton className="pt-icon-btn" />
-        }
       />
 
       <div className="pt-body">
@@ -1351,9 +1376,13 @@ export default function PoseTrackingPage() {
         {/* ---------------------------------------------------- stats panel */}
         <aside className="pt-panel" data-guide="pose-panel">
           {/* 1. Tên bài + bộ đếm rep/hold: thứ member liếc nhiều nhất khi tập
-              nên đứng đầu panel. */}
-          <section className="pt-card">
-            <p className="pt-card-label">{primaryMetric.label}</p>
+              nên đứng đầu panel. Nút bật/tắt coach voice nằm ngay góc phải
+              trên khung này để member thấy nó thuộc về bài đang tập. */}
+          <section className="pt-card pt-card--metric">
+            <div className="pt-card-head">
+              <p className="pt-card-label">{primaryMetric.label}</p>
+              <VoiceToggleButton className="pt-voice-inline" />
+            </div>
             <p className="pt-reps">{primaryMetric.value}</p>
             <p className="pt-set">{primaryMetric.sub}</p>
           </section>

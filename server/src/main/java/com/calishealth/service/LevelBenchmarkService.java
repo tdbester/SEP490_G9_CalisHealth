@@ -91,7 +91,7 @@ public class LevelBenchmarkService {
         List<ExerciseOption> availableExercises = exercises.findAll().stream()
                 .filter(exercise -> isBenchmarkCategory(exercise.getCategory()) && isSystemExercise(exercise))
                 .sorted(Comparator.comparing(Exercise::getName, String.CASE_INSENSITIVE_ORDER))
-                .map(exercise -> new ExerciseOption(exercise.getCode(), exercise.getName(), categoryOf(exercise)))
+                .map(exercise -> new ExerciseOption(exercise.getCode(), exercise.getName(), categoryOf(exercise), exercise.getNameVi()))
                 .toList();
         List<LevelBenchmark> levelRows = fitnessLevels.findAll().stream()
                 .sorted(Comparator.comparingInt(FitnessLevel::getScoreMin).thenComparing(FitnessLevel::getName, String.CASE_INSENSITIVE_ORDER))
@@ -634,7 +634,8 @@ public class LevelBenchmarkService {
         return new BenchmarkExercise(
                 slot, exercise.getCode(), exercise.getName(), category,
                 "HOLD".equals(category) ? "seconds" : "reps",
-                beginnerMax, intermediateMax, numberQuestions.containsKey(slot));
+                beginnerMax, intermediateMax, numberQuestions.containsKey(slot),
+                exercise.getNameVi());
     }
 
     /** Levels that carry the shared threshold rows: the oldest ones, independent of their (editable) names. */

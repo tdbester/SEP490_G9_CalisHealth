@@ -109,7 +109,7 @@ public class AuthService {
             throw err(HttpStatus.FORBIDDEN, "Account email is not verified. Please check your inbox");
         activity.logEvent(u.getId(), "LOGIN", "Signed in successfully", "SUCCESS");
         return new AuthResponse(jwt.generate(u.getEmail()), u.getEmail(), u.getFullName(), u.getRole().name(),
-                u.isMustChangePassword());
+                u.isMustChangePassword(), u.isSuperAdmin());
     }
 
     // 4. Quên mật khẩu -> chỉ gửi link reset cho tài khoản đã xác thực email

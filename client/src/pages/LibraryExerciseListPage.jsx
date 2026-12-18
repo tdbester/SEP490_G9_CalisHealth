@@ -14,8 +14,12 @@ import { isGuestSession, loginPath } from "../utils/authState";
 import { useSystemLevels } from "../useSystemLevels";
 import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePageParam";
 import GoToPageInput from "../components/GoToPageInput";
-import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
+import LockStatusFilter, { LOCK_STATUS_ALL, normaliseLockStatus } from "../components/common/LockStatusFilter";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
+import CategoryFilter, {
+  CATEGORY_FILTER_ALL,
+  normaliseCategoryFilter,
+} from "../components/common/CategoryFilter";
 import { EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS, normaliseEquipment } from "../utils/equipment";
 import "./ExerciseListPage.css";
 
@@ -281,6 +285,8 @@ function SearchFilterBar({
   lockFilterDisabled,
   equipment,
   onEquipmentChange,
+  category,
+  onCategoryChange,
 }) {
   const { t } = useTranslation();
   return (
@@ -329,6 +335,9 @@ function SearchFilterBar({
 
       {/* Bộ lọc dụng cụ: có dụng cụ / không dụng cụ / từng loại dụng cụ. */}
       <EquipmentFilter value={equipment} onChange={onEquipmentChange} />
+
+      {/* Bộ lọc cách tính điểm: đếm rep hay giữ giây. */}
+      <CategoryFilter value={category} onChange={onCategoryChange} />
     </div>
   );
 }
@@ -408,16 +417,20 @@ export default function ExerciseListPage() {
     level: ALL_LEVELS,
     lock: LOCK_STATUS_ALL,
     equipment: EQUIPMENT_FILTER_ALL,
+    category: CATEGORY_FILTER_ALL,
     muscle: "",
   });
   const searchInput = filters.q;
   const selectedLevel = filters.level;
-  const lockStatus = filters.lock;
-  const equipment = filters.equipment;
+  // Chuẩn hoá giá trị đọc từ URL: link cũ có thể chứa giá trị không còn hợp lệ.
+  const lockStatus = normaliseLockStatus(filters.lock);
+  const equipment = normaliseEquipmentFilter(filters.equipment);
+  const category = normaliseCategoryFilter(filters.category);
   const setSearchInput = (value) => setFilter("q", value);
   const setSelectedLevel = (value) => setFilter("level", value);
-  const setLockStatus = (value) => setFilter("lock", value);
-  const setEquipment = (value) => setFilter("equipment", value);
+  const setLockStatus = (value) => setFilter("lock", normaliseLockStatus(value));
+  const setEquipment = (value) => setFilter("equipment", normaliseEquipmentFilter(value));
+  const setCategory = (value) => setFilter("category", normaliseCategoryFilter(value));
   // Multi-select nhóm cơ lưu dạng danh sách phân tách bằng dấu phẩy trong `?muscle=`
   // (cùng param mà Dashboard dùng để deep-link "Muscle Focus").
   const selectedMuscles = useMemo(() => {
@@ -544,6 +557,8 @@ export default function ExerciseListPage() {
         lockStatus: lockFilterDisabled ? undefined : lockStatus,
         // Bộ lọc dụng cụ (có dụng cụ / không dụng cụ / từng loại dụng cụ).
         equipment: equipment === EQUIPMENT_FILTER_ALL ? undefined : equipment,
+        // Bộ lọc cách tính điểm (đếm rep / giữ giây).
+        category: category === CATEGORY_FILTER_ALL ? undefined : category,
         page: currentPage - 1,
         size: pageSize,
       });
@@ -570,7 +585,7 @@ export default function ExerciseListPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, selectedLevel, selectedMuscles, debouncedSearch, currentPage, lockStatus, lockFilterDisabled, equipment]);
+  }, [activeTab, selectedLevel, selectedMuscles, debouncedSearch, currentPage, lockStatus, lockFilterDisabled, equipment, category]);
 
   useEffect(() => {
     fetchList();
@@ -714,6 +729,11 @@ export default function ExerciseListPage() {
         equipment={equipment}
         onEquipmentChange={(next) => {
           setEquipment(next);
+          setCurrentPage(1);
+        }}
+        category={category}
+        onCategoryChange={(next) => {
+          setCategory(next);
           setCurrentPage(1);
         }}
       />

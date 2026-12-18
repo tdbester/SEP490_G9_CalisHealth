@@ -44,6 +44,13 @@ public class ExerciseFilterRequestDTO {
     @Pattern(regexp = "ALL|UNLOCKED|LOCKED", flags = Pattern.Flag.CASE_INSENSITIVE)
     private String lockStatus = "ALL";
 
+    /**
+     * Lọc theo cách tính điểm của bài: ALL = không lọc, REPS = đếm số lần,
+     * HOLD = giữ trong bao nhiêu giây.
+     */
+    @Pattern(regexp = "ALL|REPS|HOLD", flags = Pattern.Flag.CASE_INSENSITIVE)
+    private String category = "ALL";
+
     @Min(0)
     private int page = 0;
 

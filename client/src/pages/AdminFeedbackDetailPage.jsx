@@ -332,7 +332,32 @@ export default function AdminFeedbackDetailPage() {
             />
           </Grid>
 
-          {feedback.resolutionNote ? (
+          {/* Ghi chú của CM khi chuyển tiếp + kết luận của Admin — tách riêng
+              để Admin đọc được lý do CM đã escalate. */}
+          {feedback.cmResolutionNote ? (
+            <>
+              <Divider sx={{ my: 2.5 }} />
+              <Typography
+                variant="caption"
+                sx={{
+                  color: CM.green,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  fontSize: 10,
+                  fontWeight: 700,
+                }}
+              >
+                {t("admin.feedback.cmResolutionLabel")}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ mt: 0.75, color: "#fff", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+              >
+                {feedback.cmResolutionNote}
+              </Typography>
+            </>
+          ) : null}
+          {feedback.adminResolutionNote || feedback.resolutionNote ? (
             <>
               <Divider sx={{ my: 2.5 }} />
               <Typography
@@ -351,7 +376,7 @@ export default function AdminFeedbackDetailPage() {
                 variant="body2"
                 sx={{ mt: 0.75, color: "#fff", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
               >
-                {feedback.resolutionNote}
+                {feedback.adminResolutionNote || feedback.resolutionNote}
               </Typography>
             </>
           ) : null}

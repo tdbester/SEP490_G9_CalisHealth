@@ -57,7 +57,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             new UsernamePasswordAuthenticationToken(
                                     email,
                                     null,
-                                    List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
+                                    // Admin tổng có thêm authority riêng để chặn các
+                                    // thao tác nhạy cảm (khóa cổng quản trị, tạo admin phụ).
+                                    user.isSuperAdmin()
+                                            ? List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()),
+                                                      new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))
+                                            : List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
                             ));
                     // Ở DEBUG vì đây là log "token hợp lệ" - mọi request có JWT đều in
                     // 1 dòng. Frontend poll /api/notifications mỗi 10 giây nên ở

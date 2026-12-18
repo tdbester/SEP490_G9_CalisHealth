@@ -306,7 +306,43 @@ export default function ContentFeedbackDetailPage() {
             />
           </Grid>
 
-          {feedback.resolutionNote ? (
+          {/* Ghi chú tách theo vai trò: ý kiến của CM không bị kết luận của
+              Admin ghi đè. `resolutionNote` là kết luận cuối cùng. */}
+          {feedback.cmResolutionNote ? (
+            <>
+              <Divider sx={{ my: 2.5 }} />
+              <Typography
+                variant="caption"
+                sx={{ color: CM.green, textTransform: "uppercase", letterSpacing: "0.08em", fontSize: 10, fontWeight: 700 }}
+              >
+                {t("contentManager.feedback.cmResolutionLabel")}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ mt: 0.75, color: "#fff", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+              >
+                {feedback.cmResolutionNote}
+              </Typography>
+            </>
+          ) : null}
+          {feedback.adminResolutionNote ? (
+            <>
+              <Divider sx={{ my: 2.5 }} />
+              <Typography
+                variant="caption"
+                sx={{ color: CM.green, textTransform: "uppercase", letterSpacing: "0.08em", fontSize: 10, fontWeight: 700 }}
+              >
+                {t("contentManager.feedback.adminResolutionLabel")}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ mt: 0.75, color: "#fff", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+              >
+                {feedback.adminResolutionNote}
+              </Typography>
+            </>
+          ) : null}
+          {!feedback.cmResolutionNote && !feedback.adminResolutionNote && feedback.resolutionNote ? (
             <>
               <Divider sx={{ my: 2.5 }} />
               <Typography

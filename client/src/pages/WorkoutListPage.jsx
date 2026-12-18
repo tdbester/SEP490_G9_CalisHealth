@@ -310,7 +310,7 @@ export default function WorkoutListPage() {
           </TextField>
           <EquipmentFilterSelect
             value={equipment}
-            onChange={(event) => setFilter("equipment", event.target.value)}
+            onChange={(value) => setFilter("equipment", value)}
             label={t("contentManager.exercises.workoutFilterByEquipment")}
           />
           <Tooltip title={t("contentManager.exercises.refresh")}>

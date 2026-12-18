@@ -203,7 +203,25 @@ export default function CreatePersonalWorkoutPage() {
 
   const totalExercises = selected.length;
   const totalSets      = selected.reduce((sum, e) => sum + Number(e.sets || 0), 0);
-  const estimatedMin   = Math.round(totalSets * 1.2);
+  /**
+   * Thời lượng ước tính của cả buổi, tính theo ĐÚNG cách đếm của từng bài:
+   * bài giữ (HOLD) tính theo số giây, bài đếm rep (REPS) tính ~3 giây mỗi rep,
+   * cộng thời gian nghỉ giữa các set. Trước đây chỉ nhân số set với 1.2 phút nên
+   * bài giữ 60 giây hay bài 20 rep đều ra cùng một con số.
+   */
+  const estimatedMin = Math.max(
+    0,
+    Math.round(
+      selected.reduce((sum, e) => {
+        const sets = Math.max(0, Number(e.sets || 0));
+        const effort = e.countBy === "Duration"
+          ? Number(e.reps || 0)
+          : Number(e.reps || 0) * 3;
+        const rest = Math.max(0, Number(e.restSec || 0));
+        return sum + (effort * sets + rest * Math.max(0, sets - 1)) / 60;
+      }, 0),
+    ),
+  );
   const nameError = validateWorkoutName(workoutName);
   const descriptionError = validateWorkoutDescription(note);
   const exerciseErrors = validateWorkoutExercises(selected);
@@ -692,12 +710,21 @@ export default function CreatePersonalWorkoutPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   <div className="col-span-full">
-                    <label className="block text-[10px] text-slate-400 mb-1">{t("member.personal.countBy")}</label>
-                    <p className="rounded-lg border border-[#231b46] bg-[#080518] p-2 text-center text-xs text-white">
-                      {ex.countBy === "Duration"
-                        ? t("member.personal.countByDuration", { seconds: ex.reps })
-                        : t("member.personal.countBySetsReps")}
-                    </p>
+                    <label className="block text-[10px] text-slate-400 mb-1" htmlFor={`workout-countby-${idx}`}>
+                      {t("member.personal.countBy")}
+                    </label>
+                    {/* Bài được gán sẵn cách đếm theo `category` (REPS | HOLD) nhưng
+                        member vẫn đổi được: có bài cùng một động tác có thể tập theo
+                        số lần hoặc giữ theo giây. Đổi ở đây là đổi luôn nhãn của ô số lượng. */}
+                    <select
+                      id={`workout-countby-${idx}`}
+                      value={ex.countBy}
+                      onChange={(e) => updateField(idx, "countBy", e.target.value)}
+                      className="w-full rounded-lg border border-[#231b46] bg-[#080518] p-2 text-center text-xs text-white focus:border-[#7c3aed] focus:outline-none"
+                    >
+                      <option value="Reps" className="bg-[#080518]">{t("member.personal.countByReps")}</option>
+                      <option value="Duration" className="bg-[#080518]">{t("member.personal.countBySeconds")}</option>
+                    </select>
                   </div>
                   <div>
                     <label className="block text-[10px] text-slate-400 mb-1">{t("member.personal.sets")}</label>

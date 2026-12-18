@@ -262,11 +262,13 @@ public class SurveySessionService {
                     "The survey cannot be completed yet.", errors);
         }
 
-        assignBenchmarkLevelIfPresent(session, values);
         LocalDateTime now = LocalDateTime.now();
         session.setStatus(SurveySession.Status.COMPLETED);
         session.setCompletedAt(now);
         session.setUpdatedAt(now);
+        // Trình độ thể lực CHƯA được gán vào hồ sơ ở đây: member chỉ nhận trình độ khi
+        // bấm "Bắt đầu kế hoạch tập của tôi" (xem startPlan / LevelAssessmentService.activatePlan).
+        // Nhờ vậy bỏ qua khảo sát thì hồ sơ vẫn để trạng thái "Chưa đánh giá".
         levels.assess(session, definition, values);
         if (session.getSurvey().getSurveyCode().toUpperCase(java.util.Locale.ROOT).contains("ONBOARD")) {
             saveSuggestedSchedule(email);
@@ -289,24 +291,6 @@ public class SurveySessionService {
         memberSchedules.applySuggestedPlan(email);
     }
 
-    private void assignBenchmarkLevelIfPresent(SurveySession session, Map<String, JsonNode> values) {
-        boolean hasLevelTest = session.getSurvey().getSurveyCode().toUpperCase(java.util.Locale.ROOT).contains("ONBOARD");
-        if (!hasLevelTest) return;
-        // The benchmark exercises are configured by content (Exercises and thresholds); each one names the
-        // survey question that holds its reps / seconds answer, so no question code is hard-coded here.
-        Map<String, Integer> valuesBySlot = new HashMap<>();
-        for (String slot : levelBenchmarks.benchmarkSlots()) {
-            JsonNode value = values.get(slot);
-            if (value != null && value.canConvertToInt()) valuesBySlot.put(slot, value.intValue());
-        }
-        try {
-            levelBenchmarks.assignLevelFromOnboarding(session.getUser().getId(), valuesBySlot);
-        } catch (Exception e) {
-            // Benchmark level assignment failure should not fail the survey completion
-            // Log but continue - level will be assigned via rules or manually later
-            System.err.println("Warning: Failed to assign benchmark level for user " + session.getUser().getId() + ": " + e.getMessage());
-        }
-    }
 
     /**
      * Kết quả level + kế hoạch gợi ý của phiên đã hoàn thành. Phiên hoàn thành trước khi có tính năng chấm level

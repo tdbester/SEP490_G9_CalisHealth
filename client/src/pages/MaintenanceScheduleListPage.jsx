@@ -18,11 +18,53 @@ import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam
 
 const AREA_KEYS = {
   MEMBER_APP_ACCESS: "admin.maintenance.memberApp",
+  MEMBER_DASHBOARD: "admin.maintenance.memberDashboard",
+  MEMBER_LIBRARY: "admin.maintenance.memberLibrary",
+  MEMBER_FAVORITES: "admin.maintenance.memberFavorites",
+  MEMBER_LEADERBOARD: "admin.maintenance.memberLeaderboard",
+  MEMBER_FEEDBACK: "admin.maintenance.memberFeedback",
+  MEMBER_TRACKING: "admin.maintenance.memberTracking",
   MEMBER_VIDEO_UPLOADS: "admin.maintenance.videoUploads",
   AI_POSE_ASSESSMENT: "admin.maintenance.aiPose",
+  CM_ADMIN_PORTAL: "admin.maintenance.cmAdminPortal",
+  CM_DASHBOARD: "admin.maintenance.cmDashboard",
+  CM_DAILY_PLANS: "admin.maintenance.cmDailyPlans",
+  CM_LIBRARY: "admin.maintenance.cmLibrary",
   SYSTEM_STORAGE_CDN: "admin.maintenance.storage",
   ADMIN_MANAGEMENT_PORTAL: "admin.maintenance.adminPortal",
 };
+
+/**
+ * Nhóm khoá theo vai trò để admin đọc danh sách dễ hơn.
+ * "Storage" là media/CDN chứ không phải cơ sở dữ liệu.
+ */
+const LOCK_GROUPS = [
+  {
+    id: "member",
+    titleKey: "admin.maintenance.lockGroupMember",
+    areas: [
+      "MEMBER_APP_ACCESS",
+      "MEMBER_DASHBOARD",
+      "MEMBER_LIBRARY",
+      "MEMBER_FAVORITES",
+      "MEMBER_LEADERBOARD",
+      "MEMBER_FEEDBACK",
+      "MEMBER_TRACKING",
+      "MEMBER_VIDEO_UPLOADS",
+      "AI_POSE_ASSESSMENT",
+    ],
+  },
+  {
+    id: "contentManager",
+    titleKey: "admin.maintenance.lockGroupContentManager",
+    areas: ["CM_ADMIN_PORTAL", "CM_DASHBOARD", "CM_DAILY_PLANS", "CM_LIBRARY"],
+  },
+  {
+    id: "system",
+    titleKey: "admin.maintenance.lockGroupSystem",
+    areas: ["SYSTEM_STORAGE_CDN", "ADMIN_MANAGEMENT_PORTAL"],
+  },
+];
 
 const STATUS_KEYS = {
   PENDING: "admin.maintenance.statusPending",
@@ -91,6 +133,14 @@ export default function MaintenanceScheduleListPage() {
   const navigate = useNavigate();
   const [schedules, setSchedules] = useState([]);
   const [locks, setLocks] = useState([]);
+  const lockByArea = new Map(locks.map((lock) => [lock.area, lock.locked === true]));
+  /**
+   * Admin phụ xem được trang bảo trì nhưng không được đóng/mở CỔNG QUẢN TRỊ —
+   * nếu không, họ có thể tự khoá toàn bộ API /admin/** của chính mình và của admin khác.
+   */
+  const isSuperAdmin = Boolean(
+    (() => { try { return JSON.parse(localStorage.getItem("user") || "null")?.superAdmin; } catch { return false; } })(),
+  );
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
   const [totalPages, setTotalPages] = useState(0);
@@ -206,12 +256,12 @@ export default function MaintenanceScheduleListPage() {
     }
   };
 
-  const handleToggleLock = async (lock) => {
-    setLockBusyArea(lock.area);
+  const handleToggleLock = async (area, locked) => {
+    setLockBusyArea(area);
     try {
       await api.patch("/admin/maintenance/locks", {
-        area: lock.area,
-        locked: lock.locked ? "UNLOCKED" : "LOCKED",
+        area,
+        locked: locked ? "UNLOCKED" : "LOCKED",
       });
       await loadLocks();
       notificationToast.success(t("admin.maintenance.lockUpdated"));
@@ -357,45 +407,60 @@ export default function MaintenanceScheduleListPage() {
           <h2 className="text-sm font-bold text-white">{t("admin.maintenance.lockTitle")}</h2>
           <p className="text-[11px] text-[#a89dbd]">{t("admin.maintenance.lockHint")}</p>
         </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-3 space-y-4">
           {locks.length === 0 ? (
-            <p className="text-xs text-[#857ba3] sm:col-span-2 lg:col-span-3">
+            <p className="text-xs text-[#857ba3]">
               {t("admin.maintenance.locksLoadFailed")}
             </p>
-          ) : locks.map((lock) => (
-            <div
-              key={lock.area}
-              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
-                lock.locked
-                  ? "border-rose-400/30 bg-rose-500/10"
-                  : "border-[#302650] bg-[#100d26]"
-              }`}
-            >
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[#eeeaf7]">
-                  {t(AREA_KEYS[lock.area] || `admin.maintenance.${lock.area}`, lock.area)}
-                </p>
-                <p className={`text-[10px] ${lock.locked ? "text-rose-300" : "text-emerald-300"}`}>
-                  {lock.locked ? t("admin.maintenance.locked") : t("admin.maintenance.available")}
-                </p>
+          ) : LOCK_GROUPS.map((group) => (
+            <div key={group.id}>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#9c8fc4]">
+                {t(group.titleKey)}
+              </h3>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {group.areas.map((area) => {
+                  const locked = lockByArea.get(area) === true;
+                  // Chỉ admin tổng được thao tác cổng quản trị.
+                  const needsSuper = area === "ADMIN_MANAGEMENT_PORTAL" && !isSuperAdmin;
+                  return (
+                    <div
+                      key={area}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
+                        locked
+                          ? "border-rose-400/30 bg-rose-500/10"
+                          : "border-[#302650] bg-[#100d26]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[#eeeaf7]">
+                          {t(AREA_KEYS[area] || `admin.maintenance.${area}`, area)}
+                        </p>
+                        <p className={`text-[10px] ${locked ? "text-rose-300" : "text-emerald-300"}`}>
+                          {locked ? t("admin.maintenance.locked") : t("admin.maintenance.available")}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleLock(area, locked)}
+                        disabled={lockBusyArea === area || needsSuper}
+                        title={needsSuper ? t("admin.maintenance.superAdminOnly") : undefined}
+                        className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition disabled:opacity-60 ${
+                          locked
+                            ? "border-rose-400/30 bg-[#23121e] text-rose-200"
+                            : "border-emerald-400/30 bg-[#10241d] text-emerald-200"
+                        }`}
+                      >
+                        {locked
+                          ? <LockRoundedIcon sx={{ fontSize: 13 }} />
+                          : <LockOpenRoundedIcon sx={{ fontSize: 13 }} />}
+                        {locked
+                          ? t("admin.maintenance.unlockAction")
+                          : t("admin.maintenance.lockAction")}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-              <button
-                type="button"
-                onClick={() => handleToggleLock(lock)}
-                disabled={lockBusyArea === lock.area}
-                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition disabled:opacity-60 ${
-                  lock.locked
-                    ? "border-rose-400/30 bg-[#23121e] text-rose-200"
-                    : "border-emerald-400/30 bg-[#10241d] text-emerald-200"
-                }`}
-              >
-                {lock.locked
-                  ? <LockRoundedIcon sx={{ fontSize: 13 }} />
-                  : <LockOpenRoundedIcon sx={{ fontSize: 13 }} />}
-                {lock.locked
-                  ? t("admin.maintenance.unlockAction")
-                  : t("admin.maintenance.lockAction")}
-              </button>
             </div>
           ))}
         </div>

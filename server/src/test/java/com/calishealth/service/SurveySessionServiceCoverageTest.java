@@ -458,16 +458,19 @@ class SurveySessionServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("complete: survey co ma ONBOARD -> gan level theo benchmark")
-    void completeAssignsBenchmarkLevel() {
+    @DisplayName("complete: KHONG gan level theo benchmark - chi gan khi bam 'Bat dau ke hoach'")
+    void completeDoesNotAssignBenchmarkLevel() {
         survey.setSurveyCode("ONBOARDING_LEVEL_TEST");
         when(levelBenchmarks.benchmarkSlots()).thenReturn(List.of("PUSHUP_REPS"));
         when(levelBenchmarks.assignLevelFromOnboarding(anyLong(), any())).thenReturn(Optional.empty());
 
         answerAll();
-        service().complete(EMAIL, 10L);
+        var response = service().complete(EMAIL, 10L);
 
-        verify(levelBenchmarks).assignLevelFromOnboarding(eq(1L), any());
+        // Bo qua khao sat thi ho so phai giu trang thai "Chua danh gia": trinh do chi
+        // duoc ghi khi member bam "Bat dau ke hoach tap cua toi" (LevelAssessmentService.activatePlan).
+        assertThat(response.status()).isEqualTo("COMPLETED");
+        verify(levelBenchmarks, never()).assignLevelFromOnboarding(anyLong(), any());
     }
 
     @Test

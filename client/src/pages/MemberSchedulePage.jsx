@@ -103,13 +103,43 @@ export function plannedFromSuggestion(days, workouts) {
 }
 
 /** Card workout kéo được ở sidebar trái. */
-function WorkoutCard({ workout, dragging, used, onDragStart, onDragEnd, t }) {
+function WorkoutCard({ workout, dragging, used, onDragStart, onDragEnd, onOpen, t }) {
+  // Phân biệt "bấm để xem bài tập" với "kéo để xếp lịch": chỉ coi là click khi
+  // chuột không di chuyển quá vài pixel.
+  const pointerRef = useRef({ x: 0, y: 0, moved: false });
   return (
     <div
       className={`workout-chipcard${dragging ? " is-dragging" : ""}${
         used ? " is-used" : ""
       }`}
       draggable={!used}
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onMouseDown={(event) => {
+        pointerRef.current = { x: event.clientX, y: event.clientY, moved: false };
+      }}
+      onMouseMove={(event) => {
+        const pointer = pointerRef.current;
+        if (!pointer || pointer.moved) return;
+        if (
+          Math.abs(event.clientX - pointer.x) > 4 ||
+          Math.abs(event.clientY - pointer.y) > 4
+        ) {
+          pointerRef.current = { ...pointer, moved: true };
+        }
+      }}
+      onClick={() => {
+        // Click sau khi kéo = thao tác xếp lịch, không phải xem bài tập.
+        if (pointerRef.current?.moved) return;
+        onOpen?.();
+      }}
+      onKeyDown={(event) => {
+        if (!onOpen) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
       onDragStart={(event) => {
         if (used) {
           event.preventDefault();
@@ -165,6 +195,14 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
   // thể kết thúc bằng một click, nên ta chỉ coi là click khi chuột không di
   // chuyển quá vài pixel và thời gian giữ ngắn.
   const pointerRef = useRef({ x: 0, y: 0, moved: false });
+  /** Trạng thái buổi tập: PENDING | COMPLETED | SKIPPED (no mark khi chưa lưu). */
+  const status = entry.status ? String(entry.status).toUpperCase() : "";
+  const statusLabel =
+    status === "COMPLETED"
+      ? t("member.schedule.statusCompleted")
+      : status === "SKIPPED"
+        ? t("member.schedule.statusSkipped")
+        : "";
 
   return (
     <div
@@ -217,10 +255,15 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      title={`${contentText(entry.workoutName, entry.workoutNameVi)} · ${entry.durationMinutes} ${t("member.schedule.minutesShort", { defaultValue: "min" })}`}
+      title={`${contentText(entry.workoutName, entry.workoutNameVi)} · ${entry.durationMinutes} ${t("member.schedule.minutesShort", { defaultValue: "min" })}${statusLabel ? ` · ${statusLabel}` : ""}`}
     >
       <span className="event-chip__name">{contentText(entry.workoutName, entry.workoutNameVi)}</span>
       <span className="event-chip__time">{entry.durationMinutes} {t("member.schedule.minutesShort", { defaultValue: "min" })}</span>
+      {statusLabel && (
+        <span className={`event-chip__status event-chip__status--${status.toLowerCase()}`}>
+          {statusLabel}
+        </span>
+      )}
       {locked ? null : (
         <button
           type="button"
@@ -246,6 +289,11 @@ export default function MemberSchedulePage() {
   const [workouts, setWorkouts] = useState([]);
   /** { [isoDate]: [{ key, workoutCode, workoutName, category, durationMinutes, exerciseCount }] } */
   const [planned, setPlanned] = useState({});
+  /**
+   * Lịch của cả tháng đang xem (đọc từ server), dùng để hiển thị các tuần đã qua.
+   * { [isoDate]: [{ key, workoutCode, workoutName, category, durationMinutes, exerciseCount, status }] }
+   */
+  const [monthPlanned, setMonthPlanned] = useState({});
   const [planInfo, setPlanInfo] = useState(null);
   const [viewMonth, setViewMonth] = useState(() => firstOfMonth(new Date()));
   const [search, setSearch] = useState("");
@@ -350,6 +398,26 @@ export default function MemberSchedulePage() {
       cancelled = true;
     };
   }, []);
+
+  /**
+   * Nạp lịch của cả tháng đang xem: tuần hiện tại đã có `weekRule`, nhưng các tuần
+   * đã qua phải đọc từ server thì member mới thấy được mình đã tập những ngày nào.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    memberScheduleApi
+      .getMonthSchedule(viewMonth)
+      .then((data) => {
+        if (!cancelled) setMonthPlanned(groupEntries(data?.entries || []));
+      })
+      .catch(() => {
+        // Không có lịch tháng cũng không sao — lưới chỉ hiện trống ở các tuần cũ.
+        if (!cancelled) setMonthPlanned({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMonth]);
 
   const grid = useMemo(() => buildMonthGrid(viewMonth), [viewMonth]);
 
@@ -1108,6 +1176,13 @@ export default function MemberSchedulePage() {
                     beginDrag({ type: "library", code: workout.code })
                   }
                   onDragEnd={resetDrag}
+                  onOpen={() =>
+                    setExerciseModal({
+                      iso: todayIso,
+                      code: workout.code,
+                      name: workout.name,
+                    })
+                  }
                 />
               ))
             )}
@@ -1213,11 +1288,13 @@ export default function MemberSchedulePage() {
                     .join(" ")}
                 >
                   {row.map((cell) => {
-              const entries = planned[cell.iso] || [];
-              const isToday = cell.iso === todayIso;
-              // Ô nằm trong tuần hiện tại (kể cả khi rơi sang tháng kề) thì vẫn
-              // được tô sáng và cho phép kéo thả.
               const isWeekCellNow = isWeekCell(cell.iso);
+              const isToday = cell.iso === todayIso;
+              // Tuần hiện tại dùng state đang chỉnh; các tuần khác đọc từ lịch tháng
+              // đã tải về để member vẫn xem được những buổi đã tập trước đó.
+              const entries = isWeekCellNow
+                ? planned[cell.iso] || []
+                : monthPlanned[cell.iso] || [];
               // Ngày đã trôi qua trong tuần hiện tại: xem lịch được nhưng không
               // thay đổi được (không kéo ra, không kéo vào, không xoá).
               const isPast = isWeekCellNow && isPastDay(cell.iso);
@@ -1357,9 +1434,11 @@ function groupEntries(entries) {
       key: `saved-${entry.id ?? index}`,
       workoutCode: entry.workoutCode,
       workoutName: entry.workoutName,
+      workoutNameVi: entry.workoutNameVi,
       category: entry.category,
       durationMinutes: entry.durationMinutes,
       exerciseCount: entry.exerciseCount,
+      status: entry.status,
     });
     acc[iso] = list;
     return acc;

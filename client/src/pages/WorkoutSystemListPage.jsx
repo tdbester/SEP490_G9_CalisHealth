@@ -15,6 +15,7 @@ import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
+import { messageFromPayload } from "../utils/apiError";
 import "./ExerciseListPage.css";
 
 const MUSCLE_GROUPS = [
@@ -574,6 +575,8 @@ export default function WorkoutSystemListPage() {
   const [loading, setLoading] = useState(true);
   const [workouts, setWorkouts] = useState([]);
   const [errorMessage, setErrorMessage] = useState("");
+  /** Tổng số trang do server trả về (phân trang phía server, không cắt ở client). */
+  const [serverTotalPages, setServerTotalPages] = useState(1);
 
   const { levels: systemLevels } = useSystemLevels();
   const levelOptions = useMemo(
@@ -610,55 +613,35 @@ export default function WorkoutSystemListPage() {
         search: debouncedSearch.trim() || undefined,
         level: selectedLevel === "All levels" ? undefined : selectedLevel,
       };
-      const firstPage = await getSystemWorkouts({ ...queryParams, page: 0, size: PAGE_SIZE });
-      const remainingPages = await Promise.all(
-        Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-          getSystemWorkouts({ ...queryParams, page: index + 1, size: PAGE_SIZE }),
-        ),
-      );
-      const allWorkouts = [firstPage, ...remainingPages].flatMap((response) => response?.content || []);
-      // Giữ nguyên type thật từ API (HEALTH / SKILL / FLEX) — workout FLEX xuất
-      // hiện ở cả tab Health và tab Skill nên không gộp vào type của tab đang xem.
-      const apiWorkouts = Array.isArray(allWorkouts)
-        ? allWorkouts.map((workout) => normalizeWorkout(workout))
+      const firstPage = await getSystemWorkouts({ ...queryParams, page: currentPage - 1, size: PAGE_SIZE });
+      const apiWorkouts = Array.isArray(firstPage?.content)
+        ? firstPage.content.map((workout) => normalizeWorkout(workout))
         : [];
-      const matchingApiWorkouts = apiWorkouts.filter((workout) => workout.title);
-      // Chi dung du lieu mau khi CHUA loc gi (DB trong / chua seed). Khi dang loc
-      // ma server tra rong thi phai hien rong: truoc day roi ve mock nen chon
-      // filter xong van thay bai, trong nhu filter khong tac dung.
-      const hasActiveFilter = Boolean(
-        queryParams.search ||
-        queryParams.level ||
-        queryParams.muscleGroup ||
-        queryParams.equipment ||
-        (queryParams.lockStatus && queryParams.lockStatus !== LOCK_STATUS_ALL),
-      );
-      setWorkouts(matchingApiWorkouts.length
-        ? matchingApiWorkouts
-        : hasActiveFilter
-            ? []
-            : mockSystemWorkouts
-                .filter((workout) => workout.type === activeTab)
-                .map((workout) => normalizeWorkout({ ...workout, isMock: true })));
+      // Server đã phân trang: chỉ hiển thị đúng trang hiện tại, không tải hết
+      // rồi cắt ở client (trước đây tải hết nên filter và số trang bị lệch).
+      setServerTotalPages(Math.max(1, firstPage?.totalPages ?? 1));
+      setWorkouts(apiWorkouts.filter((workout) => workout.title));
     } catch (error) {
-      console.error("Could not load system workouts; showing sample workouts.", error);
-      setWorkouts(mockSystemWorkouts
-        .filter((workout) => workout.type === activeTab)
-        .map((workout) => normalizeWorkout({ ...workout, isMock: true })));
+      console.error("Could not load system workouts.", error);
+      setErrorMessage(
+        messageFromPayload(error?.response?.data) || t("member.catalog.workoutListLoadFailed"),
+      );
+      setWorkouts([]);
+      setServerTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [activeTab, lockStatus, lockFilterDisabled, equipment, selectedLevel, selectedMuscles, debouncedSearch]);
+  }, [activeTab, lockStatus, lockFilterDisabled, equipment, selectedLevel, selectedMuscles, debouncedSearch, currentPage, t]);
 
   useEffect(() => {
     fetchWorkouts();
   }, [fetchWorkouts]);
 
-  // Server đã lọc theo tìm kiếm / trình độ / nhóm cơ nên client chỉ còn sắp xếp.
+  // Server đã lọc và phân trang nên client hiển thị nguyên danh sách của trang hiện tại.
   const filteredWorkouts = workouts;
 
-  const totalPages = Math.ceil(filteredWorkouts.length / PAGE_SIZE);
-  const visibleWorkouts = filteredWorkouts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const totalPages = serverTotalPages;
+  const visibleWorkouts = filteredWorkouts;
   const isAllActive = selectedMuscles.includes("All") || selectedMuscles.length === 0;
   const subtitle = t("member.catalog.workoutListSubtitle");
 

@@ -138,6 +138,17 @@ export default {
     categoryTechnical: "Technical issue",
     categoryOther: "Other",
     resolutionTitle: "Resolution",
+    /** Ghi chú xử lý tách theo vai trò trên màn chi tiết. */
+    cmNoteTitle: "Content Manager note",
+    adminNoteTitle: "Administrator note",
+    detailTitle: "Ticket detail",
+    backToDetail: "View detail",
+    openDetailAria: "Open detail of ticket {{title}}",
+    detailLoadFailed: "Could not load this ticket.",
+    submittedAt: "Submitted",
+    escalatedAt: "Escalated to admin",
+    resolvedAt: "Closed at",
+    noNote: "No note yet.",
     emptyTitle: "You have not submitted any tickets yet",
     emptyDesc:
       "Tap “Submit new feedback” to send your feedback or complaint to the management team.",
@@ -191,6 +202,8 @@ export default {
     searchWorkout: "Search workout",
     today: "Today",
     past: "Past",
+    statusCompleted: "Done",
+    statusSkipped: "Skipped",
     moreItems: "+{count} more",
     dropHere: "Drop here",
     footCount: "{used} of {max} training day{plural} this week",
@@ -261,7 +274,7 @@ export default {
      * in the profile (mid-week change -> new value waits for next Monday).
      */
     suggestionPendingFrequency:
-      "This schedule runs {effective} sessions/week — the {declared} sessions/week you set in your profile applies from next week{date}.",
+      "The suggestion below already uses the {declared} sessions/week from your profile; the saved schedule still runs {effective} sessions/week and switches on {date}.",
     suggestionLoading: "Loading your schedule suggestion…",
     suggestionLoadFailed: "Could not load the schedule suggestion.",
     suggestionEmpty: "You don't have a recommended plan yet. Take the fitness level survey to get a plan tailored to you.",
@@ -599,6 +612,19 @@ export default {
     periodThisMonth: "this month",
     periodLast3Months: "in the last 3 months",
     periodThisYear: "this year",
+    /** Nhãn nút chọn khoảng thời gian (1M/3M/1Y). */
+    range1M: "1M",
+    range3M: "3M",
+    range1Y: "1Y",
+    /** Trục hoành của biểu đồ volume. */
+    axisWeek: "Week {{count}}",
+    axisQuarter: "Q{{count}} {{year}}",
+    quarterMonths: "{{from}} – {{to}}",
+    /** Nhận xét AI ghép từ số liệu server trả về. */
+    insightTitle_one: "You completed {{reps}} reps{{holdPart}} in {{count}} session {{period}}",
+    insightTitle_other: "You completed {{reps}} reps{{holdPart}} in {{count}} sessions {{period}}",
+    insightTitleHold: " and {{holds}} of holds",
+    insightText: "{{ratio}}% of your reps were clean ({{valid}} of {{total}} reps).",
   },
 
   rest: {
@@ -850,10 +876,6 @@ export default {
     detailSeenThisSet: "{{value}}° deviation · seen in this set",
     detailAvg: "Avg {{angle}} angle {{value}}° (target {{sign}} {{target}}°)",
     detailScore: "Component score {{value}}/100 · seen in {{count}}/{{total}} reps",
-    /** Target angles taken from the demo video. */
-    demoTargets: "Target angles from the demo video",
-    demoTargetsHint: "This exercise is scored against the demo video. The angles below are the reference the system compares against.",
-    demoTargetAngle: "avg {{avg}}° · min {{min}}° · max {{max}}°",
   },
 
   library: {
@@ -1262,6 +1284,7 @@ export default {
     exerciseListSubtitleSkill: "Browse calisthenics skills and the exercises that build up to them.",
     workoutListTitle: "Workout for health & skill list",
     workoutListSubtitle: "Browse workouts that support your health and skill goals.",
+    workoutListLoadFailed: "Unable to load the workouts. Please try again.",
     communityTitle: "Member-provided exercise list",
     communitySubtitle: "Browse exercises shared by other members for reference.",
     createExercise: "Create exercise",
@@ -1333,6 +1356,8 @@ export default {
     rest: "rest",
     setSummary: "{{sets}} sets · {{dosage}} · {{rest}} rest",
     startWorkout: "Start workout",
+    /** Nút trên màn CHI TIẾT BÀI TẬP (không phải workout) -> nhãn phải là exercise. */
+    startExercise: "Start exercise",
     couldNotStart: "This workout has no exercise you can start yet.",
     workoutLockedBadge: "Locked",
     workoutLocked:
@@ -1345,6 +1370,12 @@ export default {
       all: "All lock states",
       unlocked: "Unlocked",
       locked: "Locked",
+    },
+    categoryFilter: {
+      label: "Counted by",
+      all: "Any type",
+      reps: "Reps",
+      hold: "Hold (seconds)",
     },
     invalidExerciseId: "This workout exercise does not have a valid exercise ID.",
     loadingExercises: "Loading exercises...",
@@ -1427,6 +1458,7 @@ export default {
     rest: "Rest",
     browseFile: "Browse file",
     startWorkout: "Start workout",
+    startExercise: "Start exercise",
     openVideoAria: "Open {{name}} demo video",
     /** Exercise locked in the Exercise Tree -> cannot be trained. */
     exerciseLocked:
@@ -1476,6 +1508,8 @@ export default {
     moveDownAria: "Move down",
     removeExerciseAria: "Remove exercise",
     countBy: "Count by",
+    countByReps: "Reps",
+    countBySeconds: "Seconds (hold)",
     countByDuration: "Duration ({{seconds}} seconds)",
     countBySetsReps: "Sets & Reps",
     sets: "Sets",

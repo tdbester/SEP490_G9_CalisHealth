@@ -429,6 +429,21 @@ export default {
     aiPose: "Đánh giá tư thế bằng AI",
     storage: "Lưu trữ",
     adminPortal: "Cổng quản trị",
+    memberDashboard: "Bảng điều khiển thành viên",
+    memberLibrary: "Thư viện thành viên",
+    memberFavorites: "Bài tập yêu thích",
+    memberLeaderboard: "Bảng xếp hạng",
+    memberFeedback: "Góp ý & khiếu nại",
+    memberTracking: "Theo dõi tiến độ",
+    cmAdminPortal: "Khu quản trị nội dung",
+    cmDashboard: "Bảng điều khiển quản lý nội dung",
+    cmDailyPlans: "Kế hoạch tập hằng ngày",
+    cmLibrary: "Kho nội dung",
+    lockGroupMember: "Chức năng của thành viên",
+    lockGroupContentManager: "Chức năng của quản lý nội dung",
+    lockGroupSystem: "Dịch vụ hệ thống",
+    adminPortalBannerLocked:
+      "Cổng quản trị đang bị khoá. Chỉ trang quản lý bảo trì còn truy cập được.",
     underMaintenance: "Dịch vụ này đang bảo trì.",
     headerDescription:
       "Xem và quản lý các khung bảo trì đã lên kế hoạch cùng thông báo cho thành viên.",
@@ -453,6 +468,7 @@ export default {
     lockTitle: "Khoá dịch vụ thủ công",
     lockHint:
       "Lịch bảo trì chỉ dùng để thông báo. Hãy khoá thủ công các dịch vụ bị ảnh hưởng khi bảo trì thực sự bắt đầu.",
+    superAdminOnly: "Chỉ admin tổng mới được khoá/mở cổng quản trị.",
     locked: "Đang khoá",
     available: "Đang hoạt động",
     lockAction: "Khoá",
@@ -799,6 +815,7 @@ export default {
     resolve: "Giải quyết",
     reject: "Không chấp nhận",
     resolutionLabel: "Ghi chú",
+    cmResolutionLabel: "Ghi chú của Content Manager",
     resolveTitle: "Giải quyết đơn góp ý",
     rejectTitle: "Không chấp nhận đơn góp ý",
     dialogIntro:

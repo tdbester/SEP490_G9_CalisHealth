@@ -27,8 +27,10 @@ public final class ExerciseSpecification {
 
             if (filter.getSearch() != null && !filter.getSearch().isBlank()) {
                 String pattern = "%" + filter.getSearch().trim().toLowerCase(Locale.ROOT) + "%";
+                // Tìm cả tên tiếng Việt: member gõ "chống đẩy" phải ra bài dù giao diện đang là tiếng Anh.
                 predicates.add(builder.or(
                         builder.like(builder.lower(root.get("name")), pattern),
+                        builder.like(builder.lower(root.get("nameVi")), pattern),
                         builder.like(builder.lower(muscleGroup.get("name")), pattern)
                 ));
             }
@@ -76,6 +78,12 @@ public final class ExerciseSpecification {
                         builder.isNull(root.get("equipment"))));
             } else if (!EquipmentFilter.ALL.equals(equipment)) {
                 predicates.add(builder.equal(root.get("equipment"), equipment));
+            }
+
+            // Lọc theo cách tính điểm: REPS (đếm số lần) hay HOLD (giữ bao nhiêu giây).
+            String category = filter.getCategory();
+            if (category != null && !category.isBlank() && !"ALL".equalsIgnoreCase(category.trim())) {
+                predicates.add(builder.equal(builder.upper(root.get("category")), category.trim().toUpperCase(Locale.ROOT)));
             }
 
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));

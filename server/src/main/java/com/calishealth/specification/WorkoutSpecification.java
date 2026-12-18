@@ -97,7 +97,10 @@ public final class WorkoutSpecification {
             }
             if (filter.getSearch() != null && !filter.getSearch().isBlank()) {
                 String pattern = "%" + filter.getSearch().trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(builder.like(builder.lower(root.get("name")), pattern));
+                // Tìm cả tên tiếng Việt để member gõ tiếng Việt vẫn ra buổi tập.
+                predicates.add(builder.or(
+                        builder.like(builder.lower(root.get("name")), pattern),
+                        builder.like(builder.lower(root.get("nameVi")), pattern)));
             }
 
             String length = filter.getLength() == null ? "ANY" : filter.getLength().toUpperCase(Locale.ROOT);

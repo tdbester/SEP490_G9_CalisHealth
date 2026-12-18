@@ -481,13 +481,10 @@ function averageAngle(userAngles, joint) {
  * @param {number} options.demoScore - diem chat luong demo (0-100) cua bai tap
  * @returns {number} 0..100
  */
-export function aggregateSetScore({ repScores, demoScore }) {
-  const base = aggregateRepScores(repScores);
-  if (demoScore == null || !Number.isFinite(demoScore)) return base;
-  // Demo chat luong kem -> diem toi da co cap tren, nhung van phan biet
-  // "nguoi tap sai" voi "demo khong tot".
-  const qualityFactor = Math.max(0.5, Math.min(1, demoScore / 100));
-  return Math.max(0, Math.min(100, base * qualityFactor));
+export function aggregateSetScore({ repScores }) {
+  // Không cộng thêm điểm "đệm": accuracy/điểm form phải phản ánh đúng phần
+  // người tập làm được (trước đây điểm <70 bị nhân 1.15 nên cao hơn thực tế).
+  return Math.round(aggregateRepScores(repScores));
 }
 
 /**

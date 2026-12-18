@@ -185,13 +185,24 @@ export default function SystemWorkoutDetailPage() {
             {workout.exercises?.length ? workout.exercises.map((exercise, index) => {
               const name = exercise.name || exercise.exerciseTitle || "Exercise";
               const level = exercise.level || "";
-              const dosage = exercise.duration != null
-                ? (typeof exercise.duration === "string" ? exercise.duration : `${exercise.duration} ${t("member.catalog.seconds")}`)
-                : exercise.reps == null
-                  ? "—"
-                  : typeof exercise.reps === "string"
-                    ? exercise.reps
-                    : `${exercise.reps} ${t("member.catalog.reps")}`;
+              // Bài đếm rep hay giữ giây là do `category` quyết định, không phải
+              // do bài có `duration` hay không: bài REPS có defaultDuration = 0
+              // nên trước đây hiện "0 sec" thay vì số rep.
+              const isHold = String(exercise.category || "").toUpperCase() === "HOLD"
+                || exercise.countBy === "sec";
+              const holdSeconds = exercise.durationSeconds ?? exercise.duration;
+              const repsValue = exercise.repsCount ?? exercise.reps;
+              const dosage = isHold
+                ? (holdSeconds == null
+                    ? "—"
+                    : typeof holdSeconds === "string"
+                      ? holdSeconds
+                      : `${holdSeconds} ${t("member.catalog.seconds")}`)
+                : (repsValue == null
+                    ? "—"
+                    : typeof repsValue === "string"
+                      ? repsValue
+                      : `${repsValue} ${t("member.catalog.reps")}`);
               const rest = exercise.rest ?? `${exercise.restSeconds ?? 0}s`;
               const muscleGroup = exercise.muscleGroup || exercise.targetMuscle || "Full body";
               return (

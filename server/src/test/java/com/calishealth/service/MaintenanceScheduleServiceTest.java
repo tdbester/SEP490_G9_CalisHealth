@@ -228,7 +228,7 @@ class MaintenanceScheduleServiceTest {
 
         var status = service.getServiceMaintenanceStatus();
 
-        assertEquals(5, status.size());
+        assertEquals(15, status.size());
         assertEquals(true, status.get("ADMIN_MANAGEMENT_PORTAL"));
         assertEquals(false, status.get("SYSTEM_STORAGE_CDN"));
         assertEquals(false, status.get("AI_POSE_ASSESSMENT"));

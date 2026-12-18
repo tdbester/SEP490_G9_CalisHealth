@@ -17,6 +17,8 @@ import RuleRoundedIcon from "@mui/icons-material/RuleRounded";
 import SupportAgentRoundedIcon from "@mui/icons-material/SupportAgentRounded";
 import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
 import contentApi from "../../api/contentManager";
+import useMaintenanceLocks from "../../hooks/useMaintenanceLocks";
+import MaintenanceModePage from "../../pages/MaintenanceModePage";
 import NotificationBell from "../notifications/NotificationBell";
 import StaffTopbar from "./StaffTopbar";
 import StaffSidebar from "./StaffSidebar";
@@ -24,15 +26,16 @@ import { CONTENT_PATHS } from "../ContentShared";
 import contentTheme, { CM } from "../../theme-content";
 
 /** Main navigation of the Content Manager area. */
+// featureKey: khoá bảo trì theo từng chức năng (AffectedArea ở backend).
 export const CONTENT_LINKS = [
-  { to: CONTENT_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon, guideId: "nav-cm-dashboard" },
-  { to: CONTENT_PATHS.exercises, label: "Exercise & Workout", labelKey: "nav.exercises", icon: FitnessCenterRoundedIcon, guideId: "nav-cm-exercises" },
-  { to: CONTENT_PATHS.templates, label: "Daily Training Plans", labelKey: "nav.dailyTrainingPlans", icon: EventNoteRoundedIcon, guideId: "nav-cm-templates" },
-  { to: CONTENT_PATHS.rhythmRules, label: "Weekly Rhythm Rules", labelKey: "nav.weeklyRhythmRules", icon: CalendarMonthRoundedIcon, guideId: "nav-cm-rhythm" },
-  { to: CONTENT_PATHS.equipmentSubstitutions, label: "Equipment Substitutions", labelKey: "nav.equipmentSubstitutions", icon: FitnessCenterRoundedIcon, guideId: "nav-cm-equipment" },
-  { to: CONTENT_PATHS.progressionRules, label: "Progression Rules", labelKey: "nav.progressionRules", icon: TrendingUpRoundedIcon, guideId: "nav-cm-progression" },
-  { to: CONTENT_PATHS.levelCriteria, label: "Level Criteria", labelKey: "nav.levelCriteria", icon: RuleRoundedIcon, guideId: "nav-cm-levels" },
-  { to: CONTENT_PATHS.feedback, label: "Feedback", labelKey: "nav.feedback", icon: SupportAgentRoundedIcon, guideId: "nav-cm-feedback" },
+  { to: CONTENT_PATHS.dashboard, label: "Dashboard", labelKey: "nav.dashboard", icon: DashboardRoundedIcon, guideId: "nav-cm-dashboard", featureKey: "CM_DASHBOARD" },
+  { to: CONTENT_PATHS.exercises, label: "Exercise & Workout", labelKey: "nav.exercises", icon: FitnessCenterRoundedIcon, guideId: "nav-cm-exercises", featureKey: "CM_LIBRARY" },
+  { to: CONTENT_PATHS.templates, label: "Daily Training Plans", labelKey: "nav.dailyTrainingPlans", icon: EventNoteRoundedIcon, guideId: "nav-cm-templates", featureKey: "CM_DAILY_PLANS" },
+  { to: CONTENT_PATHS.rhythmRules, label: "Weekly Rhythm Rules", labelKey: "nav.weeklyRhythmRules", icon: CalendarMonthRoundedIcon, guideId: "nav-cm-rhythm", featureKey: "CM_LIBRARY" },
+  { to: CONTENT_PATHS.equipmentSubstitutions, label: "Equipment Substitutions", labelKey: "nav.equipmentSubstitutions", icon: FitnessCenterRoundedIcon, guideId: "nav-cm-equipment", featureKey: "CM_LIBRARY" },
+  { to: CONTENT_PATHS.progressionRules, label: "Progression Rules", labelKey: "nav.progressionRules", icon: TrendingUpRoundedIcon, guideId: "nav-cm-progression", featureKey: "CM_LIBRARY" },
+  { to: CONTENT_PATHS.levelCriteria, label: "Level Criteria", labelKey: "nav.levelCriteria", icon: RuleRoundedIcon, guideId: "nav-cm-levels", featureKey: "CM_LIBRARY" },
+  { to: CONTENT_PATHS.feedback, label: "Feedback", labelKey: "nav.feedback", icon: SupportAgentRoundedIcon, guideId: "nav-cm-feedback", featureKey: "CM_LIBRARY" },
 ];
 
 /**
@@ -99,10 +102,19 @@ function ContentShell({ user, children }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  const { isLocked } = useMaintenanceLocks();
 
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
+
+  // Khoá bảo trì theo từng chức năng của Content Manager: vào thẳng URL vẫn bị chặn.
+  const featureKey = location.pathname.startsWith("/content/daily-training-plans")
+    ? "CM_DAILY_PLANS"
+    : location.pathname.startsWith("/content/dashboard")
+      ? "CM_DASHBOARD"
+      : "CM_LIBRARY";
+  const locked = isLocked("CM_ADMIN_PORTAL") || isLocked(featureKey);
 
   return (
     <div className="staff-layout">
@@ -130,7 +142,9 @@ function ContentShell({ user, children }) {
         onNavigate={() => setMenuOpen(false)}
       />
 
-      <main className="staff-content">{children}</main>
+      <main className="staff-content">
+        {locked ? <MaintenanceModePage /> : children}
+      </main>
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   EQUIPMENT_CODES,
   EQUIPMENT_FALLBACK_LABELS,
   EQUIPMENT_LABEL_KEYS,
+  normaliseEquipment,
 } from '../utils/equipment';
 import { useSystemLevels } from '../useSystemLevels';
 import MemberDemoAnalysisPanel from '../components/exercise/MemberDemoAnalysisPanel';
@@ -357,17 +358,25 @@ export default function UpdatePersonalExercisePage() {
         title: title.trim(),
         description: description.trim(),
         // Gửi đúng tên level trong hệ thống (server tự đối chiếu `fitness_levels`).
-      level: level.trim(),
+        level: level.trim(),
         guideSteps: guide.filter((step) => step.trim()),
         targetMuscle: targetMuscles.join(', '),
-        defaultSets: exercise.defaultSets || 3,
-        defaultReps: exercise.defaultReps ?? null,
-        defaultDuration: exercise.defaultDuration ?? null,
+        // Bài REPS được seed với `duration = 0` trong DB. Gửi nguyên 0 lên
+        // server sẽ vướng @Min(1) -> "must be greater than or equal to 1" mà
+        // member không biết sửa field nào (form này không có ô duration/reps).
+        // @Min bỏ qua null, và server chọn đúng field theo countType.
+        defaultSets: Number(exercise.defaultSets) > 0 ? Number(exercise.defaultSets) : 3,
+        defaultReps: Number(exercise.defaultReps) > 0 ? Number(exercise.defaultReps) : null,
+        defaultDuration: Number(exercise.defaultDuration) > 0 ? Number(exercise.defaultDuration) : null,
         keepCurrentVideo: Boolean(video && !uploadedFile),
-        // Chọn "Tự động suy ra" -> gửi null để server suy ra từ tên bài / nhóm cơ.
-        movementGroup: movementGroup || null,
+        // Nhóm chuyển động: form của member không có field này và server luôn
+        // bỏ qua giá trị gửi lên (bài member không gán nhóm chuyển động), nên
+        // không gửi để tránh lỗi validate với dữ liệu cũ.
+        movementGroup: null,
         // Dụng cụ: `BODYWEIGHT_ONLY` = không dụng cụ, còn lại là mã dụng cụ chuẩn.
-        equipment: equipment || null,
+        // Bài cũ có thể lưu text tự do ("Wall", "Pull-up bar"...) -> chuẩn hoá về mã
+        // trước khi gửi, nếu không server từ chối với lỗi "dữ liệu không hợp lệ".
+        equipment: normaliseEquipment(equipment),
       };
       if (exercise.isMock) {
         const mockPendingExercise = {
@@ -453,7 +462,9 @@ export default function UpdatePersonalExercisePage() {
           })
           : typeof responseData === "string"
             ? responseData
-            : responseData?.message || getApiErrorMessage(error, t("member.personal.couldNotSaveExercise"));
+            // Lỗi validate trả message chung ("Dữ liệu không hợp lệ") và chi tiết
+            // từng field trong `errors` -> ưu tiên chi tiết để member biết sửa gì.
+            : getApiErrorMessage(error, responseData?.message || t("member.personal.couldNotSaveExercise"));
       console.error("Edit exercise failed:", error?.response || error);
       toast.error(errorMsg);
       setErrorMessage(errorMsg);

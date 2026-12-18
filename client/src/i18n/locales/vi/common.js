@@ -349,6 +349,9 @@ export default {
     done: "Xong",
     goToDashboard: "Về trang chủ",
     goBack: "Quay lại",
+    /** Nút mắt hiện/ẩn mật khẩu dùng chung cho mọi form có ô mật khẩu. */
+    showPassword: "Hiện mật khẩu",
+    hidePassword: "Ẩn mật khẩu",
     openAccountMenu: "Mở menu tài khoản",
     openStreak: "Mở chuỗi ngày tập luyện",
     streakDays_one: "{{count}} ngày",

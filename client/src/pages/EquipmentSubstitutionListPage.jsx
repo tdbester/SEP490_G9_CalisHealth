@@ -18,6 +18,7 @@ import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../comp
 import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
 import { EQUIPMENT_CODES, EQUIPMENT_FALLBACK_LABELS } from "../utils/equipment";
+import { contentText } from "../utils/exerciseLabels";
 import "./WorkoutListPage.css";
 
 const BREADCRUMB = [
@@ -38,7 +39,7 @@ const PAGE_SIZE = 10;
  * tro trong buoi tap — nguoi quan ly khai bao cap do de he thong dung dung y minh.</p>
  */
 export default function EquipmentSubstitutionListPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     exerciseCode: "",
@@ -74,16 +75,22 @@ export default function EquipmentSubstitutionListPage() {
     () => (Array.isArray(exercisesQuery.data) ? exercisesQuery.data : []),
     [exercisesQuery.data],
   );
-  /** Mã bài -> tên hiển thị (ưu tiên bản tiếng Việt nếu có). */
-  const exerciseNameByCode = useMemo(() => {
+  /** Mã bài -> dữ liệu bài, để tên hiển thị đúng theo ngôn ngữ đang dùng. */
+  const exerciseByCode = useMemo(() => {
     const map = new Map();
     exerciseOptions.forEach((exercise) => {
-      if (exercise?.code) map.set(exercise.code, exercise.nameVi || exercise.name || exercise.code);
+      if (exercise?.code) map.set(exercise.code, exercise);
     });
     return map;
   }, [exerciseOptions]);
-  /** Tên của bài trong bảng thay thế; mã vẫn hiện nhỏ bên dưới để đối chiếu. */
-  const nameOf = (code) => exerciseNameByCode.get(code) || code;
+  /**
+   * Tên của bài trong bảng thay thế; mã vẫn hiện nhỏ bên dưới để đối chiếu.
+   * Dùng contentText để bản tiếng Việt chỉ hiện khi giao diện đang là tiếng Việt.
+   */
+  const nameOf = (code) => {
+    const exercise = exerciseByCode.get(code);
+    return contentText(exercise?.name, exercise?.nameVi) || code;
+  };
 
   const createMutation = useApiMutation(
     (payload) => contentManagerApi.createEquipmentSubstitution(payload),
@@ -121,19 +128,26 @@ export default function EquipmentSubstitutionListPage() {
   );
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
+    // Tìm theo tên bài (cả bài gốc và bài thay thế) hoặc mã, để gõ "chống đẩy" hay "EX_" đều ra.
+    // Tìm trên cả bản tiếng Anh lẫn tiếng Việt để không phụ thuộc ngôn ngữ giao diện đang chọn.
+    const matchesName = (code) => {
+      const exercise = exerciseByCode.get(code);
+      const names = [exercise?.name, exercise?.nameVi, code].filter(Boolean);
+      return names.some((name) => String(name).toLowerCase().includes(term));
+    };
     return rows.filter((item) => {
-      // Tìm theo tên bài (cả bài gốc và bài thay thế) hoặc mã, để gõ "chống đẩy" hay "EX_" đều ra.
       const matchesSearch = !term
         || String(item.code || "").toLowerCase().includes(term)
         || String(item.replacementCode || "").toLowerCase().includes(term)
-        || nameOf(item.code).toLowerCase().includes(term)
-        || nameOf(item.replacementCode).toLowerCase().includes(term);
+        || matchesName(item.code)
+        || matchesName(item.replacementCode);
       const matchesEquipment = equipmentFilter === "all" || item.requiredEquipment === equipmentFilter;
       const matchesRelation = relationFilter === "all" || item.relationType === relationFilter;
       const matchesPriority = priorityFilter === "all" || String(item.priority) === priorityFilter;
       return matchesSearch && matchesEquipment && matchesRelation && matchesPriority;
     });
-  }, [rows, search, equipmentFilter, relationFilter, priorityFilter, exerciseNameByCode]);
+    // i18n.language nằm trong deps để đổi ngôn ngữ là tên bài đổi theo.
+  }, [rows, search, equipmentFilter, relationFilter, priorityFilter, exerciseByCode, i18n.language]);
   const safePage = Math.min(page, Math.max(0, Math.ceil(filteredRows.length / PAGE_SIZE) - 1));
   const pageRows = filteredRows.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
@@ -400,7 +414,8 @@ export default function EquipmentSubstitutionListPage() {
             <Table size="small" sx={{
               minWidth: 900, tableLayout: "fixed",
               "& th, & td": { textAlign: "center", verticalAlign: "middle", px: 1.5 },
-              "& th:first-of-type, & td:first-of-type": { textAlign: "left", pl: 3 },
+              // Hai cột tên bài luôn căn trái để logo và tên thẳng hàng nhau.
+              "& th:first-of-type, & td:first-of-type, & th:nth-of-type(2), & td:nth-of-type(2)": { textAlign: "left", pl: 3 },
             }}>
               <colgroup>
                 {COLUMN_WIDTHS.map((width, index) => <col key={index} style={{ width }} />)}
@@ -424,7 +439,7 @@ export default function EquipmentSubstitutionListPage() {
                 {pageRows.map((item) => (
                   <TableRow key={item.id} hover sx={{ "& td": { borderColor: CM.border, py: 1.5 } }}>
                     <TableCell sx={{ textAlign: "left" }}>
-                      <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+                      <Stack direction="row" spacing={1.25} alignItems="center" justifyContent="flex-start" sx={{ minWidth: 0 }}>
                         <Box className="workout-row-mark" aria-hidden="true"><FitnessCenterRoundedIcon /></Box>
                         <Box sx={{ minWidth: 0 }}>
                           <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere", color: "#fff" }}>
@@ -434,7 +449,7 @@ export default function EquipmentSubstitutionListPage() {
                         </Box>
                       </Stack>
                     </TableCell>
-                    <TableCell>
+                    <TableCell sx={{ textAlign: "left" }}>
                       <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600 }}>{nameOf(item.replacementCode)}</Typography>
                       <Typography variant="caption" sx={{ color: CM.textDim }}>{item.replacementCode}</Typography>
                     </TableCell>

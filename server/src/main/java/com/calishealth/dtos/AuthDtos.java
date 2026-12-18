@@ -46,5 +46,12 @@ public class AuthDtos {
         }
     }
 
-    public record AuthResponse(String token, String email, String fullName, String role, boolean mustChangePassword) {}
+    public record AuthResponse(String token, String email, String fullName, String role,
+                               boolean mustChangePassword, boolean superAdmin) {
+        /** Giữ constructor cũ cho luồng/test chưa có thông tin super admin. */
+        public AuthResponse(String token, String email, String fullName, String role,
+                            boolean mustChangePassword) {
+            this(token, email, fullName, role, mustChangePassword, false);
+        }
+    }
 }

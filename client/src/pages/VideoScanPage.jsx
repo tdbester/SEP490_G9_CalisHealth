@@ -255,12 +255,32 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
   const confirmDuplicate = useCallback(() => {
     const duplicate = pendingDuplicate;
     if (duplicate) {
-      const setCount = Math.max(0, Math.min(duplicate.setCount || 0, effectivePriorSets.length));
+      // Có `startIndex` -> gỡ đúng đoạn set của video đó. Không có (dữ liệu
+      // cũ trong sessionStorage) -> lùi về cách cũ là cắt từ cuối mảng.
+      const hasIndex = Number.isInteger(duplicate.startIndex);
+      const startIndex = hasIndex
+        ? Math.max(0, Math.min(duplicate.startIndex, effectivePriorSets.length))
+        : Math.max(0, effectivePriorSets.length - Math.max(0, Math.min(duplicate.setCount || 0, effectivePriorSets.length)));
+      const endIndex = hasIndex
+        ? Math.min(effectivePriorSets.length, startIndex + Math.max(0, duplicate.setCount || 0))
+        : effectivePriorSets.length;
+      const removed = endIndex - startIndex;
+      // Các video quét SAU video này bị đẩy lên `removed` set -> cập nhật lại
+      // `startIndex` của chúng, nếu không lần quét lại sau đó sẽ gỡ sai đoạn.
+      let cursor = startIndex;
+      const submissions = effectivePriorSubmissions
+        .filter((item) => item.fingerprint !== duplicate.fingerprint)
+        .map((item) => {
+          if (!hasIndex || !Number.isInteger(item.startIndex) || item.startIndex < endIndex) {
+            return item;
+          }
+          const shifted = { ...item, startIndex: cursor };
+          cursor += Math.max(0, item.setCount || 0);
+          return shifted;
+        });
       setReplaced({
-        sets: effectivePriorSets.slice(0, effectivePriorSets.length - setCount),
-        submissions: effectivePriorSubmissions.filter(
-          (item) => item.fingerprint !== duplicate.fingerprint,
-        ),
+        sets: [...effectivePriorSets.slice(0, startIndex), ...effectivePriorSets.slice(endIndex)],
+        submissions,
       });
     }
     setPendingDuplicate(null);
@@ -371,7 +391,11 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     // Finalize once before network I/O: retrying a failed save must reuse the
     // same scores, because getSetResults consumes the demo scoring buffers.
     if (!finalizedScanRef.current) {
-      if (scanSetsRef.current.length < sets) commitScanSet(duration, false);
+      // Video đã tạo được ít nhất 1 set thì phần đuôi còn lại chỉ là set dở
+      // dang của set kế tiếp -> KHÔNG tính thành set mới (trước đây quét 1
+      // video mà ra 2 set chính vì lần commit cuối này).
+      const committedFromThisVideo = scanSetsRef.current.length - effectivePriorSets.length;
+      if (committedFromThisVideo === 0 && scanSetsRef.current.length < sets) commitScanSet(duration, false);
       const issueStats = isHold ? getHoldIssueStats() : getIssueStats();
       const formIssues = Array.from(new Set([
         ...(isHold ? getHoldFormIssues() : getFormIssues()),
@@ -460,7 +484,13 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     setPhase("done");
 
     // Danh sách video đã gửi (thay thế mục cũ nếu quét lại cùng video).
-    const submission = { fingerprint: fileFingerprint(file), setCount: validSets.length - effectivePriorSets.length };
+    // `startIndex` ghi vị trí bắt đầu của video trong mảng set -> quét lại
+    // video đó thì gỡ đúng các set của nó, không phải đoán theo số lượng cuối.
+    const submission = {
+      fingerprint: fileFingerprint(file),
+      setCount: validSets.length - effectivePriorSets.length,
+      startIndex: effectivePriorSets.length,
+    };
     const videoReview = {
       ...state,
       priorSets: effectivePriorSets,
