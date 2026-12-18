@@ -202,6 +202,8 @@ export default {
     searchWorkout: "Search workout",
     today: "Today",
     past: "Past",
+    statusCompleted: "Done",
+    statusSkipped: "Skipped",
     moreItems: "+{count} more",
     dropHere: "Drop here",
     footCount: "{used} of {max} training day{plural} this week",
@@ -272,7 +274,7 @@ export default {
      * in the profile (mid-week change -> new value waits for next Monday).
      */
     suggestionPendingFrequency:
-      "This schedule runs {effective} sessions/week — the {declared} sessions/week you set in your profile applies from next week{date}.",
+      "The suggestion below already uses the {declared} sessions/week from your profile; the saved schedule still runs {effective} sessions/week and switches on {date}.",
     suggestionLoading: "Loading your schedule suggestion…",
     suggestionLoadFailed: "Could not load the schedule suggestion.",
     suggestionEmpty: "You don't have a recommended plan yet. Take the fitness level survey to get a plan tailored to you.",
@@ -1282,6 +1284,7 @@ export default {
     exerciseListSubtitleSkill: "Browse calisthenics skills and the exercises that build up to them.",
     workoutListTitle: "Workout for health & skill list",
     workoutListSubtitle: "Browse workouts that support your health and skill goals.",
+    workoutListLoadFailed: "Unable to load the workouts. Please try again.",
     communityTitle: "Member-provided exercise list",
     communitySubtitle: "Browse exercises shared by other members for reference.",
     createExercise: "Create exercise",
@@ -1367,6 +1370,12 @@ export default {
       all: "All lock states",
       unlocked: "Unlocked",
       locked: "Locked",
+    },
+    categoryFilter: {
+      label: "Counted by",
+      all: "Any type",
+      reps: "Reps",
+      hold: "Hold (seconds)",
     },
     invalidExerciseId: "This workout exercise does not have a valid exercise ID.",
     loadingExercises: "Loading exercises...",
@@ -1499,6 +1508,8 @@ export default {
     moveDownAria: "Move down",
     removeExerciseAria: "Remove exercise",
     countBy: "Count by",
+    countByReps: "Reps",
+    countBySeconds: "Seconds (hold)",
     countByDuration: "Duration ({{seconds}} seconds)",
     countBySetsReps: "Sets & Reps",
     sets: "Sets",

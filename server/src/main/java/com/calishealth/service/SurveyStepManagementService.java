@@ -636,7 +636,9 @@ public class SurveyStepManagementService {
         requireUniqueName(steps.findBySurveyIdOrderBySortOrderAsc(survey.getId()), name, step.getId());
 
         step.setStepName(name);
+        step.setStepNameVi(blankToNull(request.stepNameVi()));
         step.setDescription(blankToNull(request.description()));
+        step.setDescriptionVi(blankToNull(request.descriptionVi()));
         step.setResultConfig(SurveyJson.writeValue(config));
         touch(step, actor(email));
         steps.flush();

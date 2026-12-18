@@ -6,7 +6,7 @@ import java.util.List;
 public final class LevelBenchmarkDtos {
     private LevelBenchmarkDtos() {}
 
-    public record ExerciseOption(String code, String name, String category) {}
+    public record ExerciseOption(String code, String name, String category, String nameVi) {}
 
     /**
      * One benchmark exercise. {@code slot} is an internal key (the code of the survey question that
@@ -21,8 +21,24 @@ public final class LevelBenchmarkDtos {
             int beginnerMax,
             int intermediateMax,
             /** False when no active survey question supplies this result yet, so users cannot be levelled on it. */
-            boolean surveyQuestionReady
-    ) {}
+            boolean surveyQuestionReady,
+            /** Bản tiếng Việt của tên bài (V118); null = chưa dịch, client hiện {@code name}. */
+            String nameVi
+    ) {
+        /** Constructor tương thích ngược — trước khi có tên bài song ngữ. */
+        public BenchmarkExercise(
+                String slot,
+                String code,
+                String name,
+                String category,
+                String unit,
+                int beginnerMax,
+                int intermediateMax,
+                boolean surveyQuestionReady
+        ) {
+            this(slot, code, name, category, unit, beginnerMax, intermediateMax, surveyQuestionReady, null);
+        }
+    }
 
     public record LevelBenchmark(
             Long id,

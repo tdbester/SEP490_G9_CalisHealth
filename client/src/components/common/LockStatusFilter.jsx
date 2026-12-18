@@ -17,6 +17,17 @@ export const LOCK_STATUS_ALL = "ALL";
 export const LOCK_STATUS_UNLOCKED = "UNLOCKED";
 export const LOCK_STATUS_LOCKED = "LOCKED";
 
+/**
+ * Chuẩn hoá giá trị bộ lọc trạng thái khoá (link cũ có thể chứa giá trị lạ).
+ *
+ * @param {string} value
+ * @returns {string} ALL | UNLOCKED | LOCKED
+ */
+export function normaliseLockStatus(value) {
+  const upper = String(value ?? "").trim().toUpperCase();
+  return [LOCK_STATUS_UNLOCKED, LOCK_STATUS_LOCKED].includes(upper) ? upper : LOCK_STATUS_ALL;
+}
+
 function ChevronDownIcon({ className = "h-4 w-4" }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

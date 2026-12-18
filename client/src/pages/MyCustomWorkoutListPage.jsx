@@ -153,9 +153,12 @@ function FilterDropdown({ value, onChange, options, label }) {
   return (
     <select
       aria-label={label}
+      title={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="min-w-0 rounded-xl border border-[#231b46] bg-[#120d29] px-4 py-3 text-xs text-slate-300 focus:border-[#643bf6] focus:outline-none"
+      // `shrink-0` + `min-w` để dropdown giữ đủ chỗ cho nhãn dài nhất: trước đây
+      // cột `auto` vẫn co lại nên chữ trong select bị cắt cụt.
+      className="min-w-[9.5rem] shrink-0 rounded-xl border border-[#231b46] bg-[#120d29] px-4 py-3 text-xs text-slate-300 focus:border-[#643bf6] focus:outline-none"
     >
       {options.map((option) => (
         <option key={option.value} value={option.value} className="bg-[#120d29]">
@@ -351,9 +354,10 @@ export default function MyCustomWorkoutListPage() {
       </header>
 
       {/* Mot hang tren desktop: search + 4 bo loc. Grid phai khai bao du 5 cot,
-          neu thieu thi bo loc cuoi (dung cu) bi day xuong dong thu 2. */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] lg:grid-cols-[minmax(0,1fr)_repeat(4,auto)]">
-        <div className="relative">
+          neu thieu thi bo loc cuoi (dung cu) bi day xuong dong thu 2.
+          Dung `overflow-x-auto` de man hep vẫn không làm vỡ layout. */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center sm:overflow-x-auto">
+        <div className="relative min-w-0 flex-1">
           <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
             <SearchIcon />
           </span>

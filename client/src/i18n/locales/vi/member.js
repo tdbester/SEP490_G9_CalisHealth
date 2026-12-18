@@ -202,6 +202,8 @@ export default {
     searchWorkout: "Tìm buổi tập",
     today: "Hôm nay",
     past: "Đã qua",
+    statusCompleted: "Đã tập",
+    statusSkipped: "Đã bỏ",
     moreItems: "+{count} nữa",
     dropHere: "Thả vào đây",
     footCount: "{used} trong {max} ngày tập{plural} tuần này",
@@ -272,7 +274,7 @@ export default {
      * (đổi giữa tuần -> giá trị mới chờ thứ 2 tuần sau).
      */
     suggestionPendingFrequency:
-      "Lịch này đang chạy {effective} buổi/tuần — số {declared} buổi/tuần bạn khai ở hồ sơ sẽ áp dụng từ {date}.",
+      "Gợi ý bên dưới đã tính theo {declared} buổi/tuần bạn khai ở hồ sơ; lịch tập đang lưu vẫn chạy {effective} buổi/tuần và sẽ chuyển sang số mới từ {date}.",
     suggestionLoading: "Đang tải gợi ý lịch tập...",
     suggestionLoadFailed: "Không tải được gợi ý lịch tập.",
     suggestionEmpty: "Bạn chưa có kế hoạch gợi ý. Hãy làm khảo sát trình độ để nhận kế hoạch phù hợp với bạn.",
@@ -1287,6 +1289,7 @@ export default {
     exerciseListSubtitleSkill: "Khám phá các kỹ năng calisthenics và những bài tập xây dựng nên chúng.",
     workoutListTitle: "Danh sách buổi tập sức khoẻ & kỹ năng",
     workoutListSubtitle: "Khám phá các buổi tập hỗ trợ mục tiêu sức khoẻ và kỹ năng của bạn.",
+    workoutListLoadFailed: "Không tải được danh sách buổi tập. Vui lòng thử lại.",
     communityTitle: "Danh sách bài tập do thành viên đóng góp",
     communitySubtitle: "Xem các bài tập được thành viên khác chia sẻ để tham khảo.",
     createExercise: "Tạo bài tập",
@@ -1371,6 +1374,12 @@ export default {
       all: "Tất cả trạng thái",
       unlocked: "Đã mở khoá",
       locked: "Đang khoá",
+    },
+    categoryFilter: {
+      label: "Cách tính",
+      all: "Mọi cách tính",
+      reps: "Đếm số lần",
+      hold: "Giữ (giây)",
     },
     invalidExerciseId: "Bài tập trong buổi tập này không có ID hợp lệ.",
     loadingExercises: "Đang tải bài tập...",
@@ -1504,6 +1513,8 @@ export default {
     moveDownAria: "Chuyển xuống",
     removeExerciseAria: "Xóa bài tập",
     countBy: "Đếm theo",
+    countByReps: "Số lần",
+    countBySeconds: "Số giây (giữ)",
     countByDuration: "Thời lượng ({{seconds}} giây)",
     countBySetsReps: "Hiệp & Lần",
     sets: "Số hiệp",

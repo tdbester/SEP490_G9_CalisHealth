@@ -283,8 +283,13 @@ export default function UpdateMyCustomWorkoutPage() {
           defaultSets: exercise.defaultSets,
           defaultReps: exercise.defaultReps,
           defaultDuration: exercise.defaultDuration,
-          countBy: exercise.defaultDuration ? "sec" : "reps",
-          reps: exercise.defaultDuration || exercise.defaultReps || 8,
+          // Cách đếm lấy từ `category` của bài (REPS | HOLD) thay vì đoán qua
+          // defaultDuration: bài đếm rep vẫn có thể có defaultDuration = 0.
+          category: exercise.category,
+          countBy: String(exercise.category || "").toUpperCase() === "HOLD" ? "sec" : "reps",
+          reps: String(exercise.category || "").toUpperCase() === "HOLD"
+            ? exercise.defaultDuration || exercise.defaultReps || 30
+            : exercise.defaultReps || 8,
           // Nguồn bài để bộ lọc phân biệt bài hệ thống với bài cá nhân đã duyệt.
           source: exercise.source || "SYSTEM",
         }));
@@ -338,11 +343,13 @@ export default function UpdateMyCustomWorkoutPage() {
     const restSeconds = Number(exercise.restSec) || 0;
     const isDurationExercise = exercise.countBy === "sec"
       || exercise.countBy === "SECONDS"
-      || exercise.duration != null;
-    const durationSeconds = isDurationExercise
+      || exercise.countBy === "Duration";
+    // Bài đếm rep không có thời lượng: ước tính ~3 giây mỗi lần, nếu không thì
+    // bài 20 rep bị tính là 0 giây và tổng thời gian chỉ còn phần nghỉ.
+    const effortPerSet = isDurationExercise
       ? Number(exercise.duration ?? exercise.reps) || 0
-      : 0;
-    return total + (durationSeconds * sets) + (restSeconds * sets);
+      : (Number(exercise.reps) || 0) * 3;
+    return total + (effortPerSet * sets) + (restSeconds * Math.max(0, sets - 1));
   }, 0);
   const totalTimeLabel = totalDurationSeconds >= 60
     ? `${Math.floor(totalDurationSeconds / 60)} min ${totalDurationSeconds % 60} sec`
@@ -943,14 +950,23 @@ export default function UpdateMyCustomWorkoutPage() {
                           {exercise.muscles && (
                             <p className="mt-1 truncate text-[11px] text-slate-400">{exercise.muscles}</p>
                           )}
-                          {/* Cách đếm cố định theo bài tập, chỉ hiển thị. */}
+                          {/* Cách đếm mặc định theo bài tập nhưng member vẫn đổi được:
+                              có bài tập cùng động tác theo số lần hoặc giữ theo giây. */}
                           <div className="mt-2">
-                            <p className="mb-1 text-[10px] text-slate-400">{t("member.personal.countBy")}</p>
-                            <p className="rounded-lg border border-[#493b79] bg-[#120d29] p-2 text-center text-xs font-semibold text-white">
-                              {byDuration
-                                ? t("member.personal.countByDuration", { seconds: exercise.reps })
-                                : t("member.personal.countBySetsReps")}
-                            </p>
+                            <label className="mb-1 block text-[10px] text-slate-400" htmlFor={`workout-countby-${index}`}>
+                              {t("member.personal.countBy")}
+                            </label>
+                            <select
+                              id={`workout-countby-${index}`}
+                              value={byDuration ? "sec" : "reps"}
+                              onChange={(event) =>
+                                updateExercise(index, "countBy", event.target.value)
+                              }
+                              className="w-full rounded-lg border border-[#493b79] bg-[#120d29] p-2 text-center text-xs font-semibold text-white focus:border-[#7c3aed] focus:outline-none"
+                            >
+                              <option value="reps" className="bg-[#120d29]">{t("member.personal.countByReps")}</option>
+                              <option value="sec" className="bg-[#120d29]">{t("member.personal.countBySeconds")}</option>
+                            </select>
                           </div>
                           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                             <div>

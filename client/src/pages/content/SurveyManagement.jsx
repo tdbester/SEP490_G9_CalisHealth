@@ -14,6 +14,7 @@ import ConfigureResultModal from "../../components/content/ConfigureResultModal"
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import { useTranslation } from "react-i18next";
 import { STATUS_LABELS, STATUS_TABS, errorDetails, stepMeta } from "../../utils/contentSurvey";
+import { contentText } from "../../utils/exerciseLabels";
 import "./SurveyManagement.css";
 
 /**
@@ -249,10 +250,12 @@ export default function SurveyManagement() {
                   </span>
                   <span className="sm-row-info">
                     <span className="sm-row-title">
-                      <strong>{step.stepName}</strong>
+                      <strong>{contentText(step.stepName, step.stepNameVi)}</strong>
                       <span className={`sm-badge ${step.status.toLowerCase()}`}>{STATUS_LABELS[step.status]}</span>
                     </span>
-                    {step.description && <span className="sm-row-desc">{step.description}</span>}
+                    {(step.description || step.descriptionVi) && (
+                      <span className="sm-row-desc">{contentText(step.description, step.descriptionVi)}</span>
+                    )}
                     <span className="sm-row-meta">{stepMeta(step).join(" · ")}</span>
                   </span>
                   <span className="sm-row-actions">

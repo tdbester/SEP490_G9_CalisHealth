@@ -189,7 +189,7 @@ public class LevelAssessmentService {
         result.setEvaluatedAt(now);
         results.save(result);
 
-        updateProfileFromSurvey(session, level, answers);
+        updateProfileFromSurvey(session, null, answers);
         return assessment;
     }
 
@@ -306,6 +306,9 @@ public class LevelAssessmentService {
      * (bản ghi đo đầu tiên) để Health Tracking có dữ liệu ngay sau khi khảo sát.
      */
     private void updateProfileFromSurvey(SurveySession session, FitnessLevel level, Map<String, JsonNode> answers) {
+        // Level được truyền null có chủ đích: trình độ chỉ ghi vào hồ sơ khi member
+        // bấm "Bắt đầu kế hoạch tập của tôi" (activatePlan), nên bỏ qua khảo sát thì
+        // hồ sơ vẫn ở trạng thái "Chưa đánh giá".
         profileSync.apply(session.getUser(), answers, level);
     }
 

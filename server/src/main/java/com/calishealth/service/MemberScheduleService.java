@@ -243,9 +243,12 @@ public class MemberScheduleService {
             return Optional.empty();
         }
         String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
-        int days = memberDaysPerWeek(user);
+        // Man goi y hien thi theo THONG TIN MOI NHAT member vua nhap (so buoi khai bao),
+        // khong cho doi sang tuan sau nhu lich dang ap dung.
+        int days = declaredDaysPerWeek(user);
+        int minutes = memberMinutesPerSession(user);
         com.calishealth.dtos.SurveyDtos.PlanResponse plan =
-                planner.plan(level.get(), goal, days, memberEquipment(user));
+                planner.plan(level.get(), goal, days, minutes, memberEquipment(user));
         return Optional.ofNullable(plan);
     }
 
@@ -1329,6 +1332,30 @@ public class MemberScheduleService {
                 })
                 .filter(days -> days > 0)
                 .orElse(DEFAULT_MAX_DAYS_PER_WEEK);
+    }
+
+    /**
+     * Số buổi/tuần member vừa khai báo (mới nhất), dùng cho màn gợi ý kế hoạch.
+     *
+     * <p>Khác {@link #memberDaysPerWeek}: đây là giá trị member vừa nhập ở hồ sơ khảo sát,
+     * áp dụng ngay chứ không đợi sang tuần sau.</p>
+     */
+    private int declaredDaysPerWeek(User user) {
+        return profiles.findByUserId(user.getId())
+                .map(profile -> {
+                    int declared = planSettings.declaredDaysPerWeek(profile.getId());
+                    return declared > 0 ? declared : profile.getDaysPerWeek();
+                })
+                .filter(days -> days > 0)
+                .orElse(DEFAULT_MAX_DAYS_PER_WEEK);
+    }
+
+    /** Số phút mỗi buổi member chọn ở khảo sát; 0 = chưa chọn. */
+    private int memberMinutesPerSession(User user) {
+        return profiles.findByUserId(user.getId())
+                .map(MemberProfile::getMinutesPerSession)
+                .filter(minutes -> minutes > 0)
+                .orElse(0);
     }
 
     /**

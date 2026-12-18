@@ -9,6 +9,7 @@ import { contentSurveyApi } from "../../api/contentSurvey";
 import { surveyErrorMessage } from "../../api/survey";
 import { answerValues, prepareStep, stepCopy, testCondition, toFormValue } from "../../utils/survey";
 import { STATUS_LABELS } from "../../utils/contentSurvey";
+import { contentText } from "../../utils/exerciseLabels";
 import "../../pages/survey/Survey.css";
 import "./ContentSurvey.css";
 
@@ -202,9 +203,13 @@ export default function PreviewStepModal({ open, stepId, onClose, onEdit }) {
               )}
               <header className="survey-header">
                 <p className="survey-header-label">{copy.label}</p>
-                <h3 className="survey-header-title">{isResult ? preview.step.stepName : copy.title}</h3>
-                {(isResult ? preview.step.description : copy.subtitle) && (
-                  <p className="survey-header-subtitle">{isResult ? preview.step.description : copy.subtitle}</p>
+                <h3 className="survey-header-title">
+                  {isResult ? contentText(preview.step.stepName, preview.step.stepNameVi) : copy.title}
+                </h3>
+                {(isResult ? contentText(preview.step.description, preview.step.descriptionVi) : copy.subtitle) && (
+                  <p className="survey-header-subtitle">
+                    {isResult ? contentText(preview.step.description, preview.step.descriptionVi) : copy.subtitle}
+                  </p>
                 )}
               </header>
 

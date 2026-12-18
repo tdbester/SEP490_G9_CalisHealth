@@ -169,13 +169,24 @@ export default function WeeklyRhythmRuleListPage() {
       </Box>
 
       <Card sx={{ mt: 2.5, overflow: "hidden", ...enter(220) }} data-guide="cm-rhythm-list">
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ xs: "stretch", md: "center" }} sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
+        {/* Hàng 1: ô tìm kiếm đứng một mình cho dễ gõ. */}
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 1.5, pb: 0 }}>
           <TextField
             size="small" fullWidth value={search} onChange={resetPage("q")}
             placeholder={t("contentManager.rhythmRules.searchPlaceholder")} inputProps={{ "aria-label": t("contentManager.rhythmRules.searchAria") }}
             InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" color="disabled" /></InputAdornment> }}
-            sx={{ flex: 1, minWidth: { xs: 0, sm: 200 } }}
+            sx={{ flex: 1, minWidth: 0 }}
           />
+          <Tooltip title={t("contentManager.rhythmRules.refresh")}>
+            <span>
+              <IconButton onClick={() => refetch()} disabled={isFetching} aria-label={t("contentManager.rhythmRules.refreshAria")} sx={{ border: 1, borderColor: "divider", borderRadius: 2 }}>
+                {isFetching ? <CircularProgress size={18} /> : <RefreshRoundedIcon fontSize="small" />}
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+        {/* Hàng 2: các bộ lọc tự xuống dòng nên không tràn màn hình. */}
+        <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1.5} alignItems="center" sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}>
           <TextField select size="small" value={status} onChange={resetPage("status")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByStatus") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
             <MenuItem value="all">{t("contentManager.rhythmRules.allStatus")}</MenuItem>
             <MenuItem value="active">{t("contentManager.rhythmRules.active")}</MenuItem>
@@ -215,13 +226,6 @@ export default function WeeklyRhythmRuleListPage() {
               <MenuItem key={minutes} value={String(minutes)}>{t("contentManager.rhythmRules.minutesPerSessionOption", { count: minutes })}</MenuItem>
             ))}
           </TextField>
-          <Tooltip title={t("contentManager.rhythmRules.refresh")}>
-            <span>
-              <IconButton onClick={() => refetch()} disabled={isFetching} aria-label={t("contentManager.rhythmRules.refreshAria")} sx={{ border: 1, borderColor: "divider", borderRadius: 2 }}>
-                {isFetching ? <CircularProgress size={18} /> : <RefreshRoundedIcon fontSize="small" />}
-              </IconButton>
-            </span>
-          </Tooltip>
         </Stack>
 
         {(statusMutation.error || deleteMutation.error) && (

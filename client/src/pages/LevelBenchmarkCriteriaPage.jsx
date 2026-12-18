@@ -29,6 +29,7 @@ import { useApiMutation, useApiQuery } from "../hooks";
 import { buildLevelToneMap } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
 import { CM } from "../theme-content";
+import { contentText } from "../utils/exerciseLabels";
 import usePageParam, { useListFilters } from "../hooks/usePageParam";
 
 const rise = keyframes`
@@ -182,7 +183,7 @@ function PointRules({ rules }) {
         const bands = pointBands(rule, t);
         return <TableRow hover key={rule.code}>
           <TableCell><Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700 }}>{index + 1}</Typography></TableCell>
-          <TableCell><Typography sx={{ color: "#fff", fontWeight: 600 }}>{rule.name}</Typography></TableCell>
+          <TableCell><Typography sx={{ color: "#fff", fontWeight: 600 }}>{contentText(rule.name, rule.nameVi)}</Typography></TableCell>
           <TableCell><DarkPill tone={rule.category === "HOLD" ? "primary" : "neutral"}>{rule.category === "HOLD" ? t("contentManager.levelBenchmark.holdSeconds") : t("contentManager.levelBenchmark.reps")}</DarkPill></TableCell>
           {bands.map((text, bandIndex) => <TableCell key={POINT_COLUMNS[bandIndex].label}>
             <Stack direction="row" spacing={0.9} alignItems="center">
@@ -445,11 +446,10 @@ function ExerciseEditor({ rules, exerciseOptions, canAdd, canRemove, minExercise
       const twoPoints = Number(rule.intermediateMax);
       const twoPointsFrom = rule.beginnerMax !== "" && rule.beginnerMax != null && Number.isFinite(onePoint) && onePoint >= 1 ? onePoint + 1 : "";
       const threePointsFrom = rule.intermediateMax !== "" && rule.intermediateMax != null && Number.isFinite(twoPoints) && twoPoints >= 1 ? twoPoints + 1 : "";
-      const picked = exerciseOptions.find((x) => x.code === rule.code);
       const sameCategory = exerciseOptions.filter((x) => !rule.category || x.category === rule.category || x.code === rule.code);
       return <Box key={rule.rowKey} sx={{ p: 1.75, border: `1px solid ${CM.border}`, borderRadius: "14px", bgcolor: CM.surfaceSoft, transition: "all .2s ease", "&:hover": { borderColor: CM.borderStrong } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }} flexWrap="wrap">
-          <Typography variant="caption" sx={{ color: CM.violetBright, fontWeight: 700, letterSpacing: "0.06em" }}>{t("contentManager.levelBenchmark.exerciseIndex", { count: index + 1 })}{picked ? ` · ${picked.category === "HOLD" ? "HOLD" : "REPS"}` : ""}</Typography>
+          <Typography variant="caption" sx={{ color: CM.violetBright, fontWeight: 700, letterSpacing: "0.06em" }}>{t("contentManager.levelBenchmark.exerciseIndex", { count: index + 1 })}{rule.category ? ` · ${rule.category === "HOLD" ? "HOLD" : "REPS"}` : ""}</Typography>
           <Tooltip title={canRemove ? t("contentManager.levelBenchmark.removeExerciseTitle") : t("contentManager.levelBenchmark.removeExerciseHint", { count: minExercises })}><span><IconButton size="small" color="error" aria-label={t("contentManager.levelBenchmark.removeExerciseAria", { count: index + 1 })} disabled={!canRemove} onClick={() => onRemove(rule.rowKey)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton></span></Tooltip>
         </Stack>
         <ExercisePicker
@@ -487,12 +487,15 @@ function ExercisePicker({ options, value, onChange }) {
   const { t } = useTranslation();
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(0);
+  const [anchorEl, setAnchorEl] = useState(null);
+  const open = Boolean(anchorEl);
 
   const filtered = useMemo(() => {
     const q = term.trim().toLowerCase();
     if (!q) return options;
     return options.filter((option) =>
       String(option.name || "").toLowerCase().includes(q)
+      || String(option.nameVi || "").toLowerCase().includes(q)
       || String(option.code || "").toLowerCase().includes(q));
   }, [options, term]);
 
@@ -500,19 +503,52 @@ function ExercisePicker({ options, value, onChange }) {
   const safePage = Math.min(page, pageCount - 1);
   const visible = filtered.slice(safePage * PICKER_PAGE_SIZE, safePage * PICKER_PAGE_SIZE + PICKER_PAGE_SIZE);
   const selected = options.find((option) => option.code === value);
+  const selectedName = selected ? contentText(selected.name, selected.nameVi) : "";
+
+  const close = () => {
+    setAnchorEl(null);
+    // Đóng dropdown thì xoá từ khoá để lần mở sau danh sách hiện đầy đủ.
+    setTerm("");
+    setPage(0);
+  };
 
   return (
-    <Box sx={{ mb: 1.5, border: `1px solid ${CM.border}`, borderRadius: "12px", overflow: "hidden" }}>
-      <Box sx={{ px: 1.25, py: 1, borderBottom: `1px solid ${CM.border}`, bgcolor: CM.surfaceSoft }}>
-        <Typography variant="caption" sx={{ color: CM.textMuted, fontWeight: 700 }}>
-          {t("contentManager.levelBenchmark.exerciseLabel")}
-          {selected ? ` · ${selected.name}` : ""}
+    <Box sx={{ mb: 1.5 }}>
+      <Typography variant="caption" sx={{ display: "block", mb: 0.5, color: CM.textMuted, fontWeight: 700 }}>
+        {t("contentManager.levelBenchmark.exerciseLabel")}
+      </Typography>
+      <Button
+        variant="outlined"
+        fullWidth
+        onClick={(event) => setAnchorEl(event.currentTarget)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        endIcon={<KeyboardArrowDownRoundedIcon fontSize="small" />}
+        sx={{
+          justifyContent: "space-between", textTransform: "none", color: "#fff",
+          borderColor: CM.border, px: 1.5,
+          "& .MuiButton-endIcon": { ml: 1 },
+        }}
+      >
+        <Typography
+          variant="body2"
+          noWrap
+          sx={{ minWidth: 0, color: selected ? "#fff" : CM.textMuted, fontWeight: selected ? 600 : 400 }}
+        >
+          {selected ? `${selectedName}${selected.category ? ` · ${selected.category === "HOLD" ? "HOLD" : "REPS"}` : ""}` : t("contentManager.levelBenchmark.selectExercisePlaceholder")}
         </Typography>
-      </Box>
-      <Box sx={{ p: 1.25 }}>
+      </Button>
+      <Menu
+        anchorEl={anchorEl}
+        open={open}
+        onClose={close}
+        slotProps={{ paper: { sx: { width: anchorEl?.clientWidth, maxWidth: "100%", p: 1.25, mt: 0.5 } } }}
+      >
+        {/* Ô search chỉ hiện khi người dùng đã mở danh sách. */}
         <TextField
           size="small"
           fullWidth
+          autoFocus
           value={term}
           onChange={(event) => { setTerm(event.target.value); setPage(0); }}
           placeholder={t("contentManager.levelBenchmark.searchExercisePlaceholder")}
@@ -525,34 +561,23 @@ function ExercisePicker({ options, value, onChange }) {
             ),
           }}
         />
-        <Stack spacing={0.5} sx={{ mt: 1 }}>
+        <Stack spacing={0.25} sx={{ mt: 1, maxHeight: 260, overflowY: "auto" }}>
           {visible.map((option) => {
             const isSelected = option.code === value;
             return (
-              <Box
+              <MenuItem
                 key={option.code}
-                component="button"
-                type="button"
-                onClick={() => onChange(option.code)}
-                aria-pressed={isSelected}
-                sx={{
-                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1,
-                  width: "100%", textAlign: "left", cursor: "pointer", font: "inherit",
-                  px: 1.25, py: 0.75, borderRadius: "8px",
-                  border: `1px solid ${isSelected ? CM.borderStrong : "transparent"}`,
-                  bgcolor: isSelected ? "rgba(139,92,246,0.16)" : "transparent",
-                  color: isSelected ? "#fff" : CM.textMuted,
-                  transition: "all .15s ease",
-                  "&:hover": { bgcolor: "rgba(139,92,246,0.1)", color: "#fff" },
-                }}
+                selected={isSelected}
+                onClick={() => { onChange(option.code); close(); }}
+                sx={{ borderRadius: "8px", gap: 1, alignItems: "center" }}
               >
-                <Typography variant="body2" sx={{ color: "inherit", minWidth: 0, overflowWrap: "anywhere" }}>
-                  {option.name}
+                <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: "anywhere", flex: 1 }}>
+                  {contentText(option.name, option.nameVi)}
                 </Typography>
                 <Typography variant="caption" sx={{ color: CM.textDim, flexShrink: 0 }}>
                   {option.category === "HOLD" ? "HOLD" : "REPS"}
                 </Typography>
-              </Box>
+              </MenuItem>
             );
           })}
           {!visible.length && (
@@ -576,7 +601,7 @@ function ExercisePicker({ options, value, onChange }) {
             </Stack>
           </Stack>
         )}
-      </Box>
+      </Menu>
     </Box>
   );
 }
@@ -627,7 +652,7 @@ export function LevelBenchmarkFormPage() {
   const setRule = (rowKey, patch) => setRules(currentRules.map((x) => x.rowKey === rowKey ? { ...x, ...patch } : x));
   const chooseExercise = (rowKey, code) => {
     const option = exerciseOptions.find((x) => x.code === code);
-    setRule(rowKey, { code, name: option?.name, category: option?.category });
+    setRule(rowKey, { code, name: option?.name, nameVi: option?.nameVi, category: option?.category });
   };
   const changeRules = (next) => {
     setRules(next);

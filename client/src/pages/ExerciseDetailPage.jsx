@@ -588,7 +588,7 @@ export default function ExerciseDetailPage() {
   useEffect(() => {
     let isMounted = true;
     async function loadData() {
-      if (!currentExerciseId || isMockSystemExercise) return;
+      if (!currentExerciseId) return;
       try {
         const data = isSystemExercise
           ? await getSystemExerciseDetail(currentExerciseId)

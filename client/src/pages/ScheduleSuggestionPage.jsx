@@ -64,6 +64,22 @@ export default function ScheduleSuggestionPage() {
     load();
   }, [load, t]);
 
+  /**
+   * Tải lại khi tab được focus: member thường sửa hồ sơ ở tab khác rồi quay lại đây,
+   * nên gợi ý phải tính lại theo thông tin mới nhất thay vì dữ liệu cũ.
+   */
+  useEffect(() => {
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+    return () => {
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
+  }, [load]);
+
   /** Kế hoạch template do Content Manager dựng — dự phòng khi survey chưa có plan. */
   const [templatePlan, setTemplatePlan] = useState(null);
 
