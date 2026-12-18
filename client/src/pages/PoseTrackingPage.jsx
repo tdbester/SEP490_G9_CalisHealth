@@ -35,6 +35,14 @@ const DEFAULT_HOLD_SECONDS = 30;
  * màn hình chuyển sang màn đếm ngược nghỉ.
  */
 const AUTO_REST_DELAY_MS = 1200;
+/**
+ * Màn tracking đọc lại cùng 1 câu nhắc tối đa 1 lần / 8 giây.
+ *
+ * Trước đây phản hồi A -> B -> A (vd "Hạ gót" -> "Tốt" -> "Hạ gót") được đọc
+ * lại ngay sau 2.5s nên member nghe lặp liên tục. Cooldown 8s được áp ngay ở
+ * màn tracking, trên cả cooldown chung của `voiceSpeech.js`.
+ */
+const VOICE_REMINDER_INTERVAL_MS = 8000;
 
 /** Bảng màu lấy từ Figma (frame 549:683). */
 const COLORS = {
@@ -542,7 +550,9 @@ export default function PoseTrackingPage() {
     [speakEnabled, i18n.language],
   );
 
-  const lastSpokenRef = useRef("");
+  const lastSpokenRef = useRef({ text: "", at: 0 });
+  /** Thời điểm đọc câu gần nhất — dùng để giãn lời nhắc ra 8s / lần. */
+  const lastVoiceAtRef = useRef(0);
   /**
    * Phản hồi đang hiển thị + đọc ra.
    *
@@ -561,8 +571,14 @@ export default function PoseTrackingPage() {
       : reps.lastFeedback;
   useEffect(() => {
     if (!activeFeedback) return;
-    if (activeFeedback === lastSpokenRef.current) return;
-    lastSpokenRef.current = activeFeedback;
+    // Dù câu có đổi A -> B -> A thì vẫn chỉ đọc 1 lần / 8s (tránh lời nhắc dồn).
+    const now = Date.now();
+    if (activeFeedback === lastSpokenRef.current.text
+      || now - lastVoiceAtRef.current < VOICE_REMINDER_INTERVAL_MS) return;
+    // Lần đầu vào màn: lastVoiceAtRef = 0 nên luôn đọc ngay. Các lần sau chỉ
+    // đọc khi đã qua 8s (kiểm tra ở trên), rồi cập nhật mốc thời gian mới.
+    lastVoiceAtRef.current = now;
+    lastSpokenRef.current = { text: activeFeedback, at: now };
     speak(activeFeedback);
   }, [activeFeedback, speak]);
 
@@ -1096,6 +1112,9 @@ export default function PoseTrackingPage() {
   useEffect(() => {
     startRestRef.current = startRest;
   });
+  /** Ref hàm kết thúc bài (async) để effect tự chuyển màn không stale closure. */
+  const finishExerciseRef = useRef(null);
+  finishExerciseRef.current = finishExercise;
 
   /**
    * Tự chuyển sang màn nghỉ khi member đã làm đủ số rep (hoặc giữ đủ thời
@@ -1105,8 +1124,9 @@ export default function PoseTrackingPage() {
    * mới sang màn nghỉ. Giờ đạt đúng mốc là hệ thống tự chuyển sang màn
    * đếm ngược nghỉ, đúng như các app fitness khác.
    *
-   * Chỉ chuyển khi còn set tiếp theo; nếu đây là set cuối thì để member bấm
-   * "Finish" để lưu kết quả và kết thúc bài (nhánh này do màn nghỉ xử lý).
+   * Chỉ chuyển khi còn set tiếp theo; nếu đây là set CUỐI thì tự lưu kết quả
+   * rồi sang bài tiếp theo (màn chi tiết) hoặc màn tổng kết nếu hết buổi.
+   * Member không phải bấm "Finish" nữa — đủ 15/15 reps hoặc 30/30s là xong.
    */
   const autoRestRef = useRef(false);
   useEffect(() => {
@@ -1118,19 +1138,20 @@ export default function PoseTrackingPage() {
       return undefined;
     }
     if (autoRestRef.current) return undefined;
-    // Đã là set cuối -> không tự chuyển, chờ member bấm "Finish".
-    if (currentSetNumber >= config.sets) return undefined;
 
     autoRestRef.current = true;
-    // Voice coach báo hiệp vừa hoàn thành TRƯỚC khi chuyển màn nghỉ ->
-    // member biết chính xác họ vừa làm xong hiệp nào, không phải đoán.
-    //
-    // Câu này được MÀN NGHỈ đọc (truyền qua `announce`) vì màn tracking sẽ bị
-    // dọn giọng ngay khi rời màn -> nếu đọc ở đây thì câu bị cắt giữa chừng.
-    //
     // Chờ thêm một nhịp để member thấy bộ đếm dừng ở mốc rồi mới chuyển màn.
+    const isLastSet = currentSetNumber >= config.sets;
     const timer = setTimeout(() => {
-      startRestRef.current();
+      if (isLastSet) {
+        // Set cuối: lưu kết quả rồi đi tiếp (bài sau hoặc màn tổng kết).
+        // Không cần qua màn nghỉ — yêu cầu là chuyển thẳng sau khi đếm xong.
+        finishExerciseRef.current?.();
+      } else {
+        // Các set trước: sang màn nghỉ. Câu báo set hoàn thành do MÀN NGHỈ
+        // đọc (truyền qua `announce`) vì màn tracking dọn giọng khi rời màn.
+        startRestRef.current();
+      }
     }, AUTO_REST_DELAY_MS);
     return () => clearTimeout(timer);
   }, [setReachedTarget, running, currentSetNumber, config.sets, speak, t, isTourActive]);

@@ -468,6 +468,7 @@ export default {
     lockTitle: "Khoá dịch vụ thủ công",
     lockHint:
       "Lịch bảo trì chỉ dùng để thông báo. Hãy khoá thủ công các dịch vụ bị ảnh hưởng khi bảo trì thực sự bắt đầu.",
+    superAdminOnly: "Chỉ admin tổng mới được khoá/mở cổng quản trị.",
     locked: "Đang khoá",
     available: "Đang hoạt động",
     lockAction: "Khoá",

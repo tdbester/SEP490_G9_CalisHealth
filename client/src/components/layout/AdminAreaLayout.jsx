@@ -85,6 +85,7 @@ function useAdminGuard() {
             email: data.email,
             fullName: data.fullName,
             role: data.role,
+            superAdmin: Boolean(data.superAdmin),
             avatarUrl: data.avatarUrl || cachedAvatar,
           }),
         );

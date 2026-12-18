@@ -7,6 +7,7 @@ import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import ListAltRoundedIcon from "@mui/icons-material/ListAltRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
 import { libraryApi } from "../api/client";
+import formCorrectionApi from "../api/formCorrection";
 import { translateIssueList } from "../utils/demoFormIssues";
 import { contentText } from "../utils/exerciseLabels";
 import { readWorkoutQueue } from "../utils/workoutResults";

@@ -181,6 +181,13 @@ function DiscardDialog({ open, busy, onCancel, onConfirm }) {
 export default function AdminCreateStaffPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  /** Admin phụ chỉ tạo được CM; chỉ admin tổng tạo được admin phụ. */
+  const isSuperAdmin = Boolean(
+    (() => { try { return JSON.parse(localStorage.getItem("user") || "null")?.superAdmin; } catch { return false; } })(),
+  );
+  const roleOptions = isSuperAdmin
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter((option) => option.value !== "ADMIN");
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -334,7 +341,7 @@ export default function AdminCreateStaffPage() {
 
         <Section title={t("admin.users.role")}>
           <Box role="radiogroup" aria-label={t("admin.users.roleAria")} sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
-            {ROLE_OPTIONS.map((o) => (
+            {roleOptions.map((o) => (
               <RoleCard
                 key={o.value}
                 option={o}

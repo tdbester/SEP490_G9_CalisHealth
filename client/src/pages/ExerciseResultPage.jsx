@@ -11,7 +11,7 @@ import { completeActiveDailyWorkout } from "../utils/dailyPlanProgress";
 import { translateIssueList } from "../utils/demoFormIssues";
 import { contentText } from "../utils/exerciseLabels";
 import { stopSpeaking } from "../utils/voiceSpeech";
-import { aggregateCounts, plannedCompletion } from "../utils/setResults";
+import { aggregateCounts, averageSetAccuracy, plannedCompletion } from "../utils/setResults";
 import "./ExerciseResultPage.css";
 
 /** Ngưỡng đạt của bài tập — Figma hiển thị "Pass threshold: 70% accuracy". */
@@ -116,6 +116,8 @@ export default function ExerciseResultPage() {
 
     let counted = 0;
     let valid = 0;
+    /** Điểm từng bài (trung bình % các set) -> accuracy cuối không bị buff. */
+    const exerciseRates = [];
 
     for (const item of exerciseResults) {
       const target = item.isHold ? hold : reps;
@@ -132,7 +134,25 @@ export default function ExerciseResultPage() {
       target.total += itemValid + itemInvalid;
       counted += itemValid + itemInvalid;
       valid += itemValid;
+
+      // Accuracy = trung bình % của từng set (15/15, 12/15, 30/30s...), rồi
+      // trung bình các bài. Không dùng tổng clean/tổng count (bị lệch do set
+      // nhiều rep lấn át) và không áp hệ số buff ở client lẫn server.
+      let rate = Array.isArray(item.setResults)
+        ? averageSetAccuracy(
+            item.setResults,
+            item.isHold,
+            item.isHold ? item.durationSeconds : item.reps,
+            item.sets,
+          )
+        : null;
+      if (rate == null && itemTotal > 0) rate = Math.round((itemValid / itemTotal) * 100);
+      if (rate != null) exerciseRates.push(rate);
     }
+
+    const accuracy = exerciseRates.length > 0
+      ? Math.round(exerciseRates.reduce((sum, rate) => sum + rate, 0) / exerciseRates.length)
+      : 0;
 
     const hasRepsExercises = exerciseResults.some((item) => !item.isHold);
     const hasHoldExercises = exerciseResults.some((item) => item.isHold);
@@ -151,7 +171,7 @@ export default function ExerciseResultPage() {
       /** Nhóm có số liệu thực (dùng để hiển thị thanh tiến độ). */
       hasReps: reps.total > 0,
       hasHold: hold.total > 0,
-      accuracy: counted > 0 ? Math.round((valid / counted) * 100) : 0,
+      accuracy,
       /**
        * Buổi tập có số liệu thật hay không.
        *

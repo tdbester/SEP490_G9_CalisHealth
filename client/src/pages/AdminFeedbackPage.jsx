@@ -492,6 +492,19 @@ export default function AdminFeedbackPage() {
                             >
                               {row.content}
                             </Typography>
+                            {/* Lý do CM chuyển tiếp nằm ở cmResolutionNote (khi ESCALATE
+                                resolutionNote bị xoá) -> admin cần thấy ngay ở danh sách. */}
+                            {(row.cmResolutionNote || row.adminResolutionNote || row.resolutionNote) && (
+                              <Typography
+                                sx={{ mt: 0.5, fontSize: 11.5, color: CM.violetBright, fontStyle: "italic", overflowWrap: "anywhere" }}
+                              >
+                                {row.cmResolutionNote
+                                  ? `${t("contentManager.feedback.cmResolutionLabel")}: ${row.cmResolutionNote}`
+                                  : row.adminResolutionNote
+                                    ? `${t("contentManager.feedback.adminResolutionLabel")}: ${row.adminResolutionNote}`
+                                    : `${t("contentManager.feedback.adminResolutionLabel")}: ${row.resolutionNote}`}
+                              </Typography>
+                            )}
                           </Box>
                         </Stack>
                       </TableCell>

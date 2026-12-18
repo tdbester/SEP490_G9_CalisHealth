@@ -361,9 +361,13 @@ export default function UpdatePersonalExercisePage() {
         level: level.trim(),
         guideSteps: guide.filter((step) => step.trim()),
         targetMuscle: targetMuscles.join(', '),
-        defaultSets: exercise.defaultSets || 3,
-        defaultReps: exercise.defaultReps ?? null,
-        defaultDuration: exercise.defaultDuration ?? null,
+        // Bài REPS được seed với `duration = 0` trong DB. Gửi nguyên 0 lên
+        // server sẽ vướng @Min(1) -> "must be greater than or equal to 1" mà
+        // member không biết sửa field nào (form này không có ô duration/reps).
+        // @Min bỏ qua null, và server chọn đúng field theo countType.
+        defaultSets: Number(exercise.defaultSets) > 0 ? Number(exercise.defaultSets) : 3,
+        defaultReps: Number(exercise.defaultReps) > 0 ? Number(exercise.defaultReps) : null,
+        defaultDuration: Number(exercise.defaultDuration) > 0 ? Number(exercise.defaultDuration) : null,
         keepCurrentVideo: Boolean(video && !uploadedFile),
         // Nhóm chuyển động: form của member không có field này và server luôn
         // bỏ qua giá trị gửi lên (bài member không gán nhóm chuyển động), nên

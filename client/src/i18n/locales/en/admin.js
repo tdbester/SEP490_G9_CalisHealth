@@ -472,6 +472,7 @@ export default {
     lockTitle: "Manual service locks",
     lockHint:
       "The schedule only notifies users. Lock the affected services by hand when the maintenance actually starts.",
+    superAdminOnly: "Only the super admin can lock or unlock the administration portal.",
     locked: "Locked",
     available: "Available",
     lockAction: "Lock",

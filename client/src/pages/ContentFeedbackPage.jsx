@@ -427,6 +427,20 @@ export default function ContentFeedbackPage() {
                             >
                               {row.content}
                             </Typography>
+                            {/* Ghi chú xử lý: phải hiện ngay trên danh sách để CM
+                                không phải mở từng phiếu (đặc biệt lý do ESCALATE). */}
+                            {(row.cmResolutionNote || row.adminResolutionNote || row.resolutionNote) && (
+                              <Typography
+                                variant="caption"
+                                sx={{ overflowWrap: "anywhere", color: CM.violetBright, display: "block", mt: 0.5, fontStyle: "italic" }}
+                              >
+                                {row.cmResolutionNote
+                                  ? `${t("contentManager.feedback.cmResolutionLabel")}: ${row.cmResolutionNote}`
+                                  : row.adminResolutionNote
+                                    ? `${t("contentManager.feedback.adminResolutionLabel")}: ${row.adminResolutionNote}`
+                                    : `${t("contentManager.feedback.cmResolutionLabel")}: ${row.resolutionNote}`}
+                              </Typography>
+                            )}
                           </Box>
                         </Stack>
                       </TableCell>

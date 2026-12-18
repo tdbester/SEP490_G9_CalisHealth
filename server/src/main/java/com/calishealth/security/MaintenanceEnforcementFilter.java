@@ -118,9 +118,11 @@ public class MaintenanceEnforcementFilter extends OncePerRequestFilter {
                 serviceKeys.addAll(contentManagerFeatureLocks(path));
             }
             if (admin) {
-                // Cổng quản trị bị khoá thì chặn toàn bộ API admin, TRỪ chính các
-                // endpoint quản lý khoá bảo trì (mở lại được cửa khi đã khoá).
-                if (path.startsWith("/api/admin/") && !isMaintenanceConsole(path)) {
+                // Cổng quản trị bị khoá thì chặn toàn bộ API admin của ADMIN PHỤ,
+                // TRỪ chính các endpoint quản lý khoá (mở lại được cửa). Admin tổng
+                // (ROLE_SUPER_ADMIN) vẫn dùng được mọi API admin lúc cổng đang đóng.
+                if (path.startsWith("/api/admin/") && !isMaintenanceConsole(path)
+                        && !hasRole(authentication, "ROLE_SUPER_ADMIN")) {
                     serviceKeys.add("ADMIN_MANAGEMENT_PORTAL");
                 }
             }

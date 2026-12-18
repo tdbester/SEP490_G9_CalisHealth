@@ -211,7 +211,7 @@ export default function PendingModerationPage() {
           <TextField select size="small" value={level} onChange={resetPage("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByLevel") } }} sx={{ width: { xs: "100%", sm: 150 }, flexShrink: 0 }}>
             <MenuItem value="all">{t("admin.moderation.allLevels")}</MenuItem>{levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{levelLabel(name)}</MenuItem>)}
           </TextField>
-          <EquipmentFilterSelect value={equipment} onChange={(event) => setFilter("equipment", event.target.value)} label={t("admin.moderation.filterByEquipment")} />
+          <EquipmentFilterSelect value={equipment} onChange={(value) => setFilter("equipment", value)} label={t("admin.moderation.filterByEquipment")} />
           <TextField select size="small" value={category} onChange={resetPage("category")} SelectProps={{ SelectDisplayProps: { "aria-label": t("admin.moderation.filterByCategory") } }} sx={{ width: { xs: "100%", sm: 130 }, flexShrink: 0 }}>
             <MenuItem value="all">{t("admin.moderation.allCategories")}</MenuItem>
             <MenuItem value="REPS">{t("admin.moderation.categoryReps")}</MenuItem>

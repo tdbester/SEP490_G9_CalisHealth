@@ -482,13 +482,9 @@ function averageAngle(userAngles, joint) {
  * @returns {number} 0..100
  */
 export function aggregateSetScore({ repScores }) {
-  const base = aggregateRepScores(repScores);
-  // Điểm dưới 70 được nâng nhẹ (15%) để không quá gắt; từ 70 trở lên giữ
-  // nguyên để điểm cao vẫn phản ánh đúng chất lượng, và luôn cap 100.
-  // Chất lượng video demo KHÔNG còn nhân vào điểm: demo kém là lỗi của
-  // người quay mẫu, không phải của người tập.
-  if (base < 70) return Math.min(100, Math.round(base * 1.15));
-  return Math.round(base);
+  // Không cộng thêm điểm "đệm": accuracy/điểm form phải phản ánh đúng phần
+  // người tập làm được (trước đây điểm <70 bị nhân 1.15 nên cao hơn thực tế).
+  return Math.round(aggregateRepScores(repScores));
 }
 
 /**

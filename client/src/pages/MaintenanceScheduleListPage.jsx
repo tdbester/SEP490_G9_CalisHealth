@@ -134,6 +134,13 @@ export default function MaintenanceScheduleListPage() {
   const [schedules, setSchedules] = useState([]);
   const [locks, setLocks] = useState([]);
   const lockByArea = new Map(locks.map((lock) => [lock.area, lock.locked === true]));
+  /**
+   * Admin phụ xem được trang bảo trì nhưng không được đóng/mở CỔNG QUẢN TRỊ —
+   * nếu không, họ có thể tự khoá toàn bộ API /admin/** của chính mình và của admin khác.
+   */
+  const isSuperAdmin = Boolean(
+    (() => { try { return JSON.parse(localStorage.getItem("user") || "null")?.superAdmin; } catch { return false; } })(),
+  );
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
   const [totalPages, setTotalPages] = useState(0);
@@ -413,6 +420,8 @@ export default function MaintenanceScheduleListPage() {
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {group.areas.map((area) => {
                   const locked = lockByArea.get(area) === true;
+                  // Chỉ admin tổng được thao tác cổng quản trị.
+                  const needsSuper = area === "ADMIN_MANAGEMENT_PORTAL" && !isSuperAdmin;
                   return (
                     <div
                       key={area}
@@ -433,7 +442,8 @@ export default function MaintenanceScheduleListPage() {
                       <button
                         type="button"
                         onClick={() => handleToggleLock(area, locked)}
-                        disabled={lockBusyArea === area}
+                        disabled={lockBusyArea === area || needsSuper}
+                        title={needsSuper ? t("admin.maintenance.superAdminOnly") : undefined}
                         className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition disabled:opacity-60 ${
                           locked
                             ? "border-rose-400/30 bg-[#23121e] text-rose-200"

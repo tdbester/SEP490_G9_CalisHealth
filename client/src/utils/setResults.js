@@ -176,6 +176,43 @@ export function plannedCompletion(result = {}) {
   return Math.round(clean / denominator * 100);
 }
 
+/**
+ * Accuracy đúng theo từng set: trung bình cộng % hoàn thành của MỖI set.
+ *
+ * Khác với `aggregateCleanRate` (tổng clean / tổng count) — cách đó để set
+ * nhiều rep lấn át set ít rep nên điểm bị đội lên. Ở đây mỗi set đóng góp đúng
+ * 1 phiếu, và mẫu số là mục tiêu kế hoạch (15 reps / 30s) chứ không phải số
+ * rep thực tế đếm được (đếm thừa không được cộng điểm).
+ *
+ * @param {Array} sets - setResults của 1 bài
+ * @param {boolean} isHold
+ * @param {number} target - reps hoặc giây mục tiêu
+ * @param {number} plannedSets - số set theo kế hoạch
+ * @returns {number|null} 0-100, null khi không có set nào có dữ liệu
+ */
+export function averageSetAccuracy(sets, isHold, target, plannedSets) {
+  const list = Array.isArray(sets) ? sets : [];
+  const goal = Math.max(0, Number(target) || 0);
+  const byNumber = new Map();
+  list.forEach((set, index) => {
+    const number = set.setNumber ?? index + 1;
+    if (Number.isInteger(number) && number >= 1) {
+      // Set tập lại -> chỉ giữ kết quả LẦN CUỐI cùng số hiệu.
+      byNumber.set(number, set);
+    }
+  });
+  const validNumbers = [...byNumber.keys()].filter(
+    (number) => !plannedSets || number <= plannedSets,
+  );
+  if (validNumbers.length === 0 || goal <= 0) return null;
+  const sum = validNumbers.reduce((total, number) => {
+    const set = byNumber.get(number);
+    const clean = Math.max(0, Math.min(goal, Number(isHold ? set?.cleanSeconds : set?.cleanReps) || 0));
+    return total + (clean / goal) * 100;
+  }, 0);
+  return Math.round(sum / validNumbers.length);
+}
+
 export function aggregateCleanRate(sets, isHold) {
   const { totalReps, cleanReps, totalSeconds, cleanSeconds } = aggregateCounts(sets);
   const total = isHold ? totalSeconds : totalReps;

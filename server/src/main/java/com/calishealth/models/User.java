@@ -41,6 +41,14 @@ public class User {
 
     private boolean mustChangePassword = false; // true khi admin cấp mật khẩu tạm; xóa sau khi user đổi mật khẩu
 
+    /**
+     * Admin tổng (super admin): được dùng cổng quản trị ngay cả khi đang khóa
+     * và là người duy nhất tạo được tài khoản admin phụ / bấm khóa cổng.
+     * Mọi tài khoản ADMIN tạo sau này mặc định là admin phụ.
+     */
+    @Column(name = "is_super_admin", nullable = false)
+    private boolean superAdmin = false;
+
     /** When the current password was set; shown as "Last changed" on the profile screen. */
     @Column(name = "password_changed_at")
     private LocalDateTime passwordChangedAt;
