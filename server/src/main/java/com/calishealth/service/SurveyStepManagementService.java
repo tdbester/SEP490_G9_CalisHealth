@@ -7,10 +7,11 @@ import com.calishealth.dtos.SurveyDtos.ResultConfig;
 import com.calishealth.dtos.SurveyStepManagementDtos.AvailableQuestionResponse;
 import com.calishealth.dtos.SurveyStepManagementDtos.ChangeStepStatusRequest;
 import com.calishealth.dtos.SurveyStepManagementDtos.CreateStepRequest;
-import com.calishealth.dtos.SurveyStepManagementDtos.FitnessLevelOption;
 import com.calishealth.dtos.SurveyStepManagementDtos.PreviewCheckRequest;
 import com.calishealth.dtos.SurveyStepManagementDtos.PreviewCheckResponse;
 import com.calishealth.dtos.SurveyStepManagementDtos.ReorderStepsRequest;
+import com.calishealth.dtos.SurveyStepManagementDtos.ResultConfigField;
+import com.calishealth.dtos.SurveyStepManagementDtos.ResultConfigFieldOption;
 import com.calishealth.dtos.SurveyStepManagementDtos.ResultConfigResponse;
 import com.calishealth.dtos.SurveyStepManagementDtos.StatusCounts;
 import com.calishealth.dtos.SurveyStepManagementDtos.StepDetailResponse;
@@ -293,7 +294,7 @@ public class SurveyStepManagementService {
     public ResultConfigResponse getResultConfig(String surveyCode, Integer version, Long stepId) {
         Survey survey = resolve(surveyCode, version);
         SurveyStep step = resultStepOf(survey, stepId);
-        return new ResultConfigResponse(summaryOf(survey, step), resultConfig(step), levels());
+        return new ResultConfigResponse(summaryOf(survey, step), resultConfig(step), resultConfigFields());
     }
 
     // ---------- Ghi ----------
@@ -639,7 +640,7 @@ public class SurveyStepManagementService {
         step.setResultConfig(SurveyJson.writeValue(config));
         touch(step, actor(email));
         steps.flush();
-        return new ResultConfigResponse(summaryOf(survey, step), config, levels());
+        return new ResultConfigResponse(summaryOf(survey, step), config, resultConfigFields());
     }
 
     // ---------- Sinh stepCode ----------
@@ -831,10 +832,24 @@ public class SurveyStepManagementService {
         }
     }
 
-    private List<FitnessLevelOption> levels() {
-        return fitnessLevels.findAll(Sort.by("id")).stream()
-                .map(level -> new FitnessLevelOption(level.getId(), level.getName()))
+    /**
+     * Schema các field cấu hình kết quả mà hệ thống hiểu.
+     *
+     * <p>Đây là nguồn duy nhất cho form "Configure result": thêm một tuỳ chọn mới chỉ cần thêm một
+     * dòng ở đây (và xử lý key đó ở nơi đọc cấu hình), client tự dựng ô nhập tương ứng. Level dự phòng
+     * lấy lựa chọn từ bảng level nên luôn khớp dữ liệu thật.</p>
+     */
+    private List<ResultConfigField> resultConfigFields() {
+        List<ResultConfigFieldOption> levelOptions = fitnessLevels.findAll(Sort.by("id")).stream()
+                .map(level -> new ResultConfigFieldOption(String.valueOf(level.getId()), level.getName()))
                 .toList();
+        return List.of(
+                new ResultConfigField(ResultConfig.SHOW_LEVEL_BREAKDOWN, "TOGGLE",
+                        "contentManager.survey.showLevelBreakdown",
+                        "contentManager.survey.showLevelBreakdownHint", null, null, null, List.of()),
+                new ResultConfigField(ResultConfig.FALLBACK_FITNESS_LEVEL_ID, "SELECT",
+                        "contentManager.survey.fallbackLevel",
+                        "contentManager.survey.fallbackLevelHint", null, null, null, levelOptions));
     }
 
     private static OptionResponse toOption(AssessmentOption o) {

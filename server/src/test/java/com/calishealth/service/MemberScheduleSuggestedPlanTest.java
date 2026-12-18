@@ -73,7 +73,8 @@ class MemberScheduleSuggestedPlanTest {
                 mock(EquipmentAdapterService.class));
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
-                mock(EquipmentAdapterService.class));
+                mock(EquipmentAdapterService.class),
+                mock(com.calishealth.repository.SurveySessionRepository.class));
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
     }
 

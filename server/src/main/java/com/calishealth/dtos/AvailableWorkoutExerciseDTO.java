@@ -14,5 +14,26 @@ public record AvailableWorkoutExerciseDTO(
         Integer defaultSets,
         Integer defaultReps,
         Integer defaultDuration,
-        String source
-) {}
+        String source,
+        /**
+         * {@code REPS} hoặc {@code HOLD} — quyết định bài đếm theo số lần hay theo giây.
+         *
+         * <p>Client dùng cờ này để chọn đúng ô nhập: HOLD hiện "thời lượng (giây)",
+         * REPS hiện "số lần", thay vì đoán qua việc field nào đang có giá trị.</p>
+         */
+        String category
+) {
+    /** Constructor tương thích ngược — chưa có thông tin cách đếm. */
+    public AvailableWorkoutExerciseDTO(
+            Long id,
+            String title,
+            String level,
+            String targetMuscle,
+            Integer defaultSets,
+            Integer defaultReps,
+            Integer defaultDuration,
+            String source
+    ) {
+        this(id, title, level, targetMuscle, defaultSets, defaultReps, defaultDuration, source, null);
+    }
+}

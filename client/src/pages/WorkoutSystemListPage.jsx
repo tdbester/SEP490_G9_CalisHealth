@@ -623,11 +623,23 @@ export default function WorkoutSystemListPage() {
         ? allWorkouts.map((workout) => normalizeWorkout(workout))
         : [];
       const matchingApiWorkouts = apiWorkouts.filter((workout) => workout.title);
+      // Chi dung du lieu mau khi CHUA loc gi (DB trong / chua seed). Khi dang loc
+      // ma server tra rong thi phai hien rong: truoc day roi ve mock nen chon
+      // filter xong van thay bai, trong nhu filter khong tac dung.
+      const hasActiveFilter = Boolean(
+        queryParams.search ||
+        queryParams.level ||
+        queryParams.muscleGroup ||
+        queryParams.equipment ||
+        (queryParams.lockStatus && queryParams.lockStatus !== LOCK_STATUS_ALL),
+      );
       setWorkouts(matchingApiWorkouts.length
         ? matchingApiWorkouts
-        : mockSystemWorkouts
-            .filter((workout) => workout.type === activeTab)
-            .map((workout) => normalizeWorkout({ ...workout, isMock: true })));
+        : hasActiveFilter
+            ? []
+            : mockSystemWorkouts
+                .filter((workout) => workout.type === activeTab)
+                .map((workout) => normalizeWorkout({ ...workout, isMock: true })));
     } catch (error) {
       console.error("Could not load system workouts; showing sample workouts.", error);
       setWorkouts(mockSystemWorkouts

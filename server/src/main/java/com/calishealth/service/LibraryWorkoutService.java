@@ -445,7 +445,9 @@ public class LibraryWorkoutService {
                         exercise.getDefaultSets(),
                         exercise.getDefaultReps(),
                         exercise.getDefaultDuration(),
-                        exercise.getSource()))
+                        exercise.getSource(),
+                        // Cách đếm của bài (REPS / HOLD) để client chọn đúng ô nhập.
+                        exercise.getCategory()))
                 .toList();
     }
 

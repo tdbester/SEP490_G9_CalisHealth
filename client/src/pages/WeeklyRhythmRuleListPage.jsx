@@ -58,11 +58,17 @@ export default function WeeklyRhythmRuleListPage() {
   const routedSuccess = location.state?.successMessage;
   const [successMessage, setSuccessMessage] = useState(routedSuccess || null);
   // Bộ lọc nằm trong URL để quay lại từ màn sửa không bị mất.
-  const { filters, setFilter } = useListFilters({ q: "", status: "all", level: "all", goal: "all" });
+  const { filters, setFilter } = useListFilters({
+    q: "", status: "all", level: "all", goal: "all", days: "all", weekday: "all", weeks: "all", minutes: "all",
+  });
   const search = filters.q;
   const status = filters.status;
   const level = filters.level;
   const goal = filters.goal;
+  const daysPerWeek = filters.days;
+  const weekday = filters.weekday;
+  const planWeeks = filters.weeks;
+  const minutesPerSession = filters.minutes;
   const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, rule: null });
   const { levels: levelNames, levelTone } = useLevelNames();
@@ -90,14 +96,45 @@ export default function WeeklyRhythmRuleListPage() {
 
   const rules = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = rules.filter((item) => item.active).length;
+  // Lựa chọn của các bộ lọc mới lấy từ dữ liệu thật thay vì hardcode.
+  const uniqueSorted = (values) => [...new Set(values)].sort((a, b) => a - b);
+  const daysOptions = useMemo(
+    () => uniqueSorted(rules.map((item) => Number(item.daysPerWeek)).filter((n) => Number.isFinite(n) && n > 0)),
+    [rules],
+  );
+  const weeksOptions = useMemo(
+    () => uniqueSorted(rules.map((item) => Number(item.planDurationWeeks)).filter((n) => Number.isFinite(n) && n > 0)),
+    [rules],
+  );
+  const minutesOptions = useMemo(
+    () => uniqueSorted(rules.map((item) => Number(item.minutesPerSession)).filter((n) => Number.isFinite(n) && n > 0)),
+    [rules],
+  );
+  // Thứ tập: rule lưu mask + danh sách tên thứ, gom lại thành các thứ đang có.
+  const weekdayOptions = useMemo(() => {
+    const seen = new Map();
+    rules.forEach((item) => {
+      (Array.isArray(item.weekdays) ? item.weekdays : []).forEach((name) => {
+        const key = String(name || "").toUpperCase();
+        if (key && !seen.has(key)) seen.set(key, name);
+      });
+    });
+    return [...seen.entries()];
+  }, [rules]);
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rules.filter((item) =>
       (!term || item.code?.toLowerCase().includes(term))
       && (status === "all" || (status === "active" ? item.active : !item.active))
       && (level === "all" || String(item.level || "").toLowerCase() === level)
-      && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal));
-  }, [rules, search, status, level, goal]);
+      && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal)
+      && (daysPerWeek === "all" || Number(item.daysPerWeek) === Number(daysPerWeek))
+      && (weekday === "all"
+        || (Array.isArray(item.weekdays)
+          && item.weekdays.some((name) => String(name || "").toUpperCase() === weekday)))
+      && (planWeeks === "all" || Number(item.planDurationWeeks) === Number(planWeeks))
+      && (minutesPerSession === "all" || Number(item.minutesPerSession) === Number(minutesPerSession)));
+  }, [rules, search, status, level, goal, daysPerWeek, weekday, planWeeks, minutesPerSession]);
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   const rows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
   const closeMenu = () => setMenu({ anchor: null, rule: null });
@@ -152,6 +189,31 @@ export default function WeeklyRhythmRuleListPage() {
             <MenuItem value="all">{t("contentManager.rhythmRules.allGoals")}</MenuItem>
             <MenuItem value="HEALTH">{t("contentManager.detail.goal_health")}</MenuItem>
             <MenuItem value="SKILLS">{t("contentManager.detail.goal_skills")}</MenuItem>
+          </TextField>
+          {/* Số ngày/tuần, thứ tập, số tuần áp dụng và số phút/buổi của rule. */}
+          <TextField select size="small" value={daysPerWeek} onChange={resetPage("days")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByDaysPerWeek") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.rhythmRules.allDaysPerWeek")}</MenuItem>
+            {daysOptions.map((days) => (
+              <MenuItem key={days} value={String(days)}>{t("contentManager.rhythmRules.daysPerWeekOption", { count: days })}</MenuItem>
+            ))}
+          </TextField>
+          <TextField select size="small" value={weekday} onChange={resetPage("weekday")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByWeekday") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.rhythmRules.allWeekdays")}</MenuItem>
+            {weekdayOptions.map(([key, label]) => (
+              <MenuItem key={key} value={key}>{label}</MenuItem>
+            ))}
+          </TextField>
+          <TextField select size="small" value={planWeeks} onChange={resetPage("weeks")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByPlanDurationWeeks") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.rhythmRules.allPlanDurationWeeks")}</MenuItem>
+            {weeksOptions.map((weeks) => (
+              <MenuItem key={weeks} value={String(weeks)}>{t("contentManager.rhythmRules.planDurationWeeksOption", { count: weeks })}</MenuItem>
+            ))}
+          </TextField>
+          <TextField select size="small" value={minutesPerSession} onChange={resetPage("minutes")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.rhythmRules.filterByMinutesPerSession") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.rhythmRules.allMinutesPerSession")}</MenuItem>
+            {minutesOptions.map((minutes) => (
+              <MenuItem key={minutes} value={String(minutes)}>{t("contentManager.rhythmRules.minutesPerSessionOption", { count: minutes })}</MenuItem>
+            ))}
           </TextField>
           <Tooltip title={t("contentManager.rhythmRules.refresh")}>
             <span>

@@ -350,7 +350,9 @@ export default function MyCustomWorkoutListPage() {
         </button>
       </header>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+      {/* Mot hang tren desktop: search + 4 bo loc. Grid phai khai bao du 5 cot,
+          neu thieu thi bo loc cuoi (dung cu) bi day xuong dong thu 2. */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] lg:grid-cols-[minmax(0,1fr)_repeat(4,auto)]">
         <div className="relative">
           <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
             <SearchIcon />

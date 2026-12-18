@@ -452,7 +452,11 @@ function ExerciseEditor({ rules, exerciseOptions, canAdd, canRemove, minExercise
           <Typography variant="caption" sx={{ color: CM.violetBright, fontWeight: 700, letterSpacing: "0.06em" }}>{t("contentManager.levelBenchmark.exerciseIndex", { count: index + 1 })}{picked ? ` · ${picked.category === "HOLD" ? "HOLD" : "REPS"}` : ""}</Typography>
           <Tooltip title={canRemove ? t("contentManager.levelBenchmark.removeExerciseTitle") : t("contentManager.levelBenchmark.removeExerciseHint", { count: minExercises })}><span><IconButton size="small" color="error" aria-label={t("contentManager.levelBenchmark.removeExerciseAria", { count: index + 1 })} disabled={!canRemove} onClick={() => onRemove(rule.rowKey)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton></span></Tooltip>
         </Stack>
-        <TextField size="small" select fullWidth label={t("contentManager.levelBenchmark.exerciseLabel")} value={rule.code || ""} onChange={(e) => onChooseExercise(rule.rowKey, e.target.value)} sx={{ mb: 1.5 }}>{sameCategory.map((x) => <MenuItem key={x.code} value={x.code}>{x.name}</MenuItem>)}</TextField>
+        <ExercisePicker
+          options={sameCategory}
+          value={rule.code || ""}
+          onChange={(code) => onChooseExercise(rule.rowKey, code)}
+        />
         <Box sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" } }}>
           {POINT_COLUMNS.map((column, bandIndex) => {
             const from = bandIndex === 0 ? 1 : bandIndex === 1 ? twoPointsFrom : threePointsFrom;
@@ -471,8 +475,113 @@ function ExerciseEditor({ rules, exerciseOptions, canAdd, canRemove, minExercise
     })}</Stack>
   </Box>;
 }
-function Detail({ label, value, hint, icon: Icon }) {
-  return <Box sx={{
+/**
+ * Chọn bài tập cho một tiêu chí benchmark: danh sách có ô tìm theo tên/mã và
+ * phân trang, thay cho scroll list dài (trước đây là TextField select).
+ *
+ * <p>Chỉ hiện bài cùng thể loại (HOLD/REPS) với tiêu chí hiện tại để ngưỡng điểm
+ * so sánh được với nhau; bài đang chọn luôn hiện kể cả khi khác thể loại.</p>
+ */
+const PICKER_PAGE_SIZE = 6;
+function ExercisePicker({ options, value, onChange }) {
+  const { t } = useTranslation();
+  const [term, setTerm] = useState("");
+  const [page, setPage] = useState(0);
+
+  const filtered = useMemo(() => {
+    const q = term.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((option) =>
+      String(option.name || "").toLowerCase().includes(q)
+      || String(option.code || "").toLowerCase().includes(q));
+  }, [options, term]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PICKER_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const visible = filtered.slice(safePage * PICKER_PAGE_SIZE, safePage * PICKER_PAGE_SIZE + PICKER_PAGE_SIZE);
+  const selected = options.find((option) => option.code === value);
+
+  return (
+    <Box sx={{ mb: 1.5, border: `1px solid ${CM.border}`, borderRadius: "12px", overflow: "hidden" }}>
+      <Box sx={{ px: 1.25, py: 1, borderBottom: `1px solid ${CM.border}`, bgcolor: CM.surfaceSoft }}>
+        <Typography variant="caption" sx={{ color: CM.textMuted, fontWeight: 700 }}>
+          {t("contentManager.levelBenchmark.exerciseLabel")}
+          {selected ? ` · ${selected.name}` : ""}
+        </Typography>
+      </Box>
+      <Box sx={{ p: 1.25 }}>
+        <TextField
+          size="small"
+          fullWidth
+          value={term}
+          onChange={(event) => { setTerm(event.target.value); setPage(0); }}
+          placeholder={t("contentManager.levelBenchmark.searchExercisePlaceholder")}
+          inputProps={{ "aria-label": t("contentManager.levelBenchmark.searchExercisePlaceholder") }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchRoundedIcon fontSize="small" color="disabled" />
+              </InputAdornment>
+            ),
+          }}
+        />
+        <Stack spacing={0.5} sx={{ mt: 1 }}>
+          {visible.map((option) => {
+            const isSelected = option.code === value;
+            return (
+              <Box
+                key={option.code}
+                component="button"
+                type="button"
+                onClick={() => onChange(option.code)}
+                aria-pressed={isSelected}
+                sx={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1,
+                  width: "100%", textAlign: "left", cursor: "pointer", font: "inherit",
+                  px: 1.25, py: 0.75, borderRadius: "8px",
+                  border: `1px solid ${isSelected ? CM.borderStrong : "transparent"}`,
+                  bgcolor: isSelected ? "rgba(139,92,246,0.16)" : "transparent",
+                  color: isSelected ? "#fff" : CM.textMuted,
+                  transition: "all .15s ease",
+                  "&:hover": { bgcolor: "rgba(139,92,246,0.1)", color: "#fff" },
+                }}
+              >
+                <Typography variant="body2" sx={{ color: "inherit", minWidth: 0, overflowWrap: "anywhere" }}>
+                  {option.name}
+                </Typography>
+                <Typography variant="caption" sx={{ color: CM.textDim, flexShrink: 0 }}>
+                  {option.category === "HOLD" ? "HOLD" : "REPS"}
+                </Typography>
+              </Box>
+            );
+          })}
+          {!visible.length && (
+            <Typography variant="caption" sx={{ color: CM.textMuted, px: 1.25, py: 1 }}>
+              {t("contentManager.levelBenchmark.noExerciseMatch")}
+            </Typography>
+          )}
+        </Stack>
+        {pageCount > 1 && (
+          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 1 }}>
+            <Typography variant="caption" sx={{ color: CM.textDim }}>
+              {t("contentManager.levelBenchmark.pickerPage", { current: safePage + 1, total: pageCount })}
+            </Typography>
+            <Stack direction="row" spacing={0.5}>
+              <IconButton size="small" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} aria-label={t("contentManager.levelBenchmark.prevPage")}>
+                <ChevronLeftRoundedIcon fontSize="small" />
+              </IconButton>
+              <IconButton size="small" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)} aria-label={t("contentManager.levelBenchmark.nextPage")}>
+                <ChevronRightRoundedIcon fontSize="small" />
+              </IconButton>
+            </Stack>
+          </Stack>
+        )}
+      </Box>
+    </Box>
+  );
+}
+
+function Detail({ label, value, hint, icon: Icon }) {  return <Box sx={{
     position: "relative", overflow: "hidden", p: 1.75, border: `1px solid ${CM.border}`, borderRadius: "14px", bgcolor: CM.surface,
     textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
     transition: "border-color .2s ease, transform .2s ease, box-shadow .2s ease",

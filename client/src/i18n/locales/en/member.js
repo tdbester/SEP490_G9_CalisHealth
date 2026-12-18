@@ -147,6 +147,8 @@ export default {
   schedule: {
     title: "Workout schedule",
     yourTrainingPlan: "Your training plan",
+    planExpiredNotice: "Your training rhythm expired after {{weeks}} weeks. Retake the survey to pick a new plan.",
+    retakeSurvey: "Retake the survey",
     trainingDaysLeft: "{used}/{max} training days",
     weekFull: "You've reached your training day limit for this week.",
     tooManyDays: "This week has {used} training days, more than the {max} allowed by your plan. Remove a day to save.",
@@ -1413,6 +1415,7 @@ export default {
     equipmentTitle: "Equipment:",
     demoVideo: "Demo video",
     noDemoVideoYet: "No demo video yet",
+    demoVideoUnavailable: "Demo video is no longer available",
     description: "Description",
     noDescriptionYet: "No description yet.",
     targetMuscles: "Target muscles",
@@ -2144,9 +2147,9 @@ export default {
 
   /** Thanh công cụ danh sách bài tập / workout của Content Manager. */
   toolbar: {
-    listsAria: "Exercise and workout lists",
-    exerciseList: "Exercise List",
-    workoutList: "Workout List",
+    listsAria: "Exercises and workouts",
+    exerciseList: "Exercises",
+    workoutList: "Workouts",
   },
 
   /** Popup xem video demo bài tập. */

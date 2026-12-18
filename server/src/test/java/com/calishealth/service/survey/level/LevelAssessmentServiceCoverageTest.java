@@ -276,7 +276,7 @@ class LevelAssessmentServiceCoverageTest {
         when(fitnessLevels.findById(8L)).thenReturn(Optional.of(level(8L, "Beginner")));
 
         var resultStep = new com.calishealth.dtos.SurveyDtos.ResultStepResponse("RESULT", "Result", "d",
-                new ResultConfig(true, true, 4, 3, 30, 8L));
+                new ResultConfig(java.util.Map.of("showLevelBreakdown", true, "fallbackFitnessLevelId", 8L)));
         when(surveys.activeResultStep(any())).thenReturn(resultStep);
 
         LevelAssessment result = service.assess(session(), null, Map.of());

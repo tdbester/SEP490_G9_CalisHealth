@@ -503,8 +503,20 @@ public class ExerciseService {
     @Transactional(readOnly = true)
     public ExerciseResponse findByCode(String code) {
         return exercises.findByCode(code)
-                .map(exercise -> toResponse(exercise, levelActivity(), true))
+                .map(exercise -> toResponse(visibleOrThrow(exercise), levelActivity(), true))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found"));
+    }
+
+    /**
+     * Bài đã xoá mềm (DELETED) coi như không tồn tại khi truy vấn theo mã: danh
+     * sách đã ẩn chúng rồi, nếu chi tiết vẫn trả về thì member / Content Manager
+     * vẫn mở được bằng deep-link (ví dụ EX_4) và thấy bài trống ảnh, trống mô tả.
+     */
+    private Exercise visibleOrThrow(Exercise exercise) {
+        if (STATUS_DELETED.equalsIgnoreCase(exercise.getModerationStatus())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found");
+        }
+        return exercise;
     }
 
     /**
@@ -519,8 +531,8 @@ public class ExerciseService {
      */
     @Transactional(readOnly = true)
     public ExerciseResponse findByCode(String code, String memberEmail) {
-        Exercise exercise = exercises.findByCode(code)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found"));
+        Exercise exercise = visibleOrThrow(exercises.findByCode(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise or skill not found")));
         ExerciseResponse response = toResponse(exercise, levelActivity(), true);
         if (memberEmail == null || memberEmail.isBlank()) {
             return response;

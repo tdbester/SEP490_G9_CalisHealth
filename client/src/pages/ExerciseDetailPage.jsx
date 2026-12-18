@@ -17,6 +17,7 @@ import { startLibraryExercise } from "../utils/libraryWorkout";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { localized } from "../i18n";
 import { getUploadedDemoVideoUrl } from "../utils/exerciseDemoVideo";
+import { EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS, normaliseEquipment } from "../utils/equipment";
 
 // Default detailed guide data matching Figma mockup 100%
 const EXERCISE_CATALOG = {
@@ -473,6 +474,14 @@ export default function ExerciseDetailPage() {
   const displayedMuscleGroups = muscleGroups.length > 0
     ? muscleGroups
     : inferMuscleGroups(exercise);
+  // Dụng cụ của bài: lưu dạng MÃ chuẩn (BODYWEIGHT_ONLY / PULL_UP_BAR...) nên phải
+  // chuẩn hoá trước khi hiển thị, dữ liệu cũ có thể còn text tự do.
+  const equipmentCode = normaliseEquipment(exercise?.equipment ?? exercise?.equipmentCode);
+  const equipmentLabel = (() => {
+    const key = EQUIPMENT_LABEL_KEYS[equipmentCode];
+    const translated = key ? t(key, { defaultValue: "" }) : "";
+    return translated || EQUIPMENT_FALLBACK_LABELS[equipmentCode] || equipmentCode;
+  })();
   const uploadedAnatomyImageUrl =
     exercise?.anatomyImageUrl || exercise?.anatomy_image_url || exercise?.muscleImage || "";
   const anatomyImageUrl = uploadedAnatomyImageUrl && failedAnatomyImageUrl !== uploadedAnatomyImageUrl
@@ -1119,6 +1128,13 @@ export default function ExerciseDetailPage() {
                   </span>
                 ))}
               </div>
+            </div>
+            {/* Dụng cụ: API chi tiết đã trả `equipment` nhưng màn này trước đây không hiển thị. */}
+            <div className="mt-4">
+              <h3 className="text-xs font-bold text-white mb-2">{t("common.equipment.label")}</h3>
+              <span className="rounded-full border border-violet-700/70 bg-violet-950/50 px-3 py-1 text-xs font-medium text-violet-200">
+                {equipmentLabel}
+              </span>
             </div>
           </section>
 

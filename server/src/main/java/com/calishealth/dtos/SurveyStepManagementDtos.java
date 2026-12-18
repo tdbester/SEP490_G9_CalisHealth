@@ -147,7 +147,7 @@ public class SurveyStepManagementDtos {
             @NotBlank(message = "stepName is required")
             @Size(max = 255, message = "stepName must be at most 255 characters") String stepName,
             @Size(max = 150, message = "description must be at most 150 characters") String description,
-            @NotNull(message = "config is required") @Valid ResultConfig config) {}
+            @NotNull(message = "config is required") ResultConfig config) {}
 
     // ---------- Responses ----------
 
@@ -259,8 +259,33 @@ public class SurveyStepManagementDtos {
     public record ResultConfigResponse(
             StepSummaryResponse step,
             ResultConfig config,
-            /** Danh sách level để chọn fallbackFitnessLevelId. */
-            List<FitnessLevelOption> fitnessLevels) {}
+            /**
+             * Các field cấu hình mà hệ thống hiểu, kèm kiểu và ràng buộc. Client dựng form từ danh sách
+             * này nên thêm một tuỳ chọn mới ở màn kết quả không cần sửa UI.
+             */
+            List<ResultConfigField> fields) {}
 
-    public record FitnessLevelOption(Long id, String name) {}
+    /**
+     * Một field của cấu hình kết quả.
+     *
+     * @param key      khoá trong result_config (vd {@code showLevelBreakdown})
+     * @param type     TOGGLE | SELECT | NUMBER | TEXT
+     * @param labelKey khoá i18n của nhãn
+     * @param hintKey  khoá i18n của mô tả ngắn; null = không có
+     * @param min      giá trị nhỏ nhất (NUMBER); null = không giới hạn
+     * @param max      giá trị lớn nhất (NUMBER); null = không giới hạn
+     * @param unitKey  khoá i18n đơn vị (NUMBER); null = không có
+     * @param options  lựa chọn (SELECT); rỗng với kiểu khác
+     */
+    public record ResultConfigField(
+            String key,
+            String type,
+            String labelKey,
+            String hintKey,
+            Integer min,
+            Integer max,
+            String unitKey,
+            List<ResultConfigFieldOption> options) {}
+
+    public record ResultConfigFieldOption(String value, String label) {}
 }

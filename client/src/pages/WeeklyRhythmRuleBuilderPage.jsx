@@ -190,7 +190,14 @@ export default function WeeklyRhythmRuleBuilderPage() {
                 select
                 fullWidth
                 label={t("contentManager.rhythmRules.formDaysPerWeek")}
-                value={daysPerWeek} onChange={(event) => setDaysPerWeek(Number(event.target.value))}
+                value={daysPerWeek}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setDaysPerWeek(next);
+                  // Giam so buoi thi bo cac thu thua ra, de khong bi chan luu boi
+                  // "phai chon dung N thu" ma khong ro ly do.
+                  setPicked((current) => (current.length > next ? current.slice(0, next) : current));
+                }}
                 helperText=" "
                 sx={{ gridColumn: { xs: "1 / -1", sm: "auto", md: "span 2" } }}
               >
@@ -220,7 +227,9 @@ export default function WeeklyRhythmRuleBuilderPage() {
                 label={t("contentManager.rhythmRules.formDurationWeeks")}
                 value={durationWeeks} onChange={(event) => setDurationWeeks(Number(event.target.value))}
                 inputProps={{ min: 1, max: 52 }}
-                helperText=" "
+                // Giải thích rõ "số tuần": đây là vòng đời áp dụng của nhịp, hết số
+                // tuần đó thì nhịp không còn dùng và member được mời làm lại khảo sát.
+                helperText={t("contentManager.rhythmRules.durationWeeksHint", { count: durationWeeks || 1 })}
                 sx={{ gridColumn: { xs: "1 / -1", sm: "auto", md: "span 3" } }}
               />
             </Box>

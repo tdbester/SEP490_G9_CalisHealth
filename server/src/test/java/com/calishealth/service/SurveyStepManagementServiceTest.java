@@ -396,7 +396,7 @@ class SurveyStepManagementServiceTest {
     @Test
     void resultConfigRejectsUnknownFitnessLevel() {
         when(fitnessLevels.existsById(9L)).thenReturn(false);
-        ResultConfig config = new ResultConfig(true, true, 4, 3, 30, 9L);
+        ResultConfig config = new ResultConfig(java.util.Map.of("fallbackFitnessLevelId", 9L));
 
         assertError(() -> service.updateResultConfig(EMAIL, CODE, null, 13L,
                 new UpdateResultConfigRequest("Result", null, config)), HttpStatus.BAD_REQUEST, "FITNESS_LEVEL_NOT_FOUND");

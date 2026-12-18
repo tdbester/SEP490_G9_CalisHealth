@@ -1,7 +1,6 @@
 package com.calishealth.service.survey.level;
 
 import com.calishealth.dtos.SurveyDtos.PlanResponse;
-import com.calishealth.dtos.SurveyDtos.ResultConfig;
 import com.calishealth.models.DailyPlanTemplate;
 import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.WeeklyRhythmRule;
@@ -42,11 +41,10 @@ public class RecommendedPlanService {
      * @param levelName      ten level (vd {@code Beginner})
      * @param desiredDaysPerWeek so buoi/tuan
      * @param goal           muc tieu ({@code HEALTH} / {@code SKILLS})
-     * @param config         cau hinh buoc Result (null = dung mac dinh cua rule)
      */
     @Transactional(readOnly = true)
-    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config) {
-        return build(levelName, desiredDaysPerWeek, goal, config, List.of());
+    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal) {
+        return build(levelName, desiredDaysPerWeek, goal, List.of());
     }
 
     /**
@@ -59,12 +57,11 @@ public class RecommendedPlanService {
      * @param levelName      ten level (vd {@code Beginner})
      * @param desiredDaysPerWeek so buoi/tuan
      * @param goal           muc tieu ({@code HEALTH} / {@code SKILLS})
-     * @param config         cau hinh buoc Result (null = dung mac dinh cua rule)
      */
     @Transactional(readOnly = true)
-    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config,
+    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal,
                               List<String> memberCodes) {
-        return build(levelName, desiredDaysPerWeek, goal, config, memberCodes, 0);
+        return build(levelName, desiredDaysPerWeek, goal, memberCodes, 0);
     }
 
     /**
@@ -73,7 +70,7 @@ public class RecommendedPlanService {
      * @param estimatedMinutes so phut member da chon (15/30/45/60); 0 = chua chon
      */
     @Transactional(readOnly = true)
-    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal, ResultConfig config,
+    public PlanResponse build(String levelName, Integer desiredDaysPerWeek, String goal,
                               List<String> memberCodes, int estimatedMinutes) {
         if (levelName == null || levelName.isBlank()) {
             return null;
@@ -85,23 +82,9 @@ public class RecommendedPlanService {
             return null;
         }
         WeeklyRhythmRule rule = planner.pickRule(levelName, goal, daysPerWeek);
-        PlanResponse plan = planner.build(template, rule, memberCodes);
-        if (plan == null) {
-            return null;
-        }
-        if (rule == null && config != null) {
-            return new PlanResponse(
-                    plan.name(),
-                    plan.description(),
-                    plan.nameVi(),
-                    plan.descriptionVi(),
-                    plan.note(),
-                    config.planDurationWeeks(),
-                    plan.sessionsPerWeek(),
-                    config.minutesPerSession(),
-                    plan.rhythm());
-        }
-        return plan;
+        // Kế hoạch gợi ý KHÔNG còn cấu hình riêng ở bước Result: số tuần/số phút do nhịp tuần và
+        // chính các buổi tập trong template quyết định (planner đã áp mặc định khi rule thiếu).
+        return planner.build(template, rule, memberCodes);
     }
 
     /** Tên level trong DB so với tên level của template: so sánh không phân biệt hoa thường. */

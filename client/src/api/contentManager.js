@@ -243,7 +243,16 @@ export const contentManagerApi = {
 
   /** Danh sách buổi tập của Content Manager. `equipment` lọc theo dụng cụ (ALL/NONE/mã). */
   workouts: (params = {}) =>
-    contentApi.get("/content/workouts", { params: { equipment: params.equipment || "ALL" } }).then((r) => r.data),
+    contentApi
+      .get("/content/workouts", {
+        params: {
+          equipment: params.equipment || "ALL",
+          // Khi CM tìm theo mã/tên, kèm cả workout đã lưu trữ để tra cứu được
+          // (VD SYS_BEGINNER_FULL_BODY đã bị V97 lưu trữ nhưng còn lịch sử tập).
+          includeArchived: params.includeArchived === true,
+        },
+      })
+      .then((r) => r.data),
 
   updateWorkoutStatus: (code, active) =>
     contentApi

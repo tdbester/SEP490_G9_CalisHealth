@@ -41,6 +41,8 @@ public class WeeklyLeaderboardService {
     private final MemberWeeklyScoreRepository scoreRepository;
     private final MemberProfileRepository memberProfileRepository;
     private final LeaderboardScoringRepository scoring;
+    /** Member bỏ qua khảo sát chưa có trình độ -> không tính điểm thi đua. */
+    private final MemberOnboardingService onboarding;
 
     /**
      * Tính và lưu điểm cho 1 tuần.
@@ -54,9 +56,11 @@ public class WeeklyLeaderboardService {
         // thông tin gì dùng được.
         log.debug("Computing weekly leaderboard scores for week starting {}", weekStart);
 
-        // Chỉ tài khoản role = MEMBER mới được xếp hạng.
-        List<MemberProfile> members = memberProfileRepository.findAllByUser_Role(UserRole.MEMBER);
-
+        // Chỉ tài khoản role = MEMBER mới được xếp hạng; member đã bỏ qua khảo sát
+        // (chưa có trình độ) không được tính điểm thi đua.
+        List<MemberProfile> members = memberProfileRepository.findAllByUser_Role(UserRole.MEMBER).stream()
+                .filter(member -> !onboarding.hasSkippedSurvey(member.getUser().getId()))
+                .toList();
         List<MemberWeeklyScore> weekScores = members.stream()
                 .map(member -> computeScoreForMember(member, weekStart))
                 .collect(Collectors.toList());
@@ -85,6 +89,11 @@ public class WeeklyLeaderboardService {
     public void refreshMemberScore(Long memberProfileId) {
         MemberProfile member = memberProfileRepository.findById(memberProfileId).orElse(null);
         if (member == null) {
+            return;
+        }
+        // Member bỏ qua khảo sát: không có trình độ nên không ghi điểm thi đua.
+        if (member.getUser() != null && onboarding.hasSkippedSurvey(member.getUser().getId())) {
+            log.debug("Member {} skipped the onboarding survey; leaderboard score is not recorded", memberProfileId);
             return;
         }
 
@@ -125,6 +134,12 @@ public class WeeklyLeaderboardService {
             scoreRepository.flush();
             log.info("Deleted {} stale leaderboard score row(s) for member {} after a level change",
                     existingRows.size(), memberProfileId);
+        }
+
+        // Member bỏ qua khảo sát: xoá điểm cũ là đủ, không tính lại (không có trình độ).
+        if (member.getUser() != null && onboarding.hasSkippedSurvey(member.getUser().getId())) {
+            reassignRanks(weekStart);
+            return;
         }
 
         // Tính lại từ đầu dưới level hiện tại.

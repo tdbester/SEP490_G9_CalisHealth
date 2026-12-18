@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Modal from "../Modal";
 import "./ExerciseModals.css";
@@ -16,18 +17,32 @@ const PlayIcon = (
 export default function VideoDemoModal({ exercise, videoSrc, onClose }) {
   const { t } = useTranslation();
   const hints = FORM_HINTS[String(exercise.code || "").toLowerCase()];
+  // URL đã lỗi tải. Lưu theo URL để khi modal mở bài khác thì tự reset.
+  const [failedSrc, setFailedSrc] = useState(null);
+  const canPlay = Boolean(videoSrc) && failedSrc !== videoSrc;
 
   return (
     <Modal title={t("member.videoDemo.title", { name: exercise.name })} titleIcon={PlayIcon} onClose={onClose} width={620}>
       <div className="exm-video">
-        {videoSrc ? (
-          <video src={videoSrc} controls autoPlay loop aria-label={t("member.videoDemo.videoAria", { name: exercise.name })} />
+        {canPlay ? (
+          <video
+            src={videoSrc}
+            controls
+            autoPlay
+            loop
+            aria-label={t("member.videoDemo.videoAria", { name: exercise.name })}
+            onError={() => setFailedSrc(videoSrc)}
+          />
         ) : (
           <div className="exm-video-empty">
             <div className="exm-play" aria-hidden="true">
               {PlayIcon}
             </div>
-            <p>{t("member.videoDemo.noDemoVideo")}</p>
+            <p>
+              {videoSrc
+                ? t("member.preview.demoVideoUnavailable")
+                : t("member.videoDemo.noDemoVideo")}
+            </p>
           </div>
         )}
         {hints?.angles.map((angle) => (

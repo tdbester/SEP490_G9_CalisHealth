@@ -37,7 +37,8 @@ class ExerciseUnlockServiceExtraCoverageTest {
         skillProgress = mock(MemberSkillProgressRepository.class);
         memberProfiles = mock(MemberProfileRepository.class);
         service = new ExerciseUnlockService(rules, skillProgress, memberProfiles,
-                mock(UserRepository.class), mock(FitnessLevelRepository.class));
+                mock(UserRepository.class), mock(FitnessLevelRepository.class),
+                mock(MemberOnboardingService.class));
     }
 
     private static Exercise entry(Long id, String name) {

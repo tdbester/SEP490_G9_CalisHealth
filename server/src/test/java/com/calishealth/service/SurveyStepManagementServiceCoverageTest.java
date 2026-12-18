@@ -416,7 +416,8 @@ class SurveyStepManagementServiceCoverageTest {
         ResultConfigResponse response = service.getResultConfig(CODE, null, 13L);
 
         assertThat(response.config()).isNotNull();
-        assertThat(response.fitnessLevels()).extracting(l -> l.name()).containsExactly("Beginner");
+        assertThat(response.fields()).flatExtracting(f -> f.options())
+                .extracting(o -> o.label()).contains("Beginner");
     }
 
     @Test
@@ -440,12 +441,16 @@ class SurveyStepManagementServiceCoverageTest {
     @Test
     @DisplayName("result config: luu cau hinh moi")
     void updateResultConfigSaves() {
-        ResultConfig config = new ResultConfig(true, false, 6, 4, 45, null);
+        when(fitnessLevels.existsById(1L)).thenReturn(true);
+        ResultConfig config = new ResultConfig(java.util.Map.of(
+                "showLevelBreakdown", false, "fallbackFitnessLevelId", 1L));
 
         ResultConfigResponse response = service.updateResultConfig(EMAIL, CODE, null, 13L,
                 new UpdateResultConfigRequest("  Result and plan  ", "  desc  ", config));
 
         assertThat(response.config()).isEqualTo(config);
+        assertThat(response.fields()).extracting(f -> f.key())
+                .containsExactly("showLevelBreakdown", "fallbackFitnessLevelId");
         assertThat(result.getStepName()).isEqualTo("Result and plan");
         assertThat(result.getDescription()).isEqualTo("desc");
         assertThat(result.getRevision()).isEqualTo(1);

@@ -50,7 +50,11 @@ public class WorkoutService {
 
     @Transactional(readOnly = true)
     public List<WorkoutResponse> findAll() {
-        return findAll(EquipmentFilter.ALL);
+        return findAll(EquipmentFilter.ALL, false);
+    }
+
+    public List<WorkoutResponse> findAll(String equipmentFilter) {
+        return findAll(equipmentFilter, false);
     }
 
     /**
@@ -58,12 +62,17 @@ public class WorkoutService {
      *
      * @param equipmentFilter ALL = không lọc, NONE = chỉ workout không cần dụng cụ,
      *                        còn lại là mã dụng cụ cụ thể
+     * @param includeArchived true = kèm cả workout đã xoá mềm / lưu trữ. Chỉ dùng
+     *                        khi CM đang tìm kiếm: V97 lưu trữ toàn bộ workout SYSTEM
+     *                        cũ (ví dụ SYS_BEGINNER_FULL_BODY) nhưng vẫn giữ lịch sử
+     *                        tập, nên tìm theo mã sẽ không thấy gì nếu luôn ẩn chúng.
      */
     @Transactional(readOnly = true)
-    public List<WorkoutResponse> findAll(String equipmentFilter) {
+    public List<WorkoutResponse> findAll(String equipmentFilter, boolean includeArchived) {
         String filter = EquipmentFilter.normalise(equipmentFilter);
         return workouts.findAll().stream()
-                .filter(workout -> !STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus()))
+                .filter(workout -> includeArchived
+                        || !STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus()))
                 .filter(workout -> matchesEquipment(workout, filter))
                 // SYSTEM trước, CUSTOM (kể cả member-provided) sau; trong cùng
                 // nhóm vẫn mới cập nhật trước.

@@ -46,7 +46,7 @@ class ExerciseUnlockServiceLevelUnlockTest {
         memberProfiles = mock(MemberProfileRepository.class);
         fitnessLevels = mock(FitnessLevelRepository.class);
         service = new ExerciseUnlockService(rules, skillProgress, memberProfiles,
-                mock(UserRepository.class), fitnessLevels);
+                mock(UserRepository.class), fitnessLevels, mock(MemberOnboardingService.class));
         // Thang level chuẩn trong DB.
         when(fitnessLevels.findAll(any(Sort.class))).thenReturn(List.of(
                 level(1L, "Beginner"),

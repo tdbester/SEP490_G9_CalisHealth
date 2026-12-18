@@ -116,8 +116,14 @@ export default function WorkoutListPage() {
   const returnTo = useReturnTo();
   const [menu, setMenu] = useState({ anchor: null, workout: null });
 
-  const { data, isLoading, error, isFetching, refetch, setData } = useApiQuery(() =>
-    contentManagerApi.workouts(),
+  const { data, isLoading, error, isFetching, refetch, setData } = useApiQuery(
+    () =>
+      // Khi đang tìm kiếm thì lấy cả workout đã lưu trữ, để gõ mã cũ
+      // (VD SYS_BEGINNER_FULL_BODY) vẫn tra được thay vì "không có kết quả".
+      contentManagerApi.workouts({ includeArchived: search.trim().length > 0 }),
+    // Đổi từ khoá phải gọi lại API, nếu không danh sách vẫn giữ bản không kèm
+    // workout lưu trữ đã tải trước đó.
+    { deps: [search.trim().length > 0] },
   );
   const statusMutation = useApiMutation(
     ({ code, active }) => contentManagerApi.updateWorkoutStatus(code, active),
@@ -386,6 +392,11 @@ export default function WorkoutListPage() {
                             <Typography variant="caption" sx={{ color: CM.textDim }}>
                               {workout.code}
                             </Typography>
+                            {String(workout.templateStatus || "").toUpperCase() === "ARCHIVED" && (
+                              <Typography variant="caption" sx={{ display: "block", color: CM.textDim, fontStyle: "italic" }}>
+                                {t("contentManager.exercises.workoutArchived")}
+                              </Typography>
+                            )}
                           </Box>
                         </Stack>
                       </TableCell>

@@ -286,7 +286,15 @@ export default function App() {
         </Route>
 
         {/* Member daily training flow: schedule → daily plan → exercise detail */}
-        <Route path="/plan" element={memberPage(<DailyWorkoutPlan />)} />
+        {/* /plan cũng phải qua guard: member bỏ qua khảo sát chưa có kế hoạch để xem. */}
+        <Route
+          path="/plan"
+          element={memberPage(
+            <ScheduleAccessGuard>
+              <DailyWorkoutPlan />
+            </ScheduleAccessGuard>,
+          )}
+        />
         <Route
           path="/schedule"
           element={memberPage(

@@ -147,6 +147,8 @@ export default {
   schedule: {
     title: "Lịch tập",
     yourTrainingPlan: "Kế hoạch tập của bạn",
+    planExpiredNotice: "Nhịp tập của bạn đã hết hạn sau {{weeks}} tuần. Hãy làm lại khảo sát để chọn kế hoạch mới.",
+    retakeSurvey: "Làm lại khảo sát",
     trainingDaysLeft: "{used}/{max} ngày tập",
     weekFull: "Bạn đã đạt giới hạn ngày tập của tuần này.",
     tooManyDays: "Tuần này có {used} ngày tập, vượt quá {max} ngày mà kế hoạch cho phép. Hãy bỏ bớt một ngày để lưu.",
@@ -1417,6 +1419,8 @@ export default {
     equipmentTitle: "Dụng cụ:",
     demoVideo: "Video hướng dẫn",
     noDemoVideoYet: "Chưa có video hướng dẫn",
+    /** File video đã bị xoá khỏi Cloudinary nhưng bài tập vẫn trỏ tới URL đó. */
+    demoVideoUnavailable: "Video hướng dẫn không còn khả dụng",
     description: "Mô tả",
     noDescriptionYet: "Chưa có mô tả.",
     targetMuscles: "Nhóm cơ mục tiêu",
@@ -2149,9 +2153,9 @@ export default {
 
   /** Thanh công cụ danh sách bài tập / workout của Content Manager. */
   toolbar: {
-    listsAria: "Danh sách bài tập và buổi tập",
-    exerciseList: "Danh sách bài tập",
-    workoutList: "Danh sách buổi tập",
+    listsAria: "Bài tập và buổi tập",
+    exerciseList: "Bài tập",
+    workoutList: "Buổi tập",
   },
 
   /** Popup xem video demo bài tập. */

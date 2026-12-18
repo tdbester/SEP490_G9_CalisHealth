@@ -57,6 +57,12 @@ export default function ExerciseDetailPreview() {
   const [error, setError] = useState("");
   // null | "video" | "camera" | "upload"
   const [activeModal, setActiveModal] = useState(state?.reopenUpload ? "upload" : null);
+  /**
+   * URL video demo của bài đã trả lỗi tải (404 khi asset bị xoá trên Cloudinary).
+   * Lưu theo URL chứ không phải cờ boolean: khi chuyển sang bài khác URL đổi nên
+   * trạng thái lỗi tự reset, không cần effect dọn tay.
+   */
+  const [failedVideoSrc, setFailedVideoSrc] = useState(null);
   useEffect(() => { setActiveModal(state?.reopenUpload ? "upload" : null); }, [code, state?.reopenUpload]);
   const closeModal = () => setActiveModal(null);
 
@@ -173,6 +179,12 @@ export default function ExerciseDetailPreview() {
     { label: t("member.preview.rest"), value: `${rest}s` },
   ];
   const videoSrc = mediaUrl(exercise.demoVideoUrl);
+  /**
+   * Chỉ coi là có video khi URL tồn tại VÀ chưa từng lỗi tải. Asset có thể đã bị
+   * xoá khỏi Cloudinary trong khi DB vẫn giữ URL cũ, nên thẻ <video> phải được
+   * kiểm tra bằng onError thay vì tin tưởng URL.
+   */
+  const hasPlayableVideo = Boolean(videoSrc) && failedVideoSrc !== videoSrc;
 
   /**
    * Dụng cụ của bài đang xếp trong buổi tập.
@@ -213,8 +225,14 @@ export default function ExerciseDetailPreview() {
           <div className="exd-main">
             <div className="exd-video">
               <span className="exd-video-tag">{t("member.preview.demoVideo")}</span>
-              {videoSrc ? (
-                <video src={videoSrc} muted preload="metadata" aria-hidden="true" />
+              {hasPlayableVideo ? (
+                <video
+                  src={videoSrc}
+                  muted
+                  preload="metadata"
+                  aria-hidden="true"
+                  onError={() => setFailedVideoSrc(videoSrc)}
+                />
               ) : (
                 <div className="exd-video-empty">
                   <div className="exd-play" aria-hidden="true">
@@ -222,14 +240,18 @@ export default function ExerciseDetailPreview() {
                       <path d="M8 5v14l11-7z" />
                     </svg>
                   </div>
-                  <p>{t("member.preview.noDemoVideoYet")}</p>
+                  <p>
+                    {videoSrc
+                      ? t("member.preview.demoVideoUnavailable")
+                      : t("member.preview.noDemoVideoYet")}
+                  </p>
                 </div>
               )}
               <button
                 type="button"
                 className="exd-video-open"
                 aria-label={t("member.preview.openVideoAria", { name: exerciseName })}
-                onClick={() => setActiveModal("video")}
+                onClick={() => hasPlayableVideo && setActiveModal("video")}
               />
             </div>
 
@@ -336,7 +358,11 @@ export default function ExerciseDetailPreview() {
       </div>
 
       {activeModal === "video" && (
-        <VideoDemoModal exercise={exercise} videoSrc={videoSrc} onClose={closeModal} />
+        <VideoDemoModal
+          exercise={exercise}
+          videoSrc={hasPlayableVideo ? videoSrc : null}
+          onClose={closeModal}
+        />
       )}
       {activeModal === "camera" && (
         <CameraCheckModal

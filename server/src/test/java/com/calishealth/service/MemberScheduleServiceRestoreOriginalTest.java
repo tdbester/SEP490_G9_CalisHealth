@@ -72,7 +72,8 @@ class MemberScheduleServiceRestoreOriginalTest {
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, planner,
                 mock(MemberPlanSettingsService.class),
-                mock(com.calishealth.service.EquipmentAdapterService.class));
+                mock(com.calishealth.service.EquipmentAdapterService.class),
+                mock(com.calishealth.repository.SurveySessionRepository.class));
 
         User user = new User();
         user.setId(7L);
@@ -86,22 +87,24 @@ class MemberScheduleServiceRestoreOriginalTest {
         lenient().when(exercises.findByCode(ORIGINAL_CODE)).thenReturn(Optional.of(original));
         lenient().when(exercises.findByCode(REPLACEMENT_CODE)).thenReturn(Optional.of(replacement));
 
-        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
+        // Ngày hôm nay (không phải thứ Hai đầu tuần): buổi tập đã qua là chỉ-xem, nên
+        // test đổi bài phải dùng ngày còn sửa được.
+        LocalDate today = LocalDate.now();
         schedule = new MemberSchedule();
         schedule.setId(1L);
         schedule.setUser(user);
-        schedule.setPlanMonth(monday.withDayOfMonth(1));
+        schedule.setPlanMonth(today.withDayOfMonth(1));
 
         entry = new MemberScheduleEntry();
         entry.setId(10L);
-        entry.setScheduleDate(monday);
+        entry.setScheduleDate(today);
         entry.setWorkout(workout);
         entry.setOrderInDay(0);
         entry.setStatus("PENDING");
         entry.setSource("SYSTEM");
         schedule.getEntries().add(entry);
 
-        lenient().when(schedules.findByUserIdAndPlanMonth(7L, monday.withDayOfMonth(1)))
+        lenient().when(schedules.findByUserIdAndPlanMonth(7L, today.withDayOfMonth(1)))
                 .thenReturn(Optional.of(schedule));
         lenient().when(schedules.save(any(MemberSchedule.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -286,8 +289,8 @@ class MemberScheduleServiceRestoreOriginalTest {
     @Test
     @DisplayName("Chi tiết buổi tập: entry lưu đúng ngày và workout")
     void entryBelongsToRequestedDay() {
-        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
-        assertEquals(monday, entry.getScheduleDate());
+        LocalDate today = LocalDate.now();
+        assertEquals(today, entry.getScheduleDate());
         assertEquals(WORKOUT_CODE, entry.getWorkout().getCode());
     }
 }

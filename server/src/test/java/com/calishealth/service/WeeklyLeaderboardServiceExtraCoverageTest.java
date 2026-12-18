@@ -38,7 +38,7 @@ class WeeklyLeaderboardServiceExtraCoverageTest {
     private final LeaderboardScoringRepository scoring = mock(LeaderboardScoringRepository.class);
 
     private final WeeklyLeaderboardService service =
-            new WeeklyLeaderboardService(scoreRepository, memberProfileRepository, scoring);
+            new WeeklyLeaderboardService(scoreRepository, memberProfileRepository, scoring, mock(MemberOnboardingService.class));
 
     private static MemberProfile member(long id, int daysPerWeek, Long levelId) {
         MemberProfile profile = new MemberProfile();
