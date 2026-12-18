@@ -349,6 +349,9 @@ export default {
     done: "Done",
     goToDashboard: "Go to dashboard",
     goBack: "Go back",
+    /** Nút mắt hiện/ẩn mật khẩu dùng chung cho mọi form có ô mật khẩu. */
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     openAccountMenu: "Open account menu",
     openStreak: "Open your day streak",
     streakDays_one: "{{count}} day",

@@ -5,6 +5,7 @@ import api from "../api/client";
 import "./Login.css";
 import AuthLogo from "../components/AuthLogo";
 import ImeNotice from "../components/ImeNotice";
+import PasswordEyeToggle from "../components/PasswordEyeToggle";
 import { hasNonAscii, isStrongPassword } from "../utils/authInput";
 
 /** Shown after an admin created the account with a temporary password. */
@@ -13,6 +14,8 @@ export default function ChangePassword() {
   const navigate = useNavigate();
   const hasToken = Boolean(localStorage.getItem("token"));
   const [form, setForm] = useState({ oldPassword: "", newPassword: "", confirmNewPassword: "" });
+  /** Mắt soi mật khẩu theo từng ô: mở riêng ô nào thì chỉ ô đó hiện chữ. */
+  const [visible, setVisible] = useState({ oldPassword: false, newPassword: false, confirmNewPassword: false });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -70,12 +73,16 @@ export default function ChangePassword() {
         <input
           id={`cp-${key}`}
           className="login-input"
-          type="password"
+          type={visible[key] ? "text" : "password"}
           placeholder={placeholder}
           value={form[key]}
           onChange={set(key)}
           autoComplete={key === "oldPassword" ? "current-password" : "new-password"}
           required
+        />
+        <PasswordEyeToggle
+          visible={visible[key]}
+          onToggle={() => setVisible((current) => ({ ...current, [key]: !current[key] }))}
         />
       </div>
       <ImeNotice warn={imeWarn[key]} />

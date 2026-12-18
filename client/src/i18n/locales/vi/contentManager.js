@@ -76,6 +76,8 @@ export default {
     escalate: "Chuyển quản trị",
     reject: "Từ chối",
     resolutionLabel: "Ghi chú",
+    cmResolutionLabel: "Ghi chú của Content Manager",
+    adminResolutionLabel: "Ghi chú của Admin",
     dialogIntro:
       "Ghi chú xử lý sẽ được gửi lại cho thành viên cùng trạng thái của đơn.",
     noteLabel: "Ghi chú xử lý",

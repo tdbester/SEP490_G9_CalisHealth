@@ -703,9 +703,14 @@ export default function PoseTrackingPage() {
     // Đồng hồ thời lượng dừng khi hướng dẫn đang mở: thời gian đọc hướng dẫn
     // không được tính vào bài tập.
     if (!running || prepRemaining > 0 || isTourActive) return undefined;
+    // Set cuối đã đạt mục tiêu -> dừng hẳn đồng hồ. Trước đây đồng hồ vẫn chạy
+    // tiếp trong lúc chờ chuyển màn nghỉ/kết quả nên thời lượng bị đội lên.
+    const lastSetDone = (isHold ? hold.setComplete : reps.setComplete)
+      && (isHold ? hold.setNumber : reps.setNumber) >= config.sets;
+    if (lastSetDone) return undefined;
     const timer = setInterval(() => setElapsed((prev) => prev + 1), 1000);
     return () => clearInterval(timer);
-  }, [running, prepRemaining, isTourActive]);
+  }, [running, prepRemaining, isTourActive, isHold, hold.setComplete, hold.setNumber, reps.setComplete, reps.setNumber, config.sets]);
 
   // ------------------------------------------------------------------ actions
   const togglePause = () => {
@@ -1223,9 +1228,11 @@ export default function PoseTrackingPage() {
   const hasFormScore = prepRemaining <= 0
     && typeof formScore === "number"
     && Number.isFinite(formScore);
+  // Ngưỡng xanh hạ xuống 70 để khớp công thức điểm (dưới 70 mới được nâng
+  // nhẹ) -> điểm đã nâng vẫn hiện xanh, không rơi vào màu cảnh báo.
   const formTone = !hasFormScore
     ? "good"
-    : formScore >= 80 ? "good" : formScore >= 60 ? "warn" : "bad";
+    : formScore >= 70 ? "good" : formScore >= 60 ? "warn" : "bad";
 
   /** Thông số chính: reps cho bài REPS, giây cho bài HOLD. */
   const primaryMetric = useMemo(() => {
@@ -1268,9 +1275,6 @@ export default function PoseTrackingPage() {
       <SessionTopbar
         onBack={stopSession}
         onBrand={goToDashboard}
-        right={
-          <VoiceToggleButton className="pt-icon-btn" />
-        }
       />
 
       <div className="pt-body">
@@ -1351,9 +1355,13 @@ export default function PoseTrackingPage() {
         {/* ---------------------------------------------------- stats panel */}
         <aside className="pt-panel" data-guide="pose-panel">
           {/* 1. Tên bài + bộ đếm rep/hold: thứ member liếc nhiều nhất khi tập
-              nên đứng đầu panel. */}
-          <section className="pt-card">
-            <p className="pt-card-label">{primaryMetric.label}</p>
+              nên đứng đầu panel. Nút bật/tắt coach voice nằm ngay góc phải
+              trên khung này để member thấy nó thuộc về bài đang tập. */}
+          <section className="pt-card pt-card--metric">
+            <div className="pt-card-head">
+              <p className="pt-card-label">{primaryMetric.label}</p>
+              <VoiceToggleButton className="pt-voice-inline" />
+            </div>
             <p className="pt-reps">{primaryMetric.value}</p>
             <p className="pt-set">{primaryMetric.sub}</p>
           </section>

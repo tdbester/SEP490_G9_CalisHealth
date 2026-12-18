@@ -41,13 +41,33 @@ public class MaintenanceScheduleService {
                     "MEMBER_VIDEO_UPLOADS",
                     "AI_POSE_ASSESSMENT",
                     "SYSTEM_STORAGE_CDN",
-                    "ADMIN_MANAGEMENT_PORTAL"
+                    "ADMIN_MANAGEMENT_PORTAL",
+                    "MEMBER_DASHBOARD",
+                    "MEMBER_LIBRARY",
+                    "MEMBER_FAVORITES",
+                    "MEMBER_LEADERBOARD",
+                    "MEMBER_FEEDBACK",
+                    "MEMBER_TRACKING",
+                    "CM_DASHBOARD",
+                    "CM_DAILY_PLANS",
+                    "CM_LIBRARY",
+                    "CM_ADMIN_PORTAL"
             );
     private static final List<String> AREA_ORDER =
             List.of(
                     "MEMBER_APP_ACCESS",
+                    "MEMBER_DASHBOARD",
+                    "MEMBER_LIBRARY",
+                    "MEMBER_FAVORITES",
+                    "MEMBER_LEADERBOARD",
+                    "MEMBER_FEEDBACK",
+                    "MEMBER_TRACKING",
                     "MEMBER_VIDEO_UPLOADS",
                     "AI_POSE_ASSESSMENT",
+                    "CM_ADMIN_PORTAL",
+                    "CM_DASHBOARD",
+                    "CM_DAILY_PLANS",
+                    "CM_LIBRARY",
                     "SYSTEM_STORAGE_CDN",
                     "ADMIN_MANAGEMENT_PORTAL"
             );
@@ -55,20 +75,40 @@ public class MaintenanceScheduleService {
     /** Cột message trong DB là TEXT; chặn sớm để không sinh lỗi 500 khi ghi quá giới hạn. */
     private static final int MAX_MESSAGE_LENGTH = 2000;
     private static final int PAGE_SIZE = 10;
-    private static final Map<String, String> AREA_LABELS = Map.of(
-            "MEMBER_APP_ACCESS", "Member App Access",
-            "MEMBER_VIDEO_UPLOADS", "Member Video Uploads",
-            "AI_POSE_ASSESSMENT", "AI Pose Assessment",
-            "SYSTEM_STORAGE_CDN", "System Storage & CDN",
-            "ADMIN_MANAGEMENT_PORTAL", "Admin Management Portal"
+    private static final Map<String, String> AREA_LABELS = Map.ofEntries(
+            Map.entry("MEMBER_APP_ACCESS", "Member App Access"),
+            Map.entry("MEMBER_DASHBOARD", "Member Dashboard"),
+            Map.entry("MEMBER_LIBRARY", "Member Library"),
+            Map.entry("MEMBER_FAVORITES", "Member Favorites"),
+            Map.entry("MEMBER_LEADERBOARD", "Member Leaderboard"),
+            Map.entry("MEMBER_FEEDBACK", "Member Feedback"),
+            Map.entry("MEMBER_TRACKING", "Member Tracking"),
+            Map.entry("MEMBER_VIDEO_UPLOADS", "Member Video Uploads"),
+            Map.entry("AI_POSE_ASSESSMENT", "AI Pose Assessment"),
+            Map.entry("CM_ADMIN_PORTAL", "Content Manager Admin Portal"),
+            Map.entry("CM_DASHBOARD", "Content Manager Dashboard"),
+            Map.entry("CM_DAILY_PLANS", "Content Manager Daily Training Plans"),
+            Map.entry("CM_LIBRARY", "Content Manager Content Library"),
+            Map.entry("SYSTEM_STORAGE_CDN", "System Storage & CDN"),
+            Map.entry("ADMIN_MANAGEMENT_PORTAL", "Admin Management Portal")
     );
     /** Nhãn khu vực bằng tiếng Việt cho bản dịch thông báo bảo trì. */
-    private static final Map<String, String> AREA_LABELS_VI = Map.of(
-            "MEMBER_APP_ACCESS", "Ứng dụng thành viên",
-            "MEMBER_VIDEO_UPLOADS", "Tải video của thành viên",
-            "AI_POSE_ASSESSMENT", "Chấm điểm tư thế bằng AI",
-            "SYSTEM_STORAGE_CDN", "Lưu trữ & CDN của hệ thống",
-            "ADMIN_MANAGEMENT_PORTAL", "Cổng quản trị"
+    private static final Map<String, String> AREA_LABELS_VI = Map.ofEntries(
+            Map.entry("MEMBER_APP_ACCESS", "Ứng dụng thành viên"),
+            Map.entry("MEMBER_DASHBOARD", "Bảng điều khiển thành viên"),
+            Map.entry("MEMBER_LIBRARY", "Thư viện thành viên"),
+            Map.entry("MEMBER_FAVORITES", "Bài tập yêu thích"),
+            Map.entry("MEMBER_LEADERBOARD", "Bảng xếp hạng"),
+            Map.entry("MEMBER_FEEDBACK", "Góp ý & khiếu nại"),
+            Map.entry("MEMBER_TRACKING", "Theo dõi tiến độ"),
+            Map.entry("MEMBER_VIDEO_UPLOADS", "Tải video của thành viên"),
+            Map.entry("AI_POSE_ASSESSMENT", "Chấm điểm tư thế bằng AI"),
+            Map.entry("CM_ADMIN_PORTAL", "Khu quản trị nội dung"),
+            Map.entry("CM_DASHBOARD", "Bảng điều khiển quản lý nội dung"),
+            Map.entry("CM_DAILY_PLANS", "Kế hoạch tập hằng ngày"),
+            Map.entry("CM_LIBRARY", "Kho nội dung"),
+            Map.entry("SYSTEM_STORAGE_CDN", "Lưu trữ & CDN của hệ thống"),
+            Map.entry("ADMIN_MANAGEMENT_PORTAL", "Cổng quản trị")
     );
     private static final DateTimeFormatter PREVIEW_DATE =
             DateTimeFormatter.ofPattern("MMM d, yyyy hh:mm a", java.util.Locale.ENGLISH);

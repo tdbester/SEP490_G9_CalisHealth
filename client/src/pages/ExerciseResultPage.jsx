@@ -324,7 +324,7 @@ export default function ExerciseResultPage() {
 
   return (
     <div className="rs-page">
-      <SessionTopbar showBack={false} />
+      <SessionTopbar onBack={backToPlan} />
 
       <main className="rs-body">
         {/* ------------------------------------------------------- tiêu đề */}

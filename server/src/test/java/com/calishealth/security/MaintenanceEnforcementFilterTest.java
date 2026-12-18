@@ -47,7 +47,7 @@ class MaintenanceEnforcementFilterTest {
     }
 
     @Test
-    void leavesAdminRequestsAvailableDuringMemberAppMaintenance() throws Exception {
+    void enforcesAdminPortalLockForAdminRequests() throws Exception {
         authenticateAs("ADMIN");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/admin/dashboard");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -55,8 +55,38 @@ class MaintenanceEnforcementFilterTest {
 
         filter.doFilter(request, response, (req, res) -> continued[0] = true);
 
+        // Cổng quản trị khoá thì API admin bị chặn.
         assertTrue(continued[0]);
-        verify(schedules, never()).isServiceUnderMaintenance(anyString());
+        verify(schedules).isServiceUnderMaintenance("ADMIN_MANAGEMENT_PORTAL");
+    }
+
+    @Test
+    void blocksAdminRequestsWhenAdminPortalIsLocked() throws Exception {
+        authenticateAs("ADMIN");
+        when(schedules.isServiceUnderMaintenance("ADMIN_MANAGEMENT_PORTAL")).thenReturn(true);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/admin/users");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, (req, res) -> {
+            throw new AssertionError("Admin API must be blocked when the admin portal is locked");
+        });
+
+        assertEquals(503, response.getStatus());
+        assertTrue(response.getContentAsString().contains("ADMIN_MANAGEMENT_PORTAL"));
+    }
+
+    @Test
+    void keepsMaintenanceConsoleReachableWhenAdminPortalIsLocked() throws Exception {
+        authenticateAs("ADMIN");
+        when(schedules.isServiceUnderMaintenance("ADMIN_MANAGEMENT_PORTAL")).thenReturn(true);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/admin/maintenance/locks");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        boolean[] continued = {false};
+
+        filter.doFilter(request, response, (req, res) -> continued[0] = true);
+
+        // Admin phải luôn mở khoá được cửa khi đã khoá.
+        assertTrue(continued[0]);
     }
 
     @Test

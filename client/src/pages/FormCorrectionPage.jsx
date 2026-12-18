@@ -6,9 +6,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import ListAltRoundedIcon from "@mui/icons-material/ListAltRounded";
 import SessionTopbar from "../components/session/SessionTopbar";
-import formCorrectionApi from "../api/formCorrection";
 import { libraryApi } from "../api/client";
-import demoReferenceApi from "../api/demoReference";
 import { translateIssueList } from "../utils/demoFormIssues";
 import { contentText } from "../utils/exerciseLabels";
 import { readWorkoutQueue } from "../utils/workoutResults";
@@ -241,57 +239,6 @@ export default function FormCorrectionPage() {
 
   /** Kế hoạch sửa form từ server (ngưỡng chấm + bước sửa). */
   const [plan, setPlan] = useState(null);
-
-  /**
-   * Góc mục tiêu lấy từ video demo (giai đoạn 9).
-   *
-   * Khi bài tập được CM bật "chấm theo demo", mốc so sánh không còn là ngưỡng
-   * rule nữa mà là góc của chính video demo -> hiển thị cho member biết
-   * hệ thống đang so với cái gì.
-   */
-  const [demoReference, setDemoReference] = useState(null);
-
-  useEffect(() => {
-    if (!exerciseCode) return undefined;
-    let cancelled = false;
-    demoReferenceApi
-      .get(exerciseCode)
-      .then((data) => {
-        if (!cancelled) setDemoReference(data?.hasReference ? data : null);
-      })
-      .catch(() => {
-        // Không lấy được thì không hiển thị phần mục tiêu demo.
-        if (!cancelled) setDemoReference(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [exerciseCode]);
-
-  /**
-   * Góc mục tiêu của từng khớp theo video demo.
-   *
-   * Dùng góc trung bình của rep đầu tiên làm mốc (rep đầu thường sạch nhất,
-   * và là rep đầu tiên mà người tập thực hiện).
-   */
-  const demoTargets = useMemo(() => {
-    const reps = demoReference?.reps;
-    if (!Array.isArray(reps) || !reps.length) return [];
-    const firstRepIndex = Math.min(...reps.map((rep) => Number(rep.repIndex) || 0));
-    const targets = [];
-    for (const rep of reps) {
-      if ((Number(rep.repIndex) || 0) !== firstRepIndex) continue;
-      const joint = String(rep.joint || "").toUpperCase();
-      if (!joint || targets.some((item) => item.joint === joint)) continue;
-      targets.push({
-        joint,
-        avgAngle: rep.avgAngle ?? null,
-        bottomAngle: rep.bottomAngle ?? null,
-        topAngle: rep.topAngle ?? null,
-      });
-    }
-    return targets;
-  }, [demoReference]);
 
   /**
    * Các khớp đang bị lỗi -> server dùng để ưu tiên bước sửa đúng lỗi.
@@ -661,30 +608,6 @@ export default function FormCorrectionPage() {
 
           {/* ------------------------------------------ cột phải: chi tiết */}
           <div className="fc-side">
-            {/* Góc mục tiêu lấy từ video demo (nếu bài đang chấm theo demo). */}
-            {demoTargets.length > 0 && (
-              <section className="fc-card fc-card--demo">
-                <h2 className="fc-fix-title">{t("member.correction.demoTargets")}</h2>
-                <p className="fc-demo-hint">{t("member.correction.demoTargetsHint")}</p>
-                <ul className="fc-demo-list">
-                  {demoTargets.map((target) => (
-                    <li key={target.joint} className="fc-demo-item">
-                      <span className="fc-demo-joint">
-                        {metricLabel({ joint: target.joint }, t)}
-                      </span>
-                      <span className="fc-demo-angle">
-                        {t("member.correction.demoTargetAngle", {
-                          avg: target.avgAngle ?? "—",
-                          min: target.bottomAngle ?? "—",
-                          max: target.topAngle ?? "—",
-                        })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
             {/* Danh sách lỗi. */}
             <section className="fc-card fc-card--issues">
               {issues.length > 0 ? (

@@ -138,6 +138,17 @@ export default {
     categoryTechnical: "Lỗi kỹ thuật",
     categoryOther: "Khác",
     resolutionTitle: "Kết quả xử lý",
+    /** Ghi chú xử lý tách theo vai trò trên màn chi tiết. */
+    cmNoteTitle: "Ghi chú của Content Manager",
+    adminNoteTitle: "Ghi chú của Admin",
+    detailTitle: "Chi tiết phiếu",
+    backToDetail: "Xem chi tiết",
+    openDetailAria: "Mở chi tiết phiếu {{title}}",
+    detailLoadFailed: "Không tải được phiếu này.",
+    submittedAt: "Gửi lúc",
+    escalatedAt: "Chuyển lên Admin lúc",
+    resolvedAt: "Đóng lúc",
+    noNote: "Chưa có ghi chú.",
     emptyTitle: "Bạn chưa gửi đơn nào",
     emptyDesc:
       "Bấm “Gửi góp ý mới” để gửi góp ý hoặc khiếu nại của bạn tới ban quản lý.",
@@ -602,6 +613,19 @@ export default {
     periodThisMonth: "tháng này",
     periodLast3Months: "3 tháng gần nhất",
     periodThisYear: "năm nay",
+    /** Nhãn nút chọn khoảng thời gian (1M/3M/1Y). */
+    range1M: "1T",
+    range3M: "3T",
+    range1Y: "1N",
+    /** Trục hoành của biểu đồ volume. */
+    axisWeek: "Tuần {{count}}",
+    axisQuarter: "Quý {{count}} {{year}}",
+    quarterMonths: "{{from}} – {{to}}",
+    /** Nhận xét AI ghép từ số liệu server trả về. */
+    insightTitle_one: "Bạn đã hoàn thành {{reps}} lần{{holdPart}} trong {{count}} buổi tập {{period}}",
+    insightTitle_other: "Bạn đã hoàn thành {{reps}} lần{{holdPart}} trong {{count}} buổi tập {{period}}",
+    insightTitleHold: " và {{holds}} giữ",
+    insightText: "{{ratio}}% số lần tập của bạn đạt chuẩn ({{valid}}/{{total}} lần).",
   },
 
   rest: {
@@ -854,10 +878,6 @@ export default {
     detailSeenThisSet: "Lệch {{value}}° · thấy ở hiệp này",
     detailAvg: "Góc {{angle}} trung bình {{value}}° (mục tiêu {{sign}} {{target}}°)",
     detailScore: "Điểm thành phần {{value}}/100 · thấy ở {{count}}/{{total}} lần tập",
-    /** Góc mục tiêu lấy từ video demo (giai đoạn 9). */
-    demoTargets: "Góc mục tiêu theo video demo",
-    demoTargetsHint: "Bài này đang được chấm theo độ lệch với video demo. Các góc dưới đây là mốc hệ thống dùng để so sánh.",
-    demoTargetAngle: "TB {{avg}}° · min {{min}}° · max {{max}}°",
   },
 
   library: {
@@ -1337,6 +1357,8 @@ export default {
     rest: "nghỉ",
     setSummary: "{{sets}} hiệp · {{dosage}} · nghỉ {{rest}}",
     startWorkout: "Bắt đầu tập",
+    /** Nút trên màn CHI TIẾT BÀI TẬP (không phải workout) -> nhãn phải là exercise. */
+    startExercise: "Bắt đầu bài tập",
     couldNotStart: "Buổi tập này chưa có bài tập nào để bắt đầu.",
     workoutLockedBadge: "Đang khoá",
     workoutLocked:
@@ -1432,6 +1454,7 @@ export default {
     rest: "Nghỉ",
     browseFile: "Chọn tệp",
     startWorkout: "Bắt đầu tập",
+    startExercise: "Bắt đầu bài tập",
     openVideoAria: "Mở video hướng dẫn {{name}}",
     /** Bài đang khoá trong Cây bài tập -> không tập được. */
     exerciseLocked:

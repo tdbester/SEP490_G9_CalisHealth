@@ -138,6 +138,17 @@ export default {
     categoryTechnical: "Technical issue",
     categoryOther: "Other",
     resolutionTitle: "Resolution",
+    /** Ghi chú xử lý tách theo vai trò trên màn chi tiết. */
+    cmNoteTitle: "Content Manager note",
+    adminNoteTitle: "Administrator note",
+    detailTitle: "Ticket detail",
+    backToDetail: "View detail",
+    openDetailAria: "Open detail of ticket {{title}}",
+    detailLoadFailed: "Could not load this ticket.",
+    submittedAt: "Submitted",
+    escalatedAt: "Escalated to admin",
+    resolvedAt: "Closed at",
+    noNote: "No note yet.",
     emptyTitle: "You have not submitted any tickets yet",
     emptyDesc:
       "Tap “Submit new feedback” to send your feedback or complaint to the management team.",
@@ -599,6 +610,19 @@ export default {
     periodThisMonth: "this month",
     periodLast3Months: "in the last 3 months",
     periodThisYear: "this year",
+    /** Nhãn nút chọn khoảng thời gian (1M/3M/1Y). */
+    range1M: "1M",
+    range3M: "3M",
+    range1Y: "1Y",
+    /** Trục hoành của biểu đồ volume. */
+    axisWeek: "Week {{count}}",
+    axisQuarter: "Q{{count}} {{year}}",
+    quarterMonths: "{{from}} – {{to}}",
+    /** Nhận xét AI ghép từ số liệu server trả về. */
+    insightTitle_one: "You completed {{reps}} reps{{holdPart}} in {{count}} session {{period}}",
+    insightTitle_other: "You completed {{reps}} reps{{holdPart}} in {{count}} sessions {{period}}",
+    insightTitleHold: " and {{holds}} of holds",
+    insightText: "{{ratio}}% of your reps were clean ({{valid}} of {{total}} reps).",
   },
 
   rest: {
@@ -850,10 +874,6 @@ export default {
     detailSeenThisSet: "{{value}}° deviation · seen in this set",
     detailAvg: "Avg {{angle}} angle {{value}}° (target {{sign}} {{target}}°)",
     detailScore: "Component score {{value}}/100 · seen in {{count}}/{{total}} reps",
-    /** Target angles taken from the demo video. */
-    demoTargets: "Target angles from the demo video",
-    demoTargetsHint: "This exercise is scored against the demo video. The angles below are the reference the system compares against.",
-    demoTargetAngle: "avg {{avg}}° · min {{min}}° · max {{max}}°",
   },
 
   library: {
@@ -1333,6 +1353,8 @@ export default {
     rest: "rest",
     setSummary: "{{sets}} sets · {{dosage}} · {{rest}} rest",
     startWorkout: "Start workout",
+    /** Nút trên màn CHI TIẾT BÀI TẬP (không phải workout) -> nhãn phải là exercise. */
+    startExercise: "Start exercise",
     couldNotStart: "This workout has no exercise you can start yet.",
     workoutLockedBadge: "Locked",
     workoutLocked:
@@ -1427,6 +1449,7 @@ export default {
     rest: "Rest",
     browseFile: "Browse file",
     startWorkout: "Start workout",
+    startExercise: "Start exercise",
     openVideoAria: "Open {{name}} demo video",
     /** Exercise locked in the Exercise Tree -> cannot be trained. */
     exerciseLocked:

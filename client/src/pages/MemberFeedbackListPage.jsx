@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   FEEDBACK_CATEGORY,
@@ -87,6 +87,7 @@ function formatDate(value, locale = "vi-VN") {
  */
 export default function MemberFeedbackListPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -226,7 +227,17 @@ export default function MemberFeedbackListPage() {
             {visibleItems.map((item) => (
               <article
                 key={item.id}
-                className="rounded-2xl border border-[#33285f] bg-[#15102e] p-5"
+                role="link"
+                tabIndex={0}
+                aria-label={t("member.feedback.openDetailAria", { title: item.title })}
+                onClick={() => navigate(`/library/feedback/${item.id}`)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    navigate(`/library/feedback/${item.id}`);
+                  }
+                }}
+                className="cursor-pointer rounded-2xl border border-[#33285f] bg-[#15102e] p-5 transition-colors hover:border-[#4b3d80] hover:bg-[#1a1438] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8b6cff]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -250,7 +261,30 @@ export default function MemberFeedbackListPage() {
                   {item.content}
                 </p>
 
-                {item.resolutionNote ? (
+                {/* Ghi chú xử lý: tách riêng CM và Admin để không đơn nào ghi
+                    đè đơn kia. `resolutionNote` là kết luận cuối cùng của bản
+                    server cũ -> chỉ dùng khi chưa có 2 ghi chú mới. */}
+                {item.cmResolutionNote ? (
+                  <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
+                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
+                      {t("member.feedback.cmNoteTitle")}
+                    </p>
+                    <p className="whitespace-pre-wrap text-sm text-slate-200">
+                      {item.cmResolutionNote}
+                    </p>
+                  </div>
+                ) : null}
+                {item.adminResolutionNote ? (
+                  <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
+                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
+                      {t("member.feedback.adminNoteTitle")}
+                    </p>
+                    <p className="whitespace-pre-wrap text-sm text-slate-200">
+                      {item.adminResolutionNote}
+                    </p>
+                  </div>
+                ) : null}
+                {!item.cmResolutionNote && !item.adminResolutionNote && item.resolutionNote ? (
                   <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
                     <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
                       {t("member.feedback.resolutionTitle")}

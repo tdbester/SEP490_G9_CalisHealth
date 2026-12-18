@@ -481,13 +481,14 @@ function averageAngle(userAngles, joint) {
  * @param {number} options.demoScore - diem chat luong demo (0-100) cua bai tap
  * @returns {number} 0..100
  */
-export function aggregateSetScore({ repScores, demoScore }) {
+export function aggregateSetScore({ repScores }) {
   const base = aggregateRepScores(repScores);
-  if (demoScore == null || !Number.isFinite(demoScore)) return base;
-  // Demo chat luong kem -> diem toi da co cap tren, nhung van phan biet
-  // "nguoi tap sai" voi "demo khong tot".
-  const qualityFactor = Math.max(0.5, Math.min(1, demoScore / 100));
-  return Math.max(0, Math.min(100, base * qualityFactor));
+  // Điểm dưới 70 được nâng nhẹ (15%) để không quá gắt; từ 70 trở lên giữ
+  // nguyên để điểm cao vẫn phản ánh đúng chất lượng, và luôn cap 100.
+  // Chất lượng video demo KHÔNG còn nhân vào điểm: demo kém là lỗi của
+  // người quay mẫu, không phải của người tập.
+  if (base < 70) return Math.min(100, Math.round(base * 1.15));
+  return Math.round(base);
 }
 
 /**

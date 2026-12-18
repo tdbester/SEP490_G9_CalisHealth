@@ -46,6 +46,7 @@ import SystemWorkoutDetailPage from "./pages/SystemWorkoutDetailPage";
 import FavoritesPage from "./pages/FavoritesPage";
 import MemberFeedbackListPage from "./pages/MemberFeedbackListPage";
 import MemberFeedbackCreatePage from "./pages/MemberFeedbackCreatePage";
+import MemberFeedbackDetailPage from "./pages/MemberFeedbackDetailPage";
 import ContentFeedbackPage from "./pages/ContentFeedbackPage";
 import ContentFeedbackDetailPage from "./pages/ContentFeedbackDetailPage";
 import AdminFeedbackPage from "./pages/AdminFeedbackPage";
@@ -54,6 +55,7 @@ import { FavoritesProvider } from "./context/FavoritesContext";
 import { GuideProvider } from "./guide/GuideProvider";
 import GuideRunner from "./guide/GuideRunner";
 import ProtectedRoute from "./components/ProtectedRoute";
+import FeatureGuard from "./components/FeatureGuard";
 import GuestBlockedRoute from "./components/GuestBlockedRoute";
 import LibraryRoute from "./components/LibraryRoute";
 import ContentManagerDashboard from "./pages/ContentManagerDashboard";
@@ -103,9 +105,11 @@ import { ContentManagementPage } from "./features/content-manager/pages/ContentM
 
 export default function App() {
   const { t } = useTranslation();
-  const memberPage = (page) => (
+  const memberPage = (page, featureKeys) => (
     <ProtectedRoute>
-      <AdminLayout>{page}</AdminLayout>
+      <FeatureGuard featureKeys={featureKeys}>
+        <AdminLayout>{page}</AdminLayout>
+      </FeatureGuard>
     </ProtectedRoute>
   );
   // ── Library: GUEST (chưa đăng nhập) cũng xem được trang tổng quan và các
@@ -147,7 +151,7 @@ export default function App() {
           <Route path="/" element={<RoleHomeRoute />} />
           <Route path="/dashboard" element={<Navigate to="/" replace />} />
           <Route path="/day-streak" element={memberPage(<DayStreak />)} />
-          <Route path="/leaderboard" element={memberPage(<LeaderboardPage />)} />
+          <Route path="/leaderboard" element={memberPage(<LeaderboardPage />, "MEMBER_LEADERBOARD")} />
           {/* Onboarding survey của member (sau khi đăng nhập); URL theo Figma: /survey/body-information … */}
           <Route
             path="/survey"
@@ -250,12 +254,15 @@ export default function App() {
         <Route path="/library/custom-workouts" element={<Navigate to="/library/custom" replace />} />
         <Route path="/library/custom-workouts/:id" element={memberPage(<CustomWorkoutDetailPage />)} />
         <Route path="/library/skills/tree" element={memberPage(<CalisthenicsExerciseTreePage />)} />
-        <Route path="/library/favorites" element={memberPage(<FavoritesPage />)} />
-        <Route path="/favorites" element={memberPage(<FavoritesPage />)} />
-        <Route path="/library/feedback" element={memberPage(<MemberFeedbackListPage />)} />
-        <Route path="/library/feedback/new" element={memberPage(<MemberFeedbackCreatePage />)} />
-        <Route path="/feedback" element={memberPage(<MemberFeedbackListPage />)} />
-        <Route path="/feedback/new" element={memberPage(<MemberFeedbackCreatePage />)} />
+        <Route path="/library/favorites" element={memberPage(<FavoritesPage />, "MEMBER_FAVORITES")} />
+        <Route path="/favorites" element={memberPage(<FavoritesPage />, "MEMBER_FAVORITES")} />
+        <Route path="/library/feedback" element={memberPage(<MemberFeedbackListPage />, "MEMBER_FEEDBACK")} />
+        <Route path="/library/feedback/new" element={memberPage(<MemberFeedbackCreatePage />, "MEMBER_FEEDBACK")} />
+        {/* Chi tiết phiếu — bấm vào một đơn ở danh sách sẽ mở trang này. */}
+        <Route path="/library/feedback/:id" element={memberPage(<MemberFeedbackDetailPage />, "MEMBER_FEEDBACK")} />
+        <Route path="/feedback" element={memberPage(<MemberFeedbackListPage />, "MEMBER_FEEDBACK")} />
+        <Route path="/feedback/new" element={memberPage(<MemberFeedbackCreatePage />, "MEMBER_FEEDBACK")} />
+        <Route path="/feedback/:id" element={memberPage(<MemberFeedbackDetailPage />, "MEMBER_FEEDBACK")} />
         <Route path="/explore" element={memberPage(<CalisthenicsExerciseTreePage />)} />
 
         {/* Admin area (role ADMIN) - the guard reads /auth/me, same pattern as /content. */}
@@ -363,15 +370,15 @@ export default function App() {
         />
         <Route
           path="/tracking"
-          element={memberPage(<HealthTracking />)}
+          element={memberPage(<HealthTracking />, "MEMBER_TRACKING")}
         />
         <Route
           path="/tracking/workout-history"
-          element={memberPage(<WorkoutHistory />)}
+          element={memberPage(<WorkoutHistory />, "MEMBER_TRACKING")}
         />
         <Route
           path="/tracking/assessment"
-          element={memberPage(<PerformanceAnalytics />)}
+          element={memberPage(<PerformanceAnalytics />, "MEMBER_TRACKING")}
         />
         {/* Profile of a MEMBER (CONTENT_MANAGER and ADMIN have /content/profile and /admin/profile). */}
         <Route

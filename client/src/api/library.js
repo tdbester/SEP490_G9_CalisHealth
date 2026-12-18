@@ -17,6 +17,12 @@ export const getMaintenanceServiceStatus = async (serviceKey) => {
   return response.data;
 };
 
+/** Trạng thái khoá của TẤT CẢ khu vực (dùng để ẩn item sidebar / chặn route). */
+export const getMaintenanceServiceStatuses = async () => {
+  const response = await api.get("/public/maintenance/statuses");
+  return response.data || {};
+};
+
 export const getExerciseCounts = async () => {
   const response = await api.get("/library/counts");
   return response.data;

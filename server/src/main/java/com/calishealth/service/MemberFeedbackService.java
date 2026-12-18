@@ -93,6 +93,21 @@ public class MemberFeedbackService {
         return items;
     }
 
+    /**
+     * Chi tiết một đơn của chính Member.
+     *
+     * <p>Chỉ trả đơn thuộc về member đang đăng nhập; đơn của người khác trả 404
+     * như không tồn tại.</p>
+     */
+    @Transactional(readOnly = true)
+    public FeedbackResponse detailForMember(String memberEmail, Long feedbackId) {
+        User member = requireUser(memberEmail);
+        MemberFeedback feedback = feedbacks.findById(feedbackId)
+                .filter(row -> row.getMemberId().equals(member.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Feedback not found"));
+        return toResponse(feedback, member);
+    }
+
     // ------------------------------------------------------------------
     // Content Manager
     // ------------------------------------------------------------------
@@ -166,6 +181,8 @@ public class MemberFeedbackService {
             note = null;
         }
         feedback.setHandledBy(handler.getId());
+        // Ghi chú của CM lưu riêng để Admin kết luận không ghi đè mất.
+        feedback.setCmResolutionNote(note);
 
         switch (action) {
             case "APPROVE" -> {
@@ -177,7 +194,8 @@ public class MemberFeedbackService {
             }
             case "ESCALATE" -> {
                 feedback.setStatus(MemberFeedback.Status.ESCALATED);
-                feedback.setResolutionNote(note);
+                // Đơn đang chờ Admin -> kết luận cuối cùng chưa có.
+                feedback.setResolutionNote(null);
                 feedback.setEscalatedAt(java.time.LocalDateTime.now());
                 feedbacks.save(feedback);
                 notifyAdminsEscalated(feedback);
@@ -261,6 +279,8 @@ public class MemberFeedbackService {
             note = null;
         }
         feedback.setHandledBy(admin.getId());
+        // Kết luận của Admin lưu riêng, giữ nguyên ghi chú trước đó của CM.
+        feedback.setAdminResolutionNote(note);
         feedback.setResolutionNote(note);
         feedback.setResolvedAt(java.time.LocalDateTime.now());
         boolean rejected = action.equals("REJECT");
@@ -364,6 +384,8 @@ public class MemberFeedbackService {
                 feedback.getCategory().name(),
                 feedback.getStatus().name(),
                 feedback.getResolutionNote(),
+                feedback.getCmResolutionNote(),
+                feedback.getAdminResolutionNote(),
                 feedback.getMemberId(),
                 member == null ? null : member.getFullName(),
                 member == null ? null : member.getEmail(),

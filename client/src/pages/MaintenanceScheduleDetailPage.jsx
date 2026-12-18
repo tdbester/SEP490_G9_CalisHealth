@@ -16,8 +16,18 @@ import { apiErrorMessage } from "../utils/apiError";
 
 const AREA_LABEL_KEYS = {
   MEMBER_APP_ACCESS: "admin.maintenance.detail.areaMemberApp",
+  MEMBER_DASHBOARD: "admin.maintenance.memberDashboard",
+  MEMBER_LIBRARY: "admin.maintenance.memberLibrary",
+  MEMBER_FAVORITES: "admin.maintenance.memberFavorites",
+  MEMBER_LEADERBOARD: "admin.maintenance.memberLeaderboard",
+  MEMBER_FEEDBACK: "admin.maintenance.memberFeedback",
+  MEMBER_TRACKING: "admin.maintenance.memberTracking",
   MEMBER_VIDEO_UPLOADS: "admin.maintenance.detail.areaVideoUploads",
   AI_POSE_ASSESSMENT: "admin.maintenance.detail.areaAiPose",
+  CM_ADMIN_PORTAL: "admin.maintenance.cmAdminPortal",
+  CM_DASHBOARD: "admin.maintenance.cmDashboard",
+  CM_DAILY_PLANS: "admin.maintenance.cmDailyPlans",
+  CM_LIBRARY: "admin.maintenance.cmLibrary",
   SYSTEM_STORAGE_CDN: "admin.maintenance.detail.areaStorage",
   ADMIN_MANAGEMENT_PORTAL: "admin.maintenance.detail.areaAdminPortal",
 };

@@ -13,8 +13,18 @@ const MAX_MESSAGE_LENGTH = 2000;
 
 const AREAS = [
   { value: "MEMBER_APP_ACCESS", labelKey: "admin.maintenance.createForm.areaMemberApp" },
+  { value: "MEMBER_DASHBOARD", labelKey: "admin.maintenance.memberDashboard" },
+  { value: "MEMBER_LIBRARY", labelKey: "admin.maintenance.memberLibrary" },
+  { value: "MEMBER_FAVORITES", labelKey: "admin.maintenance.memberFavorites" },
+  { value: "MEMBER_LEADERBOARD", labelKey: "admin.maintenance.memberLeaderboard" },
+  { value: "MEMBER_FEEDBACK", labelKey: "admin.maintenance.memberFeedback" },
+  { value: "MEMBER_TRACKING", labelKey: "admin.maintenance.memberTracking" },
   { value: "MEMBER_VIDEO_UPLOADS", labelKey: "admin.maintenance.createForm.areaVideoUploads" },
   { value: "AI_POSE_ASSESSMENT", labelKey: "admin.maintenance.createForm.areaAiPose" },
+  { value: "CM_ADMIN_PORTAL", labelKey: "admin.maintenance.cmAdminPortal" },
+  { value: "CM_DASHBOARD", labelKey: "admin.maintenance.cmDashboard" },
+  { value: "CM_DAILY_PLANS", labelKey: "admin.maintenance.cmDailyPlans" },
+  { value: "CM_LIBRARY", labelKey: "admin.maintenance.cmLibrary" },
   { value: "SYSTEM_STORAGE_CDN", labelKey: "admin.maintenance.createForm.areaStorage" },
   { value: "ADMIN_MANAGEMENT_PORTAL", labelKey: "admin.maintenance.createForm.areaAdminPortal" },
 ];

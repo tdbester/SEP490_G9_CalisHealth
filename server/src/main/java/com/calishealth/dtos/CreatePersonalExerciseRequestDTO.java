@@ -33,14 +33,18 @@ public record CreatePersonalExerciseRequestDTO(
         @Min(1) @Max(1000) Integer reps,
         @Min(1) @Max(3600) Integer duration,
         /** Nhóm chuyển động: PUSH | PULL | LEGS | CORE — dùng để phân loại bài tập. */
-        @Pattern(regexp = "PUSH|PULL|LEGS|CORE", message = "Movement group is invalid")
+        @Pattern(regexp = "^$|PUSH|PULL|LEGS|CORE", message = "Movement group is invalid")
         String movementGroup,
         /**
          * Mã dụng cụ bài tập cần (mã chuẩn trong {@link EquipmentCodes}).
          * Null/rỗng = không cần dụng cụ nào.
+         *
+         * <p>Không ràng buộc đúng danh sách mã: bài cũ có thể lưu text tự do
+         * ("Wall", "Pull-up bar"...) và service chuẩn hoá về mã hợp lệ bằng
+         * {@link EquipmentCodes#normalise(String)}. Ràng buộc cứng ở đây sẽ
+         * chặn member gửi lại bài đã bị từ chối.</p>
          */
-        @Pattern(regexp = "BODYWEIGHT_ONLY|PULL_UP_BAR|DIP_BARS|PULLUP_BARS|RINGS|RESISTANCE_BAND|DUMBBELLS|BENCH",
-                message = "Equipment is invalid")
+        @Size(max = 60, message = "Equipment is invalid")
         String equipment,
         /**
          * Lưu thành bản NHÁP: cho phép chưa có video demo và không chạy kiểm tra video.

@@ -10,35 +10,6 @@
 /* ------------------------------------------------------------------ topbar */
 /* Topbar dùng chung nằm ở components/session/SessionTopbar.css */
 
-.pt-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  border: 1px solid #4b3d80;
-  background: #2a2050;
-  color: #c4b5fd;
-  cursor: pointer;
-}
-
-.pt-icon-btn svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
-
-/* Tắt voice coach -> icon bị gạch chéo và mờ đi để dễ phân biệt. */
-.pt-icon-btn.is-muted {
-  color: #8b83ad;
-  background: #221b42;
-}
-
-.pt-icon-btn.is-muted svg {
-  opacity: 0.75;
-}
-
 /* ------------------------------------------------------------------ body */
 .pt-body {
   flex: 1;
@@ -231,6 +202,44 @@
   margin: 0;
   font-size: 0.8125rem;
   color: #8b85b8;
+}
+
+/* Đầu khung metric: tên bài bên trái, nút coach voice bên phải. */
+.pt-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Nút mic nằm trong khung bài tập -> nhỏ và phẳng hơn nút trên topbar. */
+.pt-voice-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #4b3d80;
+  background: #2a2050;
+  color: #c4b5fd;
+  cursor: pointer;
+}
+
+.pt-voice-inline svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.pt-voice-inline.is-muted {
+  color: #8b83ad;
+  background: #221b42;
+}
+
+.pt-voice-inline.is-muted svg {
+  opacity: 0.75;
 }
 
 .pt-reps {

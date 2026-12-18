@@ -15,7 +15,7 @@ import { CM } from "../theme-content";
 import MediaWithFallback from "../components/common/MediaWithFallback";
 import { GuideSteps } from "./SystemExerciseDetailPage";
 import DemoScoreReviewPanel from "../components/exercise/DemoScoreReviewPanel";
-import { exerciseTypeLabel, levelLabel, muscleGroupLabel, movementGroupLabel } from "../utils/exerciseLabels";
+import { exerciseTypeLabel, levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
 import { EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS } from "../utils/equipment";
 
 const rise = keyframes`
@@ -172,8 +172,8 @@ export default function ExerciseModerationDetailPage() {
                 <DetailField label={t("admin.moderationDetail.muscleGroup")} value={muscleGroupLabel(entry.muscleGroup)} full />
                 <DetailField label={t("admin.moderationDetail.type")} value={exerciseTypeLabel(entry.type, t)} full />
                 <DetailField label={t("admin.moderationDetail.level")} value={levelLabel(entry.level)} full />
-                {/* Nhóm chuyển động + dụng cụ: tiêu chí member khai khi tạo bài. */}
-                <DetailField label={t("admin.moderationDetail.movementGroup")} value={entry.movementGroup ? movementGroupLabel(entry.movementGroup, t) : "—"} full />
+                {/* Dụng cụ: tiêu chí member khai khi tạo bài. Nhóm chuyển động đã
+                    bỏ khỏi màn duyệt (không còn là tiêu chí CM cần xem). */}
                 <DetailField label={t("admin.moderationDetail.equipment")} value={equipmentLabel(entry.equipment)} full />
                 {/* Bài HOLD phải hiện cả thời lượng, nếu không CM chỉ thấy số hiệp. */}
                 <DetailField label={t("admin.moderationDetail.defaultSets")} value={entry.defaultSets} full />

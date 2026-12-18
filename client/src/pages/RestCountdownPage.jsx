@@ -41,10 +41,10 @@ function readLastSet() {
   }
 }
 
-/** Màu nhấn theo % form: >=80 xanh lá, >=60 hổ phách, <60 hồng. */
+/** Màu nhấn theo % form: >=70 xanh lá, >=60 hổ phách, <60 hồng. */
 function formTone(score) {
   if (score == null) return "";
-  if (score >= 80) return "is-good";
+  if (score >= 70) return "is-good";
   if (score >= 60) return "is-warn";
   return "is-bad";
 }
@@ -83,26 +83,37 @@ function CameraRestCountdownPage() {
     state?.exerciseName ?? config.exerciseName ?? t("member.rest.defaultExerciseName");
   const totalSets = state?.totalSets ?? config.sets ?? 1;
   /**
+   * Các set đã hoàn thành — trả lại màn tracking để bắt đầu đúng set tiếp theo.
+   * Đây là NGUỒN SỰ THẬT duy nhất cho số set đã xong.
+   */
+  const completedSets = useMemo(
+    () => (Array.isArray(state?.completedSets) ? state.completedSets : []),
+    [state?.completedSets],
+  );
+  /**
    * Số thứ tự set tiếp theo (raw) — màn tracking gửi `currentSetNumber + 1`.
    * Member có thể bấm Continue nhiều lần kể cả khi hệ thống không nhận được
    * lần tập nào, nên giá trị này có thể vượt quá `totalSets`.
    */
   const rawNextSetNumber = state?.nextSetNumber ?? 1;
-  /** Số set vừa xong — luôn nằm trong khoảng [1, totalSets]. */
-  const doneSetNumber = Math.min(Math.max(rawNextSetNumber - 1, 0), totalSets);
+  /**
+   * Số set vừa xong.
+   *
+   * Ưu tiên độ dài `completedSets`: trước đây lấy `nextSetNumber - 1` nên khi
+   * màn tracking đã cộng sẵn set vừa làm (hoặc state cũ còn sót) màn nghỉ hiện
+   * dư 1 set (quét 1 video mà báo 2 set).
+   */
+  const doneSetNumber = completedSets.length > 0
+    ? Math.min(completedSets.length, totalSets)
+    : Math.min(Math.max(rawNextSetNumber - 1, 0), totalSets);
   /** Set tiếp theo màn tracking sẽ khôi phục — chặn ở set cuối cùng. */
-  const nextSetNumber = Math.min(rawNextSetNumber, totalSets);
+  const nextSetNumber = Math.min(doneSetNumber + 1, totalSets);
   /** Hết set cuối thì không còn set kế tiếp — nút chính chuyển sang bài kế tiếp. */
   const isLastSet = doneSetNumber >= totalSets;
   /** Các bài còn lại trong buổi tập — dùng cho nút "Finish". */
   const nextExercises = useMemo(
     () => (Array.isArray(state?.nextExercises) ? state.nextExercises : []),
     [state?.nextExercises],
-  );
-  /** Các set đã hoàn thành — trả lại màn tracking để bắt đầu đúng set tiếp theo. */
-  const completedSets = useMemo(
-    () => (Array.isArray(state?.completedSets) ? state.completedSets : []),
-    [state?.completedSets],
   );
   /** Số liệu set vừa xong để hiển thị bên phải. */
   const lastSet = useMemo(() => state?.lastSet ?? readLastSet(), [state?.lastSet]);

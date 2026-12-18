@@ -36,6 +36,12 @@ export const getMyFeedback = async () => {
   return response.data || [];
 };
 
+/** Chi tiết một đơn của chính Member (kèm ghi chú xử lý của CM và Admin). */
+export const getMyFeedbackDetail = async (id) => {
+  const response = await api.get(`/v1/library/feedback/${id}`);
+  return response.data;
+};
+
 /** Member gửi đơn góp ý mới (tiêu đề + nội dung). */
 export const createFeedback = async ({ title, content, category }) => {
   const response = await api.post("/v1/library/feedback", {
@@ -50,5 +56,6 @@ export default {
   FEEDBACK_STATUS,
   FEEDBACK_CATEGORY,
   getMyFeedback,
+  getMyFeedbackDetail,
   createFeedback,
 };

@@ -858,7 +858,7 @@ export default function ExerciseDetailPage() {
                 </svg>
                 {isExerciseLocked
                   ? t("member.catalog.exerciseLockedBadge")
-                  : t("member.catalog.startWorkout")}
+                  : t("member.catalog.startExercise")}
               </button>
             )}
             {/* Bài đang khoá trong Exercise Tree -> member phải mở khoá trước khi tập. */}

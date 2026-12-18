@@ -11,7 +11,19 @@ public enum AffectedArea {
     MEMBER_VIDEO_UPLOADS,
     AI_POSE_ASSESSMENT,
     SYSTEM_STORAGE_CDN,
-    ADMIN_MANAGEMENT_PORTAL;
+    ADMIN_MANAGEMENT_PORTAL,
+    // ── Khoá theo từng chức năng của Member ─────────────────────────────
+    MEMBER_DASHBOARD,
+    MEMBER_LIBRARY,
+    MEMBER_FAVORITES,
+    MEMBER_LEADERBOARD,
+    MEMBER_FEEDBACK,
+    MEMBER_TRACKING,
+    // ── Khoá theo từng chức năng của Content Manager ─────────────────────
+    CM_DASHBOARD,
+    CM_DAILY_PLANS,
+    CM_LIBRARY,
+    CM_ADMIN_PORTAL;
 
     private static final Map<String, AffectedArea> LEGACY_KEYS = Map.of(
             "MEMBER_APP", MEMBER_APP_ACCESS,

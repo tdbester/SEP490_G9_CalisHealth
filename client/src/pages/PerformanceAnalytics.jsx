@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
 import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
@@ -10,9 +10,6 @@ import "./PerformanceAnalytics.css";
 
 const RANGE_IDS = ["1M", "3M", "1Y"];
 
-// Nhãn cột 1Y là "Q1 2026"... -> thêm các tháng của quý ở dòng chữ nhỏ bên dưới
-const QUARTER_MONTHS = { Q1: "Jan – Mar", Q2: "Apr – Jun", Q3: "Jul – Sep", Q4: "Oct – Dec" };
-
 const VOLUME_METRIC_IDS = ["reps", "hold"];
 
 /** Thời lượng theo ngôn ngữ đang chọn: "1h 32m" / "1 giờ 32 phút". */
@@ -23,6 +20,40 @@ function formatDuration(totalMinutes, t) {
 /** Thời gian giữ của bài HOLD: 45s, 3m, 12m 05s, 2h 27m — theo ngôn ngữ đang chọn. */
 function formatHold(totalSeconds, t) {
   return formatDurationText(totalSeconds, t);
+}
+
+/**
+ * Tiêu đề nhận xét AI, dịch theo ngôn ngữ đang chọn.
+ *
+ * <p>Server trả kèm số liệu rời (`sessionCount`, `totalReps`, ...) để client tự
+ * ghép câu; bản server cũ chỉ có `title` tiếng Anh nên dùng làm dự phòng.</p>
+ */
+function insightTitle(insight, t) {
+  if (insight?.sessionCount == null) return insight?.title ?? "";
+  // Phần "và 5m giữ" chỉ xuất hiện khi có bài HOLD -> tách khỏi câu chính.
+  const holdPart = insight.totalHoldSeconds > 0
+    ? t("member.analytics.insightTitleHold", { holds: formatHold(insight.totalHoldSeconds, t) })
+    : "";
+  return t("member.analytics.insightTitle", {
+    reps: insight.totalReps,
+    holdPart,
+    count: insight.sessionCount,
+    period: t({
+      MONTH: "member.analytics.periodThisMonth",
+      QUARTER: "member.analytics.periodLast3Months",
+      YEAR: "member.analytics.periodThisYear",
+    }[insight.periodKey] ?? "member.analytics.periodThisMonth"),
+  });
+}
+
+/** Nội dung nhận xét AI (tỉ lệ rep sạch), dịch theo ngôn ngữ đang chọn. */
+function insightText(insight, t) {
+  if (insight?.cleanRatio == null) return insight?.text ?? "";
+  return t("member.analytics.insightText", {
+    ratio: insight.cleanRatio,
+    valid: insight.validReps,
+    total: insight.totalReps,
+  });
 }
 
 /** Vòng tiến độ theo phần trăm; percent = null thì hiện "—" (chưa đo). */
@@ -73,11 +104,23 @@ function SectionLabel({ index, children }) {
 }
 
 export default function PerformanceAnalytics() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [range, setRange] = useState("1M");
   const [volumeMetric, setVolumeMetric] = useState("reps");
   // Số liệu luôn lấy từ tài khoản đang đăng nhập; không còn dữ liệu mẫu dự phòng
   const [state, setState] = useState({ status: "loading", data: null });
+  /**
+   * Ngôn ngữ đang chọn dùng để dựng tên tháng / quý.
+   *
+   * <p>Server chỉ trả loại cột + chỉ số (tuần/tháng/quý) nên nhãn hiển thị
+   * được dựng ở đây, đúng ngôn ngữ, thay vì dùng nhãn tiếng Anh dựng sẵn.</p>
+   */
+  const locale = i18n.resolvedLanguage?.startsWith("vi") ? "vi-VN" : "en-US";
+  const monthShort = useMemo(
+    () => new Intl.DateTimeFormat(locale, { month: "short" }),
+    [locale],
+  );
+  const monthName = (monthNumber) => monthShort.format(new Date(2024, Math.max(0, monthNumber - 1), 1));
   const period = t(
     {
       "1M": "member.analytics.periodThisMonth",
@@ -143,7 +186,7 @@ export default function PerformanceAnalytics() {
             className={`pa-tab ${range === id ? "active" : ""}`}
             onClick={() => setRange(id)}
           >
-            {id}
+            {t(`member.analytics.range${id}`)}
           </button>
         ))}
       </div>
@@ -261,11 +304,25 @@ export default function PerformanceAnalytics() {
                   barWidth={80}
                   data={data.volume.map((b) => {
                     const value = volumeValue(b);
+                    // Nhãn dựng từ dữ liệu có cấu trúc của server -> dịch được.
+                    // Bản server cũ không có bucketType -> lùi về nhãn dựng sẵn.
+                    const label = b.bucketType === "WEEK"
+                      ? t("member.analytics.axisWeek", { count: b.bucketIndex })
+                      : b.bucketType === "MONTH"
+                        ? monthName(b.bucketIndex)
+                        : b.bucketType === "QUARTER"
+                          ? t("member.analytics.axisQuarter", { count: b.bucketIndex, year: b.bucketYear })
+                          : b.label;
                     return {
-                      label: b.label,
-                      sublabel: QUARTER_MONTHS[b.label.split(" ")[0]],
+                      label,
+                      sublabel: b.bucketType === "QUARTER"
+                        ? t("member.analytics.quarterMonths", {
+                          from: monthName(b.bucketIndex * 3 - 2),
+                          to: monthName(b.bucketIndex * 3),
+                        })
+                        : undefined,
                       value,
-                      display: showHold ? formatHold(value, t) : value.toLocaleString("en-US"),
+                      display: showHold ? formatHold(value, t) : value.toLocaleString(locale),
                     };
                   })}
                 />
@@ -321,8 +378,9 @@ export default function PerformanceAnalytics() {
               </span>
               <div>
                 <span className="pa-insight-label">{t("member.analytics.insight")}</span>
-                <p className="pa-insight-title">{data.insight.title}</p>
-                <p className="pa-insight-text">{data.insight.text}</p>
+                {/* Bản server cũ chỉ trả title/text tiếng Anh -> vẫn hiện được. */}
+                <p className="pa-insight-title">{insightTitle(data.insight, t)}</p>
+                <p className="pa-insight-text">{insightText(data.insight, t)}</p>
               </div>
             </aside>
           )}

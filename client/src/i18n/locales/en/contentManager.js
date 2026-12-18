@@ -77,6 +77,8 @@ export default {
     escalate: "Escalate",
     reject: "Reject",
     resolutionLabel: "Note",
+    cmResolutionLabel: "Content Manager note",
+    adminResolutionLabel: "Administrator note",
     dialogIntro:
       "The resolution note is sent back to the member together with the ticket status.",
     noteLabel: "Resolution note",

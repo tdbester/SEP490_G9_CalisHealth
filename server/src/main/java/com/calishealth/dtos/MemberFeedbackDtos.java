@@ -67,6 +67,10 @@ public class MemberFeedbackDtos {
             String category,
             String status,
             String resolutionNote,
+            /** Ghi chú xử lý của Content Manager (nếu có). */
+            String cmResolutionNote,
+            /** Ghi chú kết luận của Admin (nếu đơn đã chuyển tiếp). */
+            String adminResolutionNote,
             Long memberId,
             String memberName,
             String memberEmail,

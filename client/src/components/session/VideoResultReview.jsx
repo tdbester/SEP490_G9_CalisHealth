@@ -12,7 +12,7 @@ export default function VideoResultReview({ review }) {
   const text = (vn, en) => vi ? vn : en;
   const next = review.nextExercises?.[0];
   const score = Number.isFinite(review.formScore) ? Math.round(review.formScore) : null;
-  const scoreTone = (value) => !Number.isFinite(value) ? "" : value >= 80 ? "vr-score-good" : value >= 60 ? "vr-score-fair" : "vr-score-low";
+  const scoreTone = (value) => !Number.isFinite(value) ? "" : value >= 70 ? "vr-score-good" : value >= 60 ? "vr-score-fair" : "vr-score-low";
   const formatScore = (value) => Number.isFinite(value) ? `${Math.round(value)}%` : "—";
   const setResults = Array.isArray(review.setResults) ? review.setResults : [];
   const unit = review.category === "HOLD" ? text("giây", "seconds") : text("lần", "reps");

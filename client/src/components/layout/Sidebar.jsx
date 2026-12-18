@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import useGuide from "../../guide/useGuide";
+import useMaintenanceLocks from "../../hooks/useMaintenanceLocks";
 import "./Sidebar.css";
 
 // SVG Icons matching Figma design
@@ -100,23 +101,24 @@ const EXCLUSIVE_PATHS = new Set([
 ]);
 
 /** Các mục điều hướng của member — nhãn lấy từ file i18n. */
+// featureKey: khoá bảo trì theo từng chức năng (xem AffectedArea ở backend).
 const NAV_ITEMS = [
-  { labelKey: "nav.dashboard", path: "/",        icon: DashboardIcon, guideId: "nav-dashboard" },
-  { labelKey: "nav.library",   path: "/library", icon: LibraryIcon, guideId: "nav-library" },
-  { labelKey: "nav.leaderboard", path: "/leaderboard", icon: LeaderboardIcon, guideId: "nav-leaderboard" },
-  { labelKey: "nav.favorites", path: "/library/favorites", icon: FavoriteIcon, guideId: "nav-favorites" },
-  { labelKey: "nav.feedback",  path: "/library/feedback", icon: FeedbackIcon, guideId: "nav-feedback" },
-  { labelKey: "nav.tracking",  path: "/tracking", icon: TrackingIcon, guideId: "nav-tracking" },
+  { labelKey: "nav.dashboard", path: "/",        icon: DashboardIcon, guideId: "nav-dashboard", featureKey: "MEMBER_DASHBOARD" },
+  { labelKey: "nav.library",   path: "/library", icon: LibraryIcon, guideId: "nav-library", featureKey: "MEMBER_LIBRARY" },
+  { labelKey: "nav.leaderboard", path: "/leaderboard", icon: LeaderboardIcon, guideId: "nav-leaderboard", featureKey: "MEMBER_LEADERBOARD" },
+  { labelKey: "nav.favorites", path: "/library/favorites", icon: FavoriteIcon, guideId: "nav-favorites", featureKey: "MEMBER_FAVORITES" },
+  { labelKey: "nav.feedback",  path: "/library/feedback", icon: FeedbackIcon, guideId: "nav-feedback", featureKey: "MEMBER_FEEDBACK" },
+  { labelKey: "nav.tracking",  path: "/tracking", icon: TrackingIcon, guideId: "nav-tracking", featureKey: "MEMBER_TRACKING" },
 ];
 
 // Figma content_manager_dashboard: Dashboard, Survey, Library (Progression rules / Level criteria chưa có màn)
 const CONTENT_MANAGER_NAV = [
-  { labelKey: "nav.dashboard", path: "/dashboard", icon: DashboardIcon },
-  { labelKey: "nav.dailyTrainingPlans", path: "/content/daily-training-plans", icon: SurveyIcon },
+  { labelKey: "nav.dashboard", path: "/dashboard", icon: DashboardIcon, featureKey: "CM_DASHBOARD" },
+  { labelKey: "nav.dailyTrainingPlans", path: "/content/daily-training-plans", icon: SurveyIcon, featureKey: "CM_DAILY_PLANS" },
   // "Thư viện" của Content Manager là kho nội dung hệ thống (quản lý bài tập /
   // workout), KHÔNG phải thư viện dành cho member. Trỏ sang /library sẽ vào
   // màn member và bị chặn 403.
-  { labelKey: "nav.contentLibrary", path: "/content/exercises", icon: LibraryIcon },
+  { labelKey: "nav.contentLibrary", path: "/content/exercises", icon: LibraryIcon, featureKey: "CM_LIBRARY" },
 ];
 
 function currentRole() {
@@ -142,10 +144,13 @@ export default function Sidebar({ open = false, onNavigate }) {
   const GUEST_NAV_KEYS = new Set(["nav.dashboard", "nav.library"]);
   const baseItems = role === "CONTENT_MANAGER" ? CONTENT_MANAGER_NAV : NAV_ITEMS;
   // Favorites là tính năng riêng của MEMBER — các role khác không gọi được API.
-  const items = isMember
+  const roleItems = isMember
     ? baseItems
     : baseItems.filter((item) => item.labelKey !== "nav.favorites"
         && (role === "CONTENT_MANAGER" || GUEST_NAV_KEYS.has(item.labelKey)));
+  const { isLocked } = useMaintenanceLocks();
+  // Mục đang bị khoá bảo trì thì ẩn khỏi sidebar; vào thẳng URL vẫn bị guard chặn.
+  const items = roleItems.filter((item) => !isLocked(item.featureKey));
 
   return (
     <aside className={`sidebar${open ? " is-open" : ""}${tourId ? " is-guide-locked" : ""}`}>

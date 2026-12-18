@@ -345,7 +345,7 @@ export default function ExerciseDetailPreview() {
               >
                 {isExerciseLocked
                   ? t("member.preview.exerciseLockedBadge")
-                  : t("member.preview.startWorkout")}
+                  : t("member.preview.startExercise")}
               </button>
               {isExerciseLocked && (
                 <p className="exd-locked-note" role="alert">

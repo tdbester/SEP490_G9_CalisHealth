@@ -24,4 +24,13 @@ public class PublicMaintenanceStatusController {
                 "isUnderMaintenance", schedules.isServiceUnderMaintenance(serviceKey.name())
         ));
     }
+
+    /**
+     * Trạng thái khoá của TẤT CẢ khu vực (kể cả khoá theo từng chức năng của
+     * Member / Content Manager). FE dùng để ẩn item sidebar và chặn route.
+     */
+    @GetMapping("/statuses")
+    public ResponseEntity<Map<String, Boolean>> getServiceStatuses() {
+        return ResponseEntity.ok(schedules.getServiceMaintenanceStatus());
+    }
 }
