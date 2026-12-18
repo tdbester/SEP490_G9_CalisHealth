@@ -235,12 +235,18 @@ public class WeeklySchedulePlanner {
 
         int weeks = rule == null || rule.getPlanDurationWeeks() <= 0
                 ? DEFAULT_WEEKS : rule.getPlanDurationWeeks();
-        // So phut uoc tinh: uoc tinh cua TEMPLATE la chu nguon (Content Manager da
-        // chon muc phut cho template) — rule chi la du phong khi template chua co.
-        int minutes = template.getEstimatedMinutesPerSession() > 0
-                ? template.getEstimatedMinutesPerSession()
-                : (rule == null || rule.getMinutesPerSession() <= 0
-                        ? DEFAULT_MINUTES : rule.getMinutesPerSession());
+        // So phut uoc tinh: TINH TU CAC BUOI TAP THAT trong template, khong lay
+        // thang con so CM nhap tay. Truoc day chip "45 phut/buoi" hien trong khi
+        // tung buoi trong ke hoach chi 30 hay 15 phut, vi template ghi 45 nhung
+        // cac workout ben trong ngan hon. Fallback ve template/rule khi workout
+        // chua co uoc tinh nao.
+        int minutes = actualMinutesPerSession(days);
+        if (minutes <= 0) {
+            minutes = template.getEstimatedMinutesPerSession() > 0
+                    ? template.getEstimatedMinutesPerSession()
+                    : (rule == null || rule.getMinutesPerSession() <= 0
+                            ? DEFAULT_MINUTES : rule.getMinutesPerSession());
+        }
 
         return new PlanResponse(
                 template.getName(),
@@ -254,6 +260,28 @@ public class WeeklySchedulePlanner {
                 perWeek,
                 minutes,
                 rhythm);
+    }
+
+    /**
+     * So phut dai dien cho MOT buoi tap, tinh tu chinh cac workout trong template.
+     *
+     * <p>Lay trung binh uoc tinh cua cac buoi co du lieu {@code estimatedDuration}
+     * (CTE tinh theo so hiep, so rep va thoi gian nghi). Trung binh thay vi tong
+     * vi day la "phut moi buoi", khong phai ca tuan. Tra 0 khi chua buoi nao co
+     * uoc tinh de noi goi tu quyet dinh fallback.</p>
+     */
+    private static int actualMinutesPerSession(List<DailyPlanDay> days) {
+        List<Integer> perWorkout = days.stream()
+                .map(DailyPlanDay::getWorkout)
+                .filter(java.util.Objects::nonNull)
+                .map(WorkoutEntry::getEstimatedDuration)
+                .filter(java.util.Objects::nonNull)
+                .filter(minutes -> minutes > 0)
+                .toList();
+        if (perWorkout.isEmpty()) {
+            return 0;
+        }
+        return (int) Math.round(perWorkout.stream().mapToInt(Integer::intValue).average().orElse(0));
     }
 
     /**

@@ -216,7 +216,9 @@ export default function SurveyResult() {
               <span>{t("survey.result.sessionsPerWeek", { count: plan.sessionsPerWeek })}</span>
               <span>
                 {t("survey.result.perSession", {
-                  duration: `${Math.max(10, plan.minutesPerSession - 5)}–${plan.minutesPerSession} min`,
+                  // Dùng đúng số phút mỗi buổi server tính từ các buổi thật trong kế
+                  // hoạch; trước đây trừ 5 phút nên chip ghi "25–30" dù mỗi buổi 30 phút.
+                  duration: `${plan.minutesPerSession} min`,
                 })}
               </span>
             </div>

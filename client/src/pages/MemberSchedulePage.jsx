@@ -931,6 +931,21 @@ export default function MemberSchedulePage() {
         <div className="schedule-alert schedule-alert--success">{savedMessage}</div>
       )}
 
+      {/* Đã hết số tuần áp dụng của nhịp tuần -> nhắc member làm lại khảo sát
+          để chọn kế hoạch mới thay vì tiếp tục tập theo nhịp đã hết hạn. */}
+      {planInfo?.planExpired && (
+        <div className="schedule-alert schedule-alert--with-action" role="status">
+          <span>
+            {t("member.schedule.planExpiredNotice", {
+              weeks: planInfo.planDurationWeeks,
+            })}
+          </span>
+          <button type="button" className="schedule-alert__action" onClick={() => navigate("/survey")}>
+            {t("member.schedule.retakeSurvey")}
+          </button>
+        </div>
+      )}
+
       {/* Kế hoạch do Content Manager dựng: Day 1..N và workout tương ứng.
           Lịch của tuần đã được xếp sẵn theo kế hoạch này. */}
       {planInfo?.days?.length > 0 && (
@@ -1319,6 +1334,8 @@ export default function MemberSchedulePage() {
           date={exerciseModal.iso}
           workoutCode={exerciseModal.code}
           workoutName={exerciseModal.name}
+          // Ngày đã qua (hoặc ngoài tuần hiện tại) chỉ xem: ẩn menu đổi bài.
+          readOnly={!isEditableDay(exerciseModal.iso)}
           onClose={() => setExerciseModal(null)}
         />
       )}

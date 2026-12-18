@@ -146,6 +146,9 @@ export default function CreatePersonalWorkoutPage() {
               defaultSets: exercise.defaultSets,
               defaultReps: exercise.defaultReps,
               defaultDuration: exercise.defaultDuration,
+              // REPS | HOLD do server trả về: HOLD đếm theo giây, REPS đếm theo số lần.
+              // Không suy từ "field nào có giá trị" vì bài HOLD cũng có thể có defaultReps.
+              category: String(exercise.category || "").toUpperCase() === "HOLD" ? "HOLD" : "REPS",
               // SYSTEM = bài hệ thống, CUSTOM = bài member tự tạo đã được duyệt.
               source: exercise.source || "SYSTEM",
             };
@@ -282,13 +285,19 @@ export default function CreatePersonalWorkoutPage() {
    * `insertBefore = selected.length` để thêm vào cuối).
    */
   const insertAt = (ex, insertBefore) => {
+    // Cách đếm lấy từ `category` của bài (REPS | HOLD): bài HOLD nhập thời lượng
+    // theo giây, bài REPS nhập số lần. Không đoán qua field nào đang có giá trị,
+    // vì như vậy bài REPS có defaultDuration sẽ bị coi là HOLD và ngược lại.
+    const isHold = String(ex.category || "").toUpperCase() === "HOLD";
     const item = {
       ...ex,
       uniqueKey: `${ex.id}_${Date.now()}_${Math.random().toString(36).slice(2)}`,
       exerciseId: ex.id,
       sets: ex.defaultSets ?? 3,
-      reps: ex.defaultDuration != null ? ex.defaultDuration : ex.defaultReps ?? 8,
-      countBy: ex.defaultDuration != null ? "Duration" : "Reps",
+      reps: isHold
+        ? (ex.defaultDuration ?? ex.defaultReps ?? 30)
+        : (ex.defaultReps ?? ex.defaultDuration ?? 8),
+      countBy: isHold ? "Duration" : "Reps",
       restSec: 60,
     };
     setSelected((prev) => {
@@ -692,22 +701,22 @@ export default function CreatePersonalWorkoutPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] text-slate-400 mb-1">{t("member.personal.sets")}</label>
-                    <input id={`workout-sets-${idx}`} type="number" value={ex.sets} readOnly
-                      className="w-full cursor-not-allowed rounded-lg border border-[#231b46] bg-[#080518] p-2 text-center text-xs text-slate-300 focus:outline-none" />
+                    <input id={`workout-sets-${idx}`} type="number" min="1" max="100" value={ex.sets}
+                      onChange={(e) => updateField(idx, "sets", e.target.value)}
+                      onBlur={() => markFieldTouched(`sets-${idx}`)}
+                      className={`w-full rounded-lg border ${showFieldError(`sets-${idx}`) && exerciseErrors[`sets-${idx}`] ? "border-rose-500 focus:border-rose-500" : "border-[#231b46] focus:border-[#7c3aed]"} bg-[#080518] p-2 text-center text-xs text-white focus:outline-none`} />
+                    {showFieldError(`sets-${idx}`) && exerciseErrors[`sets-${idx}`] && <p className="text-rose-400 text-[11px] mt-1">{exerciseErrors[`sets-${idx}`]}</p>}
                   </div>
-                  {ex.countBy === "Reps" ? (
-                    <div>
-                      <label className="block text-[10px] text-slate-400 mb-1">{t("member.personal.reps")}</label>
-                      <input id={`workout-reps-${idx}`} type="number" value={ex.reps} readOnly
-                        className="w-full cursor-not-allowed rounded-lg border border-[#231b46] bg-[#080518] p-2 text-center text-xs text-slate-300 focus:outline-none" />
-                    </div>
-                  ) : (
-                    <div>
-                      <label className="block text-[10px] text-slate-400 mb-1">{t("member.personal.durationSeconds")}</label>
-                      <input id={`workout-reps-${idx}`} type="number" value={ex.reps} readOnly
-                        className="w-full cursor-not-allowed rounded-lg border border-[#231b46] bg-[#080518] p-2 text-center text-xs text-slate-300 focus:outline-none" />
-                    </div>
-                  )}
+                  <div>
+                    <label className="block text-[10px] text-slate-400 mb-1">
+                      {ex.countBy === "Reps" ? t("member.personal.reps") : t("member.personal.durationSeconds")}
+                    </label>
+                    <input id={`workout-reps-${idx}`} type="number" min="1" value={ex.reps}
+                      onChange={(e) => updateField(idx, "reps", e.target.value)}
+                      onBlur={() => markFieldTouched(`reps-${idx}`)}
+                      className={`w-full rounded-lg border ${showFieldError(`reps-${idx}`) && exerciseErrors[`reps-${idx}`] ? "border-rose-500 focus:border-rose-500" : "border-[#231b46] focus:border-[#7c3aed]"} bg-[#080518] p-2 text-center text-xs text-white focus:outline-none`} />
+                    {showFieldError(`reps-${idx}`) && exerciseErrors[`reps-${idx}`] && <p className="text-rose-400 text-[11px] mt-1">{exerciseErrors[`reps-${idx}`]}</p>}
+                  </div>
                   <div>
                     <label className="block text-[10px] text-slate-400 mb-1">{t("member.personal.restSec")}</label>
                     <input id={`workout-rest-${idx}`} type="number" min="10" max="180" step="5" value={ex.restSec}

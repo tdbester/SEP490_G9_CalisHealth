@@ -21,9 +21,12 @@ public class WorkoutController {
 
     @GetMapping
     public List<WorkoutResponse> list(
-            @RequestParam(required = false, defaultValue = "ALL") String equipment
+            @RequestParam(required = false, defaultValue = "ALL") String equipment,
+            // CM tim kiem thi can thay ca workout da luu tru (VD SYS_BEGINNER_FULL_BODY)
+            // de tra cứu lịch sử; mặc định vẫn ẩn.
+            @RequestParam(required = false, defaultValue = "false") boolean includeArchived
     ) {
-        return workouts.findAll(equipment);
+        return workouts.findAll(equipment, includeArchived);
     }
 
     @GetMapping("/{code}")

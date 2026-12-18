@@ -271,19 +271,26 @@ public class LibraryService {
         // 4. Filter by Search Query with Keyword Prioritization (Priority 1: Name, Priority 2: Muscle Group)
         if (search != null && !search.trim().isBlank()) {
             final String q = search.trim().toLowerCase(Locale.ROOT);
+            // Ten bai co the la tieng Anh hoac tieng Viet (content manager nhap ban dich),
+            // nen ca hai deu phai khop: member go "chong day" van tim ra "Push-up".
+            final java.util.function.Predicate<String> has = s ->
+                    s != null && s.toLowerCase(Locale.ROOT).contains(q);
             allExercises = allExercises.stream()
-                    .filter(e -> (e.name() != null && e.name().toLowerCase(Locale.ROOT).contains(q)) ||
-                                 (e.muscleGroup() != null && e.muscleGroup().toLowerCase(Locale.ROOT).contains(q)) ||
-                                 (e.equipment() != null && e.equipment().toLowerCase(Locale.ROOT).contains(q)) ||
-                                 (e.description() != null && e.description().toLowerCase(Locale.ROOT).contains(q)))
+                    .filter(e -> has.test(e.name()) ||
+                                 has.test(e.nameVi()) ||
+                                 has.test(e.muscleGroup()) ||
+                                 has.test(e.equipment()) ||
+                                 has.test(e.description()) ||
+                                 has.test(e.descriptionVi()))
                     .sorted((a, b) -> {
-                        boolean aName = a.name() != null && a.name().toLowerCase(Locale.ROOT).contains(q);
-                        boolean bName = b.name() != null && b.name().toLowerCase(Locale.ROOT).contains(q);
+                        // Uu tien 1: ten bai (bat ke ngon ngu) khop truoc.
+                        boolean aName = has.test(a.name()) || has.test(a.nameVi());
+                        boolean bName = has.test(b.name()) || has.test(b.nameVi());
                         if (aName && !bName) return -1;
                         if (!aName && bName) return 1;
 
-                        boolean aMuscle = a.muscleGroup() != null && a.muscleGroup().toLowerCase(Locale.ROOT).contains(q);
-                        boolean bMuscle = b.muscleGroup() != null && b.muscleGroup().toLowerCase(Locale.ROOT).contains(q);
+                        boolean aMuscle = has.test(a.muscleGroup());
+                        boolean bMuscle = has.test(b.muscleGroup());
                         if (aMuscle && !bMuscle) return -1;
                         if (!aMuscle && bMuscle) return 1;
 

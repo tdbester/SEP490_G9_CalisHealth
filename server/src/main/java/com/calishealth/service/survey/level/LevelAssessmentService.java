@@ -88,7 +88,7 @@ public class LevelAssessmentService {
         List<String> equipment = EquipmentCodes.parse(profile.getAvailableEquipment());
         // So phut uoc tinh member da chon o khao sat -> chon DUNG template trong cung bo.
         int minutes = profile.getMinutesPerSession();
-        return plans.build(assessment.level().name(), days, goal, null, equipment, minutes);
+        return plans.build(assessment.level().name(), days, goal, equipment, minutes);
     }
 
     /** Kết quả đã chấm của phiên, nếu có. */
@@ -176,7 +176,7 @@ public class LevelAssessmentService {
         LocalDateTime now = LocalDateTime.now();
         LevelAssessment assessment = new LevelAssessment(method.name(), reason, levelItem, ladder,
                 totalScore, summary,
-                config.showLevelBreakdown(), config.showPlanPreview(),
+                config.showLevelBreakdown(), true,
                 criteria, plan, now);
 
         // 1 phiên - 1 kết quả: chấm lại (sửa level test) thì cập nhật dòng cũ thay vì thêm dòng mới.

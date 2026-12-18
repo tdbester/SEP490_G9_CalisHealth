@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import {
-  Alert, Box, Button, Card, CircularProgress, FormControl, InputLabel, MenuItem, Select,
-  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
+  Alert, Autocomplete, Box, Button, Card, CircularProgress, FormControl, InputLabel, MenuItem, Select,
+  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip,
   Typography,
 } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import InputAdornment from "@mui/material/InputAdornment";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
-import usePageParam from "../hooks/usePageParam";
+import usePageParam, { useListFilters } from "../hooks/usePageParam";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
@@ -48,8 +51,39 @@ export default function EquipmentSubstitutionListPage() {
   const [page, setPage] = usePageParam();
   const [formError, setFormError] = useState("");
 
+  // Bộ lọc bảng nằm trong URL để quay lại không bị mất lựa chọn.
+  const { filters, setFilter } = useListFilters({
+    q: "", equipment: "all", relation: "all", priority: "all",
+  });
+  const search = filters.q;
+  const equipmentFilter = filters.equipment;
+  const relationFilter = filters.relation;
+  const priorityFilter = filters.priority;
+
   const { data, isLoading, error, isFetching, refetch, setData } =
     useApiQuery(() => contentManagerApi.equipmentSubstitutions());
+
+  /**
+   * Toàn bộ bài tập để chọn bằng tên thay vì gõ mã.
+   *
+   * <p>Payload gửi lên vẫn là {@code code} của bài (backend giữ nguyên hợp đồng);
+   * autocomplete chỉ đổi cách nhập cho dễ dùng.</p>
+   */
+  const exercisesQuery = useApiQuery(() => contentManagerApi.exercises());
+  const exerciseOptions = useMemo(
+    () => (Array.isArray(exercisesQuery.data) ? exercisesQuery.data : []),
+    [exercisesQuery.data],
+  );
+  /** Mã bài -> tên hiển thị (ưu tiên bản tiếng Việt nếu có). */
+  const exerciseNameByCode = useMemo(() => {
+    const map = new Map();
+    exerciseOptions.forEach((exercise) => {
+      if (exercise?.code) map.set(exercise.code, exercise.nameVi || exercise.name || exercise.code);
+    });
+    return map;
+  }, [exerciseOptions]);
+  /** Tên của bài trong bảng thay thế; mã vẫn hiện nhỏ bên dưới để đối chiếu. */
+  const nameOf = (code) => exerciseNameByCode.get(code) || code;
 
   const createMutation = useApiMutation(
     (payload) => contentManagerApi.createEquipmentSubstitution(payload),
@@ -71,8 +105,37 @@ export default function EquipmentSubstitutionListPage() {
 
   const rows = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = rows.filter((item) => item.status === "ACTIVE").length;
-  const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
-  const pageRows = rows.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
+  // Lựa chọn của bộ lọc lấy từ dữ liệu thật để không hardcode.
+  const uniqueSorted = (values) => [...new Set(values)].sort((a, b) => a - b);
+  const priorityOptions = useMemo(
+    () => uniqueSorted(rows.map((item) => Number(item.priority)).filter((n) => Number.isFinite(n))),
+    [rows],
+  );
+  const equipmentOptions = useMemo(
+    () => [...new Set(rows.map((item) => item.requiredEquipment).filter(Boolean))].sort(),
+    [rows],
+  );
+  const relationOptions = useMemo(
+    () => [...new Set(rows.map((item) => item.relationType).filter(Boolean))].sort(),
+    [rows],
+  );
+  const filteredRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return rows.filter((item) => {
+      // Tìm theo tên bài (cả bài gốc và bài thay thế) hoặc mã, để gõ "chống đẩy" hay "EX_" đều ra.
+      const matchesSearch = !term
+        || String(item.code || "").toLowerCase().includes(term)
+        || String(item.replacementCode || "").toLowerCase().includes(term)
+        || nameOf(item.code).toLowerCase().includes(term)
+        || nameOf(item.replacementCode).toLowerCase().includes(term);
+      const matchesEquipment = equipmentFilter === "all" || item.requiredEquipment === equipmentFilter;
+      const matchesRelation = relationFilter === "all" || item.relationType === relationFilter;
+      const matchesPriority = priorityFilter === "all" || String(item.priority) === priorityFilter;
+      return matchesSearch && matchesEquipment && matchesRelation && matchesPriority;
+    });
+  }, [rows, search, equipmentFilter, relationFilter, priorityFilter, exerciseNameByCode]);
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filteredRows.length / PAGE_SIZE) - 1));
+  const pageRows = filteredRows.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   const equipmentLabel = (code) => {
     if (!code) return "";
@@ -126,15 +189,86 @@ export default function EquipmentSubstitutionListPage() {
           <Typography variant="body2" sx={{ color: CM.textDim, mb: 2 }}>
             {t("contentManager.equipmentSubstitutions.formHint")}
           </Typography>
+          {/* Giải thích ưu tiên: số nhỏ được xét trước. */}
+          <Alert
+            severity="info"
+            icon={<InfoOutlinedIcon fontSize="inherit" />}
+            sx={{ mb: 2, py: 0.5 }}
+          >
+            {t("contentManager.equipmentSubstitutions.priorityExplain")}
+          </Alert>
           <Box component="form" onSubmit={submit}>
             <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
-              <TextField
-                size="small" fullWidth required label={t("contentManager.equipmentSubstitutions.colExercise")}
-                value={form.exerciseCode} onChange={(event) => setForm({ ...form, exerciseCode: event.target.value })}
+              {/* Chọn bài bằng TÊN (autocomplete) thay vì gõ mã; payload vẫn gửi code. */}
+              <Autocomplete
+                size="small"
+                fullWidth
+                options={exerciseOptions}
+                value={exerciseOptions.find((exercise) => exercise.code === form.exerciseCode) || null}
+                onChange={(_, option) => setForm({ ...form, exerciseCode: option?.code || "" })}
+                getOptionLabel={(option) => option?.nameVi || option?.name || option?.code || ""}
+                isOptionEqualToValue={(option, value) => option?.code === value?.code}
+                filterOptions={(options, { inputValue }) => {
+                  const term = inputValue.trim().toLowerCase();
+                  if (!term) return options;
+                  return options.filter((option) =>
+                    String(option.code || "").toLowerCase().includes(term)
+                    || String(option.name || "").toLowerCase().includes(term)
+                    || String(option.nameVi || "").toLowerCase().includes(term));
+                }}
+                renderOption={(props, option) => (
+                  <li {...props} key={option.code}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ color: "#fff" }}>
+                        {option.nameVi || option.name}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: CM.textDim }}>{option.code}</Typography>
+                    </Box>
+                  </li>
+                )}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    required
+                    label={t("contentManager.equipmentSubstitutions.colExercise")}
+                    placeholder={t("contentManager.equipmentSubstitutions.searchExercisePlaceholder")}
+                  />
+                )}
               />
-              <TextField
-                size="small" fullWidth required label={t("contentManager.equipmentSubstitutions.colReplacement")}
-                value={form.replacementCode} onChange={(event) => setForm({ ...form, replacementCode: event.target.value })}
+              <Autocomplete
+                size="small"
+                fullWidth
+                options={exerciseOptions}
+                value={exerciseOptions.find((exercise) => exercise.code === form.replacementCode) || null}
+                onChange={(_, option) => setForm({ ...form, replacementCode: option?.code || "" })}
+                getOptionLabel={(option) => option?.nameVi || option?.name || option?.code || ""}
+                isOptionEqualToValue={(option, value) => option?.code === value?.code}
+                filterOptions={(options, { inputValue }) => {
+                  const term = inputValue.trim().toLowerCase();
+                  if (!term) return options;
+                  return options.filter((option) =>
+                    String(option.code || "").toLowerCase().includes(term)
+                    || String(option.name || "").toLowerCase().includes(term)
+                    || String(option.nameVi || "").toLowerCase().includes(term));
+                }}
+                renderOption={(props, option) => (
+                  <li {...props} key={option.code}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ color: "#fff" }}>
+                        {option.nameVi || option.name}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: CM.textDim }}>{option.code}</Typography>
+                    </Box>
+                  </li>
+                )}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    required
+                    label={t("contentManager.equipmentSubstitutions.colReplacement")}
+                    placeholder={t("contentManager.equipmentSubstitutions.searchExercisePlaceholder")}
+                  />
+                )}
               />
               <FormControl size="small" sx={{ minWidth: { xs: 0, md: 200 }, flex: { md: 1 } }}>
                 <InputLabel id="cm-equipment-label">{t("contentManager.equipmentSubstitutions.colRequired")}</InputLabel>
@@ -163,6 +297,8 @@ export default function EquipmentSubstitutionListPage() {
                 size="small" label={t("contentManager.equipmentSubstitutions.colPriority")} type="number"
                 value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}
                 sx={{ width: { xs: "100%", md: 120 } }}
+                // Giải thích rõ: số NHỎ = ưu tiên CAO (hệ thống sắp tăng dần).
+                helperText={t("contentManager.equipmentSubstitutions.priorityHint")}
               />
               <TextField
                 size="small" fullWidth label={t("contentManager.equipmentSubstitutions.colNote")}
@@ -187,6 +323,67 @@ export default function EquipmentSubstitutionListPage() {
       )}
 
       <Card sx={{ mt: 2.5, overflow: "hidden" }} data-guide="cm-equipment-list">
+        {/* Thanh tìm kiếm + lọc: tìm theo TÊN bài, lọc theo dụng cụ, loại quan hệ, ưu tiên. */}
+        <Stack
+          direction={{ xs: "column", md: "row" }}
+          spacing={1.5}
+          alignItems={{ xs: "stretch", md: "center" }}
+          sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}
+        >
+          <TextField
+            size="small"
+            fullWidth
+            value={search}
+            onChange={(event) => { setFilter("q", event.target.value); setPage(0); }}
+            placeholder={t("contentManager.equipmentSubstitutions.searchPlaceholder")}
+            inputProps={{ "aria-label": t("contentManager.equipmentSubstitutions.searchPlaceholder") }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchRoundedIcon fontSize="small" color="disabled" />
+                </InputAdornment>
+              ),
+            }}
+            sx={{ flex: 1, minWidth: { xs: 0, sm: 220 } }}
+          />
+          <TextField
+            select size="small" value={equipmentFilter}
+            onChange={(event) => { setFilter("equipment", event.target.value); setPage(0); }}
+            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByEquipment") } }}
+            sx={{ minWidth: { xs: 0, sm: 160 } }}
+          >
+            <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allEquipment")}</MenuItem>
+            {equipmentOptions.map((code) => (
+              <MenuItem key={code} value={code}>{equipmentLabel(code)}</MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select size="small" value={relationFilter}
+            onChange={(event) => { setFilter("relation", event.target.value); setPage(0); }}
+            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByRelation") } }}
+            sx={{ minWidth: { xs: 0, sm: 180 } }}
+          >
+            <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allRelations")}</MenuItem>
+            {relationOptions.map((type) => (
+              <MenuItem key={type} value={type}>
+                {type === "EQUIPMENT_VARIANT"
+                  ? t("contentManager.equipmentSubstitutions.relationVariant")
+                  : t("contentManager.equipmentSubstitutions.relationOnly")}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select size="small" value={priorityFilter}
+            onChange={(event) => { setFilter("priority", event.target.value); setPage(0); }}
+            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByPriority") } }}
+            sx={{ minWidth: { xs: 0, sm: 140 } }}
+          >
+            <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allPriorities")}</MenuItem>
+            {priorityOptions.map((priority) => (
+              <MenuItem key={priority} value={String(priority)}>{priority}</MenuItem>
+            ))}
+          </TextField>
+        </Stack>
         {isLoading ? (
           <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
             <CircularProgress size={24} />
@@ -229,13 +426,17 @@ export default function EquipmentSubstitutionListPage() {
                     <TableCell sx={{ textAlign: "left" }}>
                       <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
                         <Box className="workout-row-mark" aria-hidden="true"><FitnessCenterRoundedIcon /></Box>
-                        <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere", color: "#fff" }}>
-                          {item.code}
-                        </Typography>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere", color: "#fff" }}>
+                            {nameOf(item.code)}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: CM.textDim }}>{item.code}</Typography>
+                        </Box>
                       </Stack>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600 }}>{item.replacementCode}</Typography>
+                      <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600 }}>{nameOf(item.replacementCode)}</Typography>
+                      <Typography variant="caption" sx={{ color: CM.textDim }}>{item.replacementCode}</Typography>
                     </TableCell>
                     <TableCell>
                       <DarkPill tone="sky">{equipmentLabel(item.requiredEquipment)}</DarkPill>
@@ -266,13 +467,15 @@ export default function EquipmentSubstitutionListPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {rows.length === 0 && (
+                {pageRows.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={6} sx={{ py: 6 }}>
                       <Stack alignItems="center" spacing={1}>
                         <FitnessCenterRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} />
                         <Typography variant="body2" color="text.secondary">
-                          {t("contentManager.equipmentSubstitutions.empty")}
+                          {rows.length
+                            ? t("contentManager.equipmentSubstitutions.noMatch")
+                            : t("contentManager.equipmentSubstitutions.empty")}
                         </Typography>
                       </Stack>
                     </TableCell>
@@ -284,7 +487,7 @@ export default function EquipmentSubstitutionListPage() {
           <ListPagination
             page={safePage}
             pageSize={PAGE_SIZE}
-            count={rows.length}
+            count={filteredRows.length}
             onPageChange={setPage}
           />
           </>

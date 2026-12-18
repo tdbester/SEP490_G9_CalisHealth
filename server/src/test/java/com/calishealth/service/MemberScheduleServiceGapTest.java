@@ -53,7 +53,8 @@ class MemberScheduleServiceGapTest {
                         mock(ExerciseRepository.class),
                         mock(com.calishealth.service.EquipmentAdapterService.class)),
                 mock(MemberPlanSettingsService.class),
-                mock(com.calishealth.service.EquipmentAdapterService.class));
+                mock(com.calishealth.service.EquipmentAdapterService.class),
+                mock(com.calishealth.repository.SurveySessionRepository.class));
     }
 
     private void member() {

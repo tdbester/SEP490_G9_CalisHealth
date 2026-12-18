@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useSearchParams, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -16,6 +16,7 @@ import { useListFilters, usePageParam1, useReturnTo } from "../hooks/usePagePara
 import GoToPageInput from "../components/GoToPageInput";
 import LockStatusFilter, { LOCK_STATUS_ALL } from "../components/common/LockStatusFilter";
 import EquipmentFilter, { EQUIPMENT_FILTER_ALL } from "../components/common/EquipmentFilter";
+import { EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS, normaliseEquipment } from "../utils/equipment";
 import "./ExerciseListPage.css";
 
 // SVG Icons matching Figma design
@@ -155,12 +156,21 @@ function ExerciseCard({ item, onClick }) {
   const level = item.level || item.difficultyLevel || "";
   // Bài trong danh sách này đều thuộc hệ thống (Content Manager quản lý).
   const favoriteType = FAVORITE_ITEM_TYPES.SYSTEM_EXERCISE;
+  // API trả MÃ dụng cụ (BODYWEIGHT_ONLY, PULL_UP_BAR...) chứ không phải nhãn hiển thị,
+  // nên phải dịch qua key i18n dùng chung với hồ sơ member; in thẳng mã ra thì
+  // card hiện "BODYWEIGHT_ONLY" thay vì "Chỉ trọng lượng cơ thể".
+  const equipmentCode = normaliseEquipment(item.equipment);
+  const equipmentLabel = (() => {
+    const key = EQUIPMENT_LABEL_KEYS[equipmentCode];
+    const translated = key ? t(key, { defaultValue: "" }) : "";
+    return translated || EQUIPMENT_FALLBACK_LABELS[equipmentCode] || equipmentCode;
+  })();
 
   const detailText = item.details || [
     localizeSeed(item.muscleGroup || "Full body"),
     item.sets != null ? t("member.catalog.totalSets", { count: item.sets }) : null,
     localizeSeed(item.repsOrDuration),
-    localizeSeed(item.equipment || item.exerciseType),
+    equipmentLabel,
   ].filter(Boolean).join(" • ");
 
   return (
@@ -415,7 +425,8 @@ export default function ExerciseListPage() {
     return raw ? raw.split(",").filter(Boolean) : ["All"];
   }, [filters.muscle]);
   const setSelectedMuscles = (next) => setFilter("muscle", next.includes("All") ? "" : next.join(","));
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // Khởi tạo bằng từ khoá trên URL để lần mount đầu không gọi API với ô search rỗng.
+  const [debouncedSearch, setDebouncedSearch] = useState(filters.q);
 
   /** GUEST chưa đăng nhập không có trạng thái khoá nên bộ lọc bị vô hiệu hoá. */
   const isGuest = isGuestSession();
@@ -458,7 +469,10 @@ export default function ExerciseListPage() {
 
   // Level đã chọn không còn tồn tại (đã bị xoá/đổi tên) -> reset về "All levels"
   // để không lọc nhầm và luôn trả kết quả rỗng.
+  // Chờ danh sách level tải xong mới kiểm tra: lúc mới mount `levelNames` còn rỗng,
+  // reset ngay sẽ xoá level vừa chọn từ URL (deep-link / quay lại từ chi tiết bài).
   useEffect(() => {
+    if (levelNames.length === 0) return;
     if (selectedLevel === ALL_LEVELS) return;
     if (!levelNames.includes(selectedLevel)) {
       setSelectedLevel(ALL_LEVELS);
@@ -494,11 +508,21 @@ export default function ExerciseListPage() {
   // `?muscle=` đã là nguồn dữ liệu của selectedMuscles nên không cần effect
   // đồng bộ nữa: deep-link từ Dashboard ghi thẳng vào URL.
 
+  // Từ khoá trước đó, để biết debounce có thực sự đổi giá trị hay không.
+  // Khởi tạo bằng từ khoá đang có trên URL: mở lại ?q=...&page=3 không bị coi là "vừa đổi".
+  const lastSearchRef = useRef(searchInput);
+
   // Debounce handler (300ms)
   useEffect(() => {
     const handler = setTimeout(() => {
-      setDebouncedSearch(searchInput);
-      setCurrentPage(1);
+      // Chỉ đưa về trang 1 khi từ khoá THỰC SỰ đổi. Trước đây effect luôn chạy ở
+      // lần mount đầu nên mở lại URL có ?page=3 (từ nút Back ở màn chi tiết) bị
+      // nhảy về trang 1.
+      if (lastSearchRef.current !== searchInput) {
+        lastSearchRef.current = searchInput;
+        setDebouncedSearch(searchInput);
+        setCurrentPage(1);
+      }
     }, 300);
 
     return () => clearTimeout(handler);

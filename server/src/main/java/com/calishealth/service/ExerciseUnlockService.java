@@ -69,6 +69,8 @@ public class ExerciseUnlockService {
     private final MemberProfileRepository memberProfiles;
     private final UserRepository users;
     private final FitnessLevelRepository fitnessLevels;
+    /** Trạng thái onboarding: member bỏ qua khảo sát thì mở hết thư viện. */
+    private final MemberOnboardingService onboarding;
 
     /**
      * Trạng thái mở khoá của mọi bài trong cây, theo member.
@@ -120,7 +122,15 @@ public class ExerciseUnlockService {
     private void applyLevelUnlocks(Map<Long, Exercise> exercises, Map<Long, String> states, Long memberId) {
         int memberLevelRank = memberLevelRank(memberId);
         if (memberLevelRank < 0) {
-            // Chưa có trình độ -> không mở khoá gì thêm, giữ luật progression.
+            // Chưa có trình độ: member bỏ qua khảo sát thì mở hết thư viện (không có
+            // trình độ để so), còn lại giữ luật progression.
+            if (onboarding.hasSkippedSurvey(memberId)) {
+                exercises.keySet().forEach(id -> {
+                    if (!STATE_MASTERED.equals(states.get(id))) {
+                        states.put(id, STATE_CURRENT);
+                    }
+                });
+            }
             return;
         }
         // Đọc thang level MỘT LẦN cho cả lần lượt bài (không query lặp).

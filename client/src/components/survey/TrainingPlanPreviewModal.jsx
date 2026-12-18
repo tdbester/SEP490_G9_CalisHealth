@@ -124,7 +124,8 @@ export function TrainingPlanPreviewContent({ plan, calendar: calendarProp, selec
         {slot && (
           <p className="plan-preview-duration">
             {t("survey.planPreview.durationRange", {
-              min: Math.max(10, plan.minutesPerSession - 5),
+              // Dung dung so phut moi buoi server tinh tu ke hoach, khong bia khoang -5.
+              min: plan.minutesPerSession,
               max: plan.minutesPerSession,
             })}
           </p>

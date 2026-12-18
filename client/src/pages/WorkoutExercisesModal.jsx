@@ -22,7 +22,7 @@ import "./WorkoutExercisesModal.css";
  * (pick up độ khó). Bài khó hơn mặc định bị KHOÁ — member phải xác nhận cảnh
  * báo "tập khó hơn có thể quá sức / gây chấn thương" trước khi được thay bài.</p>
  */
-export default function WorkoutExercisesModal({ date, workoutCode, workoutName, onClose }) {
+export default function WorkoutExercisesModal({ date, workoutCode, workoutName, onClose, readOnly = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -294,7 +294,9 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
         </header>
 
         <p className="exercises-modal__hint">
-          {t("member.schedule.exercisesSubtitle")}
+          {readOnly
+            ? t("member.schedule.exercisesReadOnlyHint")
+            : t("member.schedule.exercisesSubtitle")}
         </p>
 
         {error && <div className="exercises-modal__alert">{error}</div>}
@@ -388,7 +390,9 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                       )}
                     </div>
 
-                    {/* Nút 3 chấm: mở menu chọn hướng đổi bài. */}
+                    {/* Nút 3 chấm: mở menu chọn hướng đổi bài. Ẩn hoàn toàn khi
+                        buổi tập đã qua ngày — chỉ xem được thông tin. */}
+                    {!readOnly && (
                     <div className="exercises-modal__menu-wrap">
                       <button
                         type="button"
@@ -456,6 +460,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                         </div>
                       )}
                     </div>
+                    )}
                   </div>
                 </li>
               );

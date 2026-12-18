@@ -121,7 +121,7 @@ class SurveyServiceTest {
 
         assertThat(response.version()).isEqualTo(3);
         assertThat(response.result()).isNotNull();
-        assertThat(response.result().config().planDurationWeeks()).isEqualTo(4);
+        assertThat(response.result().config().showLevelBreakdown()).isTrue();
     }
 
     @Test
@@ -191,8 +191,9 @@ class SurveyServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.stepCode()).isEqualTo("RESULT");
         assertThat(result.config().showLevelBreakdown()).isFalse();
-        assertThat(result.config().planDurationWeeks()).isEqualTo(6);
         assertThat(result.config().fallbackFitnessLevelId()).isEqualTo(7L);
+        // Key lạ (không còn field cố định) được giữ nguyên, không bị mất khi đọc/ghi.
+        assertThat(result.config().values()).containsEntry("planDurationWeeks", 6);
     }
 
     @Test

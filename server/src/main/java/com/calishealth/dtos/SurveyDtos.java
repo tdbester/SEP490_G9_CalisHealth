@@ -1,10 +1,10 @@
 package com.calishealth.dtos;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,26 +32,93 @@ public class SurveyDtos {
     public record ResultStepResponse(String stepCode, String stepName, String description, ResultConfig config) {}
 
     /**
-     * Cấu hình bước RESULT (lưu ở survey_steps.result_config). Level của member được tính từ level criteria;
-     * các field dưới đây quyết định phần kết quả hiển thị và kế hoạch gợi ý.
+     * Cấu hình bước RESULT (lưu ở survey_steps.result_config).
+     *
+     * <p>Lưu dạng key → value tự do (một JSON object) thay vì các field cố định: muốn thêm một tuỳ chọn
+     * mới ở màn kết quả chỉ cần khai báo field đó trong schema mà Content Manager trả về, không phải sửa
+     * DTO/DB. Hai key đang được hệ thống hiểu là {@code showLevelBreakdown} và
+     * {@code fallbackFitnessLevelId}; key lạ được giữ nguyên khi đọc/ghi để không mất cấu hình cũ.</p>
+     *
+     * <p>Kế hoạch gợi ý (số tuần, số buổi, số phút) KHÔNG còn nằm ở đây: kế hoạch được dựng động từ
+     * Daily Training Plan Template + nhịp tuần do Content Manager cấu hình.</p>
      */
-    public record ResultConfig(
-            @NotNull(message = "showLevelBreakdown is required") Boolean showLevelBreakdown,
-            @NotNull(message = "showPlanPreview is required") Boolean showPlanPreview,
-            @NotNull(message = "planDurationWeeks is required")
-            @Min(value = 1, message = "planDurationWeeks must be between 1 and 52")
-            @Max(value = 52, message = "planDurationWeeks must be between 1 and 52") Integer planDurationWeeks,
-            @NotNull(message = "sessionsPerWeek is required")
-            @Min(value = 1, message = "sessionsPerWeek must be between 1 and 7")
-            @Max(value = 7, message = "sessionsPerWeek must be between 1 and 7") Integer sessionsPerWeek,
-            @NotNull(message = "minutesPerSession is required")
-            @Min(value = 10, message = "minutesPerSession must be between 10 and 180")
-            @Max(value = 180, message = "minutesPerSession must be between 10 and 180") Integer minutesPerSession,
-            /** Level dùng khi member bỏ qua level test hoặc không đạt tiêu chí nào; null = không gán level. */
-            Long fallbackFitnessLevelId) {
+    public static final class ResultConfig {
+        /** Bật/tắt bảng phân cấp level ở màn kết quả. */
+        public static final String SHOW_LEVEL_BREAKDOWN = "showLevelBreakdown";
+        /** Level gán khi member bỏ qua level test hoặc không đạt tiêu chí nào. */
+        public static final String FALLBACK_FITNESS_LEVEL_ID = "fallbackFitnessLevelId";
+
+        private final Map<String, Object> values;
+
+        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+        public ResultConfig(Map<String, Object> values) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            if (values != null) {
+                values.forEach((key, value) -> {
+                    if (key != null && !key.isBlank()) {
+                        copy.put(key, value);
+                    }
+                });
+            }
+            this.values = java.util.Collections.unmodifiableMap(copy);
+        }
+
+        /** Cấu hình trống (mọi thứ dùng mặc định). */
+        public static ResultConfig empty() {
+            return new ResultConfig(Map.of());
+        }
 
         public static ResultConfig defaults() {
-            return new ResultConfig(true, true, 4, 3, 30, null);
+            return new ResultConfig(Map.of(SHOW_LEVEL_BREAKDOWN, true));
+        }
+
+        @JsonValue
+        public Map<String, Object> values() {
+            return values;
+        }
+
+        /** true/false đọc được cả khi JSON lưu chuỗi ("true") lẫn boolean thật. */
+        public boolean showLevelBreakdown() {
+            Object value = values.get(SHOW_LEVEL_BREAKDOWN);
+            if (value == null) {
+                return true;
+            }
+            return "true".equalsIgnoreCase(String.valueOf(value).trim());
+        }
+
+        /** Level dùng khi member bỏ qua level test; null = không gán level. */
+        public Long fallbackFitnessLevelId() {
+            Object value = values.get(FALLBACK_FITNESS_LEVEL_ID);
+            if (value == null) {
+                return null;
+            }
+            if (value instanceof Number number) {
+                return number.longValue();
+            }
+            String text = String.valueOf(value).trim();
+            if (text.isEmpty()) {
+                return null;
+            }
+            try {
+                return Long.valueOf(text);
+            } catch (NumberFormatException exception) {
+                return null;
+            }
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof ResultConfig config && values.equals(config.values);
+        }
+
+        @Override
+        public int hashCode() {
+            return values.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "ResultConfig" + values;
         }
     }
 

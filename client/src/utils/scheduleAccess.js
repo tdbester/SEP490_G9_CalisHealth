@@ -49,15 +49,42 @@ export async function hasCompletedSurvey() {
 }
 
 /**
+ * Member đã bỏ qua khảo sát và chưa làm lại chưa?
+ *
+ * <p>Phiên gần nhất quyết định: bỏ qua rồi làm lại và hoàn thành thì không còn tính là
+ * đã bỏ qua. Member bỏ qua thì không có trình độ, nên bị chặn khỏi lịch tập và kế
+ * hoạch hằng ngày cho tới khi làm khảo sát.</p>
+ */
+export async function hasSkippedSurvey() {
+  try {
+    const sessions = await surveyApi.sessions();
+    if (!Array.isArray(sessions) || sessions.length === 0) return false;
+    const latest = sessions.reduce((newest, item) => {
+      const started = new Date(item.startedAt ?? 0).getTime();
+      const newestStarted = new Date(newest.startedAt ?? 0).getTime();
+      if (started !== newestStarted) return started > newestStarted ? item : newest;
+      return (item.sessionId ?? 0) > (newest.sessionId ?? 0) ? item : newest;
+    });
+    return latest?.status === "SKIPPED";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Member có được vào màn lịch tập không?
  *
  * <p>Đủ điều kiện khi ĐÃ làm khảo sát, hoặc khi hồ sơ đã đủ thông tin để
- * tạo lịch (member tự nhập tay ở hồ sơ).</p>
+ * tạo lịch (member tự nhập tay ở hồ sơ). Member đã BỎ QUA khảo sát thì luôn
+ * bị chặn: chưa có trình độ nên hệ thống không sinh được kế hoạch.
  *
  * @returns {Promise<{ allowed: boolean, reason: "survey" | "profile" | "ok" }>}
  *   `reason` cho biết vì sao bị chặn để FE hiện thông báo phù hợp.
  */
 export async function checkScheduleAccess() {
+  // Bỏ qua khảo sát -> không có trình độ -> phải làm khảo sát trước khi xếp lịch.
+  if (await hasSkippedSurvey()) return { allowed: false, reason: "survey" };
+
   let profile = null;
   try {
     profile = await profileApi.get();

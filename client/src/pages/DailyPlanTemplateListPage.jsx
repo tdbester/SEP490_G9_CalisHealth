@@ -77,11 +77,15 @@ export default function DailyPlanTemplateListPage() {
   const routedSuccess = location.state?.successMessage;
   const [successMessage, setSuccessMessage] = useState(routedSuccess || null);
   // Bộ lọc nằm trong URL để quay lại từ màn sửa không bị mất.
-  const { filters, setFilter } = useListFilters({ q: "", status: "all", level: "all", goal: "all" });
+  const { filters, setFilter } = useListFilters({
+    q: "", status: "all", level: "all", goal: "all", days: "all", minutes: "all",
+  });
   const search = filters.q;
   const status = filters.status;
   const level = filters.level;
   const goal = filters.goal;
+  const daysPerWeek = filters.days;
+  const minutesPerSession = filters.minutes;
   const [page, setPage] = usePageParam();
   const [menu, setMenu] = useState({ anchor: null, template: null });
   const { levels: levelNames, levelTone } = useLevelNames();
@@ -105,14 +109,26 @@ export default function DailyPlanTemplateListPage() {
 
   const templates = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = templates.filter((item) => item.active).length;
+  // Lựa chọn của 2 bộ lọc mới lấy từ chính dữ liệu (không hardcode 3/4/5 ngày
+  // hay 30/45 phút) để luôn khớp với seed hiện có.
+  const daysOptions = useMemo(
+    () => [...new Set(templates.map((item) => Number(item.daysPerWeek)).filter((n) => Number.isFinite(n) && n > 0))].sort((a, b) => a - b),
+    [templates],
+  );
+  const minutesOptions = useMemo(
+    () => [...new Set(templates.map((item) => Number(item.estimatedMinutesPerSession)).filter((n) => Number.isFinite(n) && n > 0))].sort((a, b) => a - b),
+    [templates],
+  );
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return templates.filter((item) =>
       (!term || item.name?.toLowerCase().includes(term) || item.code?.toLowerCase().includes(term))
       && (status === "all" || (status === "active" ? item.active : !item.active))
       && (level === "all" || String(item.level || "").toLowerCase() === level)
-      && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal));
-  }, [templates, search, status, level, goal]);
+      && (goal === "all" || String(item.goal || "HEALTH").toUpperCase() === goal)
+      && (daysPerWeek === "all" || Number(item.daysPerWeek) === Number(daysPerWeek))
+      && (minutesPerSession === "all" || Number(item.estimatedMinutesPerSession) === Number(minutesPerSession)));
+  }, [templates, search, status, level, goal, daysPerWeek, minutesPerSession]);
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   const rows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
   const closeMenu = () => setMenu({ anchor: null, template: null });
@@ -164,6 +180,23 @@ export default function DailyPlanTemplateListPage() {
             <MenuItem value="all">{t("contentManager.templates.allGoals")}</MenuItem>
             <MenuItem value="HEALTH">{t("contentManager.detail.goal_health")}</MenuItem>
             <MenuItem value="SKILLS">{t("contentManager.detail.goal_skills")}</MenuItem>
+          </TextField>
+          {/* Số ngày tập mỗi tuần (daysPerWeek) và số phút mỗi buổi (estimatedMinutesPerSession). */}
+          <TextField select size="small" value={daysPerWeek} onChange={resetPage("days")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.templates.filterByDaysPerWeek") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.templates.allDaysPerWeek")}</MenuItem>
+            {daysOptions.map((days) => (
+              <MenuItem key={days} value={String(days)}>
+                {t("contentManager.templates.daysPerWeekOption", { count: days })}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField select size="small" value={minutesPerSession} onChange={resetPage("minutes")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.templates.filterByMinutesPerSession") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
+            <MenuItem value="all">{t("contentManager.templates.allMinutesPerSession")}</MenuItem>
+            {minutesOptions.map((minutes) => (
+              <MenuItem key={minutes} value={String(minutes)}>
+                {t("contentManager.templates.minutesPerSessionOption", { count: minutes })}
+              </MenuItem>
+            ))}
           </TextField>
           <Tooltip title={t("contentManager.templates.refresh")}>
             <span>

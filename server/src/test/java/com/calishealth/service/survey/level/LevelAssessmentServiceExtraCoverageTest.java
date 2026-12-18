@@ -158,7 +158,8 @@ class LevelAssessmentServiceExtraCoverageTest {
         level.setName("Beginner");
         when(fitnessLevels.findById(8L)).thenReturn(Optional.of(level));
         var resultStep = new com.calishealth.dtos.SurveyDtos.ResultStepResponse("RESULT", "Result", "d",
-                new com.calishealth.dtos.SurveyDtos.ResultConfig(true, true, 4, 3, 30, 8L));
+                new com.calishealth.dtos.SurveyDtos.ResultConfig(java.util.Map.of(
+                        "showLevelBreakdown", true, "fallbackFitnessLevelId", 8L)));
         when(surveys.activeResultStep(any())).thenReturn(resultStep);
 
         service.assess(session(), null, Map.of());

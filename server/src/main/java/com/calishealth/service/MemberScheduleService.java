@@ -25,6 +25,7 @@ import com.calishealth.models.Exercise;
 import com.calishealth.models.MemberProfile;
 import com.calishealth.models.MemberSchedule;
 import com.calishealth.models.MemberScheduleEntry;
+import com.calishealth.models.SurveySession;
 import com.calishealth.models.User;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.models.WorkoutExerciseItem;
@@ -32,6 +33,7 @@ import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberScheduleRepository;
+import com.calishealth.repository.SurveySessionRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.repository.WorkoutRepository;
 import com.calishealth.service.survey.SurveyJson;
@@ -43,6 +45,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -69,6 +72,9 @@ public class MemberScheduleService {
 
     /** Số ngày tập tối đa mỗi tuần khi member chưa có template active. */
     private static final int DEFAULT_MAX_DAYS_PER_WEEK = 3;
+
+    /** Mã khảo sát onboarding — mốc bắt đầu kế hoạch tập của member. */
+    private static final String ONBOARDING_SURVEY_CODE = "CALISHEALTH_ONBOARDING";
 
     /** Mã thứ trong tuần, thứ hai trước — cùng quy ước với backend (`RecommendedPlanService`). */
     private static final String[] WEEKDAY_CODES = {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
@@ -100,6 +106,8 @@ public class MemberScheduleService {
     private final WeeklySchedulePlanner planner;
     private final MemberPlanSettingsService planSettings;
     private final EquipmentAdapterService equipmentAdapter;
+    /** Mốc bắt đầu kế hoạch = ngày hoàn thành khảo sát gần nhất. */
+    private final SurveySessionRepository surveySessions;
 
     // ------------------------------------------------------------------ workouts
 
@@ -174,15 +182,48 @@ public class MemberScheduleService {
                 memberLevel.orElse(null),
                 memberGoal.orElse(WeeklySchedulePlanner.DEFAULT_GOAL),
                 desiredDays);
-        return Optional.ofNullable(template)
-                .map(item -> new PlanInfoResponse(
-                        item.getCode(),
-                        item.getName(),
-                        item.getNameVi(),
-                        item.getLevel(),
-                        item.getDaysPerWeek(),
-                        WeeklyRhythm.today().getYear(),
-                        templateDays(item)));
+        if (template == null) {
+            return Optional.empty();
+        }
+        // Vòng đời kế hoạch: nhịp tuần được Content Manager khai số tuần áp dụng
+        // (planDurationWeeks). Mốc bắt đầu là ngày hoàn thành khảo sát gần nhất;
+        // quá số tuần đó thì nhắc member làm lại khảo sát để chọn kế hoạch mới.
+        com.calishealth.models.WeeklyRhythmRule rhythm = planner.pickRule(
+                memberLevel.orElse(null),
+                memberGoal.orElse(WeeklySchedulePlanner.DEFAULT_GOAL),
+                desiredDays);
+        int durationWeeks = rhythm == null ? 0 : rhythm.getPlanDurationWeeks();
+        LocalDate planStartedOn = latestSurveyCompletion(user).orElse(null);
+        boolean planExpired = planStartedOn != null
+                && durationWeeks > 0
+                && !WeeklyRhythm.today().isBefore(planStartedOn.plusWeeks(durationWeeks));
+        return Optional.of(new PlanInfoResponse(
+                template.getCode(),
+                template.getName(),
+                template.getNameVi(),
+                template.getLevel(),
+                template.getDaysPerWeek(),
+                WeeklyRhythm.today().getYear(),
+                templateDays(template),
+                planStartedOn,
+                durationWeeks,
+                planExpired));
+    }
+
+    /**
+     * Ngày hoàn thành khảo sát onboarding gần nhất của member.
+     *
+     * <p>Đây là mốc bắt đầu kế hoạch tập, dùng để biết đã hết số tuần áp dụng của
+     * nhịp tuần hay chưa. Bỏ qua phiên SKIPPED vì member bỏ qua khảo sát thì
+     * không có kế hoạch nào được lập từ đó.</p>
+     */
+    private Optional<LocalDate> latestSurveyCompletion(User user) {
+        return surveySessions.findByUserAndSurveyCode(user.getId(), ONBOARDING_SURVEY_CODE).stream()
+                .filter(session -> session.getStatus() == SurveySession.Status.COMPLETED)
+                .map(SurveySession::getCompletedAt)
+                .filter(java.util.Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .map(LocalDateTime::toLocalDate);
     }
 
     /**
@@ -1099,6 +1140,11 @@ public class MemberScheduleService {
         }
         User user = loadUser(email);
         LocalDate day = date == null ? WeeklyRhythm.today() : date;
+        // Chi duoc chinh bai tap cua hom nay hoac cac ngay sau; ngay da qua chi xem.
+        if (day.isBefore(WeeklyRhythm.today())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Past workouts are read-only: you can only change exercises from today onward.");
+        }
         MemberScheduleEntry entry = findEntry(user, day, workoutCode);
         if (entry == null) {
             // Lịch chưa lưu -> không có chỗ để ghi nhớ bài đã thay. Báo rõ ràng

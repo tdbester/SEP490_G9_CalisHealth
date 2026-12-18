@@ -47,7 +47,8 @@ class ExerciseUnlockServiceTest {
                 skillProgress,
                 memberProfiles,
                 mock(UserRepository.class),
-                mock(FitnessLevelRepository.class));
+                mock(FitnessLevelRepository.class),
+                mock(MemberOnboardingService.class));
     }
 
     @Test

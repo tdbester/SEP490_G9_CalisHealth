@@ -37,16 +37,30 @@ function previewApplicable(question, values, codesInStep) {
   return testCondition(rules, values);
 }
 
-/** Bước Result không có câu hỏi: tóm tắt cấu hình kế hoạch gợi ý. */
+/**
+ * Bước Result không có câu hỏi: tóm tắt cấu hình màn kết quả.
+ *
+ * <p>Đọc theo key thay vì field cố định: key lạ hiển thị nguyên giá trị JSON nên cấu hình mới
+ * thêm ở backend vẫn thấy được ở Preview mà không phải sửa component.</p>
+ */
 function ResultSummary({ config }) {
   const { t } = useTranslation();
   if (!config) return null;
-  const rows = [
-    [t("contentManager.survey.summaryLevelBreakdown"), config.showLevelBreakdown ? t("contentManager.survey.shown") : t("contentManager.survey.hidden")],
-    [t("contentManager.survey.summaryPlanPreview"), config.showPlanPreview ? t("contentManager.survey.shown") : t("contentManager.survey.hidden")],
-    [t("contentManager.survey.summaryPlanLength"), t("contentManager.survey.weeksUnit", { count: config.planDurationWeeks })],
-    [t("contentManager.survey.summarySessions"), t("contentManager.survey.sessionsSummary", { count: config.sessionsPerWeek, minutes: config.minutesPerSession })],
-  ];
+  const values = typeof config === "object" ? config : {};
+  const labels = {
+    showLevelBreakdown: "contentManager.survey.summaryLevelBreakdown",
+    fallbackFitnessLevelId: "contentManager.survey.fallbackLevel",
+  };
+  const rows = Object.entries(values).map(([key, value]) => {
+    const label = labels[key] ? t(labels[key]) : key;
+    if (key === "showLevelBreakdown") {
+      return [label, value ? t("contentManager.survey.shown") : t("contentManager.survey.hidden")];
+    }
+    if (value === null || value === undefined || value === "") {
+      return [label, t("contentManager.survey.noLevel")];
+    }
+    return [label, typeof value === "object" ? JSON.stringify(value) : String(value)];
+  });
   return (
     <dl className="cs-summary">
       {rows.map(([k, v]) => (

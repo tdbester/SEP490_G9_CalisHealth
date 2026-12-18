@@ -81,8 +81,33 @@ public final class MemberScheduleDtos {
              * workout tương ứng. Màn "Workout schedule" dùng để xếp sẵn lịch
              * tuần cho member theo đúng kế hoạch đã được duyệt.
              */
-            List<PlanDayResponse> days
-    ) {}
+            List<PlanDayResponse> days,
+            /**
+             * Ngày bắt đầu kế hoạch (ngày hoàn thành khảo sát gần nhất); null khi
+             * chưa xác định được thì client không nhắc hết hạn.
+             */
+            LocalDate planStartedOn,
+            /** Số tuần áp dụng của nhịp tuần đang dùng (0 = chưa cấu hình). */
+            int planDurationWeeks,
+            /**
+             * true khi đã qua đủ {@code planDurationWeeks} kể từ {@code planStartedOn}:
+             * nhịp tuần không còn áp dụng và member nên làm lại khảo sát.
+             */
+            boolean planExpired
+    ) {
+        /** Ctor cũ — plan chưa có mốc thời gian nên không bao giờ bị coi là hết hạn. */
+        public PlanInfoResponse(
+                String templateCode,
+                String templateName,
+                String templateNameVi,
+                String level,
+                int daysPerWeek,
+                int year,
+                List<PlanDayResponse> days
+        ) {
+            this(templateCode, templateName, templateNameVi, level, daysPerWeek, year, days, null, 0, false);
+        }
+    }
 
     /** Một ngày tập trong Daily Training Plan Template. */
     public record PlanDayResponse(
