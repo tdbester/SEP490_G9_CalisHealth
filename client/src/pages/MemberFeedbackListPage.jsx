@@ -35,6 +35,10 @@ const CATEGORY_LABEL = {
   [FEEDBACK_CATEGORY.OTHER]: "member.feedback.categoryOther",
 };
 
+/** Đơn đã đóng: member chỉ thấy ghi chú xử lý khi đơn đã resolve/reject. */
+const isClosedStatus = (status) =>
+  status === FEEDBACK_STATUS.RESOLVED || status === FEEDBACK_STATUS.REJECTED;
+
 /** Màu viền + nền cho từng trạng thái. */
 const STATUS_STYLE = {
   [FEEDBACK_STATUS.PENDING]:
@@ -261,38 +265,46 @@ export default function MemberFeedbackListPage() {
                   {item.content}
                 </p>
 
-                {/* Ghi chú xử lý: tách riêng CM và Admin để không đơn nào ghi
-                    đè đơn kia. `resolutionNote` là kết luận cuối cùng của bản
-                    server cũ -> chỉ dùng khi chưa có 2 ghi chú mới. */}
-                {item.cmResolutionNote ? (
-                  <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
-                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
-                      {t("member.feedback.cmNoteTitle")}
-                    </p>
-                    <p className="whitespace-pre-wrap text-sm text-slate-200">
-                      {item.cmResolutionNote}
-                    </p>
-                  </div>
-                ) : null}
-                {item.adminResolutionNote ? (
-                  <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
-                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
-                      {t("member.feedback.adminNoteTitle")}
-                    </p>
-                    <p className="whitespace-pre-wrap text-sm text-slate-200">
-                      {item.adminResolutionNote}
-                    </p>
-                  </div>
-                ) : null}
-                {!item.cmResolutionNote && !item.adminResolutionNote && item.resolutionNote ? (
-                  <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
-                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
-                      {t("member.feedback.resolutionTitle")}
-                    </p>
-                    <p className="whitespace-pre-wrap text-sm text-slate-200">
-                      {item.resolutionNote}
-                    </p>
-                  </div>
+                {/*
+                  Ghi chú xử lý: chỉ hiện khi đơn đã đóng (resolve/reject) để
+                  member thấy phản hồi của người xử lý. Ghi chú của CM khi
+                  chuyển tiếp lên Admin là nội dung nội bộ nên không hiển thị.
+                  `resolutionNote` là kết luận cuối cùng của bản server cũ ->
+                  chỉ dùng khi chưa có 2 ghi chú mới.
+                */}
+                {isClosedStatus(item.status) ? (
+                  <>
+                    {item.cmResolutionNote ? (
+                      <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
+                        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
+                          {t("member.feedback.cmNoteTitle")}
+                        </p>
+                        <p className="whitespace-pre-wrap text-sm text-slate-200">
+                          {item.cmResolutionNote}
+                        </p>
+                      </div>
+                    ) : null}
+                    {item.adminResolutionNote ? (
+                      <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
+                        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
+                          {t("member.feedback.adminNoteTitle")}
+                        </p>
+                        <p className="whitespace-pre-wrap text-sm text-slate-200">
+                          {item.adminResolutionNote}
+                        </p>
+                      </div>
+                    ) : null}
+                    {!item.cmResolutionNote && !item.adminResolutionNote && item.resolutionNote ? (
+                      <div className="mt-4 rounded-xl border border-[#3b2d68] bg-[#1a1436] p-4">
+                        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
+                          {t("member.feedback.resolutionTitle")}
+                        </p>
+                        <p className="whitespace-pre-wrap text-sm text-slate-200">
+                          {item.resolutionNote}
+                        </p>
+                      </div>
+                    ) : null}
+                  </>
                 ) : null}
               </article>
             ))}

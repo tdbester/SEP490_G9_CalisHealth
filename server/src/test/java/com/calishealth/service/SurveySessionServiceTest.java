@@ -12,8 +12,10 @@ import com.calishealth.models.SurveySession;
 import com.calishealth.models.User;
 import com.calishealth.repository.AssessmentAnswerRepository;
 import com.calishealth.repository.AssessmentQuestionRepository;
+import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.SurveySessionRepository;
 import com.calishealth.repository.UserRepository;
+import com.calishealth.service.MemberFitnessLevelService;
 import com.calishealth.service.survey.SurveyDefinitionLoader;
 import com.calishealth.service.survey.SurveyFixtures;
 import com.calishealth.service.survey.definition.StepQuestion;
@@ -60,7 +62,8 @@ class SurveySessionServiceTest {
     @BeforeEach
     void setUp() {
         service = new SurveySessionService(sessions, answers, questions, users, surveys, loader, SurveyFixtures.registry(),
-                mock(LevelBenchmarkService.class), levels, memberSchedules);
+                mock(LevelBenchmarkService.class), levels, memberSchedules,
+                mock(MemberProfileRepository.class), mock(MemberFitnessLevelService.class));
 
         User user = user(1L, EMAIL);
         Survey survey = new Survey();
@@ -245,7 +248,8 @@ class SurveySessionServiceTest {
         assertThat(completed.status()).isEqualTo("COMPLETED");
         assertThat(session.getCompletedAt()).isNotNull();
         verify(levels).assess(eq(session), eq(definition), any());
-        verify(memberSchedules).applySuggestedPlan(EMAIL);
+        // Lich tap goi y chi duoc tao khi member bam "Bat dau ke hoach tap" (startPlan).
+        verify(memberSchedules, never()).applySuggestedPlan(any());
     }
 
     @Test

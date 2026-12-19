@@ -15,8 +15,10 @@ import com.calishealth.models.SurveySession;
 import com.calishealth.models.User;
 import com.calishealth.repository.AssessmentAnswerRepository;
 import com.calishealth.repository.AssessmentQuestionRepository;
+import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.SurveySessionRepository;
 import com.calishealth.repository.UserRepository;
+import com.calishealth.service.MemberFitnessLevelService;
 import com.calishealth.service.survey.SurveyDefinitionLoader;
 import com.calishealth.service.survey.SurveyFixtures;
 import com.calishealth.service.survey.definition.StepQuestion;
@@ -62,6 +64,8 @@ class SurveySessionServiceCoverageTest {
     private SurveyDefinitionLoader loader;
     private LevelBenchmarkService levelBenchmarks;
     private LevelAssessmentService levels;
+    private MemberProfileRepository profiles;
+    private MemberFitnessLevelService fitnessLevels;
 
     private SurveyDefinition definition;
     private List<AssessmentAnswer> store;
@@ -79,6 +83,8 @@ class SurveySessionServiceCoverageTest {
         loader = mock(SurveyDefinitionLoader.class);
         levelBenchmarks = mock(LevelBenchmarkService.class);
         levels = mock(LevelAssessmentService.class);
+        profiles = mock(MemberProfileRepository.class);
+        fitnessLevels = mock(MemberFitnessLevelService.class);
 
         definition = SurveyFixtures.onboarding();
         store = new ArrayList<>();
@@ -117,8 +123,8 @@ class SurveySessionServiceCoverageTest {
 
     private SurveySessionService service() {
         return new SurveySessionService(sessions, answers, questions, users, surveys, loader,
-                SurveyFixtures.registry(), levelBenchmarks, levels, mock(MemberScheduleService.class));
-    }
+                SurveyFixtures.registry(), levelBenchmarks, levels, mock(MemberScheduleService.class),
+                profiles, fitnessLevels);    }
 
     private AssessmentQuestion questionEntity(Long id) {
         StepQuestion stepQuestion = definition.allQuestions()
@@ -313,7 +319,7 @@ class SurveySessionServiceCoverageTest {
         when(levels.find(session)).thenReturn(Optional.of(new LevelAssessment(
                 "RULES", null, new LevelItem(1L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), null, LocalDateTime.now())));
-        when(levels.dynamicPlan(eq(1L), any())).thenReturn(null);
+        when(levels.dynamicPlan(eq(1L), any(), any())).thenReturn(null);
 
         SurveyException error = surveyError(() -> service().startPlan(EMAIL, 10L));
 
@@ -329,14 +335,14 @@ class SurveySessionServiceCoverageTest {
         when(levels.find(session)).thenReturn(Optional.of(new LevelAssessment(
                 "RULES", null, new LevelItem(1L, "Beginner", 1), List.of(), null, null,
                 true, true, List.of(), plan, LocalDateTime.now())));
-        when(levels.dynamicPlan(eq(1L), any())).thenReturn(plan);
+        when(levels.dynamicPlan(eq(1L), any(), any())).thenReturn(plan);
 
         var response = service().startPlan(EMAIL, 10L);
 
         assertThat(response.planName()).isEqualTo("BASE");
         assertThat(response.sessionsPerWeek()).isEqualTo(3);
         assertThat(response.levelName()).isEqualTo("Beginner");
-        verify(levels).activatePlan(eq(1L), any());
+        verify(levels).activatePlan(eq(session), any(), any());
     }
 
     @Test

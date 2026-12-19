@@ -48,7 +48,8 @@ public class MemberPlanSettingsService {
         return settings.findByProfile_Id(profile.getId()).orElseGet(() -> {
             MemberPlanSettings created = new MemberPlanSettings();
             created.setProfile(profile);
-            int days = profile.getDaysPerWeek() > 0 ? profile.getDaysPerWeek() : DEFAULT_DAYS_PER_WEEK;
+            // Member chưa khai báo -> không tự gán 3; profile vẫn là nguồn sự thật.
+        int days = profile.getDaysPerWeek();
             created.setDeclaredDaysPerWeek(days);
             created.setEffectiveDaysPerWeek(days);
             created.setPendingChange(false);

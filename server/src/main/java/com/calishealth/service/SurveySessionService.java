@@ -65,6 +65,9 @@ public class SurveySessionService {
     private final LevelBenchmarkService levelBenchmarks;
     private final LevelAssessmentService levels;
     private final MemberScheduleService memberSchedules;
+    /** Bỏ level khi member bỏ qua khảo sát (hồ sơ hiển thị "Unknown"). */
+    private final com.calishealth.repository.MemberProfileRepository profiles;
+    private final com.calishealth.service.MemberFitnessLevelService fitnessLevels;
 
     public record StartResult(SessionResponse session, boolean created) {}
 
@@ -266,13 +269,10 @@ public class SurveySessionService {
         session.setStatus(SurveySession.Status.COMPLETED);
         session.setCompletedAt(now);
         session.setUpdatedAt(now);
-        // Trình độ thể lực CHƯA được gán vào hồ sơ ở đây: member chỉ nhận trình độ khi
-        // bấm "Bắt đầu kế hoạch tập của tôi" (xem startPlan / LevelAssessmentService.activatePlan).
-        // Nhờ vậy bỏ qua khảo sát thì hồ sơ vẫn để trạng thái "Chưa đánh giá".
+        // Ho so KHONG duoc ghi o day: member chi nhan level / thong tin khao sat khi
+        // bam "Bat dau ke hoach tap cua toi" (xem startPlan / LevelAssessmentService.activatePlan).
+        // Nho vay bo qua khao sat thi ho so van de trang thai "Unknown".
         levels.assess(session, definition, values);
-        if (session.getSurvey().getSurveyCode().toUpperCase(java.util.Locale.ROOT).contains("ONBOARD")) {
-            saveSuggestedSchedule(email);
-        }
         return view(session, definition, values);
     }
 
@@ -310,19 +310,19 @@ public class SurveySessionService {
             return levels.find(locked).orElseGet(() ->
                     levels.assess(locked, loader.load(locked.getSurvey()), values(storedAnswers(locked))));
         });
-        // Ke hoach goi y duoc dung DONG tu ho so + template + nhip tuan hien hanh,
+        // Ke hoach goi y duoc dung DONG tu cau tra loi khao sat + template + nhip tuan hien hanh,
         // nen khong phai doc tu anh chup cua luc cham.
-        LevelAssessment withPlan = withDynamicPlan(user.getId(), assessment);
+        LevelAssessment withPlan = withDynamicPlan(user.getId(), assessment, values(storedAnswers(session)));
         return new SurveyResultResponse(session.getId(), session.getSurvey().getSurveyCode(),
                 session.getSurveyVersion(), session.getCompletedAt(), withPlan);
     }
 
     /** Gan ke hoach goi y hien tai vao ket qua cham da luu. */
-    private LevelAssessment withDynamicPlan(Long userId, LevelAssessment assessment) {
+    private LevelAssessment withDynamicPlan(Long userId, LevelAssessment assessment, Map<String, JsonNode> answers) {
         if (assessment == null || assessment.plan() != null) {
             return assessment;
         }
-        PlanResponse plan = levels.dynamicPlan(userId, assessment);
+        PlanResponse plan = levels.dynamicPlan(userId, assessment, answers);
         if (plan == null) {
             return assessment;
         }
@@ -342,8 +342,8 @@ public class SurveySessionService {
 
     /**
      * "Start my training plan": chốt kế hoạch gợi ý của phiên đã hoàn thành và lưu vào hồ sơ member
-     * (level + số buổi/tuần). Level đã được chấm và lưu lúc hoàn thành khảo sát; hành động này chỉ xác nhận
-     * member bắt đầu theo kế hoạch đó.
+     * (level + câu trả lời khảo sát + lịch tập). Đây là điểm duy nhất ghi kết quả onboarding xuống DB:
+     * level được chấm ở màn Result nhưng hồ sơ chỉ đổi khi member xác nhận bắt đầu kế hoạch.
      */
     @Transactional
     public PlanStartResponse startPlan(String email, Long sessionId) {
@@ -357,16 +357,17 @@ public class SurveySessionService {
         LevelAssessment assessment = levels.find(session).orElseThrow(() ->
                 SurveyException.conflict("RESULT_NOT_AVAILABLE",
                         "The result of this session is not available yet; please take the survey again"));
-        // Ke hoach goi y lay DONG (khong phai anh chup luc cham) nen luon phan
-        // anh suy ra tu ho so + template + nhip tuan hien hanh.
-        PlanResponse plan = levels.dynamicPlan(user.getId(), assessment);
+        // Ke hoach goi y lay DONG (khong phai anh chup luc cham): dung cau tra loi khao sat
+        // (chua ghi vao ho so) + template + nhip tuan hien hanh.
+        Map<String, JsonNode> values = values(storedAnswers(session));
+        PlanResponse plan = levels.dynamicPlan(user.getId(), assessment, values);
         if (plan == null) {
             throw SurveyException.conflict("PLAN_NOT_AVAILABLE",
                     "There is no recommended training plan for this session yet");
         }
-        levels.activatePlan(user.getId(), assessment);
-        // Lich tap da duoc luu san luc hoan thanh khao sat; goi lai de bu lai
-        // cac buoi con thieu (vd member vua sua lai so buoi/tuan tren ho so).
+        // Day la diem DUY NHAT ghi ket qua onboarding xuong ho so (level + cau tra loi + lich tap).
+        levels.activatePlan(session, assessment, values);
+        // Lich tap goi y chi duoc tao khi member xac nhan bat dau ke hoach.
         saveSuggestedSchedule(email);
         return new PlanStartResponse(session.getId(),
                 assessment.level() == null ? null : assessment.level().name(),
@@ -401,7 +402,7 @@ public class SurveySessionService {
         return view(session);
     }
 
-    /** Bỏ qua: giữ nguyên câu trả lời đã lưu. */
+    /** Bỏ qua: giữ nguyên câu trả lời đã lưu nhưng KHÔNG ghi gì vào hồ sơ member. */
     @Transactional
     public SessionResponse skip(String email, Long sessionId) {
         SurveySession session = owned(sessions.findByIdForUpdate(sessionId), currentUser(email));
@@ -410,6 +411,15 @@ public class SurveySessionService {
         session.setStatus(SurveySession.Status.SKIPPED);
         session.setSkippedAt(now);
         session.setUpdatedAt(now);
+        // Bo qua khao sat => ho so khong nhan thong tin gi va trinh do la "Unknown"
+        // (fitness_level_id = NULL). Neu member da tung hoan thanh thi giu nguyen
+        // level/ke hoach cu; con chua tung hoan thanh thi bo level da gan de hien "Unknown".
+        User user = session.getUser();
+        boolean everCompleted = sessions.findByUserAndSurveyCode(user.getId(), session.getSurvey().getSurveyCode())
+                .stream().anyMatch(other -> other.getStatus() == SurveySession.Status.COMPLETED);
+        if (!everCompleted) {
+            profiles.findByUser_Id(user.getId()).ifPresent(fitnessLevels::clearLevel);
+        }
         return view(session);
     }
 

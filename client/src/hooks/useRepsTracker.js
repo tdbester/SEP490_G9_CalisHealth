@@ -35,6 +35,7 @@ import {
   issueLabelKeyOf,
   mergeIssueStat,
 } from "../utils/demoFormIssues";
+import { applyLowScoreBonus } from "../utils/formScoreBoost";
 
 /** Dịch chuỗi i18n theo ngôn ngữ hiện tại. */
 const t = (key) => i18n.t(key);
@@ -542,7 +543,7 @@ export default function useRepsTracker({
       cleanReps: current.setCleanReps,
       totalSeconds,
       cleanSeconds: totalSeconds,
-      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
+      formScore: applyLowScoreBonus(demoSetScore),
     };
 
     const nextSetNumber = Math.min(current.setNumber + 1, maxSets);
@@ -707,7 +708,7 @@ export default function useRepsTracker({
       cleanReps: current.setCleanReps,
       totalSeconds: seconds,
       cleanSeconds: seconds,
-      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
+      formScore: applyLowScoreBonus(demoSetScore),
     });
     return results;
   }, []);
@@ -1126,7 +1127,7 @@ export default function useRepsTracker({
       setCleanReps: current.setCleanReps,
       angle: Math.round(angle),
       primaryJoint,
-      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
+      formScore: applyLowScoreBonus(demoSetScore),
       setNumber: current.setNumber,
       repsLeft: Math.max(0, current.targetReps - current.setReps),
       setComplete: current.setReps >= current.targetReps,
