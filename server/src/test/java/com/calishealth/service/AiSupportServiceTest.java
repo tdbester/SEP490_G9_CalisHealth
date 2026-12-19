@@ -189,8 +189,7 @@ class AiSupportServiceTest {
                 List.of(), "", List.of()));
 
         service.ask("member@example.com", new AskQuestionRequest(
-                "SQUAT", "And what about my lower back?", "session-1", List.of(), 70.0));
-
+                "SQUAT", "Why do my knees cave in on squats?", "session-1", List.of(), 70.0));
         var captor = org.mockito.ArgumentCaptor.forClass(List.class);
         verify(openAi).chat(anyString(), captor.capture());
         List<?> sent = captor.getValue();

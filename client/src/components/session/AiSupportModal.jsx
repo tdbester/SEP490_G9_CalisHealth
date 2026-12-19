@@ -440,7 +440,9 @@ export default function AiSupportModal({
                     <p className="ais-answer-title">
                       {item.medicalRedFlag
                         ? t("member:aiSupport.medicalRedFlagTitle")
-                        : t("member:aiSupport.likelyCauses", { count: item.causes.length })}
+                        : item.causes.length > 0
+                          ? t("member:aiSupport.likelyCauses", { count: item.causes.length })
+                          : t("member:aiSupport.aiCoachFeedback")}
                     </p>
                     {/* Cờ báo câu trả lời đến từ rule nội bộ (chế độ demo) đã bỏ. */}
                     {/* Cờ báo câu hỏi có triệu chứng cần bác sĩ đánh giá. */}
@@ -451,17 +453,20 @@ export default function AiSupportModal({
                     ) : null}
                   </header>
 
-                  <ul className="ais-causes">
-                    {item.causes.map((cause, causeIndex) => (
-                      <li key={causeIndex} className="ais-cause">
-                        <span className="ais-cause-num">{causeIndex + 1}</span>
-                        <div className="ais-cause-body">
-                          <p className="ais-cause-title">{cause.title}</p>
-                          <p className="ais-cause-detail">{cause.detail}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  {/* Câu từ chối lịch sự (câu hỏi ngoài chủ đề) không có nguyên nhân -> ẩn danh sách. */}
+                  {item.causes.length > 0 ? (
+                    <ul className="ais-causes">
+                      {item.causes.map((cause, causeIndex) => (
+                        <li key={causeIndex} className="ais-cause">
+                          <span className="ais-cause-num">{causeIndex + 1}</span>
+                          <div className="ais-cause-body">
+                            <p className="ais-cause-title">{cause.title}</p>
+                            <p className="ais-cause-detail">{cause.detail}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
 
                   {item.tip ? (
                     <>
@@ -517,6 +522,8 @@ export default function AiSupportModal({
               {[
                 t("member:aiSupport.suggestionWhy", { name: exerciseName }),
                 t("member:aiSupport.suggestionFix"),
+                t("member:aiSupport.suggestionRest", { name: exerciseName }),
+                t("member:aiSupport.suggestionWarmUp", { name: exerciseName }),
               ].map((suggestion) => (
                 <button
                   key={suggestion}

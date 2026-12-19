@@ -2148,6 +2148,8 @@ export default {
     likelyCauses_other: "{count} nguyên nhân có thể",
     suggestionWhy: "Vì sao lỗi tư thế của tôi xảy ra ở {name}?",
     suggestionFix: "Làm sao để sửa lỗi tư thế ở bộ cuối tập gần nhất?",
+    suggestionRest: "Nên nghỉ bao lâu giữa các hiệp của {name}?",
+    suggestionWarmUp: "Làm sao khởi động cho {name}?",
     placeholderDailyLimit: "Đã hết lượt hỏi AI trong ngày",
     placeholderSessionLimit: "Đã hết lượt trong cuộc trò chuyện — mở lại để tiếp tục",
     placeholderRemaining: "Hỏi về dạng của bạn (còn {remaining})",
