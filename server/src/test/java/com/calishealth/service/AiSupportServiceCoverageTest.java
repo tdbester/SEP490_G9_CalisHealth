@@ -481,7 +481,7 @@ class AiSupportServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("ask: cau hoi ve cach sua -> goi y muscle memory")
+    @DisplayName("ask: cau hoi ve cach sua -> goi y cach sua (khong lap lai nguyen nhan loi)")
     void fallbackDetectsFixIntent() {
         when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
 
@@ -489,7 +489,7 @@ class AiSupportServiceCoverageTest {
                 new AskQuestionRequest("SQUAT", "how do I fix this?", "s", List.of(), null));
 
         assertThat(response.answer().causes())
-                .anyMatch(cause -> cause.title().contains("Muscle memory"));
+                .anyMatch(cause -> cause.title().contains("fix is not isolated"));
     }
 
     @Test
@@ -505,7 +505,7 @@ class AiSupportServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("ask: khong co feedback tren rule -> tip dung cau mac dinh")
+    @DisplayName("ask: cau hoi vi sao loi -> tip rieng cho viec xem lai lan tap bi danh dau")
     void fallbackTipUsesBuiltInTip() {
         FormRule rule = new FormRule();
         rule.setJoint("KNEE");
@@ -515,7 +515,7 @@ class AiSupportServiceCoverageTest {
         AskQuestionResponse response = service("auto").ask(EMAIL,
                 new AskQuestionRequest("SQUAT", "why?", "s", List.of(), null));
 
-        assertThat(response.answer().tip()).contains("slow the set down");
+        assertThat(response.answer().tip()).contains("replay the exact rep");
     }
 
     @Test

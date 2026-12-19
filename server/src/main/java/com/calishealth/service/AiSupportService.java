@@ -904,8 +904,9 @@ public class AiSupportService {
                                         + " drifting off-axis as the set gets hard. Reduce range or load, keep it "
                                         + "stacked, and stop if the pain is sharp."));
             }
-            case FORM_ERROR, TECHNIQUE -> {
-                // Lỗi form thật sẽ được chèn ở dưới (FORM_ERROR đứng đầu).
+            case FORM_ERROR -> {
+                // Lỗi form thật (issueCauses) được chèn ở dưới, đứng ĐẦU vì member
+                // đang hỏi vì sao lỗi xảy ra.
                 causes.add(new LikelyCause(
                         vi ? "Cơ giữ yếu trước cơ mục tiêu" : "Stabilisers fatigue before the target muscles",
                         vi
@@ -920,6 +921,26 @@ public class AiSupportService {
                                         + "một nhịp để tư thế đúng được chú ý và ghi nhớ."
                                 : "Repeating the same shape trains the pattern. Move slowly through the bottom position "
                                         + "and pause there for a beat so the corrected pattern gets the attention it needs."));
+            }
+            case TECHNIQUE -> {
+                // Member đã biết lỗi, đang hỏi CÁCH SỬA -> nguyên nhân hướng tới
+                // hành động khắc phục, không phải lý giải lỗi.
+                causes.add(new LikelyCause(
+                        vi ? "Chưa tách riêng động tác để sửa" : "The fix is not isolated from the full rep",
+                        vi
+                                ? "Sửa cả hiệp cùng lúc thì rất khó. Hãy tách riêng một phần của " + exerciseName
+                                        + ": hạ chậm, dừng ở đúng vị trí " + jointName
+                                        + " rồi mới đẩy lên, và tập 2-3 hiệp ngắn như vậy."
+                                : "Fixing the whole rep at once is hard. Isolate one part of " + name
+                                        + ": lower slowly, pause where your " + joint.toLowerCase(Locale.ROOT)
+                                        + " is stacked, then press up, and drill 2-3 short sets like that."));
+                causes.add(new LikelyCause(
+                        vi ? "Thiếu phản hồi ngay khi tập" : "No immediate feedback while training",
+                        vi
+                                ? "Bạn không thấy được lúc nào tư thế lệch. Hãy tập trước gương, quay lại hiệp, "
+                                        + "hoặc dùng chế độ theo dõi để bộ đếm báo lỗi ngay trong hiệp."
+                                : "You cannot see the moment the shape breaks. Train in front of a mirror, record the set, "
+                                        + "or use tracking so the counter flags the error inside the rep."));
             }
             case REST -> causes.add(new LikelyCause(
                     vi ? "Thời gian nghỉ giữa các hiệp chưa đủ" : "Recovery not long enough between sets",
@@ -988,11 +1009,14 @@ public class AiSupportService {
             }
         }
 
-        // Lỗi form thật: câu hỏi về nguyên nhân/lỗi thì đứng đầu, còn câu hỏi
-        // về nghỉ / khởi động / độ sâu / nhịp độ thì đứng SAU nguyên nhân đúng
-        // chủ đề (không lặp lại lỗi form cho mọi câu hỏi).
+        // Lỗi form thật: câu hỏi về NGUYÊN NHÂN/LỖI thì lỗi form đứng đầu, còn câu
+        // hỏi về nghỉ / khởi động / độ sâu / nhịp độ / tải / thở thì đứng SAU nguyên
+        // nhân đúng chủ đề (không lặp lại lỗi form cho mọi câu hỏi).
+        // Ý định đã được phân loại ở AiQuestionIntent nên chỉ xét một lần.
         if (intent == AiQuestionIntent.FORM_ERROR) {
             causes.addAll(0, issueCauses);
+        } else {
+            causes.addAll(issueCauses);
         }
 
         // Chưa khớp ý định nào -> nói thẳng là chưa đủ thông tin, kèm gợi ý hỏi.
@@ -1079,8 +1103,14 @@ public class AiSupportService {
             case PROGRESSION -> tip = vi
                     ? "Mẹo: tăng số lần hoặc độ sâu trước, chỉ chuyển biến thể khó hơn khi đã làm chuẩn 12 lần."
                     : "Tip: add reps or depth first, and only move to a harder variation once you own 12 clean reps.";
-            default -> {
-                // Giữ mẹo chung cho lỗi form / kỹ thuật.
+            case TECHNIQUE -> tip = vi
+                    ? "Mẹo: chọn MỘT lỗi để sửa mỗi hiệp, tập chậm ở đoạn đó thay vì sửa mọi thứ cùng lúc."
+                    : "Tip: pick ONE error per set and drill that segment slowly instead of fixing everything at once.";
+            case FORM_ERROR -> tip = vi
+                    ? "Mẹo: xem lại đúng lần tập bị đánh dấu lỗi và so góc khớp với ngưỡng của bài này."
+                    : "Tip: replay the exact rep that was flagged and compare the joint angle with this exercise's threshold.";
+            case GREETING, OFF_TOPIC -> {
+                // Không tới đây: ask() đã trả greetingAnswer/refusalAnswer trước.
             }
         }
 
@@ -1096,10 +1126,15 @@ public class AiSupportService {
                             "Có cần giãn cơ sau khi tập " + exerciseName + " không?")
                     : List.of("How long should I warm up before " + name + "?",
                             "Should I stretch after " + name + "?");
-            case DEPTH, TEMPO -> vi
+            case DEPTH -> vi
                     ? List.of("Độ sâu nào được tính là chuẩn cho " + exerciseName + "?",
-                            "Làm sao kiểm soát nhịp độ khi tập " + exerciseName + "?")
+                            "Làm sao để xuống sâu hơn mà không mất tư thế?")
                     : List.of("What depth counts as clean for " + name + "?",
+                            "How do I get deeper without losing position?");
+            case TEMPO -> vi
+                    ? List.of("Nhịp độ nào là hợp lý khi tập " + exerciseName + "?",
+                            "Làm sao kiểm soát nhịp độ khi tập " + exerciseName + "?")
+                    : List.of("What tempo should I use on " + name + "?",
                             "How do I control my tempo on " + name + "?");
             case LOAD -> vi
                     ? List.of("Biến thể dễ hơn của " + exerciseName + " là gì?",
@@ -1111,7 +1146,27 @@ public class AiSupportService {
                             "Làm sao tập " + exerciseName + " mà không đau?")
                     : List.of("Is this pain normal?",
                             "How can I train " + name + " without pain?");
-            default -> vi
+            case BREATHING -> vi
+                    ? List.of("Khi nào thì nên thở ra trong " + exerciseName + "?",
+                            "Làm sao để không nín thở khi gắng sức?")
+                    : List.of("When should I exhale on " + name + "?",
+                            "How do I stop holding my breath under effort?");
+            case PROGRESSION -> vi
+                    ? List.of("Bao lâu thì nên tăng độ khó của " + exerciseName + "?",
+                            "Tập " + exerciseName + " mấy buổi mỗi tuần thì tiến bộ?")
+                    : List.of("When should I progress " + name + "?",
+                            "How many sessions of " + name + " per week to improve?");
+            case FORM_ERROR -> vi
+                    ? List.of("Vì sao lỗi tư thế của tôi xảy ra ở " + exerciseName + "?",
+                            "Lỗi này nghĩa là gì?")
+                    : List.of("Why do my form errors happen in " + name + "?",
+                            "What does this error mean?");
+            case TECHNIQUE -> vi
+                    ? List.of("Làm sao để sửa lỗi tư thế ở hiệp gần nhất?",
+                            "Có bài tập bổ trợ nào giúp " + exerciseName + " không?")
+                    : List.of("How do I fix the form issue detected in my last set?",
+                            "Any accessory drill that helps " + name + "?");
+            case GREETING, OFF_TOPIC -> vi
                     ? List.of("Làm sao khởi động cho " + exerciseName + "?",
                             "Nên nghỉ bao lâu giữa các hiệp của " + exerciseName + "?")
                     : List.of("How do I warm up for " + name + "?",

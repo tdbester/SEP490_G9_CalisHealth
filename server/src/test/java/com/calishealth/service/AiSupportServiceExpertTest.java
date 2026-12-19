@@ -147,6 +147,31 @@ class AiSupportServiceExpertTest {
     }
 
     @Test
+    @DisplayName("happy: moi chu de co nguyen nhan / tip / goi y RIENG, khong dung chung")
+    void eachTopicGetsItsOwnAnswer() {
+        record Case(String question, String cause, String followUp) {}
+        List<Case> cases = List.of(
+                new Case("how long should I rest between sets?", "Recovery", "rest"),
+                new Case("how do I warm up?", "Warm-up", "warm up"),
+                new Case("my depth is too shallow", "Range of motion", "depth"),
+                new Case("my tempo is too fast", "Tempo", "tempo"),
+                new Case("the load is too heavy", "Load", "variation"),
+                new Case("how many days a week should I train to progress?", "Frequency", "progress"),
+                new Case("should I breathe in or out?", "Breathing", "exhale"),
+                new Case("why do my knees cave in?", "Stabilisers", "form errors"),
+                new Case("how do I fix my form?", "fix is not isolated", "fix"));
+
+        for (Case item : cases) {
+            AskQuestionResponse response = ask(item.question(), List.of());
+
+            assertThat(response.answer().causes().get(0).title())
+                    .as("first cause for: " + item.question()).contains(item.cause());
+            assertThat(response.answer().followUps().get(0))
+                    .as("first follow-up for: " + item.question()).contains(item.followUp());
+        }
+    }
+
+    @Test
     @DisplayName("happy: cau hoi ve nghi -> tip va goi y dung chu de nghi")
     void restAnswerIsAboutRest() {
         AskQuestionResponse response = ask("how long should I rest?", List.of());
