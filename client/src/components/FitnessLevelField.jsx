@@ -36,11 +36,18 @@ export default function FitnessLevelField({ value, options = [], currentLevel, d
   const [anchor, setAnchor] = useState(null);
   const [pending, setPending] = useState(null);
 
-  const toneMap = useMemo(() => buildLevelToneMap(options), [options]);
+  // "Unknown" là trạng thái mặc định khi chưa có trình độ, không phải level để chọn:
+  // lọc khỏi danh sách dù server có trả về level tên đó.
+  const selectable = useMemo(
+    () => options.filter((name) => String(name || "").trim().toLowerCase() !== "unknown"),
+    [options],
+  );
+
+  const toneMap = useMemo(() => buildLevelToneMap(selectable), [selectable]);
   const toneOf = (name) => TONE_STYLES[toneMap.get(String(name || "").trim().toLowerCase())] ?? TONE_STYLES.neutral;
 
   const rankOf = (name) => {
-    const index = options.findIndex((option) => option === name);
+    const index = selectable.findIndex((option) => option === name);
     return index < 0 ? null : index + 1;
   };
 
@@ -106,7 +113,7 @@ export default function FitnessLevelField({ value, options = [], currentLevel, d
           </Typography>
           <Typography variant="caption" sx={{ display: "block", color: CM.textMuted }}>
             {currentRank
-              ? t("fitnessLevel.levelOf", { rank: currentRank, total: options.length })
+              ? t("fitnessLevel.levelOf", { rank: currentRank, total: selectable.length })
               : t("fitnessLevel.completeTest")}
           </Typography>
         </Box>
@@ -128,6 +135,11 @@ export default function FitnessLevelField({ value, options = [], currentLevel, d
       <Typography sx={{ display: "block", mt: 0.75, fontSize: 11.5, lineHeight: 1.45, color: CM.textDim }}>
         {disabled ? t("fitnessLevel.memberOnly") : t("fitnessLevel.followLevel")}
       </Typography>
+      {!currentLevel && !disabled && (
+        <Typography sx={{ display: "block", mt: 0.5, fontSize: 11.5, lineHeight: 1.45, color: CM.amber }}>
+          {t("fitnessLevel.unknownNotSelectable")}
+        </Typography>
+      )}
 
       <Menu
         anchorEl={anchor}
@@ -141,7 +153,7 @@ export default function FitnessLevelField({ value, options = [], currentLevel, d
             {t("fitnessLevel.levelsInSystem")}
           </Typography>
         </Box>
-        {options.map((level, index) => {
+        {selectable.map((level, index) => {
           const tone = toneOf(level);
           const isCurrent = level === currentLevel;
           const isPicked = level === value && !isCurrent;

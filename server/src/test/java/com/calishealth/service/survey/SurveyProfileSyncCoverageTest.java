@@ -223,7 +223,7 @@ class SurveyProfileSyncCoverageTest {
         sync.apply(user(), Map.of(
                 "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE", numberNode(9)), null);
 
-        assertThat(profile.getDaysPerWeek()).isEqualTo(3);
+        assertThat(profile.getDaysPerWeek()).isEqualTo(0);
     }
 
     @Test

@@ -38,6 +38,10 @@ function formatDate(value, locale) {
   });
 }
 
+/** Đơn đã đóng: member chỉ thấy ghi chú xử lý khi đơn đã resolve/reject. */
+const isClosedStatus = (status) =>
+  status === FEEDBACK_STATUS.RESOLVED || status === FEEDBACK_STATUS.REJECTED;
+
 function ArrowLeftIcon() {
   return (
     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -124,8 +128,17 @@ export default function MemberFeedbackDetailPage() {
             {item.content}
           </p>
 
-          {noteBlock("member.feedback.cmNoteTitle", item.cmResolutionNote)}
-          {noteBlock("member.feedback.adminNoteTitle", item.adminResolutionNote)}
+          {isClosedStatus(item.status) ? (
+            <>
+              {/* Kết luận cuối cùng của bản server cũ — chỉ dùng khi chưa có
+                  ghi chú riêng của CM/Admin (tránh hiện lặp cùng nội dung). */}
+              {item.resolutionNote && !item.cmResolutionNote && !item.adminResolutionNote
+                ? noteBlock("member.feedback.resolutionTitle", item.resolutionNote)
+                : null}
+              {noteBlock("member.feedback.cmNoteTitle", item.cmResolutionNote)}
+              {noteBlock("member.feedback.adminNoteTitle", item.adminResolutionNote)}
+            </>
+          ) : null}
 
           <dl className="mt-5 grid gap-2 text-xs text-slate-400">
             {item.escalatedAt ? (

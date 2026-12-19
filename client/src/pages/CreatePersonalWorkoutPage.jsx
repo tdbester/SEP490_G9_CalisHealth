@@ -713,18 +713,17 @@ export default function CreatePersonalWorkoutPage() {
                     <label className="block text-[10px] text-slate-400 mb-1" htmlFor={`workout-countby-${idx}`}>
                       {t("member.personal.countBy")}
                     </label>
-                    {/* Bài được gán sẵn cách đếm theo `category` (REPS | HOLD) nhưng
-                        member vẫn đổi được: có bài cùng một động tác có thể tập theo
-                        số lần hoặc giữ theo giây. Đổi ở đây là đổi luôn nhãn của ô số lượng. */}
-                    <select
+                    {/* Cách đếm (rep / giây) thuộc về chính bài tập và được gán lúc tạo bài,
+                        nên member chỉ xem, không sửa: đây là ô hiển thị cố định. */}
+                    <input
                       id={`workout-countby-${idx}`}
-                      value={ex.countBy}
-                      onChange={(e) => updateField(idx, "countBy", e.target.value)}
-                      className="w-full rounded-lg border border-[#231b46] bg-[#080518] p-2 text-center text-xs text-white focus:border-[#7c3aed] focus:outline-none"
-                    >
-                      <option value="Reps" className="bg-[#080518]">{t("member.personal.countByReps")}</option>
-                      <option value="Duration" className="bg-[#080518]">{t("member.personal.countBySeconds")}</option>
-                    </select>
+                      readOnly
+                      disabled
+                      value={ex.countBy === "Duration" ? t("member.personal.countBySeconds") : t("member.personal.countByReps")}
+                      aria-readonly="true"
+                      className="w-full cursor-not-allowed rounded-lg border border-[#231b46] bg-[#0d0a22] p-2 text-center text-xs text-slate-300 focus:outline-none"
+                    />
+                    <p className="mt-1 text-[10px] text-slate-500">{t("member.personal.countByFixedHint")}</p>
                   </div>
                   <div>
                     <label className="block text-[10px] text-slate-400 mb-1">{t("member.personal.sets")}</label>

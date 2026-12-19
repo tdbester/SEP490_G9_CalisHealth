@@ -44,7 +44,7 @@ const enter = (delay = 0) => ({
 const MAX_EXERCISES = 8;
 const PAGE_SIZE = 5;
 const BREADCRUMB = [
-  { labelKey: "role.admin", to: CONTENT_PATHS.dashboard },
+  { labelKey: "role.contentManager", to: CONTENT_PATHS.dashboard },
   { labelKey: "nav.assessmentSystem", to: CONTENT_PATHS.dashboard },
   { labelKey: "nav.levelBenchmarkCriteria" },
 ];
@@ -446,14 +446,13 @@ function ExerciseEditor({ rules, exerciseOptions, canAdd, canRemove, minExercise
       const twoPoints = Number(rule.intermediateMax);
       const twoPointsFrom = rule.beginnerMax !== "" && rule.beginnerMax != null && Number.isFinite(onePoint) && onePoint >= 1 ? onePoint + 1 : "";
       const threePointsFrom = rule.intermediateMax !== "" && rule.intermediateMax != null && Number.isFinite(twoPoints) && twoPoints >= 1 ? twoPoints + 1 : "";
-      const sameCategory = exerciseOptions.filter((x) => !rule.category || x.category === rule.category || x.code === rule.code);
       return <Box key={rule.rowKey} sx={{ p: 1.75, border: `1px solid ${CM.border}`, borderRadius: "14px", bgcolor: CM.surfaceSoft, transition: "all .2s ease", "&:hover": { borderColor: CM.borderStrong } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }} flexWrap="wrap">
-          <Typography variant="caption" sx={{ color: CM.violetBright, fontWeight: 700, letterSpacing: "0.06em" }}>{t("contentManager.levelBenchmark.exerciseIndex", { count: index + 1 })}{rule.category ? ` · ${rule.category === "HOLD" ? "HOLD" : "REPS"}` : ""}</Typography>
+          <Typography variant="caption" sx={{ color: CM.violetBright, fontWeight: 700, letterSpacing: "0.06em" }}>{t("contentManager.levelBenchmark.exerciseIndex", { count: index + 1 })}</Typography>
           <Tooltip title={canRemove ? t("contentManager.levelBenchmark.removeExerciseTitle") : t("contentManager.levelBenchmark.removeExerciseHint", { count: minExercises })}><span><IconButton size="small" color="error" aria-label={t("contentManager.levelBenchmark.removeExerciseAria", { count: index + 1 })} disabled={!canRemove} onClick={() => onRemove(rule.rowKey)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton></span></Tooltip>
         </Stack>
         <ExercisePicker
-          options={sameCategory}
+          options={exerciseOptions}
           value={rule.code || ""}
           onChange={(code) => onChooseExercise(rule.rowKey, code)}
         />
@@ -479,8 +478,8 @@ function ExerciseEditor({ rules, exerciseOptions, canAdd, canRemove, minExercise
  * Chọn bài tập cho một tiêu chí benchmark: danh sách có ô tìm theo tên/mã và
  * phân trang, thay cho scroll list dài (trước đây là TextField select).
  *
- * <p>Chỉ hiện bài cùng thể loại (HOLD/REPS) với tiêu chí hiện tại để ngưỡng điểm
- * so sánh được với nhau; bài đang chọn luôn hiện kể cả khi khác thể loại.</p>
+ * <p>Mọi bài benchmark (REPS hoặc HOLD) đều chọn được cho mọi dòng; đơn vị đo
+ * (rep / giây) đi theo bài được chọn.</p>
  */
 const PICKER_PAGE_SIZE = 6;
 function ExercisePicker({ options, value, onChange }) {

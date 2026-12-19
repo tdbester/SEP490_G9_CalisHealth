@@ -70,9 +70,6 @@ public class MemberScheduleService {
 
     private static final Set<String> ALLOWED_STATUS = Set.of("PENDING", "COMPLETED", "SKIPPED");
 
-    /** Số ngày tập tối đa mỗi tuần khi member chưa có template active. */
-    private static final int DEFAULT_MAX_DAYS_PER_WEEK = 3;
-
     /** Mã khảo sát onboarding — mốc bắt đầu kế hoạch tập của member. */
     private static final String ONBOARDING_SURVEY_CODE = "CALISHEALTH_ONBOARDING";
 
@@ -177,11 +174,16 @@ public class MemberScheduleService {
         User user = loadUser(email);
         Optional<String> memberLevel = memberLevel(user);
         Optional<String> memberGoal = memberGoal(user);
-        int desiredDays = memberDaysPerWeek(user);
+        // Dùng số buổi MỚI NHẤT member nhập (declared) để "Your training plan" khớp
+        // với "RECOMMENDED PLAN" ở /schedule/suggestion (planPreview cũng dùng
+        // declared). Trước đây lấy số buổi đang áp dụng (có thể chờ sang tuần
+        // sau) nên 2 màn hiện 3 day/week vs 2 day/week.
+        int desiredDays = declaredDaysPerWeek(user);
         DailyPlanTemplate template = planner.pickTemplate(
                 memberLevel.orElse(null),
                 memberGoal.orElse(WeeklySchedulePlanner.DEFAULT_GOAL),
-                desiredDays);
+                desiredDays,
+                memberMinutesPerSession(user));
         if (template == null) {
             return Optional.empty();
         }
@@ -197,14 +199,17 @@ public class MemberScheduleService {
         boolean planExpired = planStartedOn != null
                 && durationWeeks > 0
                 && !WeeklyRhythm.today().isBefore(planStartedOn.plusWeeks(durationWeeks));
+        List<PlanDayResponse> days = templateDays(template);
         return Optional.of(new PlanInfoResponse(
                 template.getCode(),
                 template.getName(),
                 template.getNameVi(),
                 template.getLevel(),
-                template.getDaysPerWeek(),
+                // Số buổi/tuần hiển thị = số buổi member chọn ở survey (như
+                // survey/result), không lấy mặc định từ template.
+                desiredDays > 0 ? desiredDays : template.getDaysPerWeek(),
                 WeeklyRhythm.today().getYear(),
-                templateDays(template),
+                days,
                 planStartedOn,
                 durationWeeks,
                 planExpired));
@@ -274,6 +279,10 @@ public class MemberScheduleService {
      * <p>Đây là phần Content Manager dựng và member "nhận" trong lịch của
      * mình: màn "Workout schedule" xếp sẵn các workout này vào đúng thứ tự
      * ngày tập, thay vì để member tự kéo thủ công từ sidebar.</p>
+     *
+     * <p>Trả đúng các ngày có workout của template, sắp theo Day 1..N. Số
+     * buổi/tuần hiển thị bên cạnh lấy từ câu trả lời survey (xem
+     * {@code planInfo}), không lặp ngày ở đây vì mỗi ngày là một workout riêng.</p>
      */
     private List<PlanDayResponse> templateDays(DailyPlanTemplate template) {
         return template.getDays().stream()
@@ -428,7 +437,17 @@ public class MemberScheduleService {
         // planner chia đều — cùng công thức cũ.
         List<SuggestedDayResponse> days = new ArrayList<>();
         int totalDays = planDays.size();
-        List<DayOfWeek> weekdays = planner.weekdaysFor(totalDays, totalDays, rhythmRule(user));
+        // Số buổi/tuần theo câu trả lời survey (không mặc định 3): dùng cho cả
+        // nhịp tuần lẫn fallback chia đều, khớp với template ở `planInfo`.
+        // Dùng giá trị MỚI NHẤT member nhập (declared) để khớp RECOMMENDED PLAN.
+        int desiredDays = declaredDaysPerWeek(user);
+        List<DayOfWeek> weekdays = planner.weekdaysFor(
+                totalDays,
+                desiredDays > 0 ? desiredDays : totalDays,
+                planner.pickRule(
+                        memberLevel(user).orElse(null),
+                        memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL),
+                        desiredDays));
         // Sắp theo thứ trong tuần để các ngày tập không bị lộn xộn.
         List<DayOfWeek> ordered = weekdays.stream().sorted().toList();
 
@@ -622,7 +641,8 @@ public class MemberScheduleService {
             return Optional.empty();
         }
         String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
-        return Optional.ofNullable(planner.pickTemplate(level.get(), goal, memberDaysPerWeek(user)));
+        return Optional.ofNullable(planner.pickTemplate(
+                level.get(), goal, memberDaysPerWeek(user), memberMinutesPerSession(user)));
     }
 
     /**
@@ -827,17 +847,11 @@ public class MemberScheduleService {
      * <p>Nguồn chính là {@code member_profiles.days_per_week} — member tự chọn
      * ở profile/onboarding và đó là số buổi mà lịch tập được dựng theo.</p>
      *
-     * <p>Nếu member đã lưu lịch với một template nhiều buổi hơn thì lấy giá trị
-     * đó, để không khóa chính lịch họ đang dùng.</p>
+     * Số buổi/tuần lấy đúng từ câu trả lời survey (profile / plan settings),
+     * không do template của Content Manager quyết định.
      */
     private int maxDaysPerWeek(User user) {
-        int fromProfile = memberDaysPerWeek(user);
-        Optional<Integer> fromSchedule = weekSchedules(user).stream()
-                .map(MemberSchedule::getTemplate)
-                .filter(template -> template != null)
-                .map(DailyPlanTemplate::getDaysPerWeek)
-                .findFirst();
-        return fromSchedule.map(days -> Math.max(days, fromProfile)).orElse(fromProfile);
+        return memberDaysPerWeek(user);
     }
 
     /**
@@ -1331,7 +1345,7 @@ public class MemberScheduleService {
                     return effective > 0 ? effective : profile.getDaysPerWeek();
                 })
                 .filter(days -> days > 0)
-                .orElse(DEFAULT_MAX_DAYS_PER_WEEK);
+                .orElse(0);
     }
 
     /**
@@ -1347,7 +1361,7 @@ public class MemberScheduleService {
                     return declared > 0 ? declared : profile.getDaysPerWeek();
                 })
                 .filter(days -> days > 0)
-                .orElse(DEFAULT_MAX_DAYS_PER_WEEK);
+                .orElse(0);
     }
 
     /** Số phút mỗi buổi member chọn ở khảo sát; 0 = chưa chọn. */

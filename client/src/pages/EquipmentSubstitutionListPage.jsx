@@ -415,7 +415,8 @@ export default function EquipmentSubstitutionListPage() {
               minWidth: 900, tableLayout: "fixed",
               "& th, & td": { textAlign: "center", verticalAlign: "middle", px: 1.5 },
               // Hai cột tên bài luôn căn trái để logo và tên thẳng hàng nhau.
-              "& th:first-of-type, & td:first-of-type, & th:nth-of-type(2), & td:nth-of-type(2)": { textAlign: "left", pl: 3 },
+              // Cần !important vì rule "& td" ở trên có độ ưu tiên cao hơn class của TableCell.
+              "& th:first-of-type, & td:first-of-type, & th:nth-of-type(2), & td:nth-of-type(2)": { textAlign: "left !important", pl: 3 },
             }}>
               <colgroup>
                 {COLUMN_WIDTHS.map((width, index) => <col key={index} style={{ width }} />)}
@@ -438,7 +439,7 @@ export default function EquipmentSubstitutionListPage() {
               <TableBody>
                 {pageRows.map((item) => (
                   <TableRow key={item.id} hover sx={{ "& td": { borderColor: CM.border, py: 1.5 } }}>
-                    <TableCell sx={{ textAlign: "left" }}>
+                    <TableCell sx={{ textAlign: "left !important" }}>
                       <Stack direction="row" spacing={1.25} alignItems="center" justifyContent="flex-start" sx={{ minWidth: 0 }}>
                         <Box className="workout-row-mark" aria-hidden="true"><FitnessCenterRoundedIcon /></Box>
                         <Box sx={{ minWidth: 0 }}>
@@ -449,7 +450,7 @@ export default function EquipmentSubstitutionListPage() {
                         </Box>
                       </Stack>
                     </TableCell>
-                    <TableCell sx={{ textAlign: "left" }}>
+                    <TableCell sx={{ textAlign: "left !important" }}>
                       <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600 }}>{nameOf(item.replacementCode)}</Typography>
                       <Typography variant="caption" sx={{ color: CM.textDim }}>{item.replacementCode}</Typography>
                     </TableCell>
