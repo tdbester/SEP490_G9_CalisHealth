@@ -2142,6 +2142,8 @@ export default {
     likelyCauses_other: "{count} likely causes",
     suggestionWhy: "Why do my form errors happen in {name}?",
     suggestionFix: "How do I fix the form issue detected in my last set?",
+    suggestionRest: "How long should I rest between sets of {name}?",
+    suggestionWarmUp: "How do I warm up for {name}?",
     placeholderDailyLimit: "Daily AI limit reached",
     placeholderSessionLimit: "Chat limit reached — reopen to continue",
     placeholderRemaining: "Ask about your form ({remaining} left)",

@@ -299,9 +299,28 @@ public class AiSupportService {
         List<String> contraindicationHits =
                 safetyService.matchedContraindications(physiology, question);
 
+        // Phân loại ý định câu hỏi (chào hỏi / lỗi form / kỹ thuật / nghỉ / khởi
+        // động / độ sâu / nhịp độ / tải / đau / tiến bộ / thở / ngoài chủ đề).
+        // Câu hỏi mơ hồ nhưng có lỗi form đã phát hiện -> coi là hỏi về lỗi đó.
+        AiQuestionIntent intent = AiQuestionIntent.detect(question);
+        if (intent == AiQuestionIntent.OFF_TOPIC
+                && request.formIssues() != null && !request.formIssues().isEmpty()) {
+            intent = AiQuestionIntent.FORM_ERROR;
+        }
+        // Chào hỏi và câu hỏi ngoài chủ đề được trả lời ngay bằng rule: AI Support
+        // là chuyên gia về động tác nên từ chối lịch sự thay vì bịa nguyên nhân.
+        if (intent == AiQuestionIntent.GREETING || intent == AiQuestionIntent.OFF_TOPIC) {
+            boolean vietnamese = QuestionLanguageDetector.VIETNAMESE.equals(questionLanguage);
+            AnswerResponse smallTalk = intent == AiQuestionIntent.GREETING
+                    ? greetingAnswer(vietnamese, exercise)
+                    : refusalAnswer(vietnamese, exercise);
+            return finishAsk(user, exercise, sessionId, question, smallTalk,
+                    usage, sessionIndex, "local-rules", 0, null, alerts);
+        }
+
         String systemPrompt = buildSystemPrompt(
                 exercise, rules, request.formIssues(), request.accuracy(),
-                physiology, alerts, contraindicationHits, questionLanguage);
+                physiology, alerts, contraindicationHits, questionLanguage, intent);
 
         AnswerResponse answer;
         int tokens;
@@ -324,7 +343,7 @@ public class AiSupportService {
                 }
                 log.warn("AI provider unavailable, serving the local demo answer: {}", exception.getCode());
                 answer = fallbackAnswer(exercise, rules, request.formIssues(), question,
-                        questionLanguage);
+                        questionLanguage, intent);
                 tokens = 0;
                 provider = "local-rules";
                 notice = exception.getCode();
@@ -332,7 +351,7 @@ public class AiSupportService {
         } else {
             // Chưa cấu hình API key -> trả lời bằng rule nội bộ kèm cờ báo rõ.
             answer = fallbackAnswer(exercise, rules, request.formIssues(), question,
-                    questionLanguage);
+                    questionLanguage, intent);
             tokens = 0;
             provider = "local-rules";
             notice = "AI_NOT_CONFIGURED";
@@ -564,29 +583,38 @@ public class AiSupportService {
                                      ExercisePhysiologyDTO physiology,
                                      List<PhysiologyAlertDTO> alerts,
                                      List<String> contraindicationHits,
-                                     String language) {
+                                     String language,
+                                     AiQuestionIntent intent) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("""
-                You are CalisHealth AI Support, a calisthenics form coach.
-                You answer a member's question about form errors detected by the
-                AI pose tracker during their workout.
+                You are CalisHealth AI Support, an expert calisthenics form coach.
+                You answer a member's question about one exercise they just trained,
+                using the form rules, the detected form issues and the physiology
+                profile given below.
 
                 Rules:
-                - Answer ONLY about the exercise and form issues given below.
+                - Answer ONLY about the exercise, its form and how to train it.
                 - Be concrete: reference the joint, the angle threshold and the
-                  form issues detected for THIS exercise.
-                - Answer the member's ACTUAL question first (rest, warm-up, depth,
-                  tempo, pain...). Detected form issues are context, not the answer:
-                  only lead with them when the question is about why an error happens.
-                - Never give medical, injury-diagnosis or nutrition advice.
-                - If the question is unrelated to form or training, politely say
-                  you can only help with exercise form and technique.
+                  form issues detected for THIS exercise when they are relevant.
+                - Answer the member's ACTUAL question first. Detected form issues
+                  are context, not the answer: only lead with them when the question
+                  is about why an error happens.
+                - Match the intent of the question (see INTENT below) and keep every
+                  cause on that topic. Do not repeat the same cause for different
+                  questions.
+                - Never give medical, injury-diagnosis or nutrition advice. For pain,
+                  give general technique guidance and suggest a professional if it
+                  persists.
+                - If the question is unrelated to exercise or training, do NOT invent
+                  causes: politely say you can only help with exercise form and
+                  technique, and return an empty causes list with a short tip.
                 - Reply with JSON only, no markdown, using this exact shape:
                   {"causes":[{"title":"short cause name","detail":"one or two sentences"}],
                    "tip":"one actionable tip for this member",
                    "followUps":["suggested follow-up question","another one"]}
-                - Provide exactly 3 causes and exactly 2 followUps.
+                - Provide up to 3 causes and exactly 2 followUps.
                 """);
+        appendIntentInstruction(prompt, intent);
         appendLanguageInstruction(prompt, language);
         prompt.append("\n\nExercise: ").append(exercise.getName());
         if (exercise.getCategory() != null) {
@@ -630,6 +658,49 @@ public class AiSupportService {
                     .append("%");
         }
         return prompt.toString();
+    }
+
+    /**
+     * Thêm chỉ dẫn riêng theo ý định câu hỏi.
+     *
+     * <p>Mỗi loại câu hỏi cần một hướng trả lời khác nhau: hỏi nghỉ thì nói về
+     * thời gian nghỉ, hỏi độ sâu thì nói về biên độ... Chỉ dẫn này giữ nguyên
+     * nhân đúng chủ đề và tránh lặp lại cùng một câu cho mọi câu hỏi.
+     *
+     * @param prompt builder đang dựng system prompt
+     * @param intent ý định đã phân loại
+     */
+    private void appendIntentInstruction(StringBuilder prompt, AiQuestionIntent intent) {
+        String instruction = switch (intent) {
+            case GREETING -> "INTENT: the member is greeting you. Answer briefly and invite "
+                    + "a form question about this exercise.";
+            case PAIN -> "INTENT: the member reports pain or discomfort. Give general technique "
+                    + "guidance, suggest easing the load or range, and advise a professional if the "
+                    + "pain persists or is sharp. Do not diagnose.";
+            case FORM_ERROR -> "INTENT: the member asks why a form error happens. Lead with the "
+                    + "detected form issues, explain the mechanical cause, and reference the joint "
+                    + "and depth threshold.";
+            case TECHNIQUE -> "INTENT: the member asks how to fix or improve technique. Give "
+                    + "corrective cues and drills specific to this exercise.";
+            case REST -> "INTENT: the member asks about rest or recovery. Answer with rest time "
+                    + "between sets, between exercises and between sessions.";
+            case WARM_UP -> "INTENT: the member asks about warming up. Give a specific warm-up "
+                    + "for this exercise: general warm-up, activation and ramp-up sets.";
+            case DEPTH -> "INTENT: the member asks about depth or range of motion. Explain the "
+                    + "required depth for this exercise and how to reach it safely.";
+            case TEMPO -> "INTENT: the member asks about tempo or speed. Give a controlled tempo "
+                    + "(e.g. seconds down, pause, seconds up) for this exercise.";
+            case LOAD -> "INTENT: the member asks about load or difficulty. Explain how to scale "
+                    + "this exercise up or down with variations.";
+            case PROGRESSION -> "INTENT: the member asks about progress or frequency. Explain "
+                    + "progression and how often to train this exercise.";
+            case BREATHING -> "INTENT: the member asks about breathing. Give the breathing "
+                    + "pattern for this exercise.";
+            case OFF_TOPIC -> "INTENT: the question is unrelated to exercise. Politely say you "
+                    + "only help with exercise form and technique, return an empty causes list, "
+                    + "and offer follow-ups about this exercise.";
+        };
+        prompt.append('\n').append(instruction);
     }
 
     /**
@@ -787,7 +858,7 @@ public class AiSupportService {
      */
     private AnswerResponse fallbackAnswer(Exercise exercise, List<FormRule> rules,
                                           List<String> formIssues, String question,
-                                          String language) {
+                                          String language, AiQuestionIntent intent) {
         boolean vi = QuestionLanguageDetector.VIETNAMESE.equals(language);
         List<LikelyCause> causes = new ArrayList<>();
         String joint = rules.isEmpty() ? "BODY" : rules.get(0).getJoint();
@@ -816,43 +887,83 @@ public class AiSupportService {
             }
         }
 
-        // Nguyên nhân theo ý định câu hỏi.
-        if (mentions(lower, "warm", "warmup", "warm-up", "prepare", "stretch",
-                "khởi động", "làm sắn", "giãn cơ")) {
-            causes.add(new LikelyCause(
-                    vi ? "Khởi động chưa đủ đặc hiệu" : "Warm-up not specific enough",
+        // Nguyên nhân theo ý định câu hỏi (phân loại ở AiQuestionIntent nên mỗi
+        // chủ đề chỉ nhận đúng nguyên nhân của nó).
+        switch (intent) {
+            case PAIN -> {
+                String bodyPart = bodyPartIn(lower, vi);
+                causes.add(new LikelyCause(
+                        vi ? bodyPart + " chịu tải khi chưa ổn định" : bodyPart + " not stable under load",
+                        vi
+                                ? "Cơn đau khi tập " + exerciseName
+                                        + " thường đến từ việc " + jointName
+                                        + " lệch trục khi hiệp nặng lên. Hãy giảm biên độ hoặc tải, giữ "
+                                        + jointName + " thẳng hàng, và dừng lại nếu đau nhói."
+                                : "Pain during " + name + " usually comes from your "
+                                        + bodyPart.toLowerCase(Locale.ROOT)
+                                        + " drifting off-axis as the set gets hard. Reduce range or load, keep it "
+                                        + "stacked, and stop if the pain is sharp."));
+            }
+            case FORM_ERROR -> {
+                // Lỗi form thật (issueCauses) được chèn ở dưới, đứng ĐẦU vì member
+                // đang hỏi vì sao lỗi xảy ra.
+                causes.add(new LikelyCause(
+                        vi ? "Cơ giữ yếu trước cơ mục tiêu" : "Stabilisers fatigue before the target muscles",
+                        vi
+                                ? "Các nhóm cơ quanh " + jointName
+                                        + " kiệt sức trước nhóm cơ chính, nên tư thế xấu đi ở các lần cuối hiệp."
+                                : "The muscles around your " + joint.toLowerCase(Locale.ROOT)
+                                        + " give out before the target muscles, so form breaks down on the last reps."));
+                causes.add(new LikelyCause(
+                        vi ? "Thói quen của tư thế cũ" : "Muscle memory of the old pattern",
+                        vi
+                                ? "Lặp lại tư thế cũ là luyện luôn điều đó. Hãy đi chậm xuống đáy và giữ lại "
+                                        + "một nhịp để tư thế đúng được chú ý và ghi nhớ."
+                                : "Repeating the same shape trains the pattern. Move slowly through the bottom position "
+                                        + "and pause there for a beat so the corrected pattern gets the attention it needs."));
+            }
+            case TECHNIQUE -> {
+                // Member đã biết lỗi, đang hỏi CÁCH SỬA -> nguyên nhân hướng tới
+                // hành động khắc phục, không phải lý giải lỗi.
+                causes.add(new LikelyCause(
+                        vi ? "Chưa tách riêng động tác để sửa" : "The fix is not isolated from the full rep",
+                        vi
+                                ? "Sửa cả hiệp cùng lúc thì rất khó. Hãy tách riêng một phần của " + exerciseName
+                                        + ": hạ chậm, dừng ở đúng vị trí " + jointName
+                                        + " rồi mới đẩy lên, và tập 2-3 hiệp ngắn như vậy."
+                                : "Fixing the whole rep at once is hard. Isolate one part of " + name
+                                        + ": lower slowly, pause where your " + joint.toLowerCase(Locale.ROOT)
+                                        + " is stacked, then press up, and drill 2-3 short sets like that."));
+                causes.add(new LikelyCause(
+                        vi ? "Thiếu phản hồi ngay khi tập" : "No immediate feedback while training",
+                        vi
+                                ? "Bạn không thấy được lúc nào tư thế lệch. Hãy tập trước gương, quay lại hiệp, "
+                                        + "hoặc dùng chế độ theo dõi để bộ đếm báo lỗi ngay trong hiệp."
+                                : "You cannot see the moment the shape breaks. Train in front of a mirror, record the set, "
+                                        + "or use tracking so the counter flags the error inside the rep."));
+            }
+            case REST -> causes.add(new LikelyCause(
+                    vi ? "Thời gian nghỉ giữa các hiệp chưa đủ" : "Recovery not long enough between sets",
                     vi
-                            ? "Khởi động chung chưa kích hoạt các nhóm cơ giữ "
-                                    + jointName
-                                    + " thẳng hàng. Hãy làm thêm 2-3 hiệp kích hoạt "
-                                    + exerciseName
-                                    + " với nhịp chậm trước các hiệp chính."
-                            : "A general warm-up does not wake up the stabilisers that hold your "
-                                    + joint.toLowerCase(Locale.ROOT)
-                                    + " in line. Add 2-3 activation sets of " + name
-                                    + " at a controlled tempo before your working sets."));
-        }
-        if (mentions(lower, "rest", "recover", "sleep", "tired", "fatigue", "break",
-                "nghỉ", "nghi", "hồi phục", "mệt", "mỏi", "giữa các set")) {
-            causes.add(new LikelyCause(
-                    vi ? "Thời gian nghỉ giữa các hiệp chưa đủ"
-                            : "Recovery not long enough between sets",
-                    vi
-                            ? "Nhóm cơ giữ cần khoảng 60-90 giây trên cùng một động tác "
-                                    + "để hồi phục hoàn toàn. Chạy liên tiếp các hiệp "
-                                    + exerciseName
+                            ? "Nhóm cơ giữ cần khoảng 60-90 giây trên cùng một động tác để hồi phục hoàn toàn. "
+                                    + "Chạy liên tiếp các hiệp " + exerciseName
                                     + " là lý do thường gặp khiến tư thế xấu đi khi hiệp càng nặng."
                             : "Your stabiliser muscles need roughly 60-90 seconds on the same movement to recover fully. "
                                     + "Chaining " + name + " sets back to back is the usual reason your form drops "
                                     + "as the set gets harder."));
-        }
-        if (mentions(lower, "depth", "range", "rom", "low", "higher", "shallow",
-                "độ sâu", "sâu", "thấp", "nông", "biên độ")) {
-            causes.add(new LikelyCause(
+            case WARM_UP -> causes.add(new LikelyCause(
+                    vi ? "Khởi động chưa đủ đặc hiệu" : "Warm-up not specific enough",
+                    vi
+                            ? "Khởi động chung chưa kích hoạt các nhóm cơ giữ " + jointName
+                                    + " thẳng hàng. Hãy làm thêm 2-3 hiệp kích hoạt " + exerciseName
+                                    + " với nhịp chậm trước các hiệp chính."
+                            : "A general warm-up does not wake up the stabilisers that hold your "
+                                    + joint.toLowerCase(Locale.ROOT) + " in line. Add 2-3 activation sets of "
+                                    + name + " at a controlled tempo before your working sets."));
+            case DEPTH -> causes.add(new LikelyCause(
                     vi ? "Biên độ chuyển động chưa đủ" : "Range of motion shorter than required",
                     vi
-                            ? "Bộ đếm chỉ tính một lần tập là chuẩn khi " + jointName
-                                    + " của bạn đạt độ sâu yêu cầu"
+                            ? "Bộ đếm chỉ tính một lần tập là chuẩn khi " + jointName + " của bạn đạt độ sâu yêu cầu"
                                     + (rules.isEmpty() || rules.get(0).getRomDepth() == null
                                     ? " của " + exerciseName
                                     : " (" + rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°)")
@@ -863,70 +974,46 @@ public class AiSupportService {
                                     ? " for " + name
                                     : " (" + rules.get(0).getRomDepth().stripTrailingZeros().toPlainString() + "°)")
                                     + ", so stopping short marks the whole set as inaccurate."));
-        }
-        if (mentions(lower, "tempo", "fast", "slow", "speed", "pace", "bounce",
-                "nhịp", "tốc độ", "nhanh", "chậm", "nhảy")) {
-            causes.add(new LikelyCause(
-                    vi ? "Nhịp độ nhanh quá để kiểm soát khớp"
-                            : "Tempo too fast to control the joint",
+            case TEMPO -> causes.add(new LikelyCause(
+                    vi ? "Nhịp độ nhanh quá để kiểm soát khớp" : "Tempo too fast to control the joint",
                     vi
                             ? "Một lần tập nhanh đi qua vị trí đúng mà không dừng lại, nên bộ đếm "
                                     + "không ghi nhận được góc khớp ổn định và tính là lần tập chưa chuẩn."
                             : "A fast rep passes through the correct position without staying there, so the tracker "
                                     + "never sees a stable joint angle and counts it as an inaccurate rep."));
-        }
-        if (mentions(lower, "weight", "heavier", "lighter", "difficulty", "easier", "harder", "load",
-                "tạ", "nặng", "nhẹ", "khó", "dễ", "tăng", "giảm")) {
-            causes.add(new LikelyCause(
-                    vi ? "Tải trọng vượt quá thể lực hiện tại"
-                            : "Load outpaces the current capacity",
+            case LOAD -> causes.add(new LikelyCause(
+                    vi ? "Tải trọng vượt quá thể lực hiện tại" : "Load outpaces the current capacity",
                     vi
                             ? "Khi tải quá nặng, các nhóm cơ giữ " + jointName
                                     + " kiệt sức trước khi nhóm cơ mục tiêu mỏi. Hãy giảm tải "
                                     + exerciseName + " rồi xây dựng lại từ từ."
-                            : "When the load is too high, the muscles that stabilise the " + joint.toLowerCase(Locale.ROOT)
+                            : "When the load is too high, the muscles that stabilise the "
+                                    + joint.toLowerCase(Locale.ROOT)
                                     + " give out before the target muscles fatigue. Drop to a lighter variation of "
                                     + name + " and rebuild from there."));
-        }
-        if (mentions(lower, "shoulder", "elbow", "knee", "hip", "back", "wrist", "ankle", "neck",
-                "vai", "khuỷu", "gối", "hông", "lưng", "cổ tay", "cổ chân", "cổ")) {
-            String bodyPart = bodyPartIn(lower, vi);
-            causes.add(new LikelyCause(
-                    vi ? bodyPart + " lệch trục khi chịu tải" : bodyPart + " alignment under load",
+            case PROGRESSION -> causes.add(new LikelyCause(
+                    vi ? "Tần suất chưa đủ để tiến bộ" : "Frequency too low to progress",
                     vi
-                            ? bodyPart + " của bạn trôi ra khi hiệp càng nặng, nghĩa là các nhóm cơ quanh khớp "
-                                    + "chưa giữ được khớp nằm đúng trục chuyển động."
-                            : "Your " + bodyPart + " drifts as the set gets harder, which means the muscles around it "
-                                    + "are not keeping the joint stacked over the correct axis of movement."));
-        }
-        if (mentions(lower, "why", "cause", "reason", "wrong", "happen", "mean",
-                "vì sao", "tại sao", "là sao", "nguyên nhân", "sai", "lỗi")) {
-            causes.add(new LikelyCause(
-                    vi ? "Vị trí " + jointName + " trôi khi chịu tải"
-                            : joint + " position drifts under load",
+                            ? "Tiến bộ ở " + exerciseName
+                                    + " cần tập đều 2-4 buổi/tuần và tăng dần số lần hoặc độ sâu trước khi tăng độ khó."
+                            : "Progress on " + name + " needs 2-4 sessions per week, adding reps or depth "
+                                    + "before you move to a harder variation."));
+            case BREATHING -> causes.add(new LikelyCause(
+                    vi ? "Nhịp thở chưa ổn định" : "Breathing not controlled",
                     vi
-                            ? "Thế của " + jointName
-                                    + " thay đổi khi hiệp càng nặng, thường là do nhóm cơ giữ kiệt sức trước nhóm cơ mục tiêu."
-                            : "Your " + joint.toLowerCase(Locale.ROOT)
-                                    + " alignment changes as the set gets harder, which usually means the stabiliser "
-                                    + "muscles fatigue before the target muscles do."));
-        }
-        if (mentions(lower, "fix", "correct", "improve", "how", "solve", "avoid",
-                "sửa", "làm sao", "cải thiện", "tránh", "thực hiện")) {
-            causes.add(new LikelyCause(
-                    vi ? "Thói quen của tư thế cũ" : "Muscle memory of the old pattern",
-                    vi
-                            ? "Lặp lại tư thế cũ là luyện luôn điều đó. Hãy đi chậm xuống đáy và giữ lại "
-                                    + "một nhịp để tư thế đúng được chú ý và ghi nhớ."
-                            : "Repeating the same shape trains the pattern. Move slowly through the bottom position "
-                                    + "and pause there for a beat so the corrected pattern gets the attention it needs."));
+                            ? "Nín thở khi gắng sức làm huyết áp tăng và mất ổn định thân. Hãy thở ra khi đẩy lên và hít vào khi hạ xuống."
+                            : "Holding your breath under effort raises blood pressure and costs you trunk stability. "
+                                    + "Exhale as you push up and inhale as you lower."));
+            case GREETING, OFF_TOPIC -> {
+                // Đã trả lời ở ask() bằng greetingAnswer/refusalAnswer.
+            }
         }
 
-        // Lỗi form thật: câu hỏi về nguyên nhân/lỗi thì đứng đầu, còn câu hỏi
-        // về nghỉ / khởi động / độ sâu / nhịp độ thì đứng SAU nguyên nhân đúng
-        // chủ đề (không lặp lại lỗi form cho mọi câu hỏi).
-        if (mentions(lower, "why", "cause", "reason", "wrong", "happen", "mean",
-                "vì sao", "tại sao", "là sao", "nguyên nhân", "sai", "lỗi")) {
+        // Lỗi form thật: câu hỏi về NGUYÊN NHÂN/LỖI thì lỗi form đứng đầu, còn câu
+        // hỏi về nghỉ / khởi động / độ sâu / nhịp độ / tải / thở thì đứng SAU nguyên
+        // nhân đúng chủ đề (không lặp lại lỗi form cho mọi câu hỏi).
+        // Ý định đã được phân loại ở AiQuestionIntent nên chỉ xét một lần.
+        if (intent == AiQuestionIntent.FORM_ERROR) {
             causes.addAll(0, issueCauses);
         } else {
             causes.addAll(issueCauses);
@@ -991,26 +1078,160 @@ public class AiSupportService {
                 ? "Mẹo: giảm tốc độ hiệp và giữ đúng tư thế ở đáy trong một nhịp."
                 : "Tip: slow the set down and hold the correct position for a beat at the bottom.";
         // Mẹo phải trả lời đúng việc member hỏi, không lặp lại mẹo chung.
-        if (mentions(lower, "rest", "recover", "break", "nghỉ", "nghi", "hồi phục", "giữa các set")) {
-            tip = vi
+        switch (intent) {
+            case REST -> tip = vi
                     ? "Mẹo: nghỉ 60-90 giây giữa các hiệp (bài nặng hơn thì 2-3 phút) và thở đều trước khi vào hiệp kế."
                     : "Tip: rest 60-90 seconds between sets (2-3 minutes for heavier work) and breathe steadily before the next set.";
-        } else if (mentions(lower, "warm", "warmup", "warm-up", "prepare", "stretch",
-                "khởi động", "làm sẵn", "giãn cơ")) {
-            tip = vi
+            case WARM_UP -> tip = vi
                     ? "Mẹo: 5 phút làm nóng toàn thân rồi 2-3 hiệp nhẹ với chính bài tập, tăng dần biên độ."
                     : "Tip: 5 minutes of general warm-up, then 2-3 light sets of the same exercise, building range gradually.";
+            case DEPTH -> tip = vi
+                    ? "Mẹo: hạ chậm tới đáy, dừng một nhịp đúng độ sâu rồi mới đẩy lên."
+                    : "Tip: lower slowly to the bottom, pause a beat at full depth, then push up.";
+            case TEMPO -> tip = vi
+                    ? "Mẹo: đếm 2 giây hạ, 1 nhịp dừng ở đáy, 1 giây đẩy lên."
+                    : "Tip: 2 seconds down, a 1-beat pause at the bottom, 1 second up.";
+            case LOAD -> tip = vi
+                    ? "Mẹo: giảm một bậc độ khó để làm chuẩn 8-12 lần rồi mới quay lại bài này."
+                    : "Tip: drop one difficulty level, own 8-12 clean reps, then come back to this exercise.";
+            case PAIN -> tip = vi
+                    ? "Mẹo: giảm biên độ và tải ngay khi đau, tập quanh vùng đau nhẹ nhàng; đau nhói kéo dài thì hãy đi khám."
+                    : "Tip: reduce range and load as soon as it hurts, work gently around the area, and see a professional if sharp pain persists.";
+            case BREATHING -> tip = vi
+                    ? "Mẹo: thở ra khi đẩy lên, hít vào khi hạ xuống, không nín thở."
+                    : "Tip: exhale as you push up, inhale as you lower, and never hold your breath.";
+            case PROGRESSION -> tip = vi
+                    ? "Mẹo: tăng số lần hoặc độ sâu trước, chỉ chuyển biến thể khó hơn khi đã làm chuẩn 12 lần."
+                    : "Tip: add reps or depth first, and only move to a harder variation once you own 12 clean reps.";
+            case TECHNIQUE -> tip = vi
+                    ? "Mẹo: chọn MỘT lỗi để sửa mỗi hiệp, tập chậm ở đoạn đó thay vì sửa mọi thứ cùng lúc."
+                    : "Tip: pick ONE error per set and drill that segment slowly instead of fixing everything at once.";
+            case FORM_ERROR -> tip = vi
+                    ? "Mẹo: xem lại đúng lần tập bị đánh dấu lỗi và so góc khớp với ngưỡng của bài này."
+                    : "Tip: replay the exact rep that was flagged and compare the joint angle with this exercise's threshold.";
+            case GREETING, OFF_TOPIC -> {
+                // Không tới đây: ask() đã trả greetingAnswer/refusalAnswer trước.
+            }
         }
 
-        List<String> followUps = vi
-                ? List.of(
-                        "Làm sao khởi động cho " + exerciseName + "?",
-                        "Nên nghỉ bao lâu giữa các hiệp của " + exerciseName + "?")
-                : List.of(
-                        "How do I warm up for " + name + "?",
-                        "What rest should I take between sets of " + name + "?");
+        // Câu hỏi gợi ý phải liên quan tới chủ đề vừa hỏi, để member bấm là hỏi tiếp được.
+        List<String> followUps = switch (intent) {
+            case REST -> vi
+                    ? List.of("Nên nghỉ bao lâu giữa các hiệp của " + exerciseName + "?",
+                            "Tập " + exerciseName + " mấy buổi mỗi tuần thì hợp lý?")
+                    : List.of("What rest should I take between sets of " + name + "?",
+                            "How many sessions of " + name + " per week is right?");
+            case WARM_UP -> vi
+                    ? List.of("Khởi động bao lâu trước " + exerciseName + "?",
+                            "Có cần giãn cơ sau khi tập " + exerciseName + " không?")
+                    : List.of("How long should I warm up before " + name + "?",
+                            "Should I stretch after " + name + "?");
+            case DEPTH -> vi
+                    ? List.of("Độ sâu nào được tính là chuẩn cho " + exerciseName + "?",
+                            "Làm sao để xuống sâu hơn mà không mất tư thế?")
+                    : List.of("What depth counts as clean for " + name + "?",
+                            "How do I get deeper without losing position?");
+            case TEMPO -> vi
+                    ? List.of("Nhịp độ nào là hợp lý khi tập " + exerciseName + "?",
+                            "Làm sao kiểm soát nhịp độ khi tập " + exerciseName + "?")
+                    : List.of("What tempo should I use on " + name + "?",
+                            "How do I control my tempo on " + name + "?");
+            case LOAD -> vi
+                    ? List.of("Biến thể dễ hơn của " + exerciseName + " là gì?",
+                            "Khi nào thì nên tăng độ khó của " + exerciseName + "?")
+                    : List.of("What is an easier variation of " + name + "?",
+                            "When should I make " + name + " harder?");
+            case PAIN -> vi
+                    ? List.of("Đau này có bình thường không?",
+                            "Làm sao tập " + exerciseName + " mà không đau?")
+                    : List.of("Is this pain normal?",
+                            "How can I train " + name + " without pain?");
+            case BREATHING -> vi
+                    ? List.of("Khi nào thì nên thở ra trong " + exerciseName + "?",
+                            "Làm sao để không nín thở khi gắng sức?")
+                    : List.of("When should I exhale on " + name + "?",
+                            "How do I stop holding my breath under effort?");
+            case PROGRESSION -> vi
+                    ? List.of("Bao lâu thì nên tăng độ khó của " + exerciseName + "?",
+                            "Tập " + exerciseName + " mấy buổi mỗi tuần thì tiến bộ?")
+                    : List.of("When should I progress " + name + "?",
+                            "How many sessions of " + name + " per week to improve?");
+            case FORM_ERROR -> vi
+                    ? List.of("Vì sao lỗi tư thế của tôi xảy ra ở " + exerciseName + "?",
+                            "Lỗi này nghĩa là gì?")
+                    : List.of("Why do my form errors happen in " + name + "?",
+                            "What does this error mean?");
+            case TECHNIQUE -> vi
+                    ? List.of("Làm sao để sửa lỗi tư thế ở hiệp gần nhất?",
+                            "Có bài tập bổ trợ nào giúp " + exerciseName + " không?")
+                    : List.of("How do I fix the form issue detected in my last set?",
+                            "Any accessory drill that helps " + name + "?");
+            case GREETING, OFF_TOPIC -> vi
+                    ? List.of("Làm sao khởi động cho " + exerciseName + "?",
+                            "Nên nghỉ bao lâu giữa các hiệp của " + exerciseName + "?")
+                    : List.of("How do I warm up for " + name + "?",
+                            "What rest should I take between sets of " + name + "?");
+        };
 
         return new AnswerResponse(causes, tip, followUps);
+    }
+
+    /**
+     * Câu trả lời cho lời chào hỏi ngắn.
+     *
+     * @param vietnamese member hỏi bằng tiếng Việt
+     * @param exercise   bài tập đang mở
+     * @return câu trả lời thân thiện, mời hỏi tiếp về động tác
+     */
+    private AnswerResponse greetingAnswer(boolean vietnamese, Exercise exercise) {
+        String name = exercise.getName();
+        if (vietnamese) {
+            return new AnswerResponse(
+                    List.of(new LikelyCause(
+                            "Xin chào! Tôi là huấn luyện viên AI về động tác",
+                            "Tôi có thể giải thích lỗi tư thế, cách sửa kỹ thuật, khởi động, độ sâu, "
+                                    + "nhịp độ hay thời gian nghỉ cho " + name + ".")),
+                    "Mẹo: hỏi cụ thể về một khớp hoặc một lỗi bạn thấy để tôi tư vấn chính xác hơn.",
+                    List.of("Vì sao lỗi tư thế của tôi xảy ra ở " + name + "?",
+                            "Làm sao khởi động cho " + name + "?"));
+        }
+        return new AnswerResponse(
+                List.of(new LikelyCause(
+                        "Hi! I'm your AI form coach",
+                        "I can explain form errors, how to fix technique, warm-ups, depth, tempo or rest for "
+                                + name + ".")),
+                "Tip: ask about a specific joint or the error you saw so I can be precise.",
+                List.of("Why do my form errors happen in " + name + "?",
+                        "How do I warm up for " + name + "?"));
+    }
+
+    /**
+     * Từ chối lịch sự khi câu hỏi nằm ngoài chủ đề động tác / luyện tập.
+     *
+     * <p>AI Support là chuyên gia tư vấn về động tác, không trả lời kiến thức
+     * chung hay chủ đề khác. Trả về danh sách nguyên nhân rỗng để UI không
+     * hiển thị mục "likely causes" giả tạo.
+     *
+     * @param vietnamese member hỏi bằng tiếng Việt
+     * @param exercise   bài tập đang mở
+     * @return câu trả lời từ chối lịch sự kèm gợi ý đúng chủ đề
+     */
+    private AnswerResponse refusalAnswer(boolean vietnamese, Exercise exercise) {
+        String name = exercise.getName();
+        if (vietnamese) {
+            return new AnswerResponse(
+                    List.of(),
+                    "Xin lỗi, tôi chỉ tư vấn về động tác và kỹ thuật tập luyện, nên chưa thể trả lời câu hỏi này. "
+                            + "Bạn thử hỏi về lỗi tư thế, độ sâu, nhịp độ hay thời gian nghỉ của " + name + " nhé.",
+                    List.of("Vì sao lỗi tư thế của tôi xảy ra ở " + name + "?",
+                            "Làm sao để sửa lỗi tư thế ở hiệp gần nhất?"));
+        }
+        return new AnswerResponse(
+                List.of(),
+                "Sorry, I only advise on exercise form and training technique, so I can't answer that one. "
+                        + "Try asking about form errors, depth, tempo or rest for " + name + ".",
+                List.of("Why do my form errors happen in " + name + "?",
+                        "How do I fix the form issue detected in my last set?"));
     }
 
     /**
