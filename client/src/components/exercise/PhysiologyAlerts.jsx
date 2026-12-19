@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { aiSupportApi } from "../../api/aiSupport";
+import { physiologyAlertText } from "../../utils/physiologyAlertText";
 
 /**
  * Khối cảnh báo sinh lý (V76) cho một bài tập.
@@ -12,7 +13,7 @@ import { aiSupportApi } from "../../api/aiSupport";
  * Bài không có hồ sơ sinh lý (bài do Member tải lên) -> không hiện khối này.
  */
 export default function PhysiologyAlerts({ exerciseCode }) {
-  const { t } = useTranslation(["member", "common"]);
+  const { t, i18n } = useTranslation(["member", "common"]);
   const [alerts, setAlerts] = useState([]);
 
   useEffect(() => {
@@ -55,6 +56,7 @@ export default function PhysiologyAlerts({ exerciseCode }) {
       <div className="mt-3 flex flex-col gap-3">
         {alerts.map((alert) => {
           const severity = String(alert.severity || "INFO").toUpperCase();
+          const alertText = physiologyAlertText(alert, i18n.resolvedLanguage);
           return (
             <div
               key={alert.ruleCode}
@@ -64,10 +66,10 @@ export default function PhysiologyAlerts({ exerciseCode }) {
                 <span className="text-[10px] font-bold uppercase tracking-wider">
                   {severityLabel[severity] || severity}
                 </span>
-                <span className="text-xs font-semibold text-white">{alert.title}</span>
+                <span className="text-xs font-semibold text-white">{alertText.title}</span>
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-200">
-                {alert.messageTemplate}
+                {alertText.message}
               </p>
             </div>
           );

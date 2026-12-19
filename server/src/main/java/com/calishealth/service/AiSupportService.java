@@ -575,6 +575,9 @@ public class AiSupportService {
                 - Answer ONLY about the exercise and form issues given below.
                 - Be concrete: reference the joint, the angle threshold and the
                   form issues detected for THIS exercise.
+                - Answer the member's ACTUAL question first (rest, warm-up, depth,
+                  tempo, pain...). Detected form issues are context, not the answer:
+                  only lead with them when the question is about why an error happens.
                 - Never give medical, injury-diagnosis or nutrition advice.
                 - If the question is unrelated to form or training, politely say
                   you can only help with exercise form and technique.
@@ -795,7 +798,10 @@ public class AiSupportService {
         /** Tên bài tập — giữ nguyên tên server (vi/en đều dùng tên tiếng Anh). */
         String exerciseName = name;
 
-        // Lỗi form đã phát hiện trong buổi tập — nguyên nhân đáng tin nhất.
+        // Lỗi form đã phát hiện trong buổi tập. Chúng KHÔNG được đứng đầu mọi
+        // câu trả lời: câu hỏi về nghỉ / khởi động / độ sâu phải nhận nguyên
+        // nhân đúng chủ đề. Lỗi form chỉ bổ sung sau nguyên nhân theo câu hỏi.
+        List<LikelyCause> issueCauses = new ArrayList<>();
         if (formIssues != null && !formIssues.isEmpty()) {
             for (String issue : formIssues) {
                 if (issue == null || issue.isBlank()) {
@@ -806,7 +812,7 @@ public class AiSupportService {
                                 + "\" trong hiệp của bạn, nên đây là nguyên nhân có khả năng nhất."
                         : "The AI tracker flagged \"" + issue.trim()
                                 + "\" during your set, so this is the most likely cause.";
-                causes.add(new LikelyCause(issue.trim(), detail));
+                issueCauses.add(new LikelyCause(issue.trim(), detail));
             }
         }
 
@@ -916,6 +922,16 @@ public class AiSupportService {
                                     + "and pause there for a beat so the corrected pattern gets the attention it needs."));
         }
 
+        // Lỗi form thật: câu hỏi về nguyên nhân/lỗi thì đứng đầu, còn câu hỏi
+        // về nghỉ / khởi động / độ sâu / nhịp độ thì đứng SAU nguyên nhân đúng
+        // chủ đề (không lặp lại lỗi form cho mọi câu hỏi).
+        if (mentions(lower, "why", "cause", "reason", "wrong", "happen", "mean",
+                "vì sao", "tại sao", "là sao", "nguyên nhân", "sai", "lỗi")) {
+            causes.addAll(0, issueCauses);
+        } else {
+            causes.addAll(issueCauses);
+        }
+
         // Chưa khớp ý định nào -> nói thẳng là chưa đủ thông tin, kèm gợi ý hỏi.
         if (causes.isEmpty()) {
             causes.add(new LikelyCause(
@@ -974,6 +990,17 @@ public class AiSupportService {
         String tip = vi
                 ? "Mẹo: giảm tốc độ hiệp và giữ đúng tư thế ở đáy trong một nhịp."
                 : "Tip: slow the set down and hold the correct position for a beat at the bottom.";
+        // Mẹo phải trả lời đúng việc member hỏi, không lặp lại mẹo chung.
+        if (mentions(lower, "rest", "recover", "break", "nghỉ", "nghi", "hồi phục", "giữa các set")) {
+            tip = vi
+                    ? "Mẹo: nghỉ 60-90 giây giữa các hiệp (bài nặng hơn thì 2-3 phút) và thở đều trước khi vào hiệp kế."
+                    : "Tip: rest 60-90 seconds between sets (2-3 minutes for heavier work) and breathe steadily before the next set.";
+        } else if (mentions(lower, "warm", "warmup", "warm-up", "prepare", "stretch",
+                "khởi động", "làm sẵn", "giãn cơ")) {
+            tip = vi
+                    ? "Mẹo: 5 phút làm nóng toàn thân rồi 2-3 hiệp nhẹ với chính bài tập, tăng dần biên độ."
+                    : "Tip: 5 minutes of general warm-up, then 2-3 light sets of the same exercise, building range gradually.";
+        }
 
         List<String> followUps = vi
                 ? List.of(

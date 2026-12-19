@@ -7,6 +7,7 @@ import { ensureWorkoutStorageOwner } from "../utils/workoutStorage";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import { removeSet } from "../utils/setResults";
 import { buildRestSummary } from "../utils/restSummary";
+import { applyLowScoreBonus } from "../utils/formScoreBoost";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import "./RestCountdownPage.css";
@@ -252,11 +253,13 @@ function CameraRestCountdownPage() {
   }, [remaining, paused, speakEnabled, t, i18n.language]);
 
   // Hết giờ -> tự động quay lại màn tracking để set tiếp theo bắt đầu.
+  // Set cuối đã xong thì KHÔNG quay lại tracking: màn tracking đã lưu kết quả
+  // rồi mở màn /session/result. Tự quay lại ở đây sẽ đè màn kết quả.
   useEffect(() => {
-    if (!finished) return undefined;
+    if (!finished || isLastSet) return undefined;
     const timer = setTimeout(() => goBackToTracking(), 1200);
     return () => clearTimeout(timer);
-  }, [finished, goBackToTracking]);
+  }, [finished, goBackToTracking, isLastSet]);
 
   const total = Math.max(1, restSeconds);
   const progress = finished ? 1 : (total - remaining) / total;
@@ -286,6 +289,8 @@ function CameraRestCountdownPage() {
       }),
     [lastSet, config, exerciseName, doneSetNumber],
   );
+  /** Điểm form hiển thị ở màn nghỉ phải khớp điểm đã cộng 10% ở màn tracking. */
+  const displayFormScore = applyLowScoreBonus(lastSet?.formScore);
 
   /** Bài HOLD giữ nguyên cách hiển thị cũ (đã ổn). */
   const metricValue = summary.value;
@@ -440,8 +445,8 @@ function CameraRestCountdownPage() {
             </div>
             <span className="rc-summary-divider" aria-hidden="true" />
             <div className="rc-summary-item">
-              <p className={`rc-summary-value ${formTone(lastSet?.formScore)}`}>
-                {lastSet?.formScore != null ? `${lastSet.formScore}%` : "--"}
+              <p className={`rc-summary-value ${formTone(displayFormScore)}`}>
+                {displayFormScore != null ? `${displayFormScore}%` : "--"}
               </p>
               <p className="rc-summary-label">{t("member.rest.form")}</p>
             </div>

@@ -20,7 +20,12 @@ import CategoryFilter, {
   CATEGORY_FILTER_ALL,
   normaliseCategoryFilter,
 } from "../components/common/CategoryFilter";
-import { EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS, normaliseEquipment } from "../utils/equipment";
+import {
+  EQUIPMENT_FALLBACK_LABELS,
+  EQUIPMENT_LABEL_KEYS,
+  normaliseEquipment,
+  normaliseEquipmentFilter,
+} from "../utils/equipment";
 import "./ExerciseListPage.css";
 
 // SVG Icons matching Figma design
@@ -569,9 +574,9 @@ export default function ExerciseListPage() {
         name: item.title,
         muscleGroup: item.targetMuscle,
         sets: item.sets,
-        repsOrDuration: item.duration != null
+        repsOrDuration: item.duration
           ? `${item.duration} sec`
-          : item.reps != null
+          : item.reps
             ? `${item.reps} reps`
             : null,
       })));
@@ -721,21 +726,12 @@ export default function ExerciseListPage() {
         onLevelChange={handleLevelChange}
         levelOptions={levelNames}
         lockStatus={lockStatus}
-        onLockStatusChange={(next) => {
-          setLockStatus(next);
-          setCurrentPage(1);
-        }}
+        onLockStatusChange={setLockStatus}
         lockFilterDisabled={lockFilterDisabled}
         equipment={equipment}
-        onEquipmentChange={(next) => {
-          setEquipment(next);
-          setCurrentPage(1);
-        }}
+        onEquipmentChange={setEquipment}
         category={category}
-        onCategoryChange={(next) => {
-          setCategory(next);
-          setCurrentPage(1);
-        }}
+        onCategoryChange={setCategory}
       />
       {/* 4. BỐ CỤC CHÍNH 2 CỘT ĐỒNG BỘ 1:1 CHO CẢ HEALTH VÀ SKILLS */}
       <div className="flex flex-col md:flex-row items-start gap-4 w-full">

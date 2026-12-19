@@ -52,4 +52,19 @@ public class MemberFitnessLevelService {
         // cần đưa id member đi.
         events.publishEvent(new MemberFitnessLevelChangedEvent(profile.getId()));
     }
+
+    /**
+     * Bỏ trình độ của member (về "Unknown") khi member bỏ qua khảo sát onboarding.
+     * Không xoá level khỏi bảng, chỉ bỏ gán: hồ sơ hiển thị "Unknown" cho tới khi
+     * member hoàn thành khảo sát mới và bấm bắt đầu kế hoạch.
+     */
+    public void clearLevel(MemberProfile profile) {
+        if (profile == null || profile.getFitnessLevel() == null) {
+            return;
+        }
+        profile.setFitnessLevel(null);
+        memberProfiles.save(profile);
+        log.info("Member {} fitness level cleared (survey skipped)", profile.getId());
+        events.publishEvent(new MemberFitnessLevelChangedEvent(profile.getId()));
+    }
 }

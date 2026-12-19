@@ -716,6 +716,7 @@ export default {
     labelInaccurateReps: "Lần chưa chuẩn",
     labelTotalReps: "Tổng số lần",
     exercisesCompleted: "Bài tập đã hoàn thành",
+    skippedExercise: "Đã bỏ qua — không có độ chính xác",
     formIssuesDetected: "phát hiện {count} vấn đề tư thế",
     noFormIssues: "Không có vấn đề tư thế — cố gắng phát huy.",
     /** Buổi tập không có số liệu nào để đánh giá (không hiện 0% như thật). */
@@ -1184,6 +1185,11 @@ export default {
     age: "Tuổi",
     yearsOld: "{count} tuổi",
     ageHelper: "Lấy từ câu trả lời khảo sát ban đầu của bạn.",
+    minutesPerSession: "Thời gian luyện tập mỗi buổi",
+    minutesPerSessionHelper:
+      "Mỗi buổi tập kéo dài bao lâu. Lấy từ câu trả lời khảo sát ban đầu và có thể chỉnh tại đây.",
+    minutesPerSessionOption: "Khoảng {count} phút",
+    minutesPerSessionOption60: "60 phút trở lên",
     daysHelper: "Số ngày tập trong tuần. Kế hoạch tập hằng tuần của bạn sẽ theo giá trị này.",
     daysPendingHelper:
       "Thay đổi sẽ áp dụng từ thứ 2 tuần sau ({{date}}). Tuần này vẫn giữ theo kế hoạch cũ ({{effective}} buổi/tuần). Nếu cần tập thêm, hãy thêm buổi tập trong thư viện.",
@@ -1515,6 +1521,7 @@ export default {
     countBy: "Đếm theo",
     countByReps: "Số lần",
     countBySeconds: "Số giây (giữ)",
+    countByFixedHint: "Do bài tập quy định sẵn, không đổi được tại đây.",
     countByDuration: "Thời lượng ({{seconds}} giây)",
     countBySetsReps: "Hiệp & Lần",
     sets: "Số hiệp",
@@ -2002,7 +2009,7 @@ export default {
       title: "Kết quả của bạn đã có",
       subtitle: "Một điểm khởi đầu hợp với bạn. Hãy xây dựng sức mạnh từng buổi một.",
       currentLevel: "Trình độ hiện tại",
-      notAssessed: "Chưa đánh giá",
+      notAssessed: "Không xác định",
       levelOf: "Trình độ {{rank}} / {{total}}",
       couldNotAssess:
         "Chúng tôi không thể đánh giá trình độ từ câu trả lời của bạn. Bạn có thể làm lại khảo sát bất cứ lúc nào.",
@@ -2096,13 +2103,14 @@ export default {
   fitnessLevel: {
     label: "Trình độ thể lực",
     changeAria: "Đổi trình độ thể lực",
-    notAssessed: "Chưa đánh giá",
+    notAssessed: "Không xác định",
     levelOf: "Trình độ {{rank}} / {{total}} trên thang đo CalisHealth",
-    completeTest: "Hoàn thành bài kiểm tra trình độ khi đăng ký để được xếp vào thang đo",
+    completeTest: "Trình độ chưa xác định: khảo sát khi đăng ký đã bị bỏ qua hoặc chưa hoàn thành. Làm lại khảo sát để được xếp vào thang đo",
     changeTo: "Đổi sang {{level}}",
     changeLevel: "Đổi trình độ",
     memberOnly: "Trình độ thể lực dành cho thành viên.",
     followLevel: "Kế hoạch tập hằng ngày và các bài tập gợi ý sẽ theo trình độ này.",
+    unknownNotSelectable: "“Không xác định” là mặc định khi chưa có trình độ và không thể tự chọn. Làm bài kiểm tra trình độ để có trình độ.",
     systemLevelsAria: "Các trình độ trong hệ thống",
     levelsInSystem: "Trình độ trong hệ thống",
     currentLevel: "Trình độ hiện tại",

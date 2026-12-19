@@ -12,6 +12,7 @@ import { translateIssueList } from "../utils/demoFormIssues";
 import { contentText } from "../utils/exerciseLabels";
 import { stopSpeaking } from "../utils/voiceSpeech";
 import { aggregateCounts, averageSetAccuracy, plannedCompletion } from "../utils/setResults";
+import { applyLowScoreBonus, capAccuracyForFormIssues } from "../utils/formScoreBoost";
 import "./ExerciseResultPage.css";
 
 /** Ngưỡng đạt của bài tập — Figma hiển thị "Pass threshold: 70% accuracy". */
@@ -88,6 +89,8 @@ export default function ExerciseResultPage() {
           formIssues: Array.isArray(state.formIssues) ? state.formIssues : [],
           issueStats: Array.isArray(state.issueStats) ? state.issueStats : [],
           source: "camera",
+          // Dữ liệu truyền trực tiếp (không có setResults) vẫn có số liệu -> không skip.
+          skipped: false,
         },
       ];
     }
@@ -118,8 +121,13 @@ export default function ExerciseResultPage() {
     let valid = 0;
     /** Điểm từng bài (trung bình % các set) -> accuracy cuối không bị buff. */
     const exerciseRates = [];
+    /** Accuracy từng bài theo mã bài — danh sách bài ở màn kết quả dùng lại. */
+    const rateByExercise = new Map();
 
     for (const item of exerciseResults) {
+      // Bài bị skip (không có set / không có số liệu) -> không có accuracy,
+      // loại khỏi giá trị trung bình trên màn kết quả.
+      if (item.skipped) continue;
       const target = item.isHold ? hold : reps;
       const counts = Array.isArray(item.setResults) ? aggregateCounts(item.setResults) : null;
       const itemValid = counts
@@ -137,8 +145,8 @@ export default function ExerciseResultPage() {
 
       // Accuracy = trung bình % của từng set (15/15, 12/15, 30/30s...), rồi
       // trung bình các bài. Không dùng tổng clean/tổng count (bị lệch do set
-      // nhiều rep lấn át) và không áp hệ số buff ở client lẫn server.
-      let rate = Array.isArray(item.setResults)
+      // nhiều rep lấn át); điểm thấp hơn 55 đã được cộng 10 điểm ở helper.
+      const rate = Array.isArray(item.setResults)
         ? averageSetAccuracy(
             item.setResults,
             item.isHold,
@@ -146,8 +154,22 @@ export default function ExerciseResultPage() {
             item.sets,
           )
         : null;
-      if (rate == null && itemTotal > 0) rate = Math.round((itemValid / itemTotal) * 100);
-      if (rate != null) exerciseRates.push(rate);
+      // Accuracy cuối = trung bình các accuracy ĐÃ CỘNG 10% (điểm < 55) của
+      // từng bài. Bài bị skip (không có setResults / không có số liệu) không
+      // có accuracy -> loại khỏi trung bình, không tính là 0%.
+      const boostedRate = rate != null
+        ? applyLowScoreBonus(rate)
+        : itemTotal > 0 ? applyLowScoreBonus(Math.round((itemValid / itemTotal) * 100)) : null;
+      // Có lỗi form thì accuracy của bài bị trừ 7 điểm mỗi lỗi so với 100%.
+      const hasFormIssues = new Set([
+        ...(item.formIssues || []),
+        ...(item.issueStats || []).map((stat) => stat.joint).filter(Boolean),
+      ]).size;
+      const cappedRate = capAccuracyForFormIssues(boostedRate, hasFormIssues);
+      if (cappedRate != null) {
+        exerciseRates.push(cappedRate);
+        rateByExercise.set(item.exerciseCode, cappedRate);
+      }
     }
 
     const accuracy = exerciseRates.length > 0
@@ -172,6 +194,8 @@ export default function ExerciseResultPage() {
       hasReps: reps.total > 0,
       hasHold: hold.total > 0,
       accuracy,
+      /** Accuracy từng bài (trung bình các set) theo mã bài. */
+      rateByExercise,
       /**
        * Buổi tập có số liệu thật hay không.
        *
@@ -509,17 +533,34 @@ export default function ExerciseResultPage() {
                 <p className="rs-card-title">{t("member.result.exercisesCompleted")}</p>
                 <ul className="rs-exercise-list">
                   {exerciseResults.map((item) => {
-                    const completion = plannedCompletion(item);
+                    const completion = item.skipped ? null : plannedCompletion(item);
+                    const average = item.skipped ? null : metrics.rateByExercise.get(item.exerciseCode) ?? null;
                     return (
                     <li key={item.exerciseCode} className="rs-exercise-item">
                       <span className="rs-exercise-name">{contentText(item.exerciseName, item.exerciseNameVi)}</span>
-                      <span
-                        className={`rs-exercise-score${
-                          completion != null && completion >= PASS_THRESHOLD ? " is-pass" : " is-fail"
-                        }`}
-                      >
-                        {t("member.result.plannedCompletion")}: {completion == null ? "--" : `${completion}%`}
+                      {item.skipped ? (
+                        <span className="rs-exercise-score is-empty">
+                          {t("member.result.skippedExercise")}
+                        </span>
+                      ) : (
+                      <span className="rs-exercise-scores">
+                        {/* Accuracy của bài = trung bình % các set (TB các sets). */}
+                        <span
+                          className={`rs-exercise-score${
+                            average != null && average >= PASS_THRESHOLD ? " is-pass" : " is-fail"
+                          }`}
+                        >
+                          {t("member.result.accuracyLabel")}: {average == null ? "--" : `${average}%`}
+                        </span>
+                        <span
+                          className={`rs-exercise-score${
+                            completion != null && completion >= PASS_THRESHOLD ? " is-pass" : " is-fail"
+                          }`}
+                        >
+                          {t("member.result.plannedCompletion")}: {completion == null ? "--" : `${completion}%`}
+                        </span>
                       </span>
+                      )}
                     </li>
                     );
                   })}
