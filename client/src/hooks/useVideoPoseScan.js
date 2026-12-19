@@ -29,6 +29,19 @@ const SAMPLE_FPS = 12;
 const SAMPLE_STEP = 1 / SAMPLE_FPS;
 
 /**
+ * Tốc độ phát khi quét video.
+ *
+ * Quét bằng cách PHÁT video nhanh (mỗi frame chỉ decode 1 lần) thay vì seek
+ * từng mốc thời gian (mỗi lần seek phải decode lại từ keyframe gần nhất).
+ * 3x thường nhanh hơn nhiều lần seek mà vẫn đủ mẫu; tốc độ tự giảm khi máy
+ * không theo kịp (xem `MIN_SAMPLES_PER_SECOND`).
+ */
+const SCAN_PLAYBACK_RATE = 3;
+
+/** Số mẫu tối thiểu mỗi giây video để giữ đủ trạng thái đáy của rep. */
+const MIN_SAMPLES_PER_SECOND = 8;
+
+/**
  * @param {object} options
  * @param {React.RefObject<HTMLVideoElement>} options.videoRef - video đang phát file đã chọn
  * @param {(landmarks: Array, worldLandmarks: Array, timestamp: number) => void} options.onFrame
@@ -160,12 +173,9 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
 
     // Preserve video-time spacing when the same model scans another file.
     const scanTimestampBase = lastTimestampRef.current + 1;
-    for (let time = 0; time <= duration; time += SAMPLE_STEP) {
-      if (cancelRef.current) return;
 
-      await seekTo(video, time);
-      if (cancelRef.current || runIdRef.current !== runId) return;
-
+    /** Cham 1 frame tai thoi diem video `time` (giay). */
+    const detectAt = (time) => {
       // Timestamp phải tăng đơn điệu cho chế độ VIDEO của MediaPipe.
       const timestamp = scanTimestampBase + Math.round(time * 1000);
       try {
@@ -188,11 +198,97 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
           console.error("Pose detection failed while scanning video:", err);
         }
       }
+    };
 
+    /** Cap nhat tien do (khong cap nhat moi frame de do ton them). */
+    let lastReportAt = 0;
+    const report = (time) => {
+      const now = performance.now();
+      if (now - lastReportAt < 100 && time < duration) return;
+      lastReportAt = now;
       setFramesScanned(scanned);
       setProgress(Math.min(100, Math.round((time / duration) * 100)));
-      // Cho trình duyệt kịp render thanh tiến độ.
-      await nextTick();
+    };
+
+    /**
+     * Quet bang cach PHAT video (nhanh hơn seek từng frame rất nhiều vì chỉ
+     * decode mỗi frame 1 lần) và lấy mẫu theo lưới thời gian SAMPLE_STEP.
+     * Tốc độ phát tự giảm nếu máy không theo kịp để giữ đủ số mẫu/giây.
+     *
+     * @returns {Promise<boolean>} false khi trình duyệt không phát được video
+     *          -> rơi về vòng seek cũ.
+     */
+    const scanByPlayback = async () => {
+      if (typeof video.requestVideoFrameCallback !== "function") return false;
+      const prevMuted = video.muted;
+      const prevRate = video.playbackRate;
+      video.muted = true;
+      let rate = SCAN_PLAYBACK_RATE;
+      try { video.playbackRate = rate; } catch { /* giữ tốc độ mặc định */ }
+      await seekTo(video, 0);
+      if (cancelRef.current || runIdRef.current !== runId) return true;
+
+      let lastSample = -Infinity;
+      let windowStart = 0;
+      let windowSamples = 0;
+
+      const playbackDone = new Promise((resolve) => {
+        const onVideoFrame = (_now, metadata) => {
+          if (cancelRef.current || runIdRef.current !== runId || video.ended) {
+            resolve();
+            return;
+          }
+          const time = Number.isFinite(metadata?.mediaTime) ? metadata.mediaTime : video.currentTime;
+          if (time - lastSample >= SAMPLE_STEP - 0.005) {
+            lastSample = time;
+            detectAt(time);
+            windowSamples += 1;
+          }
+          // Không đủ mẫu/giây video (máy chậm, tốc độ phát quá cao) -> giảm tốc
+          // để không mất frame đáy của rep.
+          const windowMedia = time - windowStart;
+          if (windowMedia >= 1) {
+            if (windowSamples / windowMedia < MIN_SAMPLES_PER_SECOND && rate > 1) {
+              rate = Math.max(1, rate / 2);
+              try { video.playbackRate = rate; } catch { /* bỏ qua */ }
+            }
+            windowStart = time;
+            windowSamples = 0;
+          }
+          report(time);
+          video.requestVideoFrameCallback(onVideoFrame);
+        };
+        video.requestVideoFrameCallback(onVideoFrame);
+      });
+
+      try {
+        await video.play();
+      } catch {
+        try { video.playbackRate = prevRate; video.muted = prevMuted; } catch { /* bỏ qua */ }
+        return false;
+      }
+      await playbackDone;
+      try {
+        video.pause();
+        video.playbackRate = prevRate;
+        video.muted = prevMuted;
+      } catch { /* bỏ qua */ }
+      return true;
+    };
+
+    const usedPlayback = await scanByPlayback();
+    if (cancelRef.current || runIdRef.current !== runId) return;
+
+    if (!usedPlayback) {
+      for (let time = 0; time <= duration; time += SAMPLE_STEP) {
+        if (cancelRef.current) return;
+
+        await seekTo(video, time);
+        if (cancelRef.current || runIdRef.current !== runId) return;
+
+        detectAt(time);
+        report(time);
+      }
     }
 
     // Bị huỷ đúng lúc quét xong -> không báo hoàn tất cho lần quét đã bỏ.

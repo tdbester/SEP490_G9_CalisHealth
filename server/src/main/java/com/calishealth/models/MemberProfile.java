@@ -61,16 +61,16 @@ public class MemberProfile {
     @JoinColumn(name = "fitness_level_id")
     private FitnessLevel fitnessLevel;
 
-    /** Target training days per week; the onboarding survey seeds it, 3 until then. */
-    @Column(name = "days_per_week", nullable = false, columnDefinition = "int not null default 3")
-    private int daysPerWeek = 3;
+    /** Số buổi/tuần do câu hỏi survey "How many days per week..." xác định. 0 = chưa khai báo. */
+    @Column(name = "days_per_week", nullable = false, columnDefinition = "int not null default 0")
+    private int daysPerWeek = 0;
 
     /**
      * So phut uoc tinh cho mot buoi tap — lay tu cau tra loi khao sat
      * {@code TRAINING_MINUTES_PER_SESSION} ("How long is each training session?").
      *
      * <p>Cac muc co dinh: 15 / 30 / 45 / 60 phut (60 = "60 minutes or more").
-     * Gia tri 0 = chua chon, dung 30 phut mac dinh khi dung ke hoach.</p>
+     * Gia tri 0 = chua chon (lich se chon template gan nhat, khong ep 30 phut).</p>
      */
     @Column(name = "minutes_per_session", nullable = false, columnDefinition = "int not null default 0")
     private int minutesPerSession = 0;

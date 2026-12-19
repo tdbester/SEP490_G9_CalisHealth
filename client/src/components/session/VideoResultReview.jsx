@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import SessionTopbar from "./SessionTopbar";
 import { JOINT_LABEL_KEYS } from "../../utils/demoFormIssues";
+import { applyLowScoreBonus } from "../../utils/formScoreBoost";
 import "../../pages/RestCountdownPage.css";
 
 /** Uploaded videos are reviewed without starting a rest timer or a camera. */
@@ -11,12 +12,18 @@ export default function VideoResultReview({ review }) {
   const vi = i18n.resolvedLanguage?.startsWith("vi");
   const text = (vn, en) => vi ? vn : en;
   const next = review.nextExercises?.[0];
-  const score = Number.isFinite(review.formScore) ? Math.round(review.formScore) : null;
+  const score = applyLowScoreBonus(review.formScore);
   const scoreTone = (value) => !Number.isFinite(value) ? "" : value >= 70 ? "vr-score-good" : value >= 60 ? "vr-score-fair" : "vr-score-low";
   const formatScore = (value) => Number.isFinite(value) ? `${Math.round(value)}%` : "—";
   const setResults = Array.isArray(review.setResults) ? review.setResults : [];
-  const completedBeforeThisVideo = Array.isArray(review.priorSets) ? review.priorSets.length : 0;
-  const nextSetNumber = completedBeforeThisVideo + 1;
+  /**
+   * Set kế tiếp = số set đã xong + 1 (1-based).
+   *
+   * Trước đây lấy `priorSets.length + 1` (số set TRƯỚC video vừa quét) nên
+   * vừa xong set 1 vẫn hiện "Tải video cho set 1", và video sau lại khởi tạo
+   * từ priorSets cũ -> set 2 ghi đè set 1, member kẹt ở 1/4 mãi.
+   */
+  const nextSetNumber = setResults.length + 1;
   const unit = review.category === "HOLD" ? text("giây", "seconds") : text("lần", "reps");
   const redo = () => navigate(`/exercises/${encodeURIComponent(review.exerciseCode)}`, {
     // Quay lại đúng tiến độ trước video này để lần tải lại thay thế các set của nó.
@@ -31,16 +38,18 @@ export default function VideoResultReview({ review }) {
   /**
    * Còn thiếu set -> quay lại màn bài tập và mở popup tải video cho set kế.
    *
-   * QUAN TRỌNG: `priorSets` chỉ chứa các set hoàn thành TRƯỚC video vừa quét,
-   * KHÔNG chứa `setResults` (đã gồm set vừa xong). Nếu truyền `setResults`,
-   * VideoScanPage khởi tạo quỹ đạo từ đó rồi cộng thêm set mới -> set bị đẩy
-   * lên và màn hình lại hiện nguyên kết quả cũ (bug "bấm set 2 nhưng vẫn set 1").
-   * Với priorSets cũ, video mới được ghi đúng vào vị trí set đang thiếu.
+   * QUAN TRỌNG: `priorSets` phải là TOÀN BỘ set đã xong (kể cả set vừa quét
+   * trong video này). Trước đây truyền `review.priorSets` (chỉ các set TRƯỚC
+   * video vừa rồi) nên video sau khởi tạo lại từ số set cũ -> set mới ghi đè
+   * đúng số hiệu set vừa xong và member kẹt ở 1/4 mãi.
    */
   const continueSets = () => navigate(`/exercises/${encodeURIComponent(review.exerciseCode)}`, {
     state: {
       ...review,
-      priorSets: Array.isArray(review.priorSets) ? review.priorSets : [],
+      priorSets: setResults,
+      // Giữ danh sách video đã gửi để vẫn cảnh báo khi member chọn LẠI cùng
+      // một file. Xác nhận dùng lại thì hệ thống vẫn quét và cộng set mới
+      // (đi tiếp set kế), không gỡ set vừa xong.
       priorSubmissions: Array.isArray(review.priorSubmissions) ? review.priorSubmissions : [],
       reopenUpload: true,
       preserveWorkout: true,
@@ -86,7 +95,7 @@ export default function VideoResultReview({ review }) {
                 <td>{set.setNumber ?? index + 1}</td>
                 <td>{review.category === "HOLD" ? set.totalSeconds : set.totalReps} {unit}</td>
                 <td>{review.category === "HOLD" ? set.cleanSeconds : set.cleanReps} {unit}</td>
-                <td>{formatScore(set.formScore)}</td>
+                <td>{applyLowScoreBonus(set.formScore) != null ? `${applyLowScoreBonus(set.formScore)}%` : "—"}</td>
               </tr>)}</tbody>
             </table></div>
           </section>}
@@ -104,12 +113,18 @@ export default function VideoResultReview({ review }) {
             <button type="button" className="rc-skip-btn" onClick={continueSets}>
               {text(`Tải video cho hiệp ${nextSetNumber}`, `Upload video for set ${nextSetNumber}`)}
             </button>
+          ) : next ? (
+            <section className="rc-next"><div><p className="rc-next-label">{text("Bài tập tiếp theo", "Up next")}</p><h2 className="rc-next-title">{next.exerciseName}</h2></div></section>
           ) : (
-            next && <section className="rc-next"><div><p className="rc-next-label">{text("Bài tập tiếp theo", "Up next")}</p><h2 className="rc-next-title">{next.exerciseName}</h2></div></section>
+            <p className="vr-help">{text("Đã xong bài cuối cùng của buổi tập.", "This was the last exercise of the workout.")}</p>
           )}
           <button type="button" className="rc-redo-btn" onClick={redo}>{text("Làm lại · Tải video khác", "Redo · Upload another video")}</button>
           {!review.needsMoreSets && next && <button type="button" className="rc-skip-btn" onClick={advance}>{text("Bài tập tiếp theo", "Next exercise")}</button>}
-          <button type="button" className="rc-end-btn" onClick={() => navigate("/session/result")}>{text("Kết thúc buổi tập", "End workout")}</button>
+          <button type="button" className="rc-end-btn" onClick={() => navigate("/session/result")}>
+            {!review.needsMoreSets && !next
+              ? text("Xem kết quả buổi tập", "View workout results")
+              : text("Kết thúc buổi tập", "End workout")}
+          </button>
         </aside>
       </main>
     </div>

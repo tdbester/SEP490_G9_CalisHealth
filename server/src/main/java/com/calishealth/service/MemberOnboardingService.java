@@ -54,9 +54,9 @@ public class MemberOnboardingService {
     /**
      * Member đã bỏ qua onboarding và CHƯA từng hoàn thành (phiên gần nhất SKIPPED).
      *
-     * <p>Khi đó member không có trình độ, không được xếp lịch, không có kế hoạch
-     * hằng ngày và không được ghi điểm bảng xếp hạng. Member đã hoàn thành một lần
-     * rồi bỏ qua lần làm lại thì giữ kế hoạch cũ, không bị chặn.</p>
+     * <p>Khi đó member không có trình độ ("Unknown"), không được xếp lịch, không
+     * có kế hoạch hằng ngày và không được ghi điểm bảng xếp hạng. Member đã hoàn
+     * thành một lần rồi bỏ qua lần làm lại thì giữ kế hoạch cũ, không bị chặn.</p>
      */
     @Transactional(readOnly = true)
     public boolean hasSkippedSurvey(Long userId) {
