@@ -11,6 +11,7 @@ import trackingApi from "../api/tracking";
 import api from "../api/client";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
+import { capAccuracyForFormIssues } from "../utils/formScoreBoost";
 import "./VideoScanPage.css";
 
 const MAX_BYTES = 500 * 1024 * 1024;
@@ -251,36 +252,22 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     [objectUrl, t, modelStatus, cancel, effectivePriorSubmissions],
   );
 
-  /** Member xác nhận quét lại video đã dùng -> thay kết quả cũ của video đó. */
+  /**
+   * Member xác nhận vẫn dùng lại video đã dùng.
+   *
+   * <p>Hệ thống vẫn quét bình thường và CỘNG set mới (đi tiếp sang set kế),
+   * không gỡ set đã xong của video đó: gỡ sẽ đưa member quay lại đúng set vừa
+   * hoàn thành và kẹt ở 1/4 mãi. Chỉ bỏ ghi nhận cũ của video này để lần quét
+   * mới thay thế thông tin gửi trùng.</p>
+   */
   const confirmDuplicate = useCallback(() => {
     const duplicate = pendingDuplicate;
     if (duplicate) {
-      // Có `startIndex` -> gỡ đúng đoạn set của video đó. Không có (dữ liệu
-      // cũ trong sessionStorage) -> lùi về cách cũ là cắt từ cuối mảng.
-      const hasIndex = Number.isInteger(duplicate.startIndex);
-      const startIndex = hasIndex
-        ? Math.max(0, Math.min(duplicate.startIndex, effectivePriorSets.length))
-        : Math.max(0, effectivePriorSets.length - Math.max(0, Math.min(duplicate.setCount || 0, effectivePriorSets.length)));
-      const endIndex = hasIndex
-        ? Math.min(effectivePriorSets.length, startIndex + Math.max(0, duplicate.setCount || 0))
-        : effectivePriorSets.length;
-      const removed = endIndex - startIndex;
-      // Các video quét SAU video này bị đẩy lên `removed` set -> cập nhật lại
-      // `startIndex` của chúng, nếu không lần quét lại sau đó sẽ gỡ sai đoạn.
-      let cursor = startIndex;
-      const submissions = effectivePriorSubmissions
-        .filter((item) => item.fingerprint !== duplicate.fingerprint)
-        .map((item) => {
-          if (!hasIndex || !Number.isInteger(item.startIndex) || item.startIndex < endIndex) {
-            return item;
-          }
-          const shifted = { ...item, startIndex: cursor };
-          cursor += Math.max(0, item.setCount || 0);
-          return shifted;
-        });
       setReplaced({
-        sets: [...effectivePriorSets.slice(0, startIndex), ...effectivePriorSets.slice(endIndex)],
-        submissions,
+        sets: effectivePriorSets,
+        submissions: effectivePriorSubmissions.filter(
+          (item) => item.fingerprint !== duplicate.fingerprint,
+        ),
       });
     }
     setPendingDuplicate(null);
@@ -459,7 +446,10 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     }
     if (!aliveRef.current) return;
 
-    const finalAccuracy = serverAccuracy ?? computedAccuracy;
+    const finalAccuracy = capAccuracyForFormIssues(
+      serverAccuracy ?? computedAccuracy,
+      formIssues.length,
+    ) ?? computedAccuracy;
 
     // Tích lũy vào buổi tập để màn kết quả cuối tổng hợp.
     addWorkoutResult({
@@ -467,6 +457,9 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       exerciseName,
       isHold,
       accuracy: finalAccuracy,
+      // Video không có set nào được ghi nhận -> coi như bài bị skip, không
+      // có accuracy để tính trung bình ở màn kết quả.
+      skipped: validSets.length === 0,
       formScore,
       setResults: validSets,
       validCount: valid,

@@ -51,6 +51,8 @@ public final class MemberExerciseSpecification {
                 var author = root.join("createdBy", jakarta.persistence.criteria.JoinType.LEFT);
                 predicates.add(builder.or(
                         builder.like(builder.lower(root.get("name")), pattern),
+                        // Tên tiếng Việt do member/CM nhập: gõ "chống đẩy" vẫn phải tìm ra bài.
+                        builder.like(builder.lower(root.get("nameVi")), pattern),
                         builder.like(builder.lower(author.get("fullName")), pattern)));
             }
 

@@ -18,6 +18,7 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.MemberProfile;
 import com.calishealth.models.SurveyLevelResult;
 import com.calishealth.models.SurveySession;
+import com.calishealth.models.User;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.SurveyLevelResultRepository;
@@ -70,24 +71,38 @@ public class LevelAssessmentService {
     /** Câu hỏi "mục tiêu chính của bạn" -> mục tiêu của Daily Training Plan. */
     private static final String GOAL_TYPE_QUESTION = "GOAL_TYPE";
 
-    /** Ke hoach goi y hien tai — dung DONG tu ho so + template + nhip tuan. */
-    public PlanResponse dynamicPlan(Long userId, LevelAssessment assessment) {
+    /** Câu hỏi "mỗi buổi tập dài bao lâu" -> số phút (cùng bộ mã với SurveyProfileSync). */
+    private static final String MINUTES_PER_SESSION_QUESTION = "TRAINING_MINUTES_PER_SESSION";
+    private static final Map<String, Integer> MINUTES_BY_OPTION = Map.of(
+            "MIN_15", 15, "MIN_30", 30, "MIN_45", 45, "MIN_60_PLUS", 60);
+    /** Câu hỏi "dụng cụ sẵn có" -> danh sách mã dụng cụ. */
+    private static final String AVAILABLE_EQUIPMENT_QUESTION = "AVAILABLE_EQUIPMENT";
+
+    /**
+     * Ke hoach goi y hien tai — dung DONG tu ho so + template + nhip tuan.
+     *
+     * <p>Cau tra loi cua phien khao sat duoc uu tien de man Result xem truoc dung ke
+     * hoach se duoc luu khi member bam "Bat dau ke hoach tap"; luc do cau tra loi
+     * chua duoc ghi vao ho so. Gia tri nao khong co trong cau tra loi thi lay tu ho so.</p>
+     */
+    public PlanResponse dynamicPlan(Long userId, LevelAssessment assessment, Map<String, JsonNode> answers) {
         if (assessment == null || assessment.level() == null) {
             return null;
         }
         MemberProfile profile = profiles.findByUser_Id(userId).orElse(null);
-        if (profile == null) {
-            return null;
-        }
-        int days = profile.getDaysPerWeek();
-        if (days <= 0) {
-            days = 3;
-        }
-        String goal = profile.getGoals() == null ? null : profile.getGoals().trim();
-        // Bai tap duoc dieu chinh theo dung cu member dang co.
-        List<String> equipment = EquipmentCodes.parse(profile.getAvailableEquipment());
+        Integer answeredDays = desiredDaysPerWeek(answers);
+        Integer answeredMinutes = desiredMinutes(answers);
+        List<String> answeredEquipment = desiredEquipment(answers);
+        String answeredGoal = desiredGoal(answers);
+        int days = answeredDays != null ? answeredDays : profile == null ? 0 : profile.getDaysPerWeek();
+        String goal = answeredGoal != null ? answeredGoal : profile == null || profile.getGoals() == null ? null : profile.getGoals().trim();
+        // Bai tap duoc dieu chinh theo dung cu member dang co (ho so) hoac vua chon (khao sat).
+        List<String> equipment = !answeredEquipment.isEmpty()
+                ? answeredEquipment
+                : profile == null ? List.of() : EquipmentCodes.parse(profile.getAvailableEquipment());
         // So phut uoc tinh member da chon o khao sat -> chon DUNG template trong cung bo.
-        int minutes = profile.getMinutesPerSession();
+        int minutes = answeredMinutes != null ? answeredMinutes
+                : profile == null ? 0 : profile.getMinutesPerSession();
         return plans.build(assessment.level().name(), days, goal, equipment, minutes);
     }
 
@@ -98,16 +113,20 @@ public class LevelAssessmentService {
     }
 
     /**
-     * "Start my training plan": ghi level và số buổi/tuần của kế hoạch vào hồ sơ member.
-     * Level đã được lưu lúc chấm; hành động này xác nhận kế hoạch được bắt đầu nên nhịp tập cũng được cập nhật.
+     * "Start my training plan": ghi level, câu trả lời khảo sát và nhịp tập vào hồ sơ member.
      *
-     * <p>Số buổi/tuần lấy từ hồ sơ (được đồng bộ từ câu trả lời khảo sát), không
+     * <p>Đây là điểm DUY NHẤT lưu kết quả onboarding xuống DB: bỏ qua khảo sát (skip) thì
+     * không có gì được ghi, hồ sơ giữ trình độ "Unknown". Level đã được chấm và lưu ở
+     * {@code survey_level_results} lúc hoàn thành, nhưng hồ sơ chỉ đổi khi member xác nhận.</p>
+     *
+     * <p>Số buổi/tuần lấy từ câu trả lời khảo sát (đồng bộ vào hồ sơ ở đây), không
      * lấy từ ảnh chụp kế hoạch — vì kế hoạch giờ được tính động theo hồ sơ và
      * template/nhịp tuần hiện hành.</p>
      */
     @Transactional
-    public void activatePlan(Long userId, LevelAssessment assessment) {
-        MemberProfile profile = profiles.findByUser_Id(userId).orElse(null);
+    public void activatePlan(SurveySession session, LevelAssessment assessment, Map<String, JsonNode> answers) {
+        User user = session.getUser();
+        MemberProfile profile = profiles.findByUser_Id(user.getId()).orElse(null);
         if (profile == null) {
             return;
         }
@@ -115,11 +134,9 @@ public class LevelAssessmentService {
             fitnessLevels.findById(assessment.level().id())
                     .ifPresent(level -> fitnessLevelsService.changeLevel(profile, level));
         }
-        int days = profile.getDaysPerWeek();
-        if (days > 0) {
-            profile.setDaysPerWeek(days);
-            profiles.save(profile);
-        }
+        // Cau tra loi khao sat duoc ghi xuong ho so dung luc nay (khong ghi luc complete);
+        // SurveyProfileSync cung ap so buoi/tuan vao lich tap.
+        profileSync.apply(user, answers, null);
     }
 
     /** Xoá kết quả chấm của phiên (member mở lại level test để sửa). */
@@ -130,9 +147,6 @@ public class LevelAssessmentService {
 
     public LevelAssessment assess(SurveySession session, SurveyDefinition survey, Map<String, JsonNode> answers) {
         ResultConfig config = resultConfig(session);
-        Integer daysPerWeek = persistAndReadDaysPerWeek(session, answers);
-        String goal = desiredGoal(answers);
-
         // Cap do nghiem thu la `benchmark_criteria` (bang "Exercise point rules").
         // V83 da bo 4 bang `level_rule_*` (deu rong, khong bao gio chay) nen khong con
         // "bo luat" rieng cua survey - chi con 1 duong cham duy nhat.
@@ -189,7 +203,8 @@ public class LevelAssessmentService {
         result.setEvaluatedAt(now);
         results.save(result);
 
-        updateProfileFromSurvey(session, null, answers);
+        // Khong ghi gi vao ho so o day: cau tra loi chi duoc luu khi member bam
+        // "Bat dau ke hoach tap" (activatePlan) hoac khi ho lam lai khao sat.
         return assessment;
     }
 
@@ -273,6 +288,36 @@ public class LevelAssessmentService {
         return value.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
+    /** Số phút mỗi buổi chọn ở khảo sát ({@code TRAINING_MINUTES_PER_SESSION}), null nếu chưa chọn. */
+    private static Integer desiredMinutes(Map<String, JsonNode> answers) {
+        if (answers == null) {
+            return null;
+        }
+        JsonNode node = answers.get(MINUTES_PER_SESSION_QUESTION);
+        if (node == null || !node.isTextual()) {
+            return null;
+        }
+        return MINUTES_BY_OPTION.get(node.asText().trim());
+    }
+
+    /** Dụng cụ member chọn ở khảo sát ({@code AVAILABLE_EQUIPMENT}); rỗng nếu chưa chọn. */
+    private static List<String> desiredEquipment(Map<String, JsonNode> answers) {
+        if (answers == null) {
+            return List.of();
+        }
+        JsonNode node = answers.get(AVAILABLE_EQUIPMENT_QUESTION);
+        if (node == null || !node.isArray()) {
+            return List.of();
+        }
+        List<String> codes = new ArrayList<>();
+        node.forEach(item -> {
+            if (item.isTextual()) {
+                codes.add(item.stringValue());
+            }
+        });
+        return codes;
+    }
+
     /** Cấu hình bước Result; cấu hình hỏng không được chặn member hoàn thành khảo sát -> dùng mặc định. */
     private ResultConfig resultConfig(SurveySession session) {
         try {
@@ -281,35 +326,6 @@ public class LevelAssessmentService {
         } catch (SurveyException exception) {
             return ResultConfig.defaults();
         }
-    }
-
-    private Integer persistAndReadDaysPerWeek(SurveySession session, Map<String, JsonNode> answers) {
-        MemberProfile profile = profiles.findByUserId(session.getUser().getId()).orElseGet(() -> {
-            MemberProfile created = new MemberProfile();
-            created.setUser(session.getUser());
-            return created;
-        });
-        Integer selected = desiredDaysPerWeek(answers);
-        if (selected != null) {
-            profile.setDaysPerWeek(selected);
-            profiles.save(profile);
-        }
-        int stored = profile.getDaysPerWeek();
-        return stored >= 1 && stored <= 7 ? stored : null;
-    }
-
-    /**
-     * Ghi câu trả lời khảo sát vào hồ sơ member.
-     * <p>
-     * Toàn bộ ánh xạ (cân nặng, chiều cao, giới tính, mục tiêu, số buổi/tuần) nằm trong
-     * {@link SurveyProfileSync}, và đó cũng là nơi duy nhất ghi vào {@code member_body_metrics}
-     * (bản ghi đo đầu tiên) để Health Tracking có dữ liệu ngay sau khi khảo sát.
-     */
-    private void updateProfileFromSurvey(SurveySession session, FitnessLevel level, Map<String, JsonNode> answers) {
-        // Level được truyền null có chủ đích: trình độ chỉ ghi vào hồ sơ khi member
-        // bấm "Bắt đầu kế hoạch tập của tôi" (activatePlan), nên bỏ qua khảo sát thì
-        // hồ sơ vẫn ở trạng thái "Chưa đánh giá".
-        profileSync.apply(session.getUser(), answers, level);
     }
 
 }

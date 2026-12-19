@@ -116,16 +116,14 @@ class LevelAssessmentServiceExtraCoverageTest {
     }
 
     @Test
-    @DisplayName("assess: cau hoi so buoi/tuan thu hai duoc dung khi cau hoi dau khong co")
-    void fallbackDaysPerWeekQuestionIsUsed() {
+    @DisplayName("assess: cau tra loi so buoi/tuan KHONG ghi vao ho so (chi ghi khi bat dau ke hoach)")
+    void answersAreNotWrittenToProfile() {
         Map<String, JsonNode> answers = Map.of("TRAINING_DAYS_PER_WEEK",
                 JsonNodeFactory.instance.numberNode(5));
 
         service.assess(session(), null, answers);
 
-        ArgumentCaptor<MemberProfile> captor = ArgumentCaptor.forClass(MemberProfile.class);
-        verify(profiles).save(captor.capture());
-        assertThat(captor.getValue().getDaysPerWeek()).isEqualTo(5);
+        verify(profiles, org.mockito.Mockito.never()).save(any(MemberProfile.class));
     }
 
     @Test
@@ -166,9 +164,7 @@ class LevelAssessmentServiceExtraCoverageTest {
 
         // Level van duoc cham va luu vao ket qua phien (de man Result hien thi),
         // nhung KHONG ghi vao ho so member o buoc nay.
-        ArgumentCaptor<FitnessLevel> captor = ArgumentCaptor.forClass(FitnessLevel.class);
-        verify(profileSync).apply(any(User.class), any(), captor.capture());
-        assertThat(captor.getValue()).isNull();
+        verify(profileSync, org.mockito.Mockito.never()).apply(any(), any(), any());
         verify(results).save(any(SurveyLevelResult.class));
     }
 }

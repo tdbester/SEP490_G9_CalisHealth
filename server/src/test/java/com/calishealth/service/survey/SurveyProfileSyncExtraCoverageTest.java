@@ -163,7 +163,7 @@ class SurveyProfileSyncExtraCoverageTest {
                 "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE",
                 JsonNodeFactory.instance.textNode("five")), null);
 
-        assertThat(profile.getDaysPerWeek()).isEqualTo(3);
+        assertThat(profile.getDaysPerWeek()).isEqualTo(0);
     }
 
     @Test

@@ -155,7 +155,8 @@ export default function ContentFeedbackDetailPage() {
   });
 
   const handle = useApiMutation(
-    (action, resolutionNote) => contentManagerApi.handleFeedback(id, action, resolutionNote),
+    ({ action, note: resolutionNote }) =>
+      contentManagerApi.handleFeedback(id, action, resolutionNote),
     {
       onSuccess: () => {
         setDialog(null);
@@ -175,7 +176,7 @@ export default function ContentFeedbackDetailPage() {
 
   const confirmAction = async () => {
     if (!dialog) return;
-    await handle.mutate(dialog.action, note.trim());
+    await handle.mutate({ action: dialog.action, note: note.trim() });
   };
 
   const dialogTitle =

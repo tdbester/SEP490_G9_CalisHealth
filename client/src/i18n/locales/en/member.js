@@ -713,6 +713,7 @@ export default {
     labelInaccurateReps: "Inaccurate reps",
     labelTotalReps: "Total reps",
     exercisesCompleted: "Exercises completed",
+    skippedExercise: "Skipped — no accuracy",
     formIssuesDetected: "{count} form issue{plural} detected",
     noFormIssues: "No form issues — keep it up.",
     /** Buổi tập không có số liệu nào để đánh giá (không hiện 0% như thật). */
@@ -1180,6 +1181,11 @@ export default {
     age: "Age",
     yearsOld: "{count} years old",
     ageHelper: "Taken from your onboarding survey answers.",
+    minutesPerSession: "Training time per session",
+    minutesPerSessionHelper:
+      "How long each training session takes. Comes from your onboarding survey and can be changed here.",
+    minutesPerSessionOption: "About {count} minutes",
+    minutesPerSessionOption60: "60 minutes or more",
     daysHelper: "How many days you train each week. Your weekly training plan follows this.",
     daysPendingHelper:
       "The change applies from next Monday ({{date}}). This week keeps the old plan ({{effective}} sessions/week). If you want to train more, add extra sessions from the library.",
@@ -1510,6 +1516,7 @@ export default {
     countBy: "Count by",
     countByReps: "Reps",
     countBySeconds: "Seconds (hold)",
+    countByFixedHint: "Set by the exercise itself and can't be changed here.",
     countByDuration: "Duration ({{seconds}} seconds)",
     countBySetsReps: "Sets & Reps",
     sets: "Sets",
@@ -1996,7 +2003,7 @@ export default {
       title: "Your results are in",
       subtitle: "A starting point that fits you. Let's build strength, one session at a time.",
       currentLevel: "Your current level",
-      notAssessed: "Not assessed yet",
+      notAssessed: "Unknown",
       levelOf: "Level {{rank}} of {{total}}",
       couldNotAssess:
         "We could not assess your level from your answers. You can retake the survey any time.",
@@ -2090,13 +2097,14 @@ export default {
   fitnessLevel: {
     label: "Fitness level",
     changeAria: "Change fitness level",
-    notAssessed: "Not assessed yet",
+    notAssessed: "Unknown",
     levelOf: "Level {{rank}} of {{total}} on the CalisHealth ladder",
-    completeTest: "Complete the onboarding level test to be placed on the ladder",
+    completeTest: "Your level is unknown: the onboarding survey was skipped or not finished. Retake it to be placed on the ladder",
     changeTo: "Change to {{level}}",
     changeLevel: "Change level",
     memberOnly: "Fitness level is available for members.",
     followLevel: "Your daily training plan and recommended exercises follow this level.",
+    unknownNotSelectable: "“Unknown” is the default when you have no level; it cannot be chosen. Take the level test to get a level.",
     systemLevelsAria: "System fitness levels",
     levelsInSystem: "Levels in the system",
     currentLevel: "Your current level",

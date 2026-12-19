@@ -227,7 +227,16 @@ public class ProfileDtos {
              * Null = giữ nguyên; danh sách rỗng = bỏ hết dụng cụ đã chọn.
              */
             @Size(max = 16, message = "Too many equipment entries")
-            List<String> availableEquipment) {}
+            List<String> availableEquipment,
+
+            /**
+             * Thời gian luyện tập mỗi buổi (câu hỏi {@code TRAINING_MINUTES_PER_SESSION}):
+             * 15 / 30 / 45 / 60 phút (60 = "60 phút trở lên"). Null = giữ nguyên;
+             * giá trị khảo sát là mặc định ban đầu, sửa ở đây thì ghi đè.
+             */
+            @Min(value = 15, message = "Training time must be one of 15, 30, 45, 60")
+            @Max(value = 60, message = "Training time must be one of 15, 30, 45, 60")
+            Integer minutesPerSession) {}
 
     /**
      * Change password from the profile screen. Unlike the first-login endpoint in AuthDtos, the
