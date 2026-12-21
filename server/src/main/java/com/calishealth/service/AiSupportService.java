@@ -5,7 +5,9 @@ import com.calishealth.dtos.AiSupportDtos.AnswerResponse;
 import com.calishealth.dtos.AiSupportDtos.AskQuestionRequest;
 import com.calishealth.dtos.AiSupportDtos.AskQuestionResponse;
 import com.calishealth.dtos.AiSupportDtos.LikelyCause;
+import com.calishealth.dtos.AiSupportDtos.IssueStat;
 import com.calishealth.dtos.AiSupportDtos.QuotaResponse;
+import com.calishealth.dtos.AiSupportDtos.SetResult;
 import com.calishealth.dtos.ExercisePhysiologyDTO;
 import com.calishealth.dtos.PhysiologyAlertDTO;
 import com.calishealth.exception.OpenAiException;
@@ -301,6 +303,7 @@ public class AiSupportService {
 
         String systemPrompt = buildSystemPrompt(
                 exercise, rules, request.formIssues(), request.accuracy(),
+                request.sets(), request.formScore(), request.issueStats(),
                 physiology, alerts, contraindicationHits, questionLanguage);
 
         AnswerResponse answer;
@@ -565,6 +568,26 @@ public class AiSupportService {
                                      List<PhysiologyAlertDTO> alerts,
                                      List<String> contraindicationHits,
                                      String language) {
+        return buildSystemPrompt(exercise, rules, formIssues, accuracy, List.of(),
+                null, List.of(), physiology, alerts, contraindicationHits, language);
+    }
+
+    /**
+     * Prompt hệ thống, ground bằng KẾT QUẢ BUỔI TẬP THẬT (từ màn /session/result).
+     *
+     * <p>Trước đây AI chỉ nhận các chuỗi lỗi form và một con số accuracy, nên câu
+     * trả lời chung chung. Nay prompt có thêm: số hiệp, số lần/giây đạt chuẩn
+     * từng hiệp, điểm tư thế, và thống kê lỗi theo khớp (góc đo được so với góc
+     * mục tiêu) để AI trả lời bám đúng dữ liệu member vừa tập.</p>
+     */
+    private String buildSystemPrompt(Exercise exercise, List<FormRule> rules,
+                                     List<String> formIssues, Double accuracy,
+                                     List<SetResult> sets, Double formScore,
+                                     List<IssueStat> issueStats,
+                                     ExercisePhysiologyDTO physiology,
+                                     List<PhysiologyAlertDTO> alerts,
+                                     List<String> contraindicationHits,
+                                     String language) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("""
                 You are CalisHealth AI Support, a calisthenics form coach.
@@ -626,7 +649,63 @@ public class AiSupportService {
                     .append(Math.round(accuracy))
                     .append("%");
         }
+        if (formScore != null) {
+            prompt.append("\nForm score for this exercise: ").append(Math.round(formScore)).append("%");
+        }
+        // Kết quả từng hiệp lấy từ màn /session/result — dữ liệu THẬT của buổi tập.
+        if (sets != null && !sets.isEmpty()) {
+            prompt.append("\n\nSet-by-set results from the workout just finished:");
+            for (SetResult set : sets) {
+                if (set == null) {
+                    continue;
+                }
+                prompt.append("\n- set ").append(set.setNumber() == null ? "?" : set.setNumber()).append(": ");
+                List<String> parts = new ArrayList<>();
+                if (set.totalReps() != null) {
+                    parts.add("reps " + number(set.cleanReps()) + "/" + number(set.totalReps()) + " clean");
+                }
+                if (set.totalSeconds() != null) {
+                    parts.add("seconds " + number(set.cleanSeconds()) + "/" + number(set.totalSeconds()) + " clean");
+                }
+                if (set.formScore() != null) {
+                    parts.add("form " + Math.round(set.formScore()) + "%");
+                }
+                prompt.append(parts.isEmpty() ? "no data" : String.join(", ", parts));
+            }
+        }
+        // Lỗi theo khớp: góc đo được so với góc mục tiêu -> AI nói đúng chỗ lệch.
+        if (issueStats != null && !issueStats.isEmpty()) {
+            prompt.append("\n\nJoint-level errors from the tracker (measured vs target):");
+            for (IssueStat stat : issueStats) {
+                if (stat == null || stat.joint() == null) {
+                    continue;
+                }
+                prompt.append("\n- ").append(stat.joint());
+                if (stat.label() != null && !stat.label().isBlank()) {
+                    prompt.append(" (").append(stat.label()).append(')');
+                }
+                if (stat.errors() != null) {
+                    prompt.append(": ").append(stat.errors()).append(" errors");
+                }
+                if (stat.angle() != null) {
+                    prompt.append(", measured ").append(Math.round(stat.angle())).append("°");
+                }
+                if (stat.target() != null) {
+                    prompt.append(", target ").append(Math.round(stat.target())).append("°");
+                }
+            }
+        }
         return prompt.toString();
+    }
+
+    /** Số gọn cho prompt: bỏ phần thập phân thừa, null -> "?". */
+    private static String number(Double value) {
+        if (value == null) {
+            return "?";
+        }
+        return value == Math.rint(value)
+                ? String.valueOf(value.longValue())
+                : String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     /**

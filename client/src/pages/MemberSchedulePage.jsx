@@ -203,12 +203,17 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
       : status === "SKIPPED"
         ? t("member.schedule.statusSkipped")
         : "";
+  /**
+   * Buổi của kế hoạch CŨ do hệ thống giữ lại: member có thể tập nếu muốn,
+   * nhưng nó không thuộc kế hoạch hiện tại nên không tính vào hạn mức tuần.
+   */
+  const isOptional = String(entry.source || "").toUpperCase() === "SYSTEM_OPTIONAL";
 
   return (
     <div
       className={`event-chip event-chip--${categoryClass(entry.category)}${
         dragging ? " is-dragging" : ""
-      }${locked ? " is-locked" : ""}`}
+      }${locked ? " is-locked" : ""}${isOptional ? " is-optional" : ""}`}
       draggable={!locked}
       onMouseDown={(event) => {
         pointerRef.current = {
@@ -259,6 +264,11 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
     >
       <span className="event-chip__name">{contentText(entry.workoutName, entry.workoutNameVi)}</span>
       <span className="event-chip__time">{entry.durationMinutes} {t("member.schedule.minutesShort", { defaultValue: "min" })}</span>
+      {isOptional && (
+        <span className="event-chip__status event-chip__status--optional">
+          {t("member.schedule.statusOptional")}
+        </span>
+      )}
       {statusLabel && (
         <span className={`event-chip__status event-chip__status--${status.toLowerCase()}`}>
           {statusLabel}
@@ -284,7 +294,7 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
 
 export default function MemberSchedulePage() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [workouts, setWorkouts] = useState([]);
   /** { [isoDate]: [{ key, workoutCode, workoutName, category, durationMinutes, exerciseCount }] } */
@@ -1044,7 +1054,7 @@ export default function MemberSchedulePage() {
       <div className="schedule-week-banner">
         <span className="schedule-week-banner__label">{t("member.schedule.thisWeek")}</span>
         <span className="schedule-week-banner__range">
-          {weekLabel(currentWeek.startIso)} – {weekLabel(currentWeek.endIso)}
+          {weekLabel(currentWeek.startIso, dateLocale(i18n.language))} – {weekLabel(currentWeek.endIso, dateLocale(i18n.language))}
         </span>
         <span
           className={`schedule-week-banner__count${
@@ -1439,6 +1449,7 @@ function groupEntries(entries) {
       durationMinutes: entry.durationMinutes,
       exerciseCount: entry.exerciseCount,
       status: entry.status,
+      source: entry.source,
     });
     acc[iso] = list;
     return acc;
@@ -1457,11 +1468,16 @@ function tipText(dragging, overLibrary, t) {
   return t("member.schedule.tipDefault");
 }
 
-/** "03 Nov" từ chuỗi YYYY-MM-DD. */
-function weekLabel(iso) {
+/** Locale cho ngày tháng: tiếng Việt dùng vi-VN, còn lại en-GB. */
+function dateLocale(language) {
+  return String(language || "").toLowerCase().startsWith("vi") ? "vi-VN" : "en-GB";
+}
+
+/** "03 Nov" / "03 thg 11" từ chuỗi YYYY-MM-DD, theo ngôn ngữ đang dùng. */
+function weekLabel(iso, locale = "en-GB") {
   if (!iso) return "";
   const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
+  return new Date(year, month - 1, day).toLocaleDateString(locale, {
     day: "2-digit",
     month: "short",
   });

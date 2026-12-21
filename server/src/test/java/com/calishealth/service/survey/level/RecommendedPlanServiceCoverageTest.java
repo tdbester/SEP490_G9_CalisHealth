@@ -198,7 +198,7 @@ class RecommendedPlanServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("build: item khong co bai tap -> bo qua")
+    @DisplayName("build: item khong co bai tap -> bo qua, buoi rong khong hien")
     void buildSkipsItemsWithoutExercise() {
         DailyPlanTemplate template = template("Beginner", 1, true, LocalDateTime.now());
         WorkoutExerciseItem orphan = new WorkoutExerciseItem();
@@ -208,7 +208,9 @@ class RecommendedPlanServiceCoverageTest {
 
         var plan = service.build("Beginner", 1, null);
 
-        assertThat(plan.rhythm().get(0).exercises()).isEmpty();
+        // Buổi không còn bài nào sau khi lọc thì không được gợi ý nữa, thay vì
+        // hiện một buổi rỗng trong nhịp tuần.
+        assertThat(plan.rhythm()).isEmpty();
     }
 
     @Test

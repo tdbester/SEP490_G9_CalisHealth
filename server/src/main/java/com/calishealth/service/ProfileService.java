@@ -275,14 +275,18 @@ public class ProfileService {
         memberProfiles.save(profile);
         // Đổi số buổi/tuần: chỉ áp dụng ngay khi hôm nay là thứ 2 (tuan mới bắt đầu).
         // Nếu giữa tuần thì thay đổi chờ tuần sau, tuần này giữ theo kế hoạch cũ.
-        boolean appliedNow = true;
         if (u.getRole() == UserRole.MEMBER && r.daysPerWeek() != null) {
-            appliedNow = planSettings.changeDaysPerWeek(profile, r.daysPerWeek());
+            planSettings.changeDaysPerWeek(profile, r.daysPerWeek());
         }
         // Member điền đủ level + số buổi/tuần + mục tiêu ở hồ sơ thì có kế hoạch tập
         // ngay, không cần làm khảo sát: dựng lịch tuần theo đúng tiêu chí chọn template
         // mà đường khảo sát dùng (level + số buổi/tuần + mục tiêu).
-        if (u.getRole() == UserRole.MEMBER && appliedNow) {
+        //
+        // Mục đích / level / dụng cụ / số phút áp dụng NGAY nên luôn dựng lại kế
+        // hoạch, kể cả khi số buổi/tuần đang chờ tuần sau: `buildFromProfile` dùng
+        // số buổi ĐANG áp dụng (`effectiveDaysPerWeek`) nên tuần này vẫn giữ đúng
+        // số buổi cũ, chỉ đổi nội dung bài theo cấu hình mới.
+        if (u.getRole() == UserRole.MEMBER) {
             try {
                 planBuilder.buildFromProfile(u.getEmail());
             } catch (RuntimeException exception) {

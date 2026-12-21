@@ -18,6 +18,10 @@ public class AiSupportDtos {
      *                     trong phiên (giới hạn 5 câu/phiên) và khôi phục hội thoại
      * @param formIssues   các lỗi form AI phát hiện trong buổi tập (nếu có)
      * @param accuracy     accuracy của bài đó (0-100), nếu có
+     * @param sets         kết quả TỪNG HIỆP của bài trong buổi tập vừa xong (lấy từ
+     *                     màn /session/result); rỗng khi không có dữ liệu
+     * @param formScore    điểm tư thế của bài (0-100), nếu có
+     * @param issueStats   thống kê lỗi theo từng khớp (số lần lỗi + góc đo), nếu có
      */
     public record AskQuestionRequest(
             @NotBlank(message = "exerciseCode is required")
@@ -33,7 +37,59 @@ public class AiSupportDtos {
 
             List<@Size(max = 200, message = "form issue is too long") String> formIssues,
 
-            Double accuracy
+            Double accuracy,
+
+            List<SetResult> sets,
+
+            Double formScore,
+
+            List<IssueStat> issueStats
+    ) {
+        /**
+         * Ctor cũ (5 tham số) — dùng trong test và nơi chưa có dữ liệu buổi tập:
+         * không có kết quả từng hiệp, điểm tư thế hay thống kê lỗi theo khớp.
+         */
+        public AskQuestionRequest(String exerciseCode, String question, String sessionId,
+                                  List<String> formIssues, Double accuracy) {
+            this(exerciseCode, question, sessionId, formIssues, accuracy,
+                    List.of(), null, List.of());
+        }
+    }
+
+    /**
+     * Kết quả một hiệp trong buổi tập.
+     *
+     * @param setNumber     số hiệp (1..N)
+     * @param totalReps     tổng số lần (bài REPS)
+     * @param cleanReps     số lần đạt chuẩn (bài REPS)
+     * @param totalSeconds  tổng số giây (bài HOLD)
+     * @param cleanSeconds  số giây đạt chuẩn (bài HOLD)
+     * @param formScore     điểm tư thế của hiệp (0-100)
+     */
+    public record SetResult(
+            Integer setNumber,
+            Double totalReps,
+            Double cleanReps,
+            Double totalSeconds,
+            Double cleanSeconds,
+            Double formScore
+    ) {}
+
+    /**
+     * Thống kê lỗi của một khớp trong buổi tập.
+     *
+     * @param joint     tên khớp (vd: ELBOW)
+     * @param label     nhãn hiển thị nếu có
+     * @param errors    số lần lỗi ghi nhận ở khớp này
+     * @param angle     góc đo được lúc lỗi (độ), nếu có
+     * @param target    góc mục tiêu của khớp (độ), nếu có
+     */
+    public record IssueStat(
+            String joint,
+            String label,
+            Integer errors,
+            Double angle,
+            Double target
     ) {}
 
     /**

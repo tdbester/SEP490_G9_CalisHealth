@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,12 +72,26 @@ public class EquipmentAdapterService {
      */
     @Transactional(readOnly = true)
     public AdaptationResult adapt(WorkoutEntry workout, List<String> memberCodes, Long memberId) {
+        return adapt(workout, memberCodes, memberId, false);
+    }
+
+    /**
+     * Như {@link #adapt(WorkoutEntry, List, Long)} nhưng có thể BẮT BUỘC phù hợp dụng cụ.
+     *
+     * @param strictEquipment true = bài nào cần dụng cụ member không có mà không
+     *                        thay thế được thì bị LOẠI khỏi buổi tập (không gợi ý
+     *                        bài member không thể tập); false = giữ bài kèm cờ cảnh báo
+     */
+    @Transactional(readOnly = true)
+    public AdaptationResult adapt(WorkoutEntry workout, List<String> memberCodes, Long memberId,
+                                  boolean strictEquipment) {
         if (workout == null || workout.getExercises() == null || workout.getExercises().isEmpty()) {
             return AdaptationResult.empty();
         }
         List<String> owned = EquipmentCodes.sanitise(memberCodes);
         Map<String, String> codes = new LinkedHashMap<>();
         Map<String, AdaptedExercise> details = new LinkedHashMap<>();
+        Set<String> dropped = new LinkedHashSet<>();
         boolean changed = false;
         // Bài thay thế đã dùng trong buổi tập này — mỗi bài chỉ xuất hiện một
         // lần, tránh việc 2 bài gốc bị thay bằng cùng một bài.
@@ -123,6 +138,11 @@ public class EquipmentAdapterService {
                         false,
                         reason(replacement, required)));
                 changed = true;
+            } else if (strictEquipment) {
+                // Lớp 1 + bắt buộc phù hợp dụng cụ -> loại khỏi buổi tập thay vì
+                // gợi ý một bài member không thể thực hiện.
+                dropped.add(originalCode);
+                changed = true;
             } else {
                 // Lớp 1 — không có bài thay thế: giữ bài gốc + gắn cờ.
                 codes.put(originalCode, originalCode);
@@ -142,7 +162,7 @@ public class EquipmentAdapterService {
         if (!changed) {
             return AdaptationResult.empty();
         }
-        return new AdaptationResult(codes, details);
+        return new AdaptationResult(codes, details, dropped);
     }
 
     /**

@@ -1039,6 +1039,17 @@
   text-decoration: line-through;
 }
 
+/* Buổi "tuỳ chọn": bài của kế hoạch cũ, giữ lại để member tập thêm nếu muốn. */
+.event-chip.is-optional {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.event-chip__status--optional {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
 /* Ô chứa từ 2 bài trở lên: không đủ chỗ cho 2 dòng tên + thời lượng mỗi chip,
    nên gộp thành 1 hàng "tên … thời lượng". Tên dài tự cắt bằng dấu ba chấm. */
 .calendar-cell__chips.is-compact {

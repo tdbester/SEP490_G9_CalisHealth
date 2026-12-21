@@ -204,6 +204,7 @@ export default {
     past: "Đã qua",
     statusCompleted: "Đã tập",
     statusSkipped: "Đã bỏ",
+    statusOptional: "Tuỳ chọn",
     moreItems: "+{count} nữa",
     dropHere: "Thả vào đây",
     footCount: "{used} trong {max} ngày tập{plural} tuần này",

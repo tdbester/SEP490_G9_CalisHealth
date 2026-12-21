@@ -204,6 +204,7 @@ export default {
     past: "Past",
     statusCompleted: "Done",
     statusSkipped: "Skipped",
+    statusOptional: "Optional",
     moreItems: "+{count} more",
     dropHere: "Drop here",
     footCount: "{used} of {max} training day{plural} this week",

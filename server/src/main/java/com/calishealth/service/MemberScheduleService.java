@@ -64,6 +64,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class MemberScheduleService {
     private static final String CATEGORY_HEALTH = "HEALTH";
     private static final String CATEGORY_SKILL = "SKILL";
@@ -305,11 +306,19 @@ public class MemberScheduleService {
         LocalDate today = WeeklyRhythm.today();
         LocalDate weekStart = WeeklyRhythm.weekStart(today);
         LocalDate weekEnd = WeeklyRhythm.weekEnd(today);
+        // Dọn buổi hệ thống bị gắn nhầm vào tuần chưa tới (lỗi cũ của job thứ 2)
+        // ngay khi member mở lịch, không đợi thứ 2 sau mới chạy lại.
+        removeSystemEntriesAfter(user, weekEnd);
 
         int maxDays = maxDaysPerWeek(user);
         List<MemberScheduleEntry> weekEntries = weekEntries(user, weekStart, weekEnd);
+        // Buổi "optional" là bài cũ giữ lại để member chọn tập thêm — không
+        // tính vào hạn mức ngày/tuần và không chiếm chỗ của kế hoạch mới.
+        List<MemberScheduleEntry> countedEntries = weekEntries.stream()
+                .filter(entry -> !isOptionalSystem(entry))
+                .toList();
 
-        int usedDays = (int) weekEntries.stream()
+        int usedDays = (int) countedEntries.stream()
                 .map(MemberScheduleEntry::getScheduleDate)
                 .distinct()
                 .count();
@@ -319,11 +328,46 @@ public class MemberScheduleService {
                 weekEnd,
                 maxDays,
                 usedDays,
-                weekEntries.size(),
+                countedEntries.size(),
                 usedDays >= maxDays,
                 weekEntries.stream().map(this::toEntryResponse).toList(),
                 pendingChange(user),
                 effectiveFrom(user));
+    }
+
+    /**
+     * Buổi do kế hoạch CŨ sinh ra, đã bị kế hoạch mới thay thế nhưng vẫn giữ
+     * trong lịch để member có thể tập nếu muốn ("nửa mới nửa cũ").
+     */
+    private static boolean isOptionalSystem(MemberScheduleEntry entry) {
+        return "SYSTEM_OPTIONAL".equalsIgnoreCase(entry.getSource());
+    }
+
+    /**
+     * Xoá các buổi {@code SYSTEM} còn {@code PENDING} nằm SAU {@code lastKeptDate}.
+     *
+     * <p>Job thứ 2 từng dùng {@code nextMonday(today)} kể cả khi hôm nay là thứ 2
+     * nên ghi buổi tập vào tuần chưa tới. Buổi {@code MANUAL} (member tự xếp) và
+     * buổi đã tập xong là dữ liệu thật -> giữ nguyên.</p>
+     */
+    private void removeSystemEntriesAfter(User user, LocalDate lastKeptDate) {
+        // Duyệt TOÀN BỘ lịch của member: buổi của tuần sau có thể nằm ở tháng sau.
+        for (MemberSchedule schedule : schedules.findByUserIdOrderByPlanMonthDesc(user.getId())) {
+            List<MemberScheduleEntry> stale = schedule.getEntries().stream()
+                    .filter(entry -> entry.getScheduleDate() != null
+                            && entry.getScheduleDate().isAfter(lastKeptDate))
+                    .filter(entry -> "SYSTEM".equalsIgnoreCase(entry.getSource()))
+                    .filter(entry -> !"COMPLETED".equalsIgnoreCase(entry.getStatus())
+                            && !"SKIPPED".equalsIgnoreCase(entry.getStatus()))
+                    .toList();
+            if (stale.isEmpty()) {
+                continue;
+            }
+            stale.forEach(schedule.getEntries()::remove);
+            schedules.save(schedule);
+            log.info("Removed {} system workout(s) from future weeks for member {}",
+                    stale.size(), user.getId());
+        }
     }
 
     /**
@@ -417,6 +461,8 @@ public class MemberScheduleService {
         Map<LocalDate, String> currentWorkout = liveEntries != null
                 ? liveWorkoutMap(liveEntries)
                 : weekEntries(user, weekStart, weekEnd).stream()
+                        // Buổi optional của kế hoạch cũ không chiếm chỗ gợi ý mới.
+                        .filter(entry -> !isOptionalSystem(entry))
                         .collect(Collectors.toMap(
                                 MemberScheduleEntry::getScheduleDate,
                                 entry -> entry.getWorkout().getCode(),
@@ -563,6 +609,8 @@ public class MemberScheduleService {
         }
 
         Set<LocalDate> occupiedDates = weekEntries(user, weekStart, weekEnd).stream()
+                // Buổi optional của kế hoạch cũ không chiếm chỗ của kế hoạch mới.
+                .filter(entry -> !isOptionalSystem(entry))
                 .map(MemberScheduleEntry::getScheduleDate)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         int remainingDays = Math.max(maxDaysPerWeek(user) - occupiedDates.size(), 0);
@@ -1029,15 +1077,19 @@ public class MemberScheduleService {
         // Chi buoi do HE THONG sinh moi duoc dieu chinh theo dung cu — buoi member
         // tu xep giu nguyen.
         boolean systemGenerated = entrySourceIsSystem;
+        // Buổi SYSTEM: bắt buộc chỉ hiện bài member tập được với dụng cụ đang có.
         AdaptationResult adaptation = systemGenerated
-                ? equipmentAdapter.adapt(workout, owned, memberId)
+                ? equipmentAdapter.adapt(workout, owned, memberId, true)
                 : AdaptationResult.empty();
+        java.util.Set<String> dropped = adaptation == null ? java.util.Set.of() : adaptation.dropped();
 
         // Tên biến KHÁC "exercises": trong hàm này `exercises` là repository bài
         // tập — đặt tên local là "exercises" sẽ che mất repository và sinh lỗi.
         List<TodayExerciseResponse> todayExercises = workout.getExercises().stream()
                 .filter(java.util.Objects::nonNull)
                 .filter(item -> item.getExercise() != null)
+                // Thiếu dụng cụ và không có bài thay thế -> không hiện bài này.
+                .filter(item -> !dropped.contains(item.getExercise().getCode()))
                 .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
                         adaptation))
                 .toList();
@@ -1465,12 +1517,16 @@ public class MemberScheduleService {
                                                  List<String> owned, Long memberId) {
         WorkoutEntry workout = entry.getWorkout();
         boolean systemGenerated = "SYSTEM".equalsIgnoreCase(entry.getSource());
+        // Buổi SYSTEM: bắt buộc chỉ hiện bài member tập được với dụng cụ đang có.
         AdaptationResult adaptation = systemGenerated
-                ? equipmentAdapter.adapt(workout, owned, memberId)
+                ? equipmentAdapter.adapt(workout, owned, memberId, true)
                 : AdaptationResult.empty();
+        java.util.Set<String> dropped = adaptation == null ? java.util.Set.of() : adaptation.dropped();
         List<TodayExerciseResponse> exercises = workout.getExercises().stream()
                 .filter(java.util.Objects::nonNull)
                 .filter(item -> item.getExercise() != null)
+                // Thiếu dụng cụ và không có bài thay thế -> không hiện bài này.
+                .filter(item -> !dropped.contains(item.getExercise().getCode()))
                 .map(item -> toTodayExercise(item, overrides.get(item.getExercise().getCode()),
                         adaptation))
                 .toList();
@@ -1597,6 +1653,7 @@ public class MemberScheduleService {
                 exercises.size(),
                 entry.getOrderInDay(),
                 entry.getStatus(),
+                entry.getSource(),
                 exercises);
     }
 

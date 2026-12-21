@@ -630,6 +630,11 @@ export default function ExerciseResultPage() {
         formIssues={metrics.formIssues}
         accuracy={focusExercise?.accuracy ?? null}
         source={focusExercise?.source ?? "camera"}
+        // Dữ liệu THẬT của buổi tập vừa xong (từ /session/result) để AI trả lời
+        // bám đúng kết quả: từng hiệp, điểm tư thế và lỗi theo khớp.
+        sets={focusExercise?.setResults ?? []}
+        formScore={focusExercise?.formScore ?? null}
+        issueStats={focusExercise?.issueStats ?? []}
       />
     </div>
   );

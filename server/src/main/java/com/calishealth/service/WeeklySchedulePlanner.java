@@ -26,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Ke hoach tuan cho member — nguon duy nhat cho ca 3 man:
@@ -225,12 +226,18 @@ public class WeeklySchedulePlanner {
             if (workout == null) {
                 continue;
             }
+            List<PlanExerciseItem> exercises = exercises(workout, memberCodes);
+            if (exercises.isEmpty()) {
+                // Member thiếu dụng cụ cho MỌI bài của buổi này và không có bài
+                // thay thế -> không gợi ý buổi đó (không hiện buổi rỗng).
+                continue;
+            }
             DayOfWeek day = weekdays.get(Math.min(index, weekdays.size() - 1));
             rhythm.add(new PlanDayItem(
                     WeeklyRhythm.WEEKDAY_CODES[day.getValue() - 1],
                     workout.getName(),
                     workout.getNameVi(),
-                    exercises(workout, memberCodes)));
+                    exercises));
         }
 
         int weeks = rule == null || rule.getPlanDurationWeeks() <= 0
@@ -314,18 +321,24 @@ public class WeeklySchedulePlanner {
      * co "can dung cu" de member tu chon bai khac trong cay progression.</p>
      */
     private List<PlanExerciseItem> exercises(WorkoutEntry workout, List<String> memberCodes) {
-        AdaptationResult adaptation = adapter.adapt(workout, memberCodes, null);
+        // Bắt buộc phù hợp dụng cụ: kế hoạch gợi ý chỉ chứa bài member tập được.
+        AdaptationResult adaptation = adapter.adapt(workout, memberCodes, null, true);
         // Adapter co the tra null (vidu khi bi stub lai trong test) -> coi nhu
         // khong co dieu chinh nao, dung dung ban goc.
         Map<String, AdaptedExercise> adaptedByCode = adaptation == null
                 ? Map.of()
                 : adaptation.details();
+        Set<String> dropped = adaptation == null ? Set.of() : adaptation.dropped();
         List<PlanExerciseItem> items = new ArrayList<>();
         for (WorkoutExerciseItem item : workout.getExercises()) {
             if (item.getExercise() == null) {
                 continue;
             }
             String originalCode = item.getExercise().getCode();
+            // Thiếu dụng cụ và không có bài thay thế -> không gợi ý bài này.
+            if (dropped.contains(originalCode)) {
+                continue;
+            }
             AdaptedExercise detail = adaptedByCode.get(originalCode);
             Exercise shown = item.getExercise();
             if (detail != null && detail.adapted()) {

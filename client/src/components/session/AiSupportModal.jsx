@@ -100,6 +100,11 @@ export default function AiSupportModal({
   accuracy = null,
   source = "camera",
   sessionDate = null,
+  // Kết quả thật của buổi tập (màn /session/result) -> gửi kèm để AI trả lời
+  // dựa trên số hiệp, số lần đạt chuẩn, điểm tư thế và lỗi theo khớp.
+  sets = [],
+  formScore = null,
+  issueStats = [],
 }) {
   /** Lịch sử chat của phiên này: { role, text, causes, tip, followUps }. */
   const [messages, setMessages] = useState([]);
@@ -250,6 +255,10 @@ export default function AiSupportModal({
           sessionId,
           formIssues,
           accuracy,
+          // Kết quả thật của buổi tập để AI bám đúng số liệu /result.
+          sets,
+          formScore,
+          issueStats,
         });
         setMessages((current) => [
           ...current,
@@ -312,10 +321,13 @@ export default function AiSupportModal({
       exhausted,
       exerciseCode,
       formIssues,
+      formScore,
+      issueStats,
       loading,
       question,
       sessionExhausted,
       sessionId,
+      sets,
     ],
   );
 
