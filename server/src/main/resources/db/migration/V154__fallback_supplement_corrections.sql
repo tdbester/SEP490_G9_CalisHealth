@@ -134,7 +134,7 @@ LEFT JOIN (
 ) pick ON pick.exercise_code = e.code AND pick.rn = 1
 LEFT JOIN exercises fb ON fb.code = COALESCE(pick.replacement_code, e.code)
 WHERE fb.id IS NOT NULL
-  AND fb.equipment = 'BODYWEIGHT_ONLY'
+  AND fb.equipment IN ('BODYWEIGHT_ONLY', 'BENCH')
   AND NOT EXISTS (
       SELECT 1 FROM workout_exercises existing
       WHERE existing.workout_id = v.id AND existing.display_order = we.display_order
