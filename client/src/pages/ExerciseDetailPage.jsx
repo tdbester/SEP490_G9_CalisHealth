@@ -15,7 +15,7 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { getExerciseMovementGroup } from "../utils/exerciseMedia";
 import { startLibraryExercise } from "../utils/libraryWorkout";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
-import { localized } from "../i18n";
+import { localized, currentLanguage } from "../i18n";
 import { getUploadedDemoVideoUrl } from "../utils/exerciseDemoVideo";
 import { EQUIPMENT_FALLBACK_LABELS, EQUIPMENT_LABEL_KEYS, normaliseEquipment } from "../utils/equipment";
 
@@ -333,6 +333,32 @@ function formatTime(seconds) {
   return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
+/**
+ * Các bước hướng dẫn theo ngôn ngữ hiện tại.
+ *
+ * <p>Chọn TRỌN MỘT ngôn ngữ cho cả danh sách thay vì ghép từng bước theo chỉ
+ * số: khi bản tiếng Việt ngắn hơn bản tiếng Anh, cách ghép cũ cho ra bước 1
+ * tiếng Việt và các bước sau tiếng Anh trong cùng khung hướng dẫn.</p>
+ *
+ * @param {Array<{content: string}>} englishSteps các bước bản tiếng Anh
+ * @param {string[]|undefined} guideStepsVi các bước bản tiếng Việt (có thể thiếu)
+ */
+function localizeSteps(englishSteps, guideStepsVi) {
+  const english = Array.isArray(englishSteps) ? englishSteps : [];
+  const vietnamese = Array.isArray(guideStepsVi)
+    ? guideStepsVi.map((step) => String(step ?? "").trim()).filter(Boolean)
+    : [];
+  // Chỉ dùng bản Việt khi nó phủ đủ số bước; thiếu bước nào thì hiện trọn bản
+  // Anh, không trộn hai ngôn ngữ trong cùng khung hướng dẫn.
+  if (currentLanguage() !== "vi" || vietnamese.length < english.length) {
+    return english;
+  }
+  return english.map((stepItem, index) => ({
+    ...stepItem,
+    content: vietnamese[index],
+  }));
+}
+
 function normalizeMuscleGroups(...values) {
   const muscles = [];
   const addMuscles = (value) => {
@@ -453,12 +479,7 @@ export default function ExerciseDetailPage() {
     description:
       localized(localizedExercise.description, exercise.descriptionVi) ??
       localizedExercise.description,
-    steps: (localizedExercise.steps || []).map((stepItem, index) => ({
-      ...stepItem,
-      content:
-        localized(stepItem.content, exercise.guideStepsVi?.[index]) ??
-        stepItem.content,
-    })),
+    steps: localizeSteps(localizedExercise.steps, exercise.guideStepsVi),
   };
   const displayedMemberAuthor = exercise.authorName || memberAuthor;
   const displayedMemberPostedTime = exercise.postedTimeAgo || memberPostedTime;

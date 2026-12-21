@@ -61,7 +61,8 @@ class MemberPlanBuilderServiceTest {
             MemberProfile profile = currentProfile;
             return profile == null ? 3 : profile.getDaysPerWeek();
         });
-        service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings);
+        service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings,
+                mock(com.calishealth.service.EquipmentAdapterService.class));
 
         User user = new User();
         user.setId(7L);

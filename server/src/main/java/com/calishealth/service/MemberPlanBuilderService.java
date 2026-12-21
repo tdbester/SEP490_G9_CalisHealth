@@ -1,5 +1,7 @@
 package com.calishealth.service;
 
+import com.calishealth.dtos.EquipmentCodes;
+import com.calishealth.dtos.EquipmentDtos.AdaptationResult;
 import com.calishealth.models.DailyPlanDay;
 import com.calishealth.models.DailyPlanTemplate;
 import com.calishealth.models.MemberProfile;
@@ -68,6 +70,7 @@ public class MemberPlanBuilderService {
     private final UserRepository users;
     private final WeeklySchedulePlanner planner;
     private final MemberPlanSettingsService planSettings;
+    private final EquipmentAdapterService equipmentAdapter;
 
     /**
      * Dựng lịch tập cho tuần hiện tại từ hồ sơ member.
@@ -97,8 +100,8 @@ public class MemberPlanBuilderService {
                     user.getId(), levelName(profile), goalOf(profile));
             return false;
         }
-        Map<LocalDate, WorkoutEntry> plan =
-                spreadTrainingDays(template, WeeklyRhythm.today(), rhythmRule(profile));
+        Map<LocalDate, WorkoutEntry> plan = spreadTrainingDays(template, WeeklyRhythm.today(),
+                rhythmRule(profile), ownedEquipment(profile), user.getId());
         if (plan.isEmpty()) {
             return false;
         }
@@ -139,7 +142,8 @@ public class MemberPlanBuilderService {
         // CHƯA TỚI (bug luôn dùng nextMonday kể cả khi hôm nay là thứ 2).
         removeFutureSystemEntries(profile.getUser(), weekStart.plusWeeks(1));
         Map<LocalDate, WorkoutEntry> plan =
-                spreadTrainingDays(template, weekStart, rhythmRule(profile));
+                spreadTrainingDays(template, weekStart, rhythmRule(profile), ownedEquipment(profile),
+                        profile.getUser() == null ? null : profile.getUser().getId());
         if (plan.isEmpty()) {
             return false;
         }
@@ -219,8 +223,35 @@ public class MemberPlanBuilderService {
      * @param rule      rule nhịp tuần (null = chia đều mặc định)
      * @return map ngày -> workout cần tập, theo thứ tự ngày tăng dần
      */
+    private List<String> ownedEquipment(MemberProfile profile) {
+        return profile == null
+                ? List.of()
+                : EquipmentCodes.parse(profile.getAvailableEquipment());
+    }
+
+    /**
+     * Buổi có dùng được với dụng cụ member không.
+     *
+     * <p>Dùng adapter strict: bài cần dụng cụ member không có mà không thay thế
+     * được nằm trong {@code dropped}. Nếu MỌI bài đều bị drop thì buổi đó vô
+     * dụng — bỏ hẳn, không xếp buổi rỗng vào lịch.</p>
+     */
+    private boolean usableWorkout(WorkoutEntry workout, List<String> owned, Long memberId) {
+        if (workout == null) {
+            return false;
+        }
+        AdaptationResult adapted = equipmentAdapter.adapt(workout, owned, memberId, true);
+        if (adapted == null) {
+            // Adapter bị stub trong test -> giữ hành vi cũ.
+            return true;
+        }
+        int total = workout.getExercises() == null ? 0 : workout.getExercises().size();
+        return total - adapted.dropped().size() > 0;
+    }
+
     private Map<LocalDate, WorkoutEntry> spreadTrainingDays(
-            DailyPlanTemplate template, LocalDate reference, WeeklyRhythmRule rule) {
+            DailyPlanTemplate template, LocalDate reference, WeeklyRhythmRule rule,
+            List<String> owned, Long memberId) {
         List<DailyPlanDay> days = template.getDays().stream()
                 .sorted(java.util.Comparator.comparingInt(DailyPlanDay::getDayNumber))
                 .toList();
@@ -245,6 +276,10 @@ public class MemberPlanBuilderService {
         for (int index = 0; index < total; index += 1) {
             WorkoutEntry workout = days.get(index).getWorkout();
             if (workout == null || workout.getCode() == null) {
+                continue;
+            }
+            // Không xếp buổi mà member không thể tập được với dụng cụ đang có.
+            if (!usableWorkout(workout, owned, memberId)) {
                 continue;
             }
             if (!usedCodes.add(workout.getCode())) {

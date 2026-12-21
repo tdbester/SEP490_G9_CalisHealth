@@ -12,6 +12,7 @@ import { startWorkoutSession, setWorkoutOrigin, readWorkoutOrigin } from "../uti
 import { normalizeExercisePayload, resolveExerciseCategory } from "../utils/libraryWorkout";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import { contentText, muscleGroupLabel } from "../utils/exerciseLabels";
+import { currentLanguage } from "../i18n";
 import "./ExerciseDetailPreview.css";
 
 // Exercise has no rest field yet; the plan can pass one through route state.
@@ -28,17 +29,20 @@ function splitGuide(guide) {
  * Các bước hướng dẫn theo ngôn ngữ hiện tại.
  *
  * <p>Bản tiếng Việt do content manager nhập nằm ở `guideVi` (nhiều bước ngăn bằng
- * xuống dòng, cùng cấu trúc với bản tiếng Anh). Chỉ dùng bản Việt khi số bước khớp
- * để không ghép nhầm bước; lệch thì giữ bản tiếng Anh.</p>
+ * xuống dòng, cùng cấu trúc với bản tiếng Anh).</p>
+ *
+ * <p>Luôn chọn TRỌN MỘT ngôn ngữ cho cả danh sách, không ghép từng bước: nếu bản
+ * Việt ngắn hơn bản Anh (CM mới dịch 1 câu), cách ghép cũ cho ra bước 1 tiếng Việt
+ * rồi các bước sau tiếng Anh trong cùng một khung hướng dẫn. Thà hiện trọn tiếng
+ * Anh còn hơn trộn hai ngôn ngữ.</p>
  */
 function localizedGuideSteps(exercise) {
   const english = splitGuide(exercise?.guide);
   const vietnamese = splitGuide(exercise?.guideVi);
-  if (vietnamese.length === 0) return english;
-  // Ghép theo từng bước: bước nào có bản Việt thì dùng, thiếu thì rơi về tiếng Anh
-  // của đúng bước đó. Không so số bước nữa vì CM có thể gộp/tách câu khi dịch.
-  const longest = Math.max(english.length, vietnamese.length);
-  return Array.from({ length: longest }, (_, index) => vietnamese[index] || english[index]).filter(Boolean);
+  // Chỉ dùng bản Việt khi nó phủ đủ số bước; thiếu bước nào thì hiện trọn bản
+  // Anh, không trộn hai ngôn ngữ trong cùng khung hướng dẫn.
+  if (currentLanguage() !== "vi" || vietnamese.length < english.length) return english;
+  return vietnamese;
 }
 
 function splitMuscles(muscleGroup) {

@@ -1108,6 +1108,34 @@
   padding-left: 3px;
 }
 
+/* Kế hoạch CŨ (SYSTEM_OPTIONAL) được gộp riêng, không lẫn vào chip chính. */
+.calendar-cell__optional {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px dashed rgba(167, 155, 214, 0.35);
+}
+
+.calendar-cell__optional-toggle {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 9px;
+  font-weight: 600;
+  color: #a79bd6;
+  cursor: pointer;
+}
+
+.calendar-cell__optional-toggle:hover,
+.calendar-cell__optional-toggle:focus-visible {
+  color: #d6ccff;
+  text-decoration: underline;
+}
+
 .calendar-dropzone {
   /* Overlay tuyệt đối: không tham gia flex nên không ép chip co lại hay
      đẩy layout khi vừa hiện ra (nguyên nhân làm ô nhấp nháy lúc kéo vào). */

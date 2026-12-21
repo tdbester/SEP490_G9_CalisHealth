@@ -206,6 +206,8 @@ export default {
     statusSkipped: "Đã bỏ",
     statusOptional: "Tuỳ chọn",
     moreItems: "+{count} nữa",
+    optionalWorkouts: "{count} buổi tuỳ chọn",
+    optionalWorkoutsHide: "Ẩn buổi tuỳ chọn",
     dropHere: "Thả vào đây",
     footCount: "{used} trong {max} ngày tập{plural} tuần này",
     planned: "Đã xếp",
@@ -1185,6 +1187,11 @@ export default {
     age: "Tuổi",
     yearsOld: "{count} tuổi",
     ageHelper: "Lấy từ câu trả lời khảo sát ban đầu của bạn.",
+    minutesPerSession: "Số phút mỗi buổi tập",
+    minutesHelper:
+      "Áp dụng ngay cho kế hoạch gợi ý. Chọn đúng mức bạn đã khai ở khảo sát để lịch và gợi ý cùng một thời lượng.",
+    minutesValue: "{count} phút/buổi",
+    minutesRequired: "Chọn số phút mỗi buổi tập.",
     daysHelper: "Số ngày tập trong tuần. Kế hoạch tập hằng tuần của bạn sẽ theo giá trị này.",
     daysPendingHelper:
       "Thay đổi sẽ áp dụng từ thứ 2 tuần sau ({{date}}). Tuần này vẫn giữ theo kế hoạch cũ ({{effective}} buổi/tuần). Nếu cần tập thêm, hãy thêm buổi tập trong thư viện.",

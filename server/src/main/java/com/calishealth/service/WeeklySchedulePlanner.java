@@ -107,7 +107,7 @@ public class WeeklySchedulePlanner {
             return null;
         }
         WeeklyRhythmRule rule = pickRule(level, goal, daysPerWeek);
-        return build(template, rule, memberCodes);
+        return build(template, rule, memberCodes, estimatedMinutes);
     }
 
     /**
@@ -210,6 +210,15 @@ public class WeeklySchedulePlanner {
      * @param memberCodes ma dung cu member dang co
      */
     public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule, List<String> memberCodes) {
+        return build(template, rule, memberCodes, 0);
+    }
+
+    /**
+     * Do ke hoach tuan tu template + rule, co dieu chinh theo dung cu member va
+     * gan dung so phut member da chon (thay vi suy tu thoi luong workout).
+     */
+    public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule,
+                              List<String> memberCodes, int requestedMinutes) {
         if (template == null) {
             return null;
         }
@@ -242,18 +251,15 @@ public class WeeklySchedulePlanner {
 
         int weeks = rule == null || rule.getPlanDurationWeeks() <= 0
                 ? DEFAULT_WEEKS : rule.getPlanDurationWeeks();
-        // So phut uoc tinh: TINH TU CAC BUOI TAP THAT trong template, khong lay
-        // thang con so CM nhap tay. Truoc day chip "45 phut/buoi" hien trong khi
-        // tung buoi trong ke hoach chi 30 hay 15 phut, vi template ghi 45 nhung
-        // cac workout ben trong ngan hon. Fallback ve template/rule khi workout
-        // chua co uoc tinh nao.
-        int minutes = actualMinutesPerSession(days);
-        if (minutes <= 0) {
-            minutes = template.getEstimatedMinutesPerSession() > 0
-                    ? template.getEstimatedMinutesPerSession()
-                    : (rule == null || rule.getMinutesPerSession() <= 0
-                            ? DEFAULT_MINUTES : rule.getMinutesPerSession());
-        }
+        // Nguon duy nhat cho chip "phut/buoi" la so phut member da chon o survey/profile.
+        // Thoi luong cua tung workout chi de hien chi tiet buoi tap, khong duoc phep
+        // ghi de cau tra loi cua member (truoc day 15 phut nhung chip hien 30).
+        int minutes = requestedMinutes > 0
+                ? requestedMinutes
+                : (template.getEstimatedMinutesPerSession() > 0
+                        ? template.getEstimatedMinutesPerSession()
+                        : (rule == null || rule.getMinutesPerSession() <= 0
+                                ? DEFAULT_MINUTES : rule.getMinutesPerSession()));
 
         return new PlanResponse(
                 template.getName(),
@@ -267,28 +273,6 @@ public class WeeklySchedulePlanner {
                 perWeek,
                 minutes,
                 rhythm);
-    }
-
-    /**
-     * So phut dai dien cho MOT buoi tap, tinh tu chinh cac workout trong template.
-     *
-     * <p>Lay trung binh uoc tinh cua cac buoi co du lieu {@code estimatedDuration}
-     * (CTE tinh theo so hiep, so rep va thoi gian nghi). Trung binh thay vi tong
-     * vi day la "phut moi buoi", khong phai ca tuan. Tra 0 khi chua buoi nao co
-     * uoc tinh de noi goi tu quyet dinh fallback.</p>
-     */
-    private static int actualMinutesPerSession(List<DailyPlanDay> days) {
-        List<Integer> perWorkout = days.stream()
-                .map(DailyPlanDay::getWorkout)
-                .filter(java.util.Objects::nonNull)
-                .map(WorkoutEntry::getEstimatedDuration)
-                .filter(java.util.Objects::nonNull)
-                .filter(minutes -> minutes > 0)
-                .toList();
-        if (perWorkout.isEmpty()) {
-            return 0;
-        }
-        return (int) Math.round(perWorkout.stream().mapToInt(Integer::intValue).average().orElse(0));
     }
 
     /**

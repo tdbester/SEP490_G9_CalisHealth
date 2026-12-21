@@ -113,49 +113,28 @@ public class MemberScheduleService {
     // ------------------------------------------------------------------ workouts
 
     /**
-     * Card workout ở sidebar trái: chỉ những workout nằm trong Daily Training
-     * Plan Template mà Content Manager đã duyệt cho member.
-     *
-     * <p>Template được chọn theo (level, số buổi/tuần của profile) — cùng quy
-     * tắc với {@link #planInfo(String)}. Member chỉ xếp được những buổi tập mà
-     * kế hoạch đã định, không tự ý kéo workout ngoài kế hoạch vào lịch.</p>
-     *
-     * <p>Chưa có template phù hợp (member chưa làm survey, hoặc CM chưa dựng
-     * template cho level đó) thì trả toàn bộ workout cùng level để sidebar
-     * không rỗng và member vẫn tự xếp được.</p>
+     * Card workout ở sidebar trái: CHỈ các workout nằm trong Daily Training
+     * Plan Template do Content Manager dựng cho đúng level + mục tiêu + số buổi
+     * + số phút của member. Không lấy từ library và không có fallback.
      */
     @Transactional(readOnly = true)
     public List<AvailableWorkoutResponse> availableWorkouts(String email) {
         User user = loadUser(email);
-        Optional<String> memberLevel = memberLevel(user);
-
-        List<WorkoutEntry> pool = schedulableWorkouts().stream()
-                .filter(workout -> memberLevel.isEmpty()
-                        || memberLevel.get().equalsIgnoreCase(workout.getLevel()))
-                .toList();
-
-        // Chưa xếp được level (member chưa làm survey) thì trả toàn bộ để sidebar không rỗng.
-        List<WorkoutEntry> target = pool.isEmpty() ? schedulableWorkouts() : pool;
-
-        // Chỉ những workout trong template đã duyệt mới được xếp lịch.
-        Optional<List<String>> plannedCodes = planInfo(email)
-                .map(PlanInfoResponse::days)
-                .filter(days -> !days.isEmpty())
-                .map(days -> days.stream().map(PlanDayResponse::workoutCode).toList());
-
-        if (plannedCodes.isEmpty()) {
-            return target.stream()
-                    .map(this::toWorkoutCard)
-                    .sorted(Comparator.comparing(AvailableWorkoutResponse::category)
-                            .thenComparing(AvailableWorkoutResponse::level)
-                            .thenComparing(AvailableWorkoutResponse::name))
-                    .toList();
+        List<String> allowed = planInfo(email)
+                .map(info -> info.days().stream()
+                        .map(PlanDayResponse::workoutCode)
+                        .filter(java.util.Objects::nonNull)
+                        .toList())
+                .orElse(List.of());
+        if (allowed.isEmpty()) {
+            return List.of();
         }
-
-        List<String> allowed = plannedCodes.get();
-        return target.stream()
-                .filter(workout -> allowed.contains(workout.getCode()))
-                .map(this::toWorkoutCard)
+        int minutes = displayMinutes(user);
+        String goal = displayGoal(user);
+        Set<String> allowedSet = new java.util.HashSet<>(allowed);
+        return schedulableWorkouts().stream()
+                .filter(workout -> allowedSet.contains(workout.getCode()))
+                .map(workout -> toWorkoutCard(workout, minutes, goal))
                 .sorted(Comparator.comparing(AvailableWorkoutResponse::category)
                         .thenComparing(AvailableWorkoutResponse::level)
                         .thenComparing(AvailableWorkoutResponse::name))
@@ -182,7 +161,8 @@ public class MemberScheduleService {
         DailyPlanTemplate template = planner.pickTemplate(
                 memberLevel.orElse(null),
                 memberGoal.orElse(WeeklySchedulePlanner.DEFAULT_GOAL),
-                desiredDays);
+                memberDaysPerWeek(user),
+                memberMinutesPerSession(user));
         if (template == null) {
             return Optional.empty();
         }
@@ -244,9 +224,10 @@ public class MemberScheduleService {
             return Optional.empty();
         }
         String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
-        // Man goi y hien thi theo THONG TIN MOI NHAT member vua nhap (so buoi khai bao),
-        // khong cho doi sang tuan sau nhu lich dang ap dung.
-        int days = declaredDaysPerWeek(user);
+        // Lịch/templatetuần hiện tại dùng số buổi ĐANG áp dụng, giống màn lịch.
+        // Số vừa khai chỉ áp dụng ngay khi hôm nay là thứ 2 (đã được
+        // MemberPlanSettingsService cập nhật effective).
+        int days = memberDaysPerWeek(user);
         int minutes = memberMinutesPerSession(user);
         com.calishealth.dtos.SurveyDtos.PlanResponse plan =
                 planner.plan(level.get(), goal, days, minutes, memberEquipment(user));
@@ -309,6 +290,10 @@ public class MemberScheduleService {
         // Dọn buổi hệ thống bị gắn nhầm vào tuần chưa tới (lỗi cũ của job thứ 2)
         // ngay khi member mở lịch, không đợi thứ 2 sau mới chạy lại.
         removeSystemEntriesAfter(user, weekEnd);
+        // Bài của kế hoạch CŨ còn nằm trong tuần hiện tại (SYSTEM đã bị thay
+        // thành SYSTEM_OPTIONAL, hoặc SYSTEM chưa kịp đổi nhãn) phải biến mất
+        // khỏi khung lịch. Bài member tự xếp và bài đã tập giữ nguyên.
+        removeStaleCurrentWeekSystemEntries(user, weekStart, weekEnd);
 
         int maxDays = maxDaysPerWeek(user);
         List<MemberScheduleEntry> weekEntries = weekEntries(user, weekStart, weekEnd);
@@ -330,7 +315,7 @@ public class MemberScheduleService {
                 usedDays,
                 countedEntries.size(),
                 usedDays >= maxDays,
-                weekEntries.stream().map(this::toEntryResponse).toList(),
+                weekEntries.stream().map(entry -> toEntryResponse(entry, displayMinutes(user))).toList(),
                 pendingChange(user),
                 effectiveFrom(user));
     }
@@ -366,6 +351,45 @@ public class MemberScheduleService {
             stale.forEach(schedule.getEntries()::remove);
             schedules.save(schedule);
             log.info("Removed {} system workout(s) from future weeks for member {}",
+                    stale.size(), user.getId());
+        }
+    }
+
+    /**
+     * Xoá buổi hệ thống của kế hoạch CŨ trong tuần hiện tại.
+     *
+     * <p>Chỉ xoá {@code PENDING} có mã workout không còn nằm trong template đang
+     * áp dụng. {@code MANUAL} và bài đã tập là lịch sử thật, giữ nguyên.</p>
+     */
+    private void removeStaleCurrentWeekSystemEntries(User user, LocalDate weekStart, LocalDate weekEnd) {
+        Set<String> currentCodes = planInfo(user.getEmail())
+                .map(info -> info.days().stream()
+                        .map(PlanDayResponse::workoutCode)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toSet()))
+                .orElse(Set.of());
+        if (currentCodes.isEmpty()) {
+            return;
+        }
+        for (MemberSchedule schedule : schedules.findByUserIdOrderByPlanMonthDesc(user.getId())) {
+            List<MemberScheduleEntry> stale = schedule.getEntries().stream()
+                    .filter(entry -> entry.getScheduleDate() != null
+                            && !entry.getScheduleDate().isBefore(weekStart)
+                            && !entry.getScheduleDate().isAfter(weekEnd))
+                    .filter(entry -> isOptionalSystem(entry)
+                            || "SYSTEM".equalsIgnoreCase(entry.getSource()))
+                    .filter(entry -> !"COMPLETED".equalsIgnoreCase(entry.getStatus())
+                            && !"SKIPPED".equalsIgnoreCase(entry.getStatus()))
+                    .filter(entry -> entry.getWorkout() != null
+                            && entry.getWorkout().getCode() != null
+                            && !currentCodes.contains(entry.getWorkout().getCode()))
+                    .toList();
+            if (stale.isEmpty()) {
+                continue;
+            }
+            stale.forEach(schedule.getEntries()::remove);
+            schedules.save(schedule);
+            log.info("Removed {} stale system workout(s) from current week for member {}",
                     stale.size(), user.getId());
         }
     }
@@ -442,6 +466,7 @@ public class MemberScheduleService {
         LocalDate weekStart = WeeklyRhythm.weekStart(today);
         LocalDate weekEnd = WeeklyRhythm.weekEnd(today);
 
+        int minutes = displayMinutes(user);
         Optional<PlanInfoResponse> info = planInfo(email);
         if (info.isEmpty() || info.get().days().isEmpty()) {
             return new SuggestedWeekResponse(List.of(), false, List.of());
@@ -479,43 +504,15 @@ public class MemberScheduleService {
         List<DayOfWeek> ordered = weekdays.stream().sorted().toList();
 
         List<LocalDate> mismatchedPast = new ArrayList<>();
-        // Ngày đã dồn cho gợi ý: mỗi ngày trong tuần chỉ nhận một buổi gợi ý.
+        // Mỗi ngày trong tuần chỉ nhận một buổi gợi ý. Với ngày tương lai, ngày
+        // gợi ý là CỐ ĐỊNH theo nhịp tuần — không dồn quanh lịch hiện tại, để
+        // "Xây dựng theo gợi ý" có thể thay lịch sai về đúng kế hoạch.
         Set<LocalDate> taken = new LinkedHashSet<>();
-        // Buổi đã xếp ở ngày chưa qua -> GIỮ NGUYÊN ngày đó, không dồn lại.
-        // Cần thiết vì một buổi gợi ý đã bị dồn sang ngày trống (thứ trong
-        // tuần đã trôi qua) sẽ không còn nằm ở "ngày gốc" của kế hoạch nữa.
-        // Nếu không giữ, mỗi lần bấm nút buổi đó lại bị dồn tiếp -> lịch
-        // trượt dần sang các ngày khác.
-        Map<String, LocalDate> existingByCode = new LinkedHashMap<>();
-        for (Map.Entry<LocalDate, String> entry : currentWorkout.entrySet()) {
-            if (!entry.getKey().isBefore(today)) {
-                existingByCode.putIfAbsent(entry.getValue(), entry.getKey());
-            }
-        }
 
         for (int index = 0; index < totalDays; index++) {
             PlanDayResponse planDay = planDays.get(index);
             WorkoutEntry workout = workoutByCode.get(planDay.workoutCode());
             if (workout == null) {
-                continue;
-            }
-
-            // Buổi này đã có trong lịch ở một ngày chưa qua -> giữ nguyên ngày
-            // đó (thường là ngày đã dồn từ quá khứ). Đây là điều kiện giữ cho
-            // gợi ý ổn định: bấm nút nhiều lần thì lịch không trượt.
-            LocalDate existingDate = existingByCode.get(workout.getCode());
-            if (existingDate != null) {
-                taken.add(existingDate);
-                int existingWeekdayIndex = existingDate.getDayOfWeek().getValue() - 1;
-                days.add(new SuggestedDayResponse(
-                        existingDate,
-                        WEEKDAY_CODES[existingWeekdayIndex],
-                        workout.getCode(),
-                        workout.getName(),
-                        estimatedMinutes(workout),
-                        workout.getExercises().size(),
-                        false,
-                        true));
                 continue;
             }
 
@@ -546,27 +543,30 @@ public class MemberScheduleService {
                         WEEKDAY_CODES[weekdayIndex],
                         workout.getCode(),
                         workout.getName(),
-                        estimatedMinutes(workout),
+                        minutes,
                         workout.getExercises().size(),
                         false,
                         true));
                 continue;
             }
 
-            // Ngày đích của gợi ý: ưu tiên đúng thứ trong tuần của kế hoạch. Nếu
-            // ngày đó đã trôi qua / đã có buổi tập của member / đã bị một gợi ý
-            // khác chiếm thì DỒN sang ngày trống gần nhất phía sau — mirror hành
-            // vi pre-fill của frontend (`buildPlannedFromTemplate`) để BE và FE
-            // cùng nhìn một bảng lịch. Nhờ vậy member vẫn nhận đủ N buổi tập.
-            LocalDate target = null;
-            LocalDate from = canonical.isBefore(today) ? today : canonical;
-            for (LocalDate candidate = from; !candidate.isAfter(weekEnd);
-                    candidate = candidate.plusDays(1)) {
-                boolean free = !taken.contains(candidate)
-                        && !currentWorkout.containsKey(candidate);
-                if (free) {
-                    target = candidate;
-                    break;
+            // Ngày đích của gợi ý: ngày tương lai giữ NGUYÊN thứ của kế hoạch.
+            // Chỉ ngày đã trôi qua mới dồn sang ngày trống phía sau (không thể
+            // sửa lịch sử). Nhờ vậy suggestion là bản kế hoạch cố định và nút
+            // "Xây dựng theo gợi ý" có thể đưa lịch về đúng bản đó.
+            LocalDate target;
+            if (!canonical.isBefore(today) && !taken.contains(canonical)) {
+                target = canonical;
+            } else {
+                target = null;
+                for (LocalDate candidate = canonical.isBefore(today) ? today : canonical;
+                        !candidate.isAfter(weekEnd);
+                        candidate = candidate.plusDays(1)) {
+                    boolean free = !taken.contains(candidate) && !currentWorkout.containsKey(candidate);
+                    if (free) {
+                        target = candidate;
+                        break;
+                    }
                 }
             }
             if (target == null) {
@@ -581,13 +581,44 @@ public class MemberScheduleService {
                     WEEKDAY_CODES[targetWeekdayIndex],
                     workout.getCode(),
                     workout.getName(),
-                    estimatedMinutes(workout),
+                    minutes,
                     workout.getExercises().size(),
                     false,
-                    currentWorkout.containsKey(target)));
+                    workout.getCode().equals(currentWorkout.get(target))));
         }
 
         return new SuggestedWeekResponse(days, true, mismatchedPast);
+    }
+
+    /**
+     * Đưa lịch tuần hiện tại về ĐÚNG gợi ý (chỉ thay các ngày chưa qua).
+     * Dùng cho nút "Xây dựng theo gợi ý" trên màn lịch.
+     */
+    @Transactional
+    public MemberScheduleResponse applySuggestedWeek(String email) {
+        User user = loadUser(email);
+        LocalDate today = WeeklyRhythm.today();
+        LocalDate weekStart = WeeklyRhythm.weekStart(today);
+        LocalDate weekEnd = WeeklyRhythm.weekEnd(weekStart);
+
+        SuggestedWeekResponse suggestion = suggestedWeek(email);
+        List<ScheduleEntryRequest> requests = new ArrayList<>();
+        // Ngày đã trôi qua là lịch sử: giữ nguyên để không sửa dữ liệu đã tập.
+        weekEntries(user, weekStart, weekEnd).stream()
+                .filter(entry -> entry.getScheduleDate() != null
+                        && entry.getScheduleDate().isBefore(today)
+                        && entry.getWorkout() != null)
+                .forEach(entry -> requests.add(new ScheduleEntryRequest(
+                        entry.getScheduleDate(), entry.getWorkout().getCode(), entry.getOrderInDay())));
+        // Các ngày còn lại lấy đúng từ suggestion.
+        suggestion.days().stream()
+                .filter(day -> day.date() != null && !day.date().isBefore(today))
+                .forEach(day -> requests.add(new ScheduleEntryRequest(
+                        day.date(), day.workoutCode(), 0)));
+
+        DailyPlanTemplate template = currentTemplate(user);
+        return saveWeek(email, new SaveWeekRequest(
+                template == null ? null : template.getCode(), requests));
     }
 
     /**
@@ -670,7 +701,8 @@ public class MemberScheduleService {
             return Optional.empty();
         }
         String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
-        return Optional.ofNullable(planner.pickTemplate(level.get(), goal, memberDaysPerWeek(user)));
+        return Optional.ofNullable(planner.pickTemplate(level.get(), goal, memberDaysPerWeek(user),
+                memberMinutesPerSession(user)));
     }
 
     /**
@@ -728,7 +760,14 @@ public class MemberScheduleService {
 
         // Validate TOÀN TUẦN trước (không tách theo tháng) để giới hạn ngày và
         // "mỗi workout một lần" được tính đúng cả khi tuần qua ranh giới tháng.
-        validateWeekEntries(requests, weekStart, weekEnd, Math.max(maxDays, existingDays));
+        Set<String> allowedCodes = planInfo(email)
+                .map(info -> info.days().stream()
+                        .map(PlanDayResponse::workoutCode)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new)))
+                .orElseGet(java.util.LinkedHashSet::new);
+        validateWeekEntries(requests, weekStart, weekEnd, Math.max(maxDays, existingDays),
+                allowedCodes);
 
         // Ngày đã trôi qua là lịch sử: member không được thay đổi. Client gửi lên
         // cả các entry của ngày quá khứ (để giữ nguyên lịch đã tập) — ta giữ
@@ -790,8 +829,10 @@ public class MemberScheduleService {
             List<ScheduleEntryRequest> requests,
             LocalDate weekStart,
             LocalDate weekEnd,
-            int maxDaysPerWeek) {
+            int maxDaysPerWeek,
+            Set<String> allowedCodes) {
 
+        LocalDate today = WeeklyRhythm.today();
         Set<String> seenCodes = new LinkedHashSet<>();
         Set<LocalDate> distinctDays = new LinkedHashSet<>();
 
@@ -815,6 +856,12 @@ public class MemberScheduleService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "\"" + code + "\" is already planned this week. "
                                 + "Move it to another day instead.");
+            }
+            if (!request.date().isBefore(today) && !allowedCodes.isEmpty()
+                    && !allowedCodes.contains(code)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "\"" + code + "\" is not in your current training plan. "
+                                + "Choose a workout from the Buổi tập column.");
             }
             distinctDays.add(request.date());
         }
@@ -872,20 +919,12 @@ public class MemberScheduleService {
     /**
      * Số ngày tập tối đa mỗi tuần của member.
      *
-     * <p>Nguồn chính là {@code member_profiles.days_per_week} — member tự chọn
-     * ở profile/onboarding và đó là số buổi mà lịch tập được dựng theo.</p>
-     *
-     * <p>Nếu member đã lưu lịch với một template nhiều buổi hơn thì lấy giá trị
-     * đó, để không khóa chính lịch họ đang dùng.</p>
+     * <p>Nguồn duy nhất là số buổi ĐANG ÁP DỤNG từ hồ sơ/cấu hình kế hoạch.
+     * Template cũ đã gắn ở lịch không được phép ép hạn mức (trước đây dùng
+     * {@code max(template, profile)} nên profile đổi từ 6 xuống 3 vẫn hiện 6).</p>
      */
     private int maxDaysPerWeek(User user) {
-        int fromProfile = memberDaysPerWeek(user);
-        Optional<Integer> fromSchedule = weekSchedules(user).stream()
-                .map(MemberSchedule::getTemplate)
-                .filter(template -> template != null)
-                .map(DailyPlanTemplate::getDaysPerWeek)
-                .findFirst();
-        return fromSchedule.map(days -> Math.max(days, fromProfile)).orElse(fromProfile);
+        return memberDaysPerWeek(user);
     }
 
     /**
@@ -1005,7 +1044,8 @@ public class MemberScheduleService {
                 .map(schedule -> schedule.getEntries().stream()
                         .filter(entry -> day.equals(entry.getScheduleDate()))
                         .sorted(Comparator.comparingInt(MemberScheduleEntry::getOrderInDay))
-                        .map(entry -> toTodayWorkout(entry, overridesOf(entry), owned, user.getId()))
+                        .map(entry -> toTodayWorkout(entry, overridesOf(entry), owned, user.getId(),
+                                displayMinutes(user)))
                         .toList())
                 .orElseGet(List::of);
     }
@@ -1050,11 +1090,15 @@ public class MemberScheduleService {
             WorkoutEntry unsaved = workouts.findByCode(workoutCode == null ? "" : workoutCode.trim())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                             "No workout \"" + workoutCode + "\" is scheduled on " + day));
-            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), false);
+            // Chip chưa lưu là do hệ thống gợi ý -> cũng phải lọc theo dụng cụ.
+            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), true);
         }
 
+        // SYSTEM_OPTIONAL là buổi hệ thống sinh trước đó, vẫn phải lọc y hệt SYSTEM.
+        boolean systemGenerated = "SYSTEM".equalsIgnoreCase(entry.getSource())
+                || isOptionalSystem(entry);
         return buildWorkoutDetail(day, entry.getWorkout(), user.getId(), overridesOf(entry),
-                "SYSTEM".equalsIgnoreCase(entry.getSource()));
+                systemGenerated);
     }
 
     /**
@@ -1074,6 +1118,7 @@ public class MemberScheduleService {
             boolean entrySourceIsSystem) {
 
         List<String> owned = memberEquipment(userById(memberId));
+        int minutes = displayMinutes(userById(memberId));
         // Chi buoi do HE THONG sinh moi duoc dieu chinh theo dung cu — buoi member
         // tu xep giu nguyen.
         boolean systemGenerated = entrySourceIsSystem;
@@ -1155,7 +1200,7 @@ public class MemberScheduleService {
                 workout.getName(),
                 workout.getLevel(),
                 primaryCategory(workout),
-                estimatedMinutes(workout),
+                minutes,
                 todayExercises,
                 alternatives);
     }
@@ -1411,6 +1456,40 @@ public class MemberScheduleService {
     }
 
     /**
+     * Template đang áp dụng cho member — nguồn duy nhất của sidebar và lịch.
+     * Dùng cùng tiêu chí với {@link #planInfo(String)}: level + mục tiêu + số buổi
+     * đang áp dụng + số phút member đã chọn.
+     */
+    private DailyPlanTemplate currentTemplate(User user) {
+        return planner.pickTemplate(
+                memberLevel(user).orElse(null),
+                memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL),
+                memberDaysPerWeek(user),
+                memberMinutesPerSession(user));
+    }
+
+    /** Số phút dùng cho mọi chip/label của lịch: ưu tiên lựa chọn của member. */
+    private int displayMinutes(User user) {
+        if (user == null) {
+            return 30;
+        }
+        int fromMember = memberMinutesPerSession(user);
+        if (fromMember > 0) {
+            return fromMember;
+        }
+        DailyPlanTemplate template = currentTemplate(user);
+        return template != null && template.getEstimatedMinutesPerSession() > 0
+                ? template.getEstimatedMinutesPerSession()
+                : 30;
+    }
+
+    /** HEALTH | SKILLS — mục tiêu đã setup trong profile, dùng cho badge sidebar. */
+    private String displayGoal(User user) {
+        String goal = memberGoal(user).orElse(WeeklySchedulePlanner.DEFAULT_GOAL);
+        return "SKILLS".equalsIgnoreCase(goal) ? "SKILL" : goal.toUpperCase(Locale.ROOT);
+    }
+
+    /**
      * Rule nhịp tuần đang active cho member — do Content Manager cấu hình.
      *
      * <p>Rỗng khi chưa có rule cho bộ (level, mục tiêu, số buổi) — khi đó
@@ -1496,11 +1575,6 @@ public class MemberScheduleService {
         return entries;
     }
 
-    /** Buổi tập hôm nay kèm danh sách bài và cấu hình hiệp/lần thực tế. */
-    private TodayWorkoutResponse toTodayWorkout(MemberScheduleEntry entry) {
-        return toTodayWorkout(entry, overridesOf(entry), List.of(), null);
-    }
-
     /**
      * Buổi tập hôm nay; {@code overrides} là map bài đã thay của entry này
      * (mã bài gốc -> mã bài dễ hơn mà member đã chọn).
@@ -1514,7 +1588,7 @@ public class MemberScheduleService {
      * bình thường và chỉ có cây tiến trình mới gắn cờ thiếu dụng cụ.</p>
      */
     private TodayWorkoutResponse toTodayWorkout(MemberScheduleEntry entry, Map<String, String> overrides,
-                                                 List<String> owned, Long memberId) {
+                                                 List<String> owned, Long memberId, int minutes) {
         WorkoutEntry workout = entry.getWorkout();
         boolean systemGenerated = "SYSTEM".equalsIgnoreCase(entry.getSource());
         // Buổi SYSTEM: bắt buộc chỉ hiện bài member tập được với dụng cụ đang có.
@@ -1538,7 +1612,7 @@ public class MemberScheduleService {
                 workout.getNameVi(),
                 workout.getLevel(),
                 primaryCategory(workout),
-                estimatedMinutes(workout),
+                minutes,
                 exercises.size(),
                 entry.getStatus(),
                 exercises);
@@ -1607,10 +1681,12 @@ public class MemberScheduleService {
         return joined;
     }
 
-    private MemberScheduleResponse toResponse(MemberSchedule schedule) {        List<ScheduleEntryResponse> entries = schedule.getEntries().stream()
+    private MemberScheduleResponse toResponse(MemberSchedule schedule) {        User user = schedule.getUser();
+        int minutes = user == null ? 30 : displayMinutes(user);
+        List<ScheduleEntryResponse> entries = schedule.getEntries().stream()
                 .sorted(Comparator.comparing(MemberScheduleEntry::getScheduleDate)
                         .thenComparingInt(MemberScheduleEntry::getOrderInDay))
-                .map(this::toEntryResponse)
+                .map(entry -> toEntryResponse(entry, minutes))
                 .toList();
 
         int plannedDays = (int) entries.stream()
@@ -1631,7 +1707,7 @@ public class MemberScheduleService {
                 schedule.getUpdatedAt());
     }
 
-    private ScheduleEntryResponse toEntryResponse(MemberScheduleEntry entry) {
+    private ScheduleEntryResponse toEntryResponse(MemberScheduleEntry entry, int minutes) {
         WorkoutEntry workout = entry.getWorkout();
         Map<String, String> overrides = overridesOf(entry);
         // Chip lịch tháng chi can ten bai + cau hinh, khong can dieu chinh dung cu.
@@ -1649,7 +1725,7 @@ public class MemberScheduleService {
                 workout.getName(),
                 workout.getLevel(),
                 primaryCategory(workout),
-                estimatedMinutes(workout),
+                minutes,
                 exercises.size(),
                 entry.getOrderInDay(),
                 entry.getStatus(),
@@ -1657,7 +1733,7 @@ public class MemberScheduleService {
                 exercises);
     }
 
-    private AvailableWorkoutResponse toWorkoutCard(WorkoutEntry workout) {
+    private AvailableWorkoutResponse toWorkoutCard(WorkoutEntry workout, int minutes, String goal) {
         List<String> categories = workout.getExercises().stream()
                 .filter(java.util.Objects::nonNull)
                 .map(WorkoutExerciseItem::getExercise)
@@ -1684,8 +1760,8 @@ public class MemberScheduleService {
                 workout.getCode(),
                 workout.getName(),
                 workout.getLevel(),
-                primaryCategory(workout),
-                estimatedMinutes(workout),
+                goal,
+                minutes,
                 workout.getExercises().size(),
                 categories,
                 muscles);
@@ -1734,7 +1810,9 @@ public class MemberScheduleService {
             totalSeconds += Math.max(sets - 1, 0) * item.getRestSeconds();
         }
 
-        return (int) Math.max(1, Math.round(totalSeconds / 60.0));
+        // Cùng công thức với LibraryWorkoutService / migration V147 (CEIL) để chip
+        // trong lịch không lệch 1 phút với thời lượng đã lưu ở thư viện.
+        return (int) Math.max(1, Math.ceil(totalSeconds / 60.0));
     }
 
     private int secondsPerSet(WorkoutExerciseItem item) {

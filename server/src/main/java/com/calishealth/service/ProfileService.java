@@ -65,6 +65,10 @@ public class ProfileService {
     /** Same fallback {@code member_profiles.days_per_week} declares as its column default. */
     private static final int DEFAULT_DAYS_PER_WEEK = 3;
 
+    /** Fixed levels of the onboarding question TRAINING_MINUTES_PER_SESSION. */
+    private static final java.util.Set<Integer> ALLOWED_MINUTES_PER_SESSION =
+            java.util.Set.of(15, 30, 45, 60);
+
     private static ResponseStatusException err(HttpStatus status, String message) {
         return new ResponseStatusException(status, message);
     }
@@ -264,6 +268,14 @@ public class ProfileService {
             }
             // The onboarding answer is only the starting value; once saved here it wins.
             if (r.daysPerWeek() != null) profile.setDaysPerWeek(r.daysPerWeek());
+            if (r.minutesPerSession() != null) {
+                if (ALLOWED_MINUTES_PER_SESSION.contains(r.minutesPerSession())) {
+                    profile.setMinutesPerSession(r.minutesPerSession());
+                } else {
+                    throw err(HttpStatus.BAD_REQUEST,
+                            "Minutes per session must be one of 15, 30, 45 or 60");
+                }
+            }
             if (r.goal() != null && !r.goal().isBlank()) {
                 profile.setGoals(r.goal().trim().toUpperCase(Locale.ROOT));
             }

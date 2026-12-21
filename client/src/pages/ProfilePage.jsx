@@ -43,6 +43,7 @@ const EMPTY_FORM = {
   bio: "",
   fitnessLevel: "",
   daysPerWeek: "",
+  minutesPerSession: "",
   goal: "",
   /** Mã dụng cụ member đang sẵn có (câu hỏi AVAILABLE_EQUIPMENT của khảo sát). */
   availableEquipment: [],
@@ -50,6 +51,9 @@ const EMPTY_FORM = {
 
 /** 1..7 training days; the label spells out what the number means at a glance. */
 const DAYS_PER_WEEK_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+
+/** Fixed levels of the onboarding question TRAINING_MINUTES_PER_SESSION. */
+const MINUTES_PER_SESSION_OPTIONS = [15, 30, 45, 60];
 
 /**
  * Danh sách dụng cụ (mã -> nhãn) cho ô checkbox ở hồ sơ.
@@ -61,7 +65,6 @@ const EQUIPMENT_LABEL_KEYS = {
   BODYWEIGHT_ONLY: "member.survey.questions.AVAILABLE_EQUIPMENT.options.BODYWEIGHT_ONLY",
   PULL_UP_BAR: "member.survey.questions.AVAILABLE_EQUIPMENT.options.PULL_UP_BAR",
   DIP_BARS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.DIP_BARS",
-  PULLUP_BARS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.PULLUP_BARS",
   RINGS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.RINGS",
   RESISTANCE_BAND: "member.survey.questions.AVAILABLE_EQUIPMENT.options.RESISTANCE_BAND",
   DUMBBELLS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.DUMBBELLS",
@@ -98,6 +101,9 @@ function toForm(profile) {
     fitnessLevel: profile.member?.levelName || "",
     // Seeded from the onboarding survey answer, then owned by this screen.
     daysPerWeek: profile.member?.daysPerWeek ? String(profile.member.daysPerWeek) : "",
+    minutesPerSession: profile.member?.minutesPerSession
+      ? String(profile.member.minutesPerSession)
+      : "",
     goal: normalizeGoal(profile.member?.goal),
     // Seeded from the onboarding survey answer ("Dụng cụ bạn đang sẵn có").
     availableEquipment: Array.isArray(profile.member?.availableEquipment)
@@ -174,6 +180,8 @@ export default function ProfilePage() {
       form.bio !== (profile.bio || "") ||
       form.fitnessLevel !== (profile.member?.levelName || "") ||
       form.daysPerWeek !== (profile.member?.daysPerWeek ? String(profile.member.daysPerWeek) : "") ||
+      form.minutesPerSession !==
+        (profile.member?.minutesPerSession ? String(profile.member.minutesPerSession) : "") ||
       form.goal !== normalizeGoal(profile.member?.goal) ||
       !sameEquipment(form.availableEquipment, profile.member?.availableEquipment)
     );
@@ -261,6 +269,12 @@ export default function ProfilePage() {
       return;
     }
 
+    // Số phút/buổi là bắt buộc để chọn đúng daily plan template.
+    if (!form.minutesPerSession) {
+      setFieldError({ minutesPerSession: t("member.profile.minutesRequired") });
+      return;
+    }
+
     // Dụng cụ sẵn có là bắt buộc (khảo sát cũng bắt buộc) — không có dụng cụ thì
     // không dựng được kế hoạch bài tập phù hợp.
     const equipment = form.availableEquipment || [];
@@ -281,6 +295,7 @@ export default function ProfilePage() {
         bio: form.bio,
         fitnessLevel: form.fitnessLevel,
         daysPerWeek: form.daysPerWeek ? Number(form.daysPerWeek) : null,
+        minutesPerSession: form.minutesPerSession ? Number(form.minutesPerSession) : null,
         goal: form.goal,
         availableEquipment: equipment,
       });
@@ -530,17 +545,31 @@ export default function ProfilePage() {
                 {profile?.role === "MEMBER" ? (
                   <>
                     <TextField
-                      label={t("member.profile.age")}
-                      value={
-                        profile?.age != null
-                          ? t("member.profile.yearsOld", { count: profile.age })
-                          : t("member.profile.notSpecified")
-                      }
+                      select
+                      label={t("member.profile.minutesPerSession")}
+                      value={form.minutesPerSession}
+                      onChange={set("minutesPerSession")}
                       fullWidth
                       size="small"
-                      InputProps={{ readOnly: true }}
-                      helperText={t("member.profile.ageHelper")}
-                    />
+                      disabled={!profile?.member || saving}
+                      error={Boolean(fieldError.minutesPerSession)}
+                      helperText={
+                        fieldError.minutesPerSession || t("member.profile.minutesHelper")
+                      }
+                      InputLabelProps={{ shrink: true }}
+                      SelectProps={{
+                        displayEmpty: true,
+                        SelectDisplayProps: {
+                          "aria-label": t("member.profile.minutesPerSession"),
+                        },
+                      }}
+                    >
+                      {MINUTES_PER_SESSION_OPTIONS.map((minutes) => (
+                        <MenuItem key={minutes} value={String(minutes)}>
+                          {t("member.profile.minutesValue", { count: minutes })}
+                        </MenuItem>
+                      ))}
+                    </TextField>
                     <TextField
                       select
                       label={t("member.profile.trainingDaysPerWeek")}

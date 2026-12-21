@@ -37,7 +37,6 @@ public final class EquipmentCodes {
             BODYWEIGHT,
             "PULL_UP_BAR",
             "DIP_BARS",
-            "PULLUP_BARS",
             "RINGS",
             "RESISTANCE_BAND",
             "DUMBBELLS",
@@ -51,7 +50,6 @@ public final class EquipmentCodes {
             BODYWEIGHT, "Bodyweight only (no equipment)",
             "PULL_UP_BAR", "Pull-up bar",
             "DIP_BARS", "Dip bars / parallel bars",
-            "PULLUP_BARS", "Pull-up bars (parallel bars)",
             "RINGS", "Gymnastic rings",
             "RESISTANCE_BAND", "Resistance band",
             "DUMBBELLS", "Dumbbells",
@@ -83,7 +81,9 @@ public final class EquipmentCodes {
         LEGACY_ALIASES.put("PULL UP BAR", "PULL_UP_BAR");
         LEGACY_ALIASES.put("PULLUP BAR", "PULL_UP_BAR");
         LEGACY_ALIASES.put("PULL-UP BARS", "PULL_UP_BAR");
-        // Xà song song.
+        // Ma cu "PULLUP_BARS" da duoc gop vao PULL_UP_BAR o V152.
+        LEGACY_ALIASES.put("PULLUP_BARS", "PULL_UP_BAR");
+        // Xà song song / dips dùng mã riêng.
         LEGACY_ALIASES.put("PARALLEL BARS", "DIP_BARS");
         LEGACY_ALIASES.put("DIP BARS", "DIP_BARS");
         LEGACY_ALIASES.put("DIP BAR", "DIP_BARS");

@@ -206,6 +206,8 @@ export default {
     statusSkipped: "Skipped",
     statusOptional: "Optional",
     moreItems: "+{count} more",
+    optionalWorkouts: "{count} optional workout(s)",
+    optionalWorkoutsHide: "Hide optional workouts",
     dropHere: "Drop here",
     footCount: "{used} of {max} training day{plural} this week",
     planned: "Planned",
@@ -1181,6 +1183,11 @@ export default {
     age: "Age",
     yearsOld: "{count} years old",
     ageHelper: "Taken from your onboarding survey answers.",
+    minutesPerSession: "Minutes per session",
+    minutesHelper:
+      "Applies immediately to the suggested plan. Pick the same level you chose in the survey so the schedule and suggestion show the same duration.",
+    minutesValue: "{count} min/session",
+    minutesRequired: "Select the minutes per session.",
     daysHelper: "How many days you train each week. Your weekly training plan follows this.",
     daysPendingHelper:
       "The change applies from next Monday ({{date}}). This week keeps the old plan ({{effective}} sessions/week). If you want to train more, add extra sessions from the library.",

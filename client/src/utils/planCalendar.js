@@ -122,10 +122,3 @@ export function scheduleNote(calendar) {
       : i18n.t("member:survey.planPreview.recoveryNone");
   return `${scope}; ${recovery}`;
 }
-
-/** 30 -> "25–30 min" (chip thời lượng), 30 -> "25-30 min / session" (màn Result). */
-export const durationRange = (minutes) =>
-  i18n.t("member:survey.planPreview.durationRange", {
-    min: Math.max(10, minutes - 5),
-    max: minutes,
-  });

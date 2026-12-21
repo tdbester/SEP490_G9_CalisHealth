@@ -110,6 +110,9 @@ export const memberScheduleApi = {
   getPlanPreview: () =>
     api.get("/member/schedule/plan-preview").then((res) => res.data),
 
+  applySuggestion: () =>
+    api.post("/member/schedule/apply-suggestion").then((res) => res.data),
+
   /**
    * Ràng buộc tuần hiện tại: weekStart/weekEnd, số ngày tập tối đa, số ngày
    * đã dùng và cờ đã chạm giới hạn.

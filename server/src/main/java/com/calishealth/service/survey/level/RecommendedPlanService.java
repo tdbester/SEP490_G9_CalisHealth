@@ -82,9 +82,9 @@ public class RecommendedPlanService {
             return null;
         }
         WeeklyRhythmRule rule = planner.pickRule(levelName, goal, daysPerWeek);
-        // Kế hoạch gợi ý KHÔNG còn cấu hình riêng ở bước Result: số tuần/số phút do nhịp tuần và
-        // chính các buổi tập trong template quyết định (planner đã áp mặc định khi rule thiếu).
-        return planner.build(template, rule, memberCodes);
+        // Kế hoạch gợi ý KHÔNG còn cấu hình riêng ở bước Result: số tuần do nhịp tuần
+        // quyết định, số phút là câu trả lời khảo sát/profile của member.
+        return planner.build(template, rule, memberCodes, estimatedMinutes);
     }
 
     /** Tên level trong DB so với tên level của template: so sánh không phân biệt hoa thường. */

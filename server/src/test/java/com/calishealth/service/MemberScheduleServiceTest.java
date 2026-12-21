@@ -256,36 +256,21 @@ class MemberScheduleServiceTest {
     // ------------------------------------------------------------ availableWorkouts
 
     @Test
-    @DisplayName("Sidebar workout: chỉ trả workout hệ thống đang publish, không trả daily plan template")
+    @DisplayName("Sidebar workout: không có template CM phù hợp -> không trả workout library")
     void availableWorkoutsFiltersNonSystemAndDraft() {
         stubUser();
         stubProfileEmpty();
         Exercise pushUp = exercise("PUSH_UP", "Push-up", "HEALTH", "REPS");
         WorkoutEntry published = workout("W1", "Full Body", "Beginner", true,
                 item(pushUp, 3, 10, null, 60));
-        WorkoutEntry draft = workout("W2", "Draft Plan", "Beginner", false,
-                item(pushUp, 3, 10, null, 60));
-        WorkoutEntry dailyPlan = workout("W3", "Daily Plan", "Beginner", true,
-                item(pushUp, 3, 10, null, 60));
-        dailyPlan.setType("DAILY_TRAINING_PLAN");
-        WorkoutEntry memberOne = workout("W4", "Member Plan", "Beginner", true,
-                item(pushUp, 3, 10, null, 60));
-        memberOne.setSystem(false);
-
-        when(workouts.findAll()).thenReturn(List.of(published, draft, dailyPlan, memberOne));
+        lenient().when(workouts.findAll()).thenReturn(List.of(published));
         lenient().when(templates.findAll()).thenReturn(List.of());
 
-        List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
-
-        assertEquals(1, cards.size());
-        assertEquals("W1", cards.get(0).code());
-        assertEquals("HEALTH", cards.get(0).category());
-        assertEquals(1, cards.get(0).exerciseCount());
-        assertEquals(List.of("HEALTH"), cards.get(0).categories());
+        assertTrue(service.availableWorkouts(EMAIL).isEmpty());
     }
 
     @Test
-    @DisplayName("Sidebar workout: lọc theo level của member")
+    @DisplayName("Sidebar workout: chỉ trả workout trong template, không lọc library theo level")
     void availableWorkoutsFiltersByMemberLevel() {
         stubUser();
         stubProfile("Advanced", 3);
@@ -295,13 +280,12 @@ class MemberScheduleServiceTest {
         WorkoutEntry advanced = workout("W2", "Advanced Plan", "Advanced", true,
                 item(pushUp, 3, 10, null, 60));
 
-        when(workouts.findAll()).thenReturn(List.of(beginner, advanced));
+        lenient().when(workouts.findAll()).thenReturn(List.of(beginner, advanced));
         lenient().when(templates.findAll()).thenReturn(List.of());
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 
-        assertEquals(1, cards.size());
-        assertEquals("W2", cards.get(0).code());
+        assertEquals(0, cards.size(), "Không có template -> sidebar rỗng, không fallback library");
     }
 
     @Test
@@ -329,7 +313,7 @@ class MemberScheduleServiceTest {
     }
 
     @Test
-    @DisplayName("Sidebar workout: member chưa có level thì trả về toàn bộ workout")
+    @DisplayName("Sidebar workout: member chưa có level và không có template -> rỗng")
     void availableWorkoutsReturnsAllWhenLevelUnknown() {
         stubUser();
         stubProfileEmpty();
@@ -337,27 +321,42 @@ class MemberScheduleServiceTest {
         WorkoutEntry beginner = workout("W1", "Beginner Plan", "Beginner", true, item(pushUp, 3, 10, null, 60));
         WorkoutEntry advanced = workout("W2", "Advanced Plan", "Advanced", true, item(pushUp, 3, 10, null, 60));
 
-        when(workouts.findAll()).thenReturn(List.of(beginner, advanced));
+        lenient().when(workouts.findAll()).thenReturn(List.of(beginner, advanced));
         lenient().when(templates.findAll()).thenReturn(List.of());
 
-        assertEquals(2, service.availableWorkouts(EMAIL).size());
+        assertEquals(0, service.availableWorkouts(EMAIL).size());
     }
 
     @Test
-    @DisplayName("Sidebar workout: workout trộn HEALTH và SKILL -> badge SKILL")
+    @DisplayName("Sidebar workout: badge lấy mục tiêu của profile, không suy từ bài tập")
     void availableWorkoutsPrefersSkillCategory() {
         stubUser();
-        stubProfileEmpty();
+        MemberProfile profile = new MemberProfile();
+        profile.setUser(member());
+        profile.setDaysPerWeek(3);
+        profile.setGoals("SKILLS");
+        FitnessLevel level = new FitnessLevel();
+        level.setName("Beginner");
+        profile.setFitnessLevel(level);
+        lenient().when(profiles.findByUserId(7L)).thenReturn(Optional.of(profile));
+
         Exercise pushUp = exercise("PUSH_UP", "Push-up", "HEALTH", "REPS");
         Exercise handstand = exercise("HANDSTAND", "Handstand", "SKILL", "REPS");
         WorkoutEntry mixed = workout("W1", "Mixed", "Beginner", true,
                 item(pushUp, 3, 10, null, 60), item(handstand, 3, 5, null, 60));
+        DailyPlanTemplate plan = template(1L, "PLAN_SKILL", "Beginner", 3, true);
+        plan.setGoal("SKILLS");
+        DailyPlanDay day = new DailyPlanDay();
+        day.setDayNumber(1);
+        day.setWorkout(mixed);
+        plan.setDays(List.of(day));
 
         when(workouts.findAll()).thenReturn(List.of(mixed));
-        lenient().when(templates.findAll()).thenReturn(List.of());
+        lenient().when(templates.findAll()).thenReturn(List.of(plan));
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 
+        assertEquals(1, cards.size());
         assertEquals("SKILL", cards.get(0).category());
         assertEquals(List.of("HEALTH", "SKILL"), cards.get(0).categories());
     }
@@ -526,8 +525,8 @@ class MemberScheduleServiceTest {
     }
 
     @Test
-    @DisplayName("Week rule: lịch đã gắn template nhiều buổi hơn profile -> lấy hạn mức lớn hơn")
-    void weekRuleUsesScheduleTemplateLimit() {
+    @DisplayName("Week rule: template cũ nhiều buổi hơn không được ép hạn mức")
+    void weekRuleUsesProfileLimitNotStaleTemplate() {
         stubUser();
         stubProfile("Beginner", 2);
         LocalDate monday = mondayOfThisWeek();
@@ -537,7 +536,7 @@ class MemberScheduleServiceTest {
         when(schedules.findByUserIdAndPlanMonth(7L, monday.withDayOfMonth(1)))
                 .thenReturn(Optional.of(current));
 
-        assertEquals(5, service.weekRule(EMAIL).maxDaysPerWeek());
+        assertEquals(2, service.weekRule(EMAIL).maxDaysPerWeek());
     }
 
     @Test
@@ -746,12 +745,13 @@ class MemberScheduleServiceTest {
             SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
 
             assertEquals(3, suggestion.days().size());
-            // Buổi W1 đã có trong lịch ở thứ 4 (9/12) -> GIỮ NGUYÊN ngày đó,
-            // không dồn sang hôm nay (tránh gợi ý lần hai cho cùng một bài).
-            assertEquals(LocalDate.of(2026, 12, 9), suggestion.days().get(0).date());
+            // Ngày gợi ý thứ 2 (thứ 2/12-07) đã trôi qua -> dồn sang thứ 3/12-08 (hôm nay).
+            // Buổi W1 cũ ở 9/12 không còn được giữ: suggestion là bản kế hoạch cố định.
+            assertEquals(LocalDate.of(2026, 12, 8), suggestion.days().get(0).date());
             assertEquals("W1", suggestion.days().get(0).workoutCode());
-            // Buổi W2 gợi ý ở thứ 4 nhưng thứ 4 đã có buổi tập -> dồn sang thứ 5.
-            assertEquals(LocalDate.of(2026, 12, 10), suggestion.days().get(1).date());
+            // Thứ 4 (9/12) dù đang có W1 vẫn là ngày gợi ý của W2 — khi bấm
+            // "Xây dựng theo gợi ý" backend sẽ thay W1 bằng W2 đúng kế hoạch.
+            assertEquals(LocalDate.of(2026, 12, 9), suggestion.days().get(1).date());
             assertEquals("W2", suggestion.days().get(1).workoutCode());
             // Buổi W3 (thứ 6) chưa qua và còn trống -> giữ nguyên.
             assertEquals(LocalDate.of(2026, 12, 11), suggestion.days().get(2).date());
@@ -1426,45 +1426,52 @@ class MemberScheduleServiceTest {
     // ---------------------------------------------------------- ước lượng thời lượng
 
     @Test
-    @DisplayName("Ước lượng thời lượng: workout rỗng -> 0 phút")
+    @DisplayName("Thời lượng sidebar với workout rỗng vẫn lấy số phút member chọn")
     void estimatedMinutesIsZeroForEmptyWorkout() {
         stubUser();
-        stubProfileEmpty();
         WorkoutEntry empty = workout("W1", "Empty", "Beginner", true);
+        stubTemplateWithMemberMinutes(empty, 30);
 
-        when(workouts.findAll()).thenReturn(List.of(empty));
-        lenient().when(templates.findAll()).thenReturn(List.of());
-
-        assertEquals(0, service.availableWorkouts(EMAIL).get(0).durationMinutes());
+        assertEquals(30, service.availableWorkouts(EMAIL).get(0).durationMinutes());
     }
 
     @Test
-    @DisplayName("Ước lượng thời lượng: 3 hiệp x 10 reps + nghỉ 60s -> 4 phút")
+    @DisplayName("Thời lượng sidebar lấy số phút member chọn, không tính từ reps/hiệp")
     void estimatedMinutesCountsRepsAndRest() {
         stubUser();
-        stubProfileEmpty();
-        Exercise pushUp = exercise("PUSH_UP", "Push-up", "HEALTH", "REPS");
-        WorkoutEntry w = workout("W1", "Full Body", "Beginner", true, item(pushUp, 3, 10, null, 60));
+        WorkoutEntry w = workout("W1", "Full Body", "Beginner", true,
+                item(exercise("PUSH_UP", "Push-up", "HEALTH", "REPS"), 3, 10, null, 60));
+        stubTemplateWithMemberMinutes(w, 30);
 
-        when(workouts.findAll()).thenReturn(List.of(w));
-        lenient().when(templates.findAll()).thenReturn(List.of());
-
-        // 3 hiệp * (10 reps * 3s) = 90s + 2 * 60s nghỉ = 210s -> 4 phút (làm tròn)
-        assertEquals(4, service.availableWorkouts(EMAIL).get(0).durationMinutes());
+        assertEquals(30, service.availableWorkouts(EMAIL).get(0).durationMinutes());
     }
 
     @Test
-    @DisplayName("Ước lượng thời lượng: bài HOLD dùng durationSeconds")
+    @DisplayName("Thời lượng sidebar với bài HOLD vẫn lấy số phút member chọn")
     void estimatedMinutesUsesDurationForHoldExercises() {
         stubUser();
-        stubProfileEmpty();
-        Exercise plank = exercise("PLANK", "Plank", "HEALTH", "HOLD");
-        WorkoutEntry w = workout("W1", "Full Body", "Beginner", true, item(plank, 3, null, 60, 30));
+        WorkoutEntry w = workout("W1", "Full Body", "Beginner", true,
+                item(exercise("PLANK", "Plank", "HEALTH", "HOLD"), 3, null, 60, 30));
+        stubTemplateWithMemberMinutes(w, 45);
 
-        when(workouts.findAll()).thenReturn(List.of(w));
-        lenient().when(templates.findAll()).thenReturn(List.of());
+        assertEquals(45, service.availableWorkouts(EMAIL).get(0).durationMinutes());
+    }
 
-        // 3 * 60s + 2 * 30s nghỉ = 240s -> 4 phút
-        assertEquals(4, service.availableWorkouts(EMAIL).get(0).durationMinutes());
+    private void stubTemplateWithMemberMinutes(WorkoutEntry workout, int minutes) {
+        MemberProfile profile = new MemberProfile();
+        profile.setUser(member());
+        profile.setDaysPerWeek(3);
+        profile.setMinutesPerSession(minutes);
+        FitnessLevel level = new FitnessLevel();
+        level.setName("Beginner");
+        profile.setFitnessLevel(level);
+        lenient().when(profiles.findByUserId(7L)).thenReturn(Optional.of(profile));
+        DailyPlanTemplate plan = template(1L, "PLAN_BEG_3", "Beginner", 3, true);
+        DailyPlanDay day = new DailyPlanDay();
+        day.setDayNumber(1);
+        day.setWorkout(workout);
+        plan.setDays(List.of(day));
+        when(workouts.findAll()).thenReturn(List.of(workout));
+        lenient().when(templates.findAll()).thenReturn(List.of(plan));
     }
 }
