@@ -73,6 +73,7 @@ class MemberScheduleServiceTest {
     @Mock private MemberProfileRepository profiles;
     @Mock private UserRepository users;
     @Mock private MemberPlanSettingsService planSettings;
+    @Mock private com.calishealth.service.EquipmentAdapterService equipmentAdapter;
     private WeeklySchedulePlanner planner;
     private MemberScheduleService service;
 
@@ -229,10 +230,10 @@ class MemberScheduleServiceTest {
     @BeforeEach
     void setUp() {
         planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
-                mock(ExerciseRepository.class), mock(com.calishealth.service.EquipmentAdapterService.class));
+                mock(ExerciseRepository.class), equipmentAdapter);
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
-                mock(com.calishealth.service.EquipmentAdapterService.class),
+                equipmentAdapter,
                 mock(com.calishealth.repository.SurveySessionRepository.class));
         // Chua co ban ghi cau hinh -> so buoi/tuan lay tu ho so.
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
@@ -305,6 +306,50 @@ class MemberScheduleServiceTest {
 
         when(workouts.findAll()).thenReturn(List.of(inPlan, notInPlan));
         lenient().when(templates.findAll()).thenReturn(List.of(plan));
+
+        List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
+
+        assertEquals(1, cards.size());
+        assertEquals("W1", cards.get(0).code());
+    }
+
+    @Test
+    @DisplayName("Sidebar workout: bỏ workout template không còn hợp dụng cụ member")
+    void availableWorkoutsDropsWorkoutsMissingEquipment() {
+        stubUser();
+        MemberProfile profile = new MemberProfile();
+        profile.setUser(member());
+        profile.setDaysPerWeek(2);
+        profile.setAvailableEquipment(com.calishealth.dtos.EquipmentCodes.toJson(
+                List.of("PULL_UP_BAR")));
+        FitnessLevel beginnerLevel = new FitnessLevel();
+        beginnerLevel.setName("Beginner");
+        profile.setFitnessLevel(beginnerLevel);
+        lenient().when(profiles.findByUserId(7L)).thenReturn(Optional.of(profile));
+
+        Exercise pushUp = exercise("PUSH_UP", "Push-up", "HEALTH", "REPS");
+        Exercise dip = exercise("EX_DIP", "Parallel bar dip", "HEALTH", "REPS");
+        WorkoutEntry usable = workout("W1", "Bodyweight Push", "Beginner", true,
+                item(pushUp, 3, 10, null, 60));
+        WorkoutEntry unusable = workout("W2", "Dip Session", "Beginner", true,
+                item(dip, 3, 8, null, 60));
+
+        DailyPlanTemplate plan = template(1L, "PLAN_BEG_2", "Beginner", 2, true);
+        DailyPlanDay first = new DailyPlanDay();
+        first.setDayNumber(1);
+        first.setWorkout(usable);
+        DailyPlanDay second = new DailyPlanDay();
+        second.setDayNumber(2);
+        second.setWorkout(unusable);
+        plan.setDays(List.of(first, second));
+
+        when(workouts.findAll()).thenReturn(List.of(usable, unusable));
+        lenient().when(templates.findAll()).thenReturn(List.of(plan));
+        lenient().when(equipmentAdapter.adapt(eq(usable), any(), eq(7L), eq(true)))
+                .thenReturn(com.calishealth.dtos.EquipmentDtos.AdaptationResult.empty());
+        lenient().when(equipmentAdapter.adapt(eq(unusable), any(), eq(7L), eq(true)))
+                .thenReturn(new com.calishealth.dtos.EquipmentDtos.AdaptationResult(
+                        java.util.Map.of(), java.util.Map.of(), java.util.Set.of("EX_DIP")));
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 

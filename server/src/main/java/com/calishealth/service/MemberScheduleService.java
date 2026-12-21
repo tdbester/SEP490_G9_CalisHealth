@@ -185,7 +185,7 @@ public class MemberScheduleService {
                 template.getLevel(),
                 template.getDaysPerWeek(),
                 WeeklyRhythm.today().getYear(),
-                templateDays(template),
+                templateDays(user, template),
                 planStartedOn,
                 durationWeeks,
                 planExpired));
@@ -269,6 +269,40 @@ public class MemberScheduleService {
                 .toList();
     }
 
+    /**
+     * Template days đã lọc theo dụng cụ member đang có. Đây là nguồn duy nhất
+     * cho sidebar, suggestion và validate lưu, nên đổi dụng cụ trong profile
+     * lập tức làm các workout không còn phù hợp biến mất khỏi kế hoạch.
+     */
+    private List<PlanDayResponse> templateDays(User user, DailyPlanTemplate template) {
+        List<String> owned = memberEquipment(user);
+        Map<String, WorkoutEntry> byCode = workouts.findAll().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(workout -> workout.getCode() != null)
+                .collect(Collectors.toMap(
+                        WorkoutEntry::getCode, workout -> workout, (a, b) -> a, LinkedHashMap::new));
+        return templateDays(template).stream()
+                .filter(day -> {
+                    WorkoutEntry workout = byCode.get(day.workoutCode());
+                    return workout == null || workoutUsableWithEquipment(workout, owned, user.getId());
+                })
+                .toList();
+    }
+
+    /** Workout chỉ dùng được nếu sau strict adaptation vẫn còn ít nhất một bài. */
+    private boolean workoutUsableWithEquipment(WorkoutEntry workout, List<String> owned, Long memberId) {
+        com.calishealth.dtos.EquipmentDtos.AdaptationResult adapted =
+                equipmentAdapter.adapt(workout, owned, memberId, true);
+        if (adapted == null) {
+            return true;
+        }
+        long total = workout.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(item -> item.getExercise() != null)
+                .count();
+        return total > adapted.dropped().size();
+    }
+
     // ------------------------------------------------------------------ schedule
 
     /**
@@ -348,9 +382,9 @@ public class MemberScheduleService {
             if (stale.isEmpty()) {
                 continue;
             }
-            stale.forEach(schedule.getEntries()::remove);
+            stale.forEach(entry -> entry.setSource("SYSTEM_OPTIONAL"));
             schedules.save(schedule);
-            log.info("Removed {} system workout(s) from future weeks for member {}",
+            log.info("Marked {} system workout(s) after current week as optional for member {}",
                     stale.size(), user.getId());
         }
     }
@@ -387,9 +421,16 @@ public class MemberScheduleService {
             if (stale.isEmpty()) {
                 continue;
             }
-            stale.forEach(schedule.getEntries()::remove);
+            stale.forEach(entry -> {
+                if ("SYSTEM".equalsIgnoreCase(entry.getSource())) {
+                    // Workout của kế hoạch cũ/không còn hợp dụng cụ -> giữ làm
+                    // lịch sử để member có thể tập thêm, nhưng không còn là
+                    // SYSTEM của kế hoạch hiện tại.
+                    entry.setSource("SYSTEM_OPTIONAL");
+                }
+            });
             schedules.save(schedule);
-            log.info("Removed {} stale system workout(s) from current week for member {}",
+            log.info("Marked {} stale system workout(s) as optional for member {}",
                     stale.size(), user.getId());
         }
     }
