@@ -376,6 +376,29 @@ class MediaRegistryServiceCoverageTest {
     }
 
     @Test
+    @DisplayName("applyReferenceState: file trong thung rac nhung con bai dung -> khoi phuc ACTIVE")
+    void applyReferenceStateRestoresTrashedFileStillUsed() {
+        MediaFile trashed = file("/media/exercise-demos/a.mp4", MediaFile.TRASHED);
+        trashed.setPurgeAt(LocalDateTime.now().plusDays(2));
+
+        registry.applyReferenceState(trashed, MediaFile.ACTIVE, "Khong con dung", LocalDateTime.now());
+
+        assertThat(trashed.getStatus()).isEqualTo(MediaFile.ACTIVE);
+        assertThat(trashed.getPurgeAt()).isNull();
+        assertThat(trashed.isWasLinked()).isTrue();
+    }
+
+    @Test
+    @DisplayName("applyReferenceState: file trong thung rac va khong con bai dung -> giu trong thung rac")
+    void applyReferenceStateKeepsTrashedFileUnused() {
+        MediaFile trashed = file("/media/exercise-demos/a.mp4", MediaFile.TRASHED);
+
+        registry.applyReferenceState(trashed, null, "Khong con dung", LocalDateTime.now());
+
+        assertThat(trashed.getStatus()).isEqualTo(MediaFile.TRASHED);
+    }
+
+    @Test
     @DisplayName("applyReferenceState: con bai dung -> ACTIVE")
     void applyReferenceStateActivatesFile() {
         MediaFile file = file("/media/exercise-demos/a.mp4", MediaFile.ORPHANED);
