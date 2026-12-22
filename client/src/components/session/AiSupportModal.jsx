@@ -136,15 +136,17 @@ export default function AiSupportModal({
 
   /** Chuỗi mô tả ngữ cảnh buổi tập hiển thị trong chip. */
   const contextLabel = useMemo(() => {
-    const date = sessionDate
-      ? new Intl.DateTimeFormat("en", { day: "2-digit", month: "short" }).format(
-          new Date(sessionDate),
-        )
-      : new Intl.DateTimeFormat("en", { day: "2-digit", month: "short" }).format(new Date());
+    // Ngày phải theo ngôn ngữ đang xem: tiếng Việt là dd/MM/yyyy, tiếng Anh là
+    // "dd MMM". Trước đây luôn dùng locale "en" nên bản tiếng Việt vẫn hiện
+    // "19 Dec" thay vì "19/12/2026".
+    const isVi = i18n.language?.startsWith("vi");
+    const value = sessionDate ? new Date(sessionDate) : new Date();
+    const date = isVi
+      ? `${String(value.getDate()).padStart(2, "0")}/${String(value.getMonth() + 1).padStart(2, "0")}/${value.getFullYear()}`
+      : new Intl.DateTimeFormat("en", { day: "2-digit", month: "short" }).format(value);
     const sourceLabel = t(`member:aiSupport.${SOURCE_KEYS[source] ?? SOURCE_KEYS.camera}`);
     return [exerciseName, sourceLabel, date].filter(Boolean).join(" · ");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exerciseName, sessionDate, source, t]);
+  }, [exerciseName, sessionDate, source, t, i18n.language]);
 
   // Mở popup -> dùng lại phiên chat đang lưu (đóng rồi mở lại vẫn giữ hội
   // thoại và lượt/phiên), rồi lấy quota + lịch sử của phiên đó.

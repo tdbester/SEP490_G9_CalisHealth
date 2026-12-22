@@ -195,6 +195,7 @@ export default {
     savingSchedule: "Đang lưu...",
     planMeta: "{level} · {days} ngày/tuần",
     planDay: "Ngày {number}",
+    equipmentMissing: "{count} bài cần dụng cụ bạn chưa có",
     thisWeek: "Tuần này",
     otherWeeksLocked: "Bạn chỉ có thể xếp buổi tập cho tuần hiện tại. Các tuần khác đã khoá.",
     pastDaysLocked: "Những ngày đã trôi qua đã khoá. Bạn vẫn có thể sắp xếp lại buổi tập của các ngày còn lại trong tuần.",

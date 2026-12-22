@@ -179,7 +179,13 @@ export default function MemberExerciseListPage() {
       });
 
       if (data) {
-        setExercises(data.items || []);
+        setExercises((data.items || []).map((item) => ({
+          ...item,
+          name: item.title ?? item.name,
+          // Bản VI lấy từ server (content manager nhập) để tên ở danh sách khớp
+          // với màn chi tiết, không phụ thuộc từ điển i18n.
+          nameVi: item.titleVi ?? item.nameVi,
+        })));
         setTotalPages(data.totalPages || 1);
       }
     } catch (err) {

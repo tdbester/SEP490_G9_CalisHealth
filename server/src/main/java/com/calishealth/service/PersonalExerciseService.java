@@ -621,9 +621,7 @@ public class PersonalExerciseService {
     }
 
     private PersonalExerciseResponseDTO toResponse(Exercise exercise, String rejectionReason) {
-        List<String> steps = exercise.getGuideSteps() == null || exercise.getGuideSteps().isBlank()
-                ? List.of()
-                : exercise.getGuideSteps().lines().map(String::trim).filter(step -> !step.isBlank()).toList();
+        List<String> steps = GuideText.split(exercise.getGuideSteps());
         return new PersonalExerciseResponseDTO(
                 exercise.getId(),
                 exercise.getName(),

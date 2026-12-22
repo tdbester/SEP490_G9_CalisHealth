@@ -225,7 +225,10 @@ public class ExerciseService {
                 exercise.getTargetSkill() == null ? null
                         : ExerciseFilterRequestDTO.TargetSkill.valueOf(exercise.getTargetSkill().name()),
                 exercise.getIcon(),
-                lockedExerciseIds == null ? null : lockedExerciseIds.contains(exercise.getId()));
+                lockedExerciseIds == null ? null : lockedExerciseIds.contains(exercise.getId()),
+                // Bản VI phải đi cùng danh sách, nếu không client rơi về từ điển
+                // i18n và tên ở danh sách lệch với tên ở màn chi tiết.
+                exercise.getNameVi());
     }
 
     /**
@@ -274,9 +277,7 @@ public class ExerciseService {
         if (guide == null || guide.isBlank()) {
             guide = exercise.getExecutionSteps();
         }
-        List<String> steps = guide == null || guide.isBlank()
-                ? List.of()
-                : guide.lines().map(String::trim).filter(line -> !line.isBlank()).toList();
+        List<String> steps = GuideText.split(guide);
 
         List<ProgressionRule> connected = exercise.getId() == null
                 ? List.of()
@@ -311,9 +312,7 @@ public class ExerciseService {
 
         // Bản tiếng Việt của từng bước; rỗng khi content manager chưa nhập, front-end sẽ
         // rơi về guideSteps tiếng Anh.
-        List<String> stepsVi = exercise.getExecutionStepsVi() == null || exercise.getExecutionStepsVi().isBlank()
-                ? List.of()
-                : exercise.getExecutionStepsVi().lines().map(String::trim).filter(line -> !line.isBlank()).toList();
+        List<String> stepsVi = GuideText.split(exercise.getExecutionStepsVi());
 
         ExercisePhysiologyDTO physiology = loadPhysiology(exercise.getId());
 

@@ -131,8 +131,10 @@ public class MemberScheduleService {
         int minutes = displayMinutes(user);
         String goal = displayGoal(user);
         Set<String> allowedSet = new java.util.HashSet<>(allowed);
+        List<String> owned = memberEquipment(user);
         return schedulableWorkouts().stream()
                 .filter(workout -> allowedSet.contains(workout.getCode()))
+                .filter(workout -> workoutUsableWithEquipment(workout, owned, user.getId()))
                 .map(workout -> toWorkoutCard(workout, minutes, goal))
                 .sorted(Comparator.comparing(AvailableWorkoutResponse::category)
                         .thenComparing(AvailableWorkoutResponse::level)
@@ -181,7 +183,7 @@ public class MemberScheduleService {
         boolean planExpired = planStartedOn != null
                 && durationWeeks > 0
                 && !WeeklyRhythm.today().isBefore(planStartedOn.plusWeeks(durationWeeks));
-        List<PlanDayResponse> days = templateDays(template);
+        List<PlanDayResponse> days = templateDays(template, memberEquipment(user), user.getId());
         return Optional.of(new PlanInfoResponse(
                 template.getCode(),
                 template.getName(),
@@ -191,7 +193,7 @@ public class MemberScheduleService {
                 // survey/result), không lấy mặc định từ template.
                 desiredDays > 0 ? desiredDays : template.getDaysPerWeek(),
                 WeeklyRhythm.today().getYear(),
-                templateDays(user, template),
+                days,
                 planStartedOn,
                 durationWeeks,
                 planExpired));
@@ -268,6 +270,22 @@ public class MemberScheduleService {
      * {@code planInfo}), không lặp ngày ở đây vì mỗi ngày là một workout riêng.</p>
      */
     private List<PlanDayResponse> templateDays(DailyPlanTemplate template) {
+        return templateDays(template, List.of(), null);
+    }
+
+    /**
+     * Các ngày tập của template kèm số bài không tập được với dụng cụ member có.
+     *
+     * <p>Việc điều chỉnh bài theo dụng cụ do {@link EquipmentAdapterService} quyết
+     * định (thay được thì thay, không thì gắn cờ). Ở đây chỉ đếm phần không thay
+     * được để màn lịch báo trước cho member.</p>
+     *
+     * @param template    template đang áp dụng
+     * @param owned       mã dụng cụ member đang có
+     * @param memberId    id member (để lọc bài đã mở khoá); null = không lọc
+     */
+    private List<PlanDayResponse> templateDays(DailyPlanTemplate template, List<String> owned,
+                                               Long memberId) {
         return template.getDays().stream()
                 .filter(day -> day.getWorkout() != null)
                 .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
@@ -275,8 +293,20 @@ public class MemberScheduleService {
                         day.getDayNumber(),
                         day.getWorkout().getCode(),
                         day.getWorkout().getName(),
-                        day.getWorkout().getNameVi()))
+                        day.getWorkout().getNameVi(),
+                        missingEquipmentCount(day.getWorkout(), owned, memberId)))
                 .toList();
+    }
+
+    /** Số bài trong buổi không thay thế được vì member thiếu dụng cụ. */
+    private int missingEquipmentCount(WorkoutEntry workout, List<String> owned, Long memberId) {
+        AdaptationResult adaptation = equipmentAdapter.adapt(workout, owned, memberId);
+        if (adaptation == null || adaptation.details() == null) {
+            return 0;
+        }
+        return (int) adaptation.details().values().stream()
+                .filter(AdaptedExercise::equipmentMissing)
+                .count();
     }
 
     /**
@@ -954,8 +984,20 @@ public class MemberScheduleService {
         // Xoá các entry của tuần này ở mọi tháng liên quan rồi flush NGAY:
         // nếu chỉ remove rồi addAll, Hibernate sẽ INSERT dòng mới trước khi
         // DELETE dòng cũ và đụng unique key theo ngày.
+        //
+        // Trước khi xoá, chụp lại trạng thái/nguồn/override của từng entry để
+        // entry dựng lại mang đúng dữ liệu đó. Nếu không, member đổi bài trong
+        // /schedule rồi bấm lưu là mất sạch phần đã đổi và buổi đã tập xong bị
+        // đưa về PENDING.
+        Map<String, MemberScheduleEntry> preservedByKey = new LinkedHashMap<>();
         for (LocalDate month : months) {
             MemberSchedule schedule = findOrCreateSchedule(user, month);
+            schedule.getEntries().stream()
+                    .filter(entry -> !entry.getScheduleDate().isBefore(weekStart)
+                            && !entry.getScheduleDate().isAfter(weekEnd))
+                    .filter(entry -> !entry.getScheduleDate().isBefore(today))
+                    .forEach(entry -> preservedByKey.putIfAbsent(
+                            entryKey(entry.getScheduleDate(), entry.getWorkout().getCode()), entry));
             List<MemberScheduleEntry> stale = schedule.getEntries().stream()
                     .filter(entry -> !entry.getScheduleDate().isBefore(weekStart)
                             && !entry.getScheduleDate().isAfter(weekEnd))
@@ -988,7 +1030,7 @@ public class MemberScheduleService {
                 continue;
             }
             MemberSchedule schedule = findOrCreateSchedule(user, month);
-            List<MemberScheduleEntry> built = buildEntries(schedule, forMonth);
+            List<MemberScheduleEntry> built = buildEntries(schedule, forMonth, preservedByKey);
             schedule.getEntries().addAll(built);
             schedules.saveAndFlush(schedule);
         }
@@ -1154,10 +1196,15 @@ public class MemberScheduleService {
 
         // Xoá lịch cũ và flush NGAY: nếu chỉ clear() rồi addAll(), Hibernate sẽ
         // INSERT dòng mới trước khi DELETE dòng cũ và đụng unique key theo ngày.
+        // Chụp lại trạng thái/nguồn/override trước khi xoá để không mất phần
+        // member đã đổi bài hay buổi đã tập xong.
+        Map<String, MemberScheduleEntry> preservedByKey = new LinkedHashMap<>();
+        schedule.getEntries().forEach(entry -> preservedByKey.putIfAbsent(
+                entryKey(entry.getScheduleDate(), entry.getWorkout().getCode()), entry));
         schedule.getEntries().clear();
         schedules.saveAndFlush(schedule);
 
-        List<MemberScheduleEntry> entries = buildEntries(schedule, request.entries());
+        List<MemberScheduleEntry> entries = buildEntries(schedule, request.entries(), preservedByKey);
         schedule.getEntries().addAll(entries);
 
         return toResponse(schedules.saveAndFlush(schedule));
@@ -1707,9 +1754,20 @@ public class MemberScheduleService {
      * Dựng các entry cho một tháng từ danh sách request đã được validate.
      * Ràng buộc tuần đã được kiểm tra ở {@link #validateWeekEntries}.
      */
+    /**
+     * Khoá nhận diện một buổi trong tuần: ngày + mã workout.
+     *
+     * Dùng để ghép entry mới với entry cũ cùng buổi khi lưu lại tuần, nhờ đó giữ
+     * được trạng thái, nguồn và các bài đã đổi.
+     */
+    private static String entryKey(LocalDate date, String workoutCode) {
+        return date + "|" + (workoutCode == null ? "" : workoutCode);
+    }
+
     private List<MemberScheduleEntry> buildEntries(
             MemberSchedule schedule,
-            List<ScheduleEntryRequest> requests) {
+            List<ScheduleEntryRequest> requests,
+            Map<String, MemberScheduleEntry> preservedByKey) {
 
         if (requests == null || requests.isEmpty()) {
             return new ArrayList<>();
@@ -1751,7 +1809,19 @@ public class MemberScheduleService {
             entry.setScheduleDate(request.date());
             entry.setWorkout(workout);
             entry.setOrderInDay(request.orderInDay() == null ? defaultOrder : request.orderInDay());
-            entry.setStatus("PENDING");
+            // Mang theo dữ liệu riêng của member cho đúng buổi này: buổi đã tập
+            // xong không bị đưa về PENDING, và các bài đã đổi dụng cụ/độ khó
+            // không bị mất khi lưu lại tuần.
+            MemberScheduleEntry previous = preservedByKey == null
+                    ? null
+                    : preservedByKey.get(entryKey(request.date(), workout.getCode()));
+            if (previous != null) {
+                entry.setStatus(previous.getStatus());
+                entry.setSource(previous.getSource());
+                entry.setExerciseOverrides(previous.getExerciseOverrides());
+            } else {
+                entry.setStatus("PENDING");
+            }
             entries.add(entry);
         }
 

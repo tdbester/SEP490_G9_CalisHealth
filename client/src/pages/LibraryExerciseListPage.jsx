@@ -572,6 +572,9 @@ export default function ExerciseListPage() {
       setExercises(content.map((item) => ({
         ...item,
         name: item.title,
+        // Tên tiếng Việt do content manager nhập, đi cùng danh sách để khớp với
+        // tên ở màn chi tiết (trước đây danh sách rơi về từ điển i18n nên lệch).
+        nameVi: item.titleVi,
         muscleGroup: item.targetMuscle,
         sets: item.sets,
         repsOrDuration: item.duration

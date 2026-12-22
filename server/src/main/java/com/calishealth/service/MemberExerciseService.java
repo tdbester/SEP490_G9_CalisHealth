@@ -54,9 +54,7 @@ public class MemberExerciseService {
         if (guide == null || guide.isBlank()) {
             guide = exercise.getGuide();
         }
-        List<String> steps = guide == null || guide.isBlank()
-                ? List.of()
-                : guide.lines().map(String::trim).filter(line -> !line.isBlank()).toList();
+        List<String> steps = GuideText.split(guide);
 
         return new MemberExerciseDetailResponseDTO(
                 exercise.getId(),
@@ -78,9 +76,7 @@ public class MemberExerciseService {
                 exercise.getVideoUrl(),
                 exercise.getAnatomyImageUrl(),
                 steps,
-                exercise.getGuideStepsVi() == null || exercise.getGuideStepsVi().isBlank()
-                        ? List.of()
-                        : exercise.getGuideStepsVi().lines().map(String::trim).filter(line -> !line.isBlank()).toList(),
+                GuideText.split(exercise.getGuideStepsVi()),
                 exercise.getAuthor() == null ? null : exercise.getAuthor().getFullName(),
                 timeAgo(exercise.getCreatedAt()),
                 exercise.getSaveCount() == null ? 0 : exercise.getSaveCount(),
@@ -159,7 +155,9 @@ public class MemberExerciseService {
                         exercise.getSaveCount() == null ? 0 : exercise.getSaveCount(),
                         savedIds.contains(exercise.getId()),
                         exercise.getStatus(),
-                        exercise.getEquipment()))
+                        exercise.getEquipment(),
+                        // Bản VI phải đi cùng danh sách để khớp tên với màn chi tiết.
+                        exercise.getNameVi()))
                 .toList();
 
         return new PageResponseDTO<>(

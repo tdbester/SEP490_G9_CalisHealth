@@ -131,8 +131,21 @@ public final class MemberScheduleDtos {
             String workoutCode,
             String workoutName,
             /** Bản tiếng Việt của {@code workoutName}; null khi chưa có bản dịch. */
-            String workoutNameVi
-    ) {}
+            String workoutNameVi,
+            /**
+             * Số bài trong buổi mà member chưa có dụng cụ và hệ thống cũng không
+             * tìm được bài thay thế (0 = buổi tập chạy được với dụng cụ hiện có).
+             *
+             * <p>Màn lịch dùng số này để báo trước cho member, thay vì để họ vào
+             * tập mới thấy bài bị gắn cờ "cần dụng cụ".</p>
+             */
+            int equipmentMissingCount
+    ) {
+        /** Constructor tương thích ngược — trước khi có {@code equipmentMissingCount}. */
+        public PlanDayResponse(int dayNumber, String workoutCode, String workoutName, String workoutNameVi) {
+            this(dayNumber, workoutCode, workoutName, workoutNameVi, 0);
+        }
+    }
 
     /**
      * Ràng buộc tuần hiện tại mà màn "Workout schedule" áp dụng:

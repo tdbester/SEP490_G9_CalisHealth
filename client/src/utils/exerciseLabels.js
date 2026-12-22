@@ -128,6 +128,25 @@ export function contentText(english, vietnamese) {
 }
 
 /**
+ * Chọn nội dung một bước hướng dẫn theo ngôn ngữ hiện tại.
+ *
+ * <p>Khác {@link contentText} ở chỗ bản tiếng Việt là MỘT DANH SÁCH bước: nếu có
+ * bản dịch thì phải lấy trọn bộ theo index của chính nó, không ghép từng bước
+ * giữa hai bản. Bản EN và VI có thể tách câu khác nhau (bản VI gộp 2 câu thành
+ * 1 bước), ghép theo index sẽ ra danh sách nửa Việt nửa Anh.</p>
+ *
+ * @param {string} english nội dung bước tiếng Anh
+ * @param {string[]|null|undefined} vietnameseSteps toàn bộ bước tiếng Việt
+ * @param {number} index vị trí bước
+ */
+export function localizedGuideStep(english, vietnameseSteps, index) {
+  const steps = Array.isArray(vietnameseSteps) ? vietnameseSteps : [];
+  if (steps.length === 0) return english;
+  const step = typeof steps[index] === "string" ? steps[index].trim() : "";
+  return step || english;
+}
+
+/**
  * Nhãn mức rủi ro của hồ sơ sinh lý (Valsalva, tiêu hoá, huyết áp).
  *
  * <p>Đây là mã chuẩn trong DB ({@code LOW}, {@code NONE}, {@code MODERATE}...), phải dịch

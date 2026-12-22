@@ -472,8 +472,10 @@ export default function ExerciseDetailPage() {
   const displayedExercise = {
     ...localizedExercise,
     name:
+      // `localizedExercise.name` đã đi qua từ điển seed; dùng nó làm bản gốc để
+      // tên ở màn chi tiết khớp với danh sách khi DB chưa có `name_vi`.
       localized(
-        exercise.name || exercise.title,
+        localizedExercise.name || exercise.title,
         exercise.titleVi || exercise.nameVi,
       ) || localizedExercise.name,
     description:

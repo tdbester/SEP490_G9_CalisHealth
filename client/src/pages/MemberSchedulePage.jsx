@@ -308,6 +308,15 @@ export default function MemberSchedulePage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
+  /** Tăng khi quay lại tab để nạp lại plan/suggestion sau khi làm survey. */
+  const [refreshKey, setRefreshKey] = useState(0);
+  /**
+   * Lịch đã nạp từ server lần gần nhất.
+   *
+   * Dùng để biết member có thay đổi CHƯA LƯU hay không: nạp lại khi quay về tab
+   * mà không kiểm tra sẽ xoá mất các buổi member vừa kéo thả.
+   */
+  const loadedPlannedRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [savedMessage, setSavedMessage] = useState("");
@@ -370,11 +379,11 @@ export default function MemberSchedulePage() {
       try {
         const [available, plan, rule, suggestion] = await Promise.all([
           memberScheduleApi.getAvailableWorkouts(),
+          // Không chặn màn hình nếu plan info / gợi ý lỗi: lịch vẫn dùng được.
           memberScheduleApi.getPlanInfo().catch(() => null),
           // Không nuốt lỗi: nếu week-rule fail thì lịch sẽ hiện trống và member
           // tưởng mất dữ liệu. Báo lỗi rõ ràng thay vì hiển thị sai.
           memberScheduleApi.getWeekRule(),
-          // Gợi ý cho nút "Xây dựng tự động" — không chặn màn hình nếu lỗi.
           memberScheduleApi.getSuggestedWeek().catch(() => null),
         ]);
         if (cancelled) return;
@@ -392,9 +401,12 @@ export default function MemberSchedulePage() {
         // Ngày tập do backend quyết định — frontend không tự tính lại, để
         // lịch pre-fill khớp đúng với lịch mà nút "Xây dựng theo gợi ý" tạo ra.
         if (savedEntries.length === 0 && suggestion?.days?.length) {
-          setPlanned(plannedFromSuggestion(suggestion.days, available || []));
+          const prefilled = plannedFromSuggestion(suggestion.days, available || []);
+          setPlanned(prefilled);
+          loadedPlannedRef.current = prefilled;
         } else {
           setPlanned(savedEntries);
+          loadedPlannedRef.current = savedEntries;
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -412,7 +424,23 @@ export default function MemberSchedulePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
+
+  /** Quay lại tab sau khi làm survey -> nạp lại plan + recommendation. */
+  useEffect(() => {
+    const reload = () => {
+      if (document.visibilityState !== "visible") return;
+      // Có thay đổi chưa lưu -> không nạp lại, tránh xoá việc member đang làm.
+      if (JSON.stringify(planned) !== JSON.stringify(loadedPlannedRef.current)) return;
+      setRefreshKey((key) => key + 1);
+    };
+    window.addEventListener("focus", reload);
+    document.addEventListener("visibilitychange", reload);
+    return () => {
+      window.removeEventListener("focus", reload);
+      document.removeEventListener("visibilitychange", reload);
+    };
+  }, [planned]);
 
   /**
    * Nạp lịch của cả tháng đang xem: tuần hiện tại đã có `weekRule`, nhưng các tuần
@@ -996,6 +1024,11 @@ export default function MemberSchedulePage() {
                   {t("member.schedule.planDay", { number: day.dayNumber })}
                 </span>
                 <span className="schedule-plan__workout">{contentText(day.workoutName, day.workoutNameVi)}</span>
+                {day.equipmentMissingCount > 0 && (
+                  <span className="schedule-plan__equipment-warning">
+                    {t("member.schedule.equipmentMissing", { count: day.equipmentMissingCount })}
+                  </span>
+                )}
               </li>
             ))}
           </ol>

@@ -351,6 +351,14 @@
   color: #d6d1f0;
 }
 
+/* Bài trong buổi cần dụng cụ member chưa có và không có bài thay thế. */
+.schedule-plan__equipment-warning {
+  margin-left: 8px;
+  font-size: 11px;
+  color: #f0b45e;
+  white-space: nowrap;
+}
+
 /* --------------------------------------------------------------- layout */
 
 .schedule-body {

@@ -978,7 +978,7 @@ class MemberScheduleServiceTest {
         WorkoutEntry w2 = workout("W2", "Workout 2", "Beginner", true);
         when(workouts.findByCode("W1")).thenReturn(Optional.of(w1));
         when(workouts.findByCode("W2")).thenReturn(Optional.of(w2));
-        when(workouts.findAll()).thenReturn(List.of(legacy, w1, w2));
+        lenient().when(workouts.findAll()).thenReturn(List.of(legacy, w1, w2));
 
         MemberSchedule schedule = schedule(1L, today);
         schedule.setEntries(new java.util.ArrayList<>(List.of(entry(1L, past, legacy, 0, "PENDING"))));

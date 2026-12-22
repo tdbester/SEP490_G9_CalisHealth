@@ -195,6 +195,7 @@ export default {
     savingSchedule: "Saving…",
     planMeta: "{level} · {days} days/week",
     planDay: "Day {number}",
+    equipmentMissing: "{count} exercise(s) need equipment you don't have",
     thisWeek: "This week",
     otherWeeksLocked: "You can only plan workouts for the current week. Other weeks are locked.",
     pastDaysLocked: "Days that have already passed are locked. You can still rearrange the workouts planned for the rest of the week.",

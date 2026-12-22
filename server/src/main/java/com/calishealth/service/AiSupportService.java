@@ -808,6 +808,11 @@ public class AiSupportService {
             prompt.append("\n- The member asked in Vietnamese. Reply in Vietnamese.");
             prompt.append("\n- Every text value in your JSON (cause titles, cause details,");
             prompt.append(" the tip and the follow-up questions) must be written in Vietnamese.");
+            // Dinh dang ngay phai theo thong le Viet Nam, khong theo kieu My.
+            prompt.append("\n- Write every date as dd/MM/yyyy (for example 20/12/2026),");
+            prompt.append(" never MM/dd/yyyy. Write times as HH:mm (24-hour).");
+            prompt.append("\n- Use Vietnamese words for weekdays (thứ Hai, thứ Ba ...) and");
+            prompt.append(" for units (lần, hiệp, giây, phút).");
         } else {
             prompt.append("\n- The member asked in English. Reply in English.");
             prompt.append("\n- Every text value in your JSON (cause titles, cause details,");
