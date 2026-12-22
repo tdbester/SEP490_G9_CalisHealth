@@ -223,6 +223,8 @@ public class ProfileDtos {
              * ({@code TRAINING_MINUTES_PER_SESSION}). Null means "leave unchanged".
              * Fixed levels only: 15 / 30 / 45 / 60.
              */
+            @Min(value = 15, message = "Training time must be one of 15, 30, 45, 60")
+            @Max(value = 60, message = "Training time must be one of 15, 30, 45, 60")
             Integer minutesPerSession,
 
             @Pattern(regexp = "^$|^(?i:HEALTH|SKILLS)$",

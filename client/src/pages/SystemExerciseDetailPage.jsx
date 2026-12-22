@@ -25,6 +25,7 @@ import { useApiMutation, useApiQuery } from "../hooks";
 import { isDuplicateNameMessage } from "../utils/apiError";
 import { toUploadProgressHandler } from "../utils/uploadProgress";
 import { normaliseEquipment } from "../utils/equipment";
+import { equipmentLabel } from "../utils/equipmentNote";
 import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader } from "../components/ContentShared";
 import { CM } from "../theme-content";
@@ -616,6 +617,7 @@ function SystemExerciseDetailContent() {
                 spacing={0.75}
               >
                 <DetailField label={t("contentManager.detail.muscleGroup")} value={muscleGroupLabel(entry.muscleGroup)} full />
+                <DetailField label={t("common.equipment.label")} value={equipmentLabel(entry.equipment, t)} full />
                 <DetailField label={t("contentManager.detail.type")} value={exerciseTypeLabel(entry.type, t)} full />
                 <DetailField label={t("contentManager.detail.level")} value={levelLabel(entry.level)} full />
                 <DetailField label={t("contentManager.detail.defaultSets")} value={entry.defaultSets} full />

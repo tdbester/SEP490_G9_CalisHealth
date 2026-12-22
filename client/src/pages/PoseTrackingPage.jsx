@@ -20,6 +20,7 @@ import { createDemoScoringSession } from "../utils/demoScoringSession";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { contentText } from "../utils/exerciseLabels";
+import { capAccuracyForFormIssues } from "../utils/formScoreBoost";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
 import "./PoseTrackingPage.css";
@@ -909,6 +910,12 @@ export default function PoseTrackingPage() {
       const clean = isHold ? cleanSeconds : validReps;
       accuracy = counted > 0 ? Math.round((clean / counted) * 100) : 0;
     }
+    // Có lỗi form -> mỗi lỗi trừ 7 điểm so với mốc 100%.
+    accuracy = capAccuracyForFormIssues(accuracy, syncedIssues.length) ?? accuracy;
+
+    // Không có set nào có số liệu -> bài bị SKIP (member bấm Continue/Finish
+    // dù chưa tập) -> không có accuracy để tính trung bình ở màn kết quả.
+    const skipped = sets.length === 0;
 
     // Tích lũy kết quả bài này vào buổi tập -> màn kết quả cuối tổng hợp.
     const validCount = isHold ? cleanSeconds : validReps;
@@ -919,6 +926,8 @@ export default function PoseTrackingPage() {
       isHold,
       setResults: sets,
       accuracy: Math.round(accuracy),
+      // Bài bị skip: không có accuracy -> màn result loại khỏi trung bình.
+      skipped,
       validCount,
       invalidCount: Math.max(0, totalCount - validCount),
       totalCount,
@@ -1150,6 +1159,7 @@ export default function PoseTrackingPage() {
       } else {
         // Các set trước: sang màn nghỉ. Câu báo set hoàn thành do MÀN NGHỈ
         // đọc (truyền qua `announce`) vì màn tracking dọn giọng khi rời màn.
+        // Set cuối thì gọi finishExerciseRef ngay ở đây (không qua màn nghỉ).
         startRestRef.current();
       }
     }, AUTO_REST_DELAY_MS);
@@ -1219,8 +1229,8 @@ export default function PoseTrackingPage() {
     }
 
     if (location.state?.finishWorkout) {
-      // Đã xong bài này -> gửi kết quả rồi chuyển sang bài tiếp theo (nếu có)
-      // hoặc kết thúc buổi tập.
+      // Đã xong bài này -> lưu kết quả rồi chuyển bài. Nếu đây là bài CUỐI
+      // của buổi tập, `goToNextExercise` sẽ mở thẳng màn /session/result.
       submitResults(saved).finally(() => goToNextExercise());
       return;
     }

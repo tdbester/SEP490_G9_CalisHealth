@@ -138,11 +138,12 @@ export function useListFilters(defaults = {}) {
     }, { replace: true });
   }, [setSearchParams]);
 
-  /** Xoá toàn bộ bộ lọc về giá trị mặc định. */
-  const resetFilters = useCallback(() => {
+  /** Xoá toàn bộ bộ lọc về giá trị mặc định (kèm các khoá ngoài `defaults` nếu cần). */
+  const resetFilters = useCallback((extraKeys = []) => {
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
       Object.keys(defaultsRef.current).forEach((key) => params.delete(key));
+      extraKeys.forEach((key) => params.delete(key));
       params.delete("page");
       return params;
     }, { replace: true });

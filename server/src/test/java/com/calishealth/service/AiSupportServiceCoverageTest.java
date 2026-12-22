@@ -391,7 +391,7 @@ class AiSupportServiceCoverageTest {
         when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
 
         AskQuestionResponse response = service("auto").ask(EMAIL, new AskQuestionRequest(
-                "SQUAT", "Something", "s", List.of("Knee valgus", "  "), null));
+                "SQUAT", "Why did that happen?", "s", List.of("Knee valgus", "  "), null));
 
         assertThat(response.answer().causes().get(0).title()).isEqualTo("Knee valgus");
     }
@@ -481,7 +481,7 @@ class AiSupportServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("ask: cau hoi ve cach sua -> goi y muscle memory")
+    @DisplayName("ask: cau hoi ve cach sua -> goi y cach sua (khong lap lai nguyen nhan loi)")
     void fallbackDetectsFixIntent() {
         when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
 
@@ -489,22 +489,23 @@ class AiSupportServiceCoverageTest {
                 new AskQuestionRequest("SQUAT", "how do I fix this?", "s", List.of(), null));
 
         assertThat(response.answer().causes())
-                .anyMatch(cause -> cause.title().contains("Muscle memory"));
+                .anyMatch(cause -> cause.title().contains("fix is not isolated"));
     }
 
     @Test
-    @DisplayName("ask: cau hoi khong khop -> bao can them chi tiet")
+    @DisplayName("ask: cau hoi khong khop chu de -> tu choi lich su thay vi bia nguyen nhan")
     void fallbackFallsBackToGenericCause() {
         when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
 
         AskQuestionResponse response = service("auto").ask(EMAIL,
                 new AskQuestionRequest("SQUAT", "xyzzy", "s", List.of(), null));
 
-        assertThat(response.answer().causes().get(0).title()).contains("Need more detail");
+        assertThat(response.answer().causes()).isEmpty();
+        assertThat(response.answer().tip()).contains("only advise on exercise form");
     }
 
     @Test
-    @DisplayName("ask: khong co feedback tren rule -> tip dung cau mac dinh")
+    @DisplayName("ask: cau hoi vi sao loi -> tip rieng cho viec xem lai lan tap bi danh dau")
     void fallbackTipUsesBuiltInTip() {
         FormRule rule = new FormRule();
         rule.setJoint("KNEE");
@@ -514,7 +515,7 @@ class AiSupportServiceCoverageTest {
         AskQuestionResponse response = service("auto").ask(EMAIL,
                 new AskQuestionRequest("SQUAT", "why?", "s", List.of(), null));
 
-        assertThat(response.answer().tip()).contains("slow the set down");
+        assertThat(response.answer().tip()).contains("replay the exact rep");
     }
 
     @Test
@@ -543,6 +544,31 @@ class AiSupportServiceCoverageTest {
                 List.of("issue a", "issue b"), null));
 
         assertThat(response.answer().causes()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("ask: cau hoi ngoai chu de -> tu choi lich su, khong bia nguyen nhan")
+    void offTopicQuestionIsPolitelyRefused() {
+        when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
+
+        AskQuestionResponse response = service("auto").ask(EMAIL,
+                new AskQuestionRequest("SQUAT", "what is the capital of France?", "s", List.of(), null));
+
+        assertThat(response.answer().causes()).isEmpty();
+        assertThat(response.answer().tip()).contains("only advise on exercise form");
+        assertThat(response.answer().followUps()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("ask: loi chao hoi -> tra loi than thien, moi hoi tiep")
+    void greetingGetsFriendlyAnswer() {
+        when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
+
+        AskQuestionResponse response = service("auto").ask(EMAIL,
+                new AskQuestionRequest("SQUAT", "hi", "s", List.of(), null));
+
+        assertThat(response.answer().causes()).isNotEmpty();
+        assertThat(response.answer().tip()).isNotBlank();
     }
 
     @Test

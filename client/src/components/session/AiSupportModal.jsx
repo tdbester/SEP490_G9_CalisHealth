@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { aiSupportApi } from "../../api/aiSupport";
 import { useTranslation } from "react-i18next";
 import "./AiSupportModal.css";
+import { physiologyAlertText } from "../../utils/physiologyAlertText";
 /** Hạn mức câu hỏi trong một phiên chat (badge "n/5" ở header). */
 const SESSION_LIMIT = 5;
 
@@ -119,7 +120,7 @@ export default function AiSupportModal({
   const [aiModel, setAiModel] = useState(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
-  const { t } = useTranslation(["member", "common"]);
+  const { t, i18n } = useTranslation(["member", "common"]);
 
   /** Số câu đã hỏi trong phiên chat hiện tại. */
   const sessionIndex = quota?.sessionUsed ?? messages.filter((item) => item.role === "user").length;
@@ -451,14 +452,11 @@ export default function AiSupportModal({
                     <p className="ais-answer-title">
                       {item.medicalRedFlag
                         ? t("member:aiSupport.medicalRedFlagTitle")
-                        : t("member:aiSupport.likelyCauses", { count: item.causes.length })}
+                        : item.causes.length > 0
+                          ? t("member:aiSupport.likelyCauses", { count: item.causes.length })
+                          : t("member:aiSupport.aiCoachFeedback")}
                     </p>
-                    {/* Cờ báo câu trả lời đến từ rule nội bộ (chế độ demo). */}
-                    {item.demo ? (
-                      <span className="ais-demo-badge" title={item.notice ?? ""}>
-                        {t("member:aiSupport.demoBadge")}
-                      </span>
-                    ) : null}
+                    {/* Cờ báo câu trả lời đến từ rule nội bộ (chế độ demo) đã bỏ. */}
                     {/* Cờ báo câu hỏi có triệu chứng cần bác sĩ đánh giá. */}
                     {item.medicalRedFlag ? (
                       <span className="ais-medical-badge">
@@ -467,17 +465,20 @@ export default function AiSupportModal({
                     ) : null}
                   </header>
 
-                  <ul className="ais-causes">
-                    {item.causes.map((cause, causeIndex) => (
-                      <li key={causeIndex} className="ais-cause">
-                        <span className="ais-cause-num">{causeIndex + 1}</span>
-                        <div className="ais-cause-body">
-                          <p className="ais-cause-title">{cause.title}</p>
-                          <p className="ais-cause-detail">{cause.detail}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  {/* Câu từ chối lịch sự (câu hỏi ngoài chủ đề) không có nguyên nhân -> ẩn danh sách. */}
+                  {item.causes.length > 0 ? (
+                    <ul className="ais-causes">
+                      {item.causes.map((cause, causeIndex) => (
+                        <li key={causeIndex} className="ais-cause">
+                          <span className="ais-cause-num">{causeIndex + 1}</span>
+                          <div className="ais-cause-body">
+                            <p className="ais-cause-title">{cause.title}</p>
+                            <p className="ais-cause-detail">{cause.detail}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
 
                   {item.tip ? (
                     <>
@@ -492,7 +493,9 @@ export default function AiSupportModal({
                       <p className="ais-alerts-title">
                         {t("member:aiSupport.physiologyAlertsTitle")}
                       </p>
-                      {item.alerts.map((alert) => (
+                      {item.alerts.map((alert) => {
+                        const alertText = physiologyAlertText(alert, i18n.resolvedLanguage);
+                        return (
                         <div
                           key={alert.ruleCode}
                           className={`ais-alert ais-alert--${String(alert.severity || "INFO").toLowerCase()}`}
@@ -504,9 +507,10 @@ export default function AiSupportModal({
                                 ? t("member:aiSupport.physiologyAlertWarn")
                                 : t("member:aiSupport.physiologyAlertInfo")}
                           </span>
-                          <span className="ais-alert-text">{alert.messageTemplate}</span>
+                          <span className="ais-alert-text">{alertText.message}</span>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : null}
                 </div>
@@ -530,6 +534,8 @@ export default function AiSupportModal({
               {[
                 t("member:aiSupport.suggestionWhy", { name: exerciseName }),
                 t("member:aiSupport.suggestionFix"),
+                t("member:aiSupport.suggestionRest", { name: exerciseName }),
+                t("member:aiSupport.suggestionWarmUp", { name: exerciseName }),
               ].map((suggestion) => (
                 <button
                   key={suggestion}

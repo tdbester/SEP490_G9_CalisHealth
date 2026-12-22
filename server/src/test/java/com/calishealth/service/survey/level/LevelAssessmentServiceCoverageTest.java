@@ -138,47 +138,44 @@ class LevelAssessmentServiceCoverageTest {
     void activatePlanWithoutProfileDoesNothing() {
         when(profiles.findByUser_Id(5L)).thenReturn(Optional.empty());
 
-        service.activatePlan(5L, new LevelAssessment("RULES", null, null, List.of(), null, null, true, true,
-                List.of(), null, null));
+        service.activatePlan(session(), new LevelAssessment("RULES", null, null, List.of(), null, null, true, true,
+                List.of(), null, null), Map.of());
 
         verify(profiles, never()).save(any(MemberProfile.class));
     }
 
     @Test
-    @DisplayName("activatePlan: gan level va so buoi/tuan")
+    @DisplayName("activatePlan: gan level va dong bo cau tra loi vao ho so")
     void activatePlanUpdatesProfile() {
         MemberProfile profile = new MemberProfile();
         profile.setId(9L);
         profile.setUser(session().getUser());
         when(profiles.findByUser_Id(3L)).thenReturn(Optional.of(profile));
         when(fitnessLevels.findById(7L)).thenReturn(Optional.of(level(7L, "Beginner")));
-        when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var plan = new PlanResponse("P", "d", null, null, "n", 4, 3, 30, List.of());
-        service.activatePlan(3L, new LevelAssessment("RULES", null,
+        service.activatePlan(session(), new LevelAssessment("RULES", null,
                 new com.calishealth.dtos.SurveyDtos.LevelItem(7L, "Beginner", 1), List.of(), null, null,
-                true, true, List.of(), plan, null));
+                true, true, List.of(), plan, null), Map.of());
 
         verify(fitnessLevelsService).changeLevel(org.mockito.ArgumentMatchers.eq(profile), any(FitnessLevel.class));
-        assertThat(profile.getDaysPerWeek()).isEqualTo(3);
+        verify(profileSync).apply(any(User.class), any(), any());
     }
 
     @Test
-    @DisplayName("activatePlan: khong co level -> giu so buoi/tuan cua ho so")
+    @DisplayName("activatePlan: khong co level -> khong doi level")
     void activatePlanWithoutLevel() {
         MemberProfile profile = new MemberProfile();
         profile.setId(9L);
-        // So buoi/tuan da duoc dong bo tu khao sat -> profile la nguon.
         profile.setDaysPerWeek(5);
         when(profiles.findByUser_Id(3L)).thenReturn(Optional.of(profile));
-        when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var plan = new PlanResponse("P", "d", null, null, "n", 4, 5, 30, List.of());
-        service.activatePlan(3L, new LevelAssessment("NONE", "NO_BENCHMARK_RESULT", null, List.of(), null, null,
-                false, false, List.of(), plan, null));
+        service.activatePlan(session(), new LevelAssessment("NONE", "NO_BENCHMARK_RESULT", null, List.of(), null, null,
+                false, false, List.of(), plan, null), Map.of());
 
         verify(fitnessLevelsService, never()).changeLevel(any(), any());
-        assertThat(profile.getDaysPerWeek()).isEqualTo(5);
+        verify(profileSync).apply(any(User.class), any(), any());
     }
 
     // ------------------------------------------------------------ clearResult
@@ -306,8 +303,8 @@ class LevelAssessmentServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("assess: cau hoi so buoi/tuan -> luu vao ho so")
-    void assessPersistsDesiredDaysPerWeek() {
+    @DisplayName("assess: KHONG ghi cau tra loi vao ho so (chi ghi khi bam bat dau ke hoach)")
+    void assessDoesNotWriteProfile() {
         stubProfile(1);
         lenient().when(benchmarks.assessFromOnboarding(any())).thenReturn(Optional.empty());
         lenient().when(benchmarks.benchmarkSlots()).thenReturn(List.of());
@@ -319,26 +316,8 @@ class LevelAssessmentServiceCoverageTest {
 
         service.assess(session(), null, answers);
 
-        ArgumentCaptor<MemberProfile> captor = ArgumentCaptor.forClass(MemberProfile.class);
-        verify(profiles).save(captor.capture());
-        assertThat(captor.getValue().getDaysPerWeek()).isEqualTo(4);
-    }
-
-    @Test
-    @DisplayName("assess: so buoi/tuan khong hop le -> bo qua")
-    void assessIgnoresInvalidDaysPerWeek() {
-        stubProfile(3);
-        lenient().when(benchmarks.assessFromOnboarding(any())).thenReturn(Optional.empty());
-        lenient().when(benchmarks.benchmarkSlots()).thenReturn(List.of());
-        when(results.findBySessionId(20L)).thenReturn(Optional.empty());
-        when(results.save(any(SurveyLevelResult.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        Map<String, JsonNode> answers = Map.of(
-                "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE", intNode(99));
-
-        service.assess(session(), null, answers);
-
         verify(profiles, never()).save(any(MemberProfile.class));
+        verify(profileSync, never()).apply(any(), any(), any());
     }
 
     @Test
@@ -394,8 +373,8 @@ class LevelAssessmentServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("assess: goi profile sync de ghi ho so")
-    void assessSyncsProfile() {
+    @DisplayName("assess: KHONG goi profile sync (ho so chi ghi khi bam bat dau ke hoach)")
+    void assessDoesNotSyncProfile() {
         stubProfile(3);
         lenient().when(benchmarks.assessFromOnboarding(any())).thenReturn(Optional.empty());
         lenient().when(benchmarks.benchmarkSlots()).thenReturn(List.of());
@@ -404,7 +383,7 @@ class LevelAssessmentServiceCoverageTest {
 
         service.assess(session(), null, Map.of());
 
-        verify(profileSync).apply(any(User.class), any(), any());
+        verify(profileSync, never()).apply(any(), any(), any());
     }
 
     @Test

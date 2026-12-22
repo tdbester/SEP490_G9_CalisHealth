@@ -458,6 +458,30 @@ class MemberScheduleServiceTest {
     }
 
     @Test
+    @DisplayName("Plan info: số buổi hiển thị theo template thật, không vượt quá survey")
+    void planInfoKeepsSurveyDaysPerWeek() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        // Template chỉ có 2 buổi/tuần nhưng member chọn 3 ở survey.
+        DailyPlanTemplate twoDays = template(1L, "PLAN_BEG_2", "Beginner", 2, true);
+        DailyPlanDay first = new DailyPlanDay();
+        first.setDayNumber(1);
+        first.setWorkout(workout("W1", "First", "Beginner", true));
+        DailyPlanDay second = new DailyPlanDay();
+        second.setDayNumber(2);
+        second.setWorkout(workout("W2", "Second", "Beginner", true));
+        twoDays.setDays(List.of(first, second));
+        lenient().when(templates.findAll()).thenReturn(List.of(twoDays));
+
+        PlanInfoResponse info = service.planInfo(EMAIL).orElseThrow();
+
+        // Số buổi/tuần hiển thị = 3 (member chọn ở survey), còn danh sách ngày là
+        // các ngày thật của template (2) — không lặp workout để "đội" số buổi.
+        assertEquals(3, info.daysPerWeek());
+        assertEquals(2, info.days().size());
+    }
+
+    @Test
     @DisplayName("Plan info: cùng level + số buổi -> lấy template cập nhật mới nhất")
     void planInfoPrefersMostRecentlyUpdatedTemplate() {
         stubUser();
@@ -483,8 +507,7 @@ class MemberScheduleServiceTest {
     }
 
     @Test
-    @DisplayName("Plan info: danh sách ngày tập sắp theo Day 1..N, bỏ qua ngày chưa gắn workout")
-    void planInfoListsTemplateDaysInOrder() {
+    @DisplayName("Plan info: danh sách ngày tập sắp theo Day 1..N, bỏ qua ngày chưa gắn workout")    void planInfoListsTemplateDaysInOrder() {
         stubUser();
         stubProfile("Beginner", 3);
         DailyPlanTemplate plan = template(1L, "PLAN", "Beginner", 3, true);
@@ -590,14 +613,14 @@ class MemberScheduleServiceTest {
     }
 
     @Test
-    @DisplayName("Week rule: profile không khai báo số buổi -> mặc định 3 ngày/tuần")
+    @DisplayName("Week rule: profile không khai báo số buổi -> chưa có hạn mức (0)")
     void weekRuleUsesDefaultMaxDays() {
         stubUser();
         stubProfileEmpty();
         LocalDate monday = mondayOfThisWeek();
         when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.empty());
 
-        assertEquals(3, service.weekRule(EMAIL).maxDaysPerWeek());
+        assertEquals(0, service.weekRule(EMAIL).maxDaysPerWeek());
     }
 
     @Test

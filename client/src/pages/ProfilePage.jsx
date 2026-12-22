@@ -43,6 +43,7 @@ const EMPTY_FORM = {
   bio: "",
   fitnessLevel: "",
   daysPerWeek: "",
+  /** Thời gian luyện tập mỗi buổi (phút) — câu hỏi TRAINING_MINUTES_PER_SESSION của khảo sát. */
   minutesPerSession: "",
   goal: "",
   /** Mã dụng cụ member đang sẵn có (câu hỏi AVAILABLE_EQUIPMENT của khảo sát). */
@@ -101,9 +102,8 @@ function toForm(profile) {
     fitnessLevel: profile.member?.levelName || "",
     // Seeded from the onboarding survey answer, then owned by this screen.
     daysPerWeek: profile.member?.daysPerWeek ? String(profile.member.daysPerWeek) : "",
-    minutesPerSession: profile.member?.minutesPerSession
-      ? String(profile.member.minutesPerSession)
-      : "",
+    // Seeded from the survey answer "How long is each training session?", editable here.
+    minutesPerSession: profile.member?.minutesPerSession ? String(profile.member.minutesPerSession) : "",
     goal: normalizeGoal(profile.member?.goal),
     // Seeded from the onboarding survey answer ("Dụng cụ bạn đang sẵn có").
     availableEquipment: Array.isArray(profile.member?.availableEquipment)
@@ -180,8 +180,7 @@ export default function ProfilePage() {
       form.bio !== (profile.bio || "") ||
       form.fitnessLevel !== (profile.member?.levelName || "") ||
       form.daysPerWeek !== (profile.member?.daysPerWeek ? String(profile.member.daysPerWeek) : "") ||
-      form.minutesPerSession !==
-        (profile.member?.minutesPerSession ? String(profile.member.minutesPerSession) : "") ||
+      form.minutesPerSession !== (profile.member?.minutesPerSession ? String(profile.member.minutesPerSession) : "") ||
       form.goal !== normalizeGoal(profile.member?.goal) ||
       !sameEquipment(form.availableEquipment, profile.member?.availableEquipment)
     );
@@ -293,7 +292,9 @@ export default function ProfilePage() {
         // An empty date input must clear the stored value, which JSON null alone cannot express.
         clearDateOfBirth: !form.dateOfBirth,
         bio: form.bio,
-        fitnessLevel: form.fitnessLevel,
+        // Empty = the member has no level ("Unknown"): gửi null để backend giữ nguyên,
+        // thay vì gửi "" và bị báo lỗi "Choose a valid active fitness level".
+        fitnessLevel: form.fitnessLevel || null,
         daysPerWeek: form.daysPerWeek ? Number(form.daysPerWeek) : null,
         minutesPerSession: form.minutesPerSession ? Number(form.minutesPerSession) : null,
         goal: form.goal,
@@ -553,20 +554,24 @@ export default function ProfilePage() {
                       size="small"
                       disabled={!profile?.member || saving}
                       error={Boolean(fieldError.minutesPerSession)}
-                      helperText={
-                        fieldError.minutesPerSession || t("member.profile.minutesHelper")
-                      }
+                      helperText={fieldError.minutesPerSession || t("member.profile.minutesPerSessionHelper")}
                       InputLabelProps={{ shrink: true }}
                       SelectProps={{
                         displayEmpty: true,
-                        SelectDisplayProps: {
-                          "aria-label": t("member.profile.minutesPerSession"),
-                        },
+                        renderValue: (selected) =>
+                          selected
+                            ? t("member.profile.minutesPerSessionOption", { count: selected })
+                            : t("member.profile.notSpecified"),
                       }}
                     >
+                      <MenuItem value="">
+                        <em>{t("member.profile.notSpecified")}</em>
+                      </MenuItem>
                       {MINUTES_PER_SESSION_OPTIONS.map((minutes) => (
                         <MenuItem key={minutes} value={String(minutes)}>
-                          {t("member.profile.minutesValue", { count: minutes })}
+                          {minutes >= 60
+                            ? t("member.profile.minutesPerSessionOption60")
+                            : t("member.profile.minutesPerSessionOption", { count: minutes })}
                         </MenuItem>
                       ))}
                     </TextField>

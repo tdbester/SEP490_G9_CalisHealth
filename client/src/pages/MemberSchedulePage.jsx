@@ -20,9 +20,6 @@ import "./MemberSchedulePage.css";
 /** Số chip tối đa vẽ trong một ô ngày (ô chỉ cao 72px như Figma). */
 const MAX_CHIPS_PER_CELL = 2;
 
-/** Số ngày tập tối đa mỗi tuần khi backend chưa trả về template. */
-const FALLBACK_MAX_DAYS_PER_WEEK = 3;
-
 /** Nhãn danh mục lấy từ i18n theo mã category của backend. */
 const CATEGORY_LABEL_KEY = {
   HEALTH: "member.schedule.categoryHealth",
@@ -356,7 +353,13 @@ export default function MemberSchedulePage() {
     [weekRule?.weekStart],
   );
   const weekDaySet = useMemo(() => new Set(currentWeek.dates), [currentWeek]);
-  const maxDaysPerWeek = weekRule?.maxDaysPerWeek ?? FALLBACK_MAX_DAYS_PER_WEEK;
+  // Số buổi/tuần CHỈ lấy từ backend (đã đồng bộ với câu trả lời survey
+  // "How many days per week do you want to train with Calishealth"). Không
+  // tự gán mặc định 3 ở client — khi chưa có week-rule thì chặn thao tác xếp
+  // lịch thay vì dùng con số giả.
+  const maxDaysPerWeek = Number(weekRule?.maxDaysPerWeek) || 0;
+  const hasWeekRule = Number.isFinite(Number(weekRule?.maxDaysPerWeek))
+    && Number(weekRule?.maxDaysPerWeek) > 0;
 
   // ------------------------------------------------------------------ load
   useEffect(() => {

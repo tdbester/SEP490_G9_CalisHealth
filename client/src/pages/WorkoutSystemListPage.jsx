@@ -650,7 +650,6 @@ export default function WorkoutSystemListPage() {
   }, [totalPages]);
 
   const handleTabSwitch = (tab) => {
-    setCurrentPage(1);
     // Đổi tab thì xoá bộ lọc cũ nhưng giữ param `type` mới.
     setSearchParams({ type: tab === "skills" ? "skills" : "health" });
   };
@@ -658,7 +657,6 @@ export default function WorkoutSystemListPage() {
   const handleMuscleToggle = (muscle) => {
     if (muscle === "All") {
       setFilter("muscle", "");
-      setCurrentPage(1);
       return;
     }
     const withoutAll = selectedMuscles.filter((value) => value !== "All");
@@ -666,7 +664,6 @@ export default function WorkoutSystemListPage() {
       ? withoutAll.filter((value) => value !== muscle)
       : [...withoutAll, muscle];
     setFilter("muscle", next.join(","));
-    setCurrentPage(1);
   };
 
   const getMuscleCount = useCallback((muscle) => (
@@ -689,9 +686,8 @@ export default function WorkoutSystemListPage() {
 
   const clearFilters = () => {
     setDebouncedSearch("");
-    resetFilters();
-    setFilter("muscle", "");
-    setCurrentPage(1);
+    // `resetFilters` xoá cả `?muscle=` (khoá ngoài defaults) và `?page=`.
+    resetFilters(["muscle"]);
   };
 
   return (
@@ -740,21 +736,12 @@ export default function WorkoutSystemListPage() {
         onSearchChange={(event) => setSearchInput(event.target.value)}
         selectedLevel={selectedLevel}
         levelOptions={levelOptions}
-        onLevelChange={(event) => {
-          setSelectedLevel(event.target.value);
-          setCurrentPage(1);
-        }}
+        onLevelChange={(event) => setSelectedLevel(event.target.value)}
         lockStatus={lockStatus}
-        onLockStatusChange={(next) => {
-          setLockStatus(next);
-          setCurrentPage(1);
-        }}
+        onLockStatusChange={setLockStatus}
         lockFilterDisabled={lockFilterDisabled}
         equipment={equipment}
-        onEquipmentChange={(next) => {
-          setEquipment(next);
-          setCurrentPage(1);
-        }}
+        onEquipmentChange={setEquipment}
       />
 
       <div className="flex flex-col md:flex-row items-start gap-4 w-full">

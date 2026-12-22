@@ -56,9 +56,6 @@ public class WeeklySchedulePlanner {
     /** So phut mac dinh cho mot buoi tap. */
     private static final int DEFAULT_MINUTES = 30;
 
-    /** Muc phut mac dinh cua template khi member chua chon ("30 minutes"). */
-    private static final int DEFAULT_ESTIMATED_MINUTES = 30;
-
     private final DailyPlanTemplateRepository templates;
     private final WeeklyRhythmRuleRepository rules;
     private final ExerciseRepository exercises;
@@ -91,7 +88,7 @@ public class WeeklySchedulePlanner {
             return null;
         }
         WeeklyRhythmRule rule = pickRule(level, goal, daysPerWeek);
-        return build(template, rule, memberCodes);
+        return build(template, rule, daysPerWeek, memberCodes);
     }
 
     /**
@@ -108,7 +105,7 @@ public class WeeklySchedulePlanner {
             return null;
         }
         WeeklyRhythmRule rule = pickRule(level, goal, daysPerWeek);
-        return build(template, rule, memberCodes, estimatedMinutes);
+        return build(template, rule, daysPerWeek, memberCodes, estimatedMinutes);
     }
 
     /**
@@ -148,9 +145,9 @@ public class WeeklySchedulePlanner {
         List<DailyPlanTemplate> sameDays = daysPerWeek > 0
                 ? forLevel.stream().filter(item -> item.getDaysPerWeek() == daysPerWeek).toList()
                 : List.of();
+        // Không có template đúng số buổi/tuần -> lấy template cùng cap độ + mục tiêu
+        // có số buổi GẦN NHẤT, nhưng SỐ BUỔI vẫn do survey quyết định (xem build()).
         if (sameDays.isEmpty()) {
-            // Khong co template dung so buoi/tuan -> lay template cung cap do + muc tieu
-            // co so buoi/tuan gan nhat.
             return forLevel.stream()
                     .min(Comparator.comparingInt((DailyPlanTemplate item) ->
                                     daysPerWeek <= 0 ? 0 : Math.abs(item.getDaysPerWeek() - daysPerWeek))
@@ -172,13 +169,9 @@ public class WeeklySchedulePlanner {
                             .thenComparing(mostRecent()))
                     .orElse(null);
         }
-        // Member chua chon so phut -> dung muc mac dinh (30 phut) neu co; khong co
-        // thi lay template moi nhat trong cung so buoi/tuan.
-        DailyPlanTemplate defaultMinutes = sameDays.stream()
-                .filter(item -> item.getEstimatedMinutesPerSession() == DEFAULT_ESTIMATED_MINUTES)
-                .min(mostRecent())
-                .orElse(null);
-        return defaultMinutes != null ? defaultMinutes : sameDays.stream().min(mostRecent()).orElse(null);
+        // Member chưa chọn số phút -> lấy template mới nhất trong cùng số buổi/tuần.
+        // Không ép 30 phút: thời lượng phải theo template / câu trả lời survey.
+        return sameDays.stream().min(mostRecent()).orElse(null);
     }
 
     /** Rule active cho bo (level, muc tieu, so buoi/tuan); null khi chua co. */
@@ -200,18 +193,18 @@ public class WeeklySchedulePlanner {
      * @param rule     rule nhip tuan (null = chia deu mac dinh)
      */
     public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule) {
-        return build(template, rule, List.of());
+        return build(template, rule, 0, List.of(), 0);
     }
 
     /**
      * Do ke hoach tuan tu template + rule, co dieu chinh theo dung cu member.
      *
-     * @param template    template da chon
-     * @param rule        rule nhip tuan (null = chia deu mac dinh)
+     * @param daysPerWeek so buoi/tuan member chon o survey (0 = theo template)
      * @param memberCodes ma dung cu member dang co
      */
-    public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule, List<String> memberCodes) {
-        return build(template, rule, memberCodes, 0);
+    public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule,
+                              int daysPerWeek, List<String> memberCodes) {
+        return build(template, rule, daysPerWeek, memberCodes, 0);
     }
 
     /**
@@ -219,7 +212,7 @@ public class WeeklySchedulePlanner {
      * gan dung so phut member da chon (thay vi suy tu thoi luong workout).
      */
     public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule,
-                              List<String> memberCodes, int requestedMinutes) {
+                              int daysPerWeek, List<String> memberCodes, int requestedMinutes) {
         if (template == null) {
             return null;
         }
@@ -234,8 +227,16 @@ public class WeeklySchedulePlanner {
                 .filter(day -> day.getWorkout() != null)
                 .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
                 .toList();
+        if (days.isEmpty()) {
+            return null;
+        }
 
-        int perWeek = template.getDaysPerWeek() > 0 ? template.getDaysPerWeek() : days.size();
+        // Nhịp tuần: danh sách buổi là các ngày thật của template (không lặp để
+        // tránh trùng bài), nhưng THỨ trong tuần được trải theo đúng số buổi/tuần
+        // member chọn ở survey (daysPerWeek) và rule nhịp tuần tương ứng.
+        int perWeek = daysPerWeek > 0
+                ? daysPerWeek
+                : (template.getDaysPerWeek() > 0 ? template.getDaysPerWeek() : days.size());
         List<DayOfWeek> weekdays = weekdaysFor(days.size(), perWeek, rule);
         List<PlanDayItem> rhythm = new ArrayList<>();
         for (int index = 0; index < days.size(); index++) {

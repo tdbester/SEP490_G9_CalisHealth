@@ -143,7 +143,7 @@ class ProfileServiceExtraCoverageTest {
 
         assertEquals(0, response.member().streakDays());
         assertEquals(0, response.member().longestStreak());
-        assertEquals(3, response.member().daysPerWeek());
+        assertEquals(0, response.member().daysPerWeek());
     }
 
     @Test
@@ -155,7 +155,7 @@ class ProfileServiceExtraCoverageTest {
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.update(EMAIL, new UpdateProfileRequest(
-                        null, null, null, LocalDate.now().plusDays(1), false, null, null, null, null, null)));
+                        null, null, null, LocalDate.now().plusDays(1), false, null, null, null, null, null, null)));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
     }
@@ -169,7 +169,7 @@ class ProfileServiceExtraCoverageTest {
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.update(EMAIL, new UpdateProfileRequest(
-                        null, null, null, LocalDate.now().minusYears(130), false, null, null, null, null, null)));
+                        null, null, null, LocalDate.now().minusYears(130), false, null, null, null, null, null, null)));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
     }
@@ -187,7 +187,7 @@ class ProfileServiceExtraCoverageTest {
 
         LocalDate dob = LocalDate.now().minusYears(25);
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, dob, false, null, null, null, null, null));
+                null, null, null, dob, false, null, null, null, null, null, null));
 
         ArgumentCaptor<MemberProfile> captor = ArgumentCaptor.forClass(MemberProfile.class);
         org.mockito.Mockito.verify(memberProfiles).save(captor.capture());
@@ -206,7 +206,7 @@ class ProfileServiceExtraCoverageTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, "FEMALE", null, false, null, null, null, null, null));
+                null, null, "FEMALE", null, false, null, null, null, null, null, null));
 
         ArgumentCaptor<MemberProfile> captor = ArgumentCaptor.forClass(MemberProfile.class);
         org.mockito.Mockito.verify(memberProfiles).save(captor.capture());
@@ -226,7 +226,7 @@ class ProfileServiceExtraCoverageTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, false, "   ", null, null, null, null));
+                null, null, null, null, false, "   ", null, null, null, null, null));
 
         ArgumentCaptor<MemberProfile> captor = ArgumentCaptor.forClass(MemberProfile.class);
         org.mockito.Mockito.verify(memberProfiles).save(captor.capture());
@@ -246,7 +246,7 @@ class ProfileServiceExtraCoverageTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, true, null, null, null, null, null));
+                null, null, null, null, true, null, null, null, null, null, null));
 
         ArgumentCaptor<MemberProfile> captor = ArgumentCaptor.forClass(MemberProfile.class);
         org.mockito.Mockito.verify(memberProfiles).save(captor.capture());

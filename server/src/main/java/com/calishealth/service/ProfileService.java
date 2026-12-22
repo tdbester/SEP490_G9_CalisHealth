@@ -63,7 +63,7 @@ public class ProfileService {
     private static final String AGE_QUESTION = "AGE";
 
     /** Same fallback {@code member_profiles.days_per_week} declares as its column default. */
-    private static final int DEFAULT_DAYS_PER_WEEK = 3;
+    private static final int DEFAULT_DAYS_PER_WEEK = 0;
 
     /** Fixed levels of the onboarding question TRAINING_MINUTES_PER_SESSION. */
     private static final java.util.Set<Integer> ALLOWED_MINUTES_PER_SESSION =
@@ -261,6 +261,11 @@ public class ProfileService {
         if (r.bio() != null) profile.setBio(blankToNull(r.bio()));
         if (u.getRole() == UserRole.MEMBER) {
             if (r.fitnessLevel() != null) {
+                // "Unknown" là trạng thái mặc định khi chưa có trình độ, không phải level
+                // để tự chọn: member muốn có trình độ thì phải làm bài kiểm tra.
+                if (r.fitnessLevel().trim().equalsIgnoreCase("Unknown")) {
+                    throw err(HttpStatus.BAD_REQUEST, "You cannot set your fitness level to Unknown; take the level test instead");
+                }
                 FitnessLevel level = fitnessLevels.findByNameIgnoreCase(r.fitnessLevel().trim())
                         .filter(item -> "ACTIVE".equalsIgnoreCase(item.getStatus()))
                         .orElseThrow(() -> err(HttpStatus.BAD_REQUEST, "Choose a valid active fitness level"));
@@ -283,8 +288,17 @@ public class ProfileService {
             if (r.availableEquipment() != null) {
                 profile.setAvailableEquipment(EquipmentCodes.toJson(r.availableEquipment()));
             }
+            // Thời gian luyện tập mỗi buổi: cùng bộ mức cố định với khảo sát và
+            // nhịp tuần (15 / 30 / 45 / 60 phút, 60 = "60 phút trở lên").
+            if (r.minutesPerSession() != null) {
+                if (!WeeklyRhythmRuleService.ESTIMATED_MINUTES.contains(r.minutesPerSession())) {
+                    throw err(HttpStatus.BAD_REQUEST,
+                            "Training time must be one of " + WeeklyRhythmRuleService.ESTIMATED_MINUTES + " minutes");
+                }
+                profile.setMinutesPerSession(r.minutesPerSession());
+            }
         }
-        memberProfiles.save(profile);
+    memberProfiles.save(profile);
         // Đổi số buổi/tuần: chỉ áp dụng ngay khi hôm nay là thứ 2 (tuan mới bắt đầu).
         // Nếu giữa tuần thì thay đổi chờ tuần sau, tuần này giữ theo kế hoạch cũ.
         if (u.getRole() == UserRole.MEMBER && r.daysPerWeek() != null) {

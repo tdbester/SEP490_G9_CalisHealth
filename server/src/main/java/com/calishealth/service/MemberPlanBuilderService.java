@@ -278,8 +278,11 @@ public class MemberPlanBuilderService {
         List<DayOfWeek> weekdays = planner.weekdaysFor(total, template.getDaysPerWeek(), rule);
 
         for (int index = 0; index < total; index += 1) {
-            WorkoutEntry workout = variants.getOrDefault(
-                    days.get(index).getWorkout().getCode(), days.get(index).getWorkout());
+            WorkoutEntry base = days.get(index).getWorkout();
+            if (base == null || base.getCode() == null) {
+                continue;
+            }
+            WorkoutEntry workout = variants.getOrDefault(base.getCode(), base);
             if (workout == null || workout.getCode() == null) {
                 continue;
             }

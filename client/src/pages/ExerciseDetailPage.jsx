@@ -497,7 +497,9 @@ export default function ExerciseDetailPage() {
     : inferMuscleGroups(exercise);
   // Dụng cụ của bài: lưu dạng MÃ chuẩn (BODYWEIGHT_ONLY / PULL_UP_BAR...) nên phải
   // chuẩn hoá trước khi hiển thị, dữ liệu cũ có thể còn text tự do.
-  const equipmentCode = normaliseEquipment(exercise?.equipment ?? exercise?.equipmentCode);
+  const equipmentCode = normaliseEquipment(
+    exercise?.equipment ?? exercise?.equipmentCode ?? exercise?.requiredEquipment
+  );
   const equipmentLabel = (() => {
     const key = EQUIPMENT_LABEL_KEYS[equipmentCode];
     const translated = key ? t(key, { defaultValue: "" }) : "";
