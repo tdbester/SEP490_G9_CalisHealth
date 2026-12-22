@@ -622,12 +622,16 @@ export default function MemberSchedulePage() {
         const iso = entry.date;
         return currentWeek.dates.includes(iso);
       });
-      const grouped = groupEntries(savedEntries);
-      const applied = savedEntries.filter(
-        (entry) => entry.date >= todayIso && String(entry.source || "").toUpperCase() === "SYSTEM",
-      ).length;
-      setPlanned(grouped);
-      setSavedMessage(t("member.schedule.autoBuildAdded", { count: applied }));
+      setPlanned(groupEntries(savedEntries));
+      // Buổi của ngày chưa qua là phần vừa được xếp lại theo gợi ý (ngày đã
+      // qua là lịch sử, không tính). Không dựa vào `source` vì lịch lưu qua
+      // saveWeek mang source MANUAL mặc định.
+      const applied = savedEntries.filter((entry) => entry.date >= todayIso).length;
+      setSavedMessage(
+        applied > 0
+          ? t("member.schedule.autoBuildAdded", { count: applied })
+          : t("member.schedule.autoBuildNothingToAdd"),
+      );
     } catch (buildError) {
       setError(
         messageFromPayload(buildError?.response?.data) ||

@@ -225,6 +225,7 @@ export default {
     // ---- popup with the exercise list of a scheduled workout ----
     exercisesTitle: "Exercises in this workout",
     exercisesSubtitle: "Use the ⋮ button on an exercise to scale it down or pick up a harder version — suggestions only include exercises you have unlocked in the progression tree.",
+    exercisesReadOnlyHint: "This workout has already passed (or is outside the current week), so it is view-only. To change exercises, open a workout from today onward.",
     exercisesEmpty: "This workout has no exercises yet.",
     exercisesLoading: "Loading the exercise list…",
     exercisesLoadFailed: "Could not load the exercise list for this workout.",

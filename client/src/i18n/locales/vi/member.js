@@ -209,7 +209,7 @@ export default {
     optionalWorkouts: "{count} buổi tuỳ chọn",
     optionalWorkoutsHide: "Ẩn buổi tuỳ chọn",
     dropHere: "Thả vào đây",
-    footCount: "{used} trong {max} ngày tập{plural} tuần này",
+    footCount: "{used} trong {max} ngày tập tuần này",
     planned: "Đã xếp",
     alreadyPlannedTitle: "{name} · đã xếp trong tuần này",
     workoutDuration: "{duration} phút · {count} bài tập",
@@ -225,6 +225,7 @@ export default {
     // ---- pop-up danh sách bài tập của buổi tập ----
     exercisesTitle: "Bài tập trong buổi tập",
     exercisesSubtitle: "Bấm nút ⋮ ở một bài để giảm độ khó hoặc tăng độ khó — hệ thống chỉ gợi ý những bài bạn đã mở khoá trong cây progression.",
+    exercisesReadOnlyHint: "Buổi tập này đã qua (hoặc nằm ngoài tuần hiện tại) nên bạn chỉ xem được thông tin. Muốn đổi bài, hãy mở một buổi từ hôm nay trở đi.",
     exercisesEmpty: "Buổi tập này chưa có bài nào.",
     exercisesLoading: "Đang tải danh sách bài tập...",
     exercisesLoadFailed: "Không tải được danh sách bài tập của buổi tập.",

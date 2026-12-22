@@ -652,28 +652,60 @@ public class MemberScheduleService {
     /**
      * Đưa lịch tuần hiện tại về ĐÚNG gợi ý (chỉ thay các ngày chưa qua).
      * Dùng cho nút "Xây dựng theo gợi ý" trên màn lịch.
+     *
+     * <p>Các buổi của ngày đã trôi qua là lịch sử: {@link #saveWeek} tự giữ
+     * nguyên chúng trong DB, nên ở đây chỉ cần tính chúng vào hạn mức ngày/tuần
+     * (không gửi lại trong payload). Nhờ vậy số ngày sau khi áp gợi ý không bao
+     * giờ vượt hạn mức, kể cả khi ngày đã qua lệch với gợi ý.</p>
      */
     @Transactional
     public MemberScheduleResponse applySuggestedWeek(String email) {
         User user = loadUser(email);
         LocalDate today = WeeklyRhythm.today();
         LocalDate weekStart = WeeklyRhythm.weekStart(today);
-        LocalDate weekEnd = WeeklyRhythm.weekEnd(weekStart);
+        LocalDate weekEnd = WeeklyRhythm.weekEnd(today);
 
-        SuggestedWeekResponse suggestion = suggestedWeek(email);
+        // Ngày đã trôi qua sẽ còn lại sau khi lưu (không thể bỏ) và mã bài của
+        // chúng không được xếp trùng lần nữa trong tuần.
+        Set<LocalDate> occupiedDates = new LinkedHashSet<>();
+        Set<String> usedCodes = new LinkedHashSet<>();
+        for (MemberScheduleEntry entry : weekEntries(user, weekStart, weekEnd)) {
+            if (entry.getScheduleDate() == null || entry.getWorkout() == null
+                    || !entry.getScheduleDate().isBefore(today)) {
+                continue;
+            }
+            usedCodes.add(entry.getWorkout().getCode());
+            // Buổi optional của kế hoạch cũ không tính vào hạn mức ngày/tuần.
+            if (!isOptionalSystem(entry)) {
+                occupiedDates.add(entry.getScheduleDate());
+            }
+        }
+
+        // Ngân sách còn lại của tuần sau khi trừ những ngày đã qua.
+        int remainingDays = Math.max(maxDaysPerWeek(user) - occupiedDates.size(), 0);
         List<ScheduleEntryRequest> requests = new ArrayList<>();
-        // Ngày đã trôi qua là lịch sử: giữ nguyên để không sửa dữ liệu đã tập.
-        weekEntries(user, weekStart, weekEnd).stream()
-                .filter(entry -> entry.getScheduleDate() != null
-                        && entry.getScheduleDate().isBefore(today)
-                        && entry.getWorkout() != null)
-                .forEach(entry -> requests.add(new ScheduleEntryRequest(
-                        entry.getScheduleDate(), entry.getWorkout().getCode(), entry.getOrderInDay())));
-        // Các ngày còn lại lấy đúng từ suggestion.
-        suggestion.days().stream()
-                .filter(day -> day.date() != null && !day.date().isBefore(today))
-                .forEach(day -> requests.add(new ScheduleEntryRequest(
-                        day.date(), day.workoutCode(), 0)));
+        SuggestedWeekResponse suggestion = suggestedWeek(email);
+        for (SuggestedDayResponse day : suggestion.days()) {
+            if (remainingDays == 0) {
+                break;
+            }
+            LocalDate date = day.date();
+            String code = day.workoutCode();
+            if (date == null || code == null || code.isBlank()
+                    || date.isBefore(today) || date.isAfter(weekEnd)
+                    || occupiedDates.contains(date) || usedCodes.contains(code)) {
+                continue;
+            }
+            occupiedDates.add(date);
+            usedCodes.add(code);
+            requests.add(new ScheduleEntryRequest(date, code, 0));
+            remainingDays -= 1;
+        }
+
+        // Tuần này đã đủ buổi -> không có gì để ghi, trả lịch hiện tại thay vì lỗi.
+        if (requests.isEmpty()) {
+            return monthSchedule(email, firstOfMonth(today)).orElse(null);
+        }
 
         DailyPlanTemplate template = currentTemplate(user);
         return saveWeek(email, new SaveWeekRequest(
