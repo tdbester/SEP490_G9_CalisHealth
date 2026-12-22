@@ -182,6 +182,22 @@ class MediaCleanupServiceTest {
         assertEquals(MediaFile.PURGED, orphaned.getStatus());
     }
 
+    @Test
+    @DisplayName("trash: thoi gian giu = 0 nhung bai tap con dung -> khong xoa")
+    void trashKeepsUsedFileWhenRetentionIsZero() {
+        MediaFile used = file(1L, "https://cdn/a.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO);
+        when(registry.settings()).thenReturn(settings(0, 3, true));
+        when(media.findAllByIdIn(List.of(1L))).thenReturn(List.of(used));
+        when(registry.referenceState("https://cdn/a.mp4")).thenReturn(MediaFile.ACTIVE);
+
+        MediaCleanupService.TrashOutcome outcome = service.trash(List.of(1L), null);
+
+        assertTrue(outcome.purged().isEmpty());
+        assertTrue(outcome.trashed().isEmpty());
+        verify(registry).activate(used);
+        verify(storage, never()).deleteFile(anyString());
+    }
+
     // --------------------------------------------------------------- restore
 
     @Test

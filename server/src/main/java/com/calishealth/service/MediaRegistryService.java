@@ -284,6 +284,13 @@ public class MediaRegistryService {
      */
     public void applyReferenceState(MediaFile file, String state, String orphanReason, LocalDateTime now) {
         String status = file.getStatus();
+        // A file in the trash that a live exercise uses again is restored: the trash is not a
+        // graveyard, and a wrong clean-up must never take the demo video away from an exercise.
+        if (MediaFile.TRASHED.equals(status) && MediaFile.ACTIVE.equals(state)) {
+            file.setWasLinked(true);
+            activate(file);
+            return;
+        }
         if (MediaFile.TRASHED.equals(status) || MediaFile.PURGED.equals(status)
                 || MediaFile.PROFILE_AVATAR.equals(file.getCategory())) {
             return;

@@ -205,6 +205,12 @@ public class MediaCleanupService {
             // can still be undone.
             int days = trashDaysFor(file, settings);
             if (days == 0) {
+                // The trash period is switched off, but a file a live exercise still uses must
+                // not be deleted: it is kept and marked active again.
+                if (MediaFile.ACTIVE.equals(registry.referenceState(file.getFileUrl()))) {
+                    registry.activate(file);
+                    continue;
+                }
                 toPurge.add(file);
                 continue;
             }
