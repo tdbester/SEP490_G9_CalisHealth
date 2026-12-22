@@ -230,11 +230,13 @@ class MemberScheduleServiceTest {
     @BeforeEach
     void setUp() {
         planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
-                mock(ExerciseRepository.class), equipmentAdapter);
+                mock(ExerciseRepository.class), equipmentAdapter,
+                mock(WorkoutVariantResolver.class));
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
                 equipmentAdapter,
-                mock(com.calishealth.repository.SurveySessionRepository.class));
+                mock(com.calishealth.repository.SurveySessionRepository.class),
+                mock(WorkoutVariantResolver.class));
         // Chua co ban ghi cau hinh -> so buoi/tuan lay tu ho so.
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
     }

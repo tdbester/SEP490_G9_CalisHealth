@@ -71,6 +71,7 @@ public class MemberPlanBuilderService {
     private final WeeklySchedulePlanner planner;
     private final MemberPlanSettingsService planSettings;
     private final EquipmentAdapterService equipmentAdapter;
+    private final WorkoutVariantResolver variantResolver;
 
     /**
      * Dựng lịch tập cho tuần hiện tại từ hồ sơ member.
@@ -267,6 +268,9 @@ public class MemberPlanBuilderService {
         Set<LocalDate> taken = new HashSet<>();
         Set<String> usedCodes = new HashSet<>();
         Map<LocalDate, WorkoutEntry> result = new LinkedHashMap<>();
+        Map<String, WorkoutEntry> variants = variantResolver.resolveAll(
+                days.stream().map(DailyPlanDay::getWorkout).filter(java.util.Objects::nonNull).toList(),
+                template, owned);
         int total = days.size();
 
         // Thứ trong tuần của mỗi buổi tập: theo rule của Content Manager, không
@@ -274,7 +278,8 @@ public class MemberPlanBuilderService {
         List<DayOfWeek> weekdays = planner.weekdaysFor(total, template.getDaysPerWeek(), rule);
 
         for (int index = 0; index < total; index += 1) {
-            WorkoutEntry workout = days.get(index).getWorkout();
+            WorkoutEntry workout = variants.getOrDefault(
+                    days.get(index).getWorkout().getCode(), days.get(index).getWorkout());
             if (workout == null || workout.getCode() == null) {
                 continue;
             }

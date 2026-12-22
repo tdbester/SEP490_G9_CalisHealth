@@ -55,14 +55,16 @@ class MemberPlanBuilderServiceTest {
         users = mock(UserRepository.class);
         planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(com.calishealth.repository.ExerciseRepository.class),
-                mock(com.calishealth.service.EquipmentAdapterService.class));
+                mock(com.calishealth.service.EquipmentAdapterService.class),
+                mock(WorkoutVariantResolver.class));
         planSettings = mock(MemberPlanSettingsService.class);
         when(planSettings.effectiveDaysPerWeek(anyLong())).thenAnswer(inv -> {
             MemberProfile profile = currentProfile;
             return profile == null ? 3 : profile.getDaysPerWeek();
         });
         service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings,
-                mock(com.calishealth.service.EquipmentAdapterService.class));
+                mock(com.calishealth.service.EquipmentAdapterService.class),
+                mock(WorkoutVariantResolver.class));
 
         User user = new User();
         user.setId(7L);

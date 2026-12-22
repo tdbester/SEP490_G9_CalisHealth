@@ -109,6 +109,8 @@ public class MemberScheduleService {
     private final EquipmentAdapterService equipmentAdapter;
     /** Mốc bắt đầu kế hoạch = ngày hoàn thành khảo sát gần nhất. */
     private final SurveySessionRepository surveySessions;
+    /** Chọn variant theo slot/level/goal/minutes/dụng cụ cho luồng member. */
+    private final WorkoutVariantResolver variantResolver;
 
     // ------------------------------------------------------------------ workouts
 
@@ -275,13 +277,29 @@ public class MemberScheduleService {
      * lập tức làm các workout không còn phù hợp biến mất khỏi kế hoạch.
      */
     private List<PlanDayResponse> templateDays(User user, DailyPlanTemplate template) {
+        // Member đổi dụng cụ thì plan-info đổi theo: mọi nơi tiêu thụ (sidebar,
+        // suggestion, validate lưu) cùng thấy mã variant đã resolve.
         List<String> owned = memberEquipment(user);
         Map<String, WorkoutEntry> byCode = workouts.findAll().stream()
                 .filter(java.util.Objects::nonNull)
                 .filter(workout -> workout.getCode() != null)
                 .collect(Collectors.toMap(
                         WorkoutEntry::getCode, workout -> workout, (a, b) -> a, LinkedHashMap::new));
+        List<WorkoutEntry> baseWorkouts = templateDays(template).stream()
+                .map(day -> byCode.get(day.workoutCode()))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        Map<String, WorkoutEntry> variants = variantResolver.resolveAll(baseWorkouts, template, owned);
         return templateDays(template).stream()
+                .map(day -> {
+                    WorkoutEntry base = byCode.get(day.workoutCode());
+                    WorkoutEntry resolved = variants.getOrDefault(day.workoutCode(), base);
+                    return new PlanDayResponse(
+                            day.dayNumber(),
+                            resolved == null ? day.workoutCode() : resolved.getCode(),
+                            resolved == null ? day.workoutName() : resolved.getName(),
+                            resolved == null ? day.workoutNameVi() : resolved.getNameVi());
+                })
                 .filter(day -> {
                     WorkoutEntry workout = byCode.get(day.workoutCode());
                     return workout == null || workoutUsableWithEquipment(workout, owned, user.getId());

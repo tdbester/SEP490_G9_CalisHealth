@@ -96,8 +96,8 @@ class BodyweightPullAdaptationIntegrationTest {
             assertThat(exercise).as("Bai %s phai ton tai", code).isNotNull();
             assertThat(exercise.isActive()).as("Bai %s phai active", code).isTrue();
             assertThat(EquipmentCodes.normalise(exercise.getEquipment()))
-                    .as("Bai %s phai la BODYWEIGHT_ONLY", code)
-                    .isEqualTo(EquipmentCodes.BODYWEIGHT);
+                    .as("Bai %s phai la BODYWEIGHT_ONLY hoac BENCH (Table Row can ban/table)", code)
+                    .isIn(EquipmentCodes.BODYWEIGHT, "BENCH");
             assertThat(exercise.getMovementGroup())
                     .as("Bai %s phai thuoc nhom PULL", code)
                     .isEqualTo(Exercise.MovementGroup.PULL);

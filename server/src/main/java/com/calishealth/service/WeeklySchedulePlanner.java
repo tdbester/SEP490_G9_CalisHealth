@@ -63,6 +63,7 @@ public class WeeklySchedulePlanner {
     private final WeeklyRhythmRuleRepository rules;
     private final ExerciseRepository exercises;
     private final EquipmentAdapterService adapter;
+    private final WorkoutVariantResolver variantResolver;
 
     /**
      * Ke hoach tuan cho mot bo (level, muc tieu, so buoi/tuan).
@@ -222,6 +223,13 @@ public class WeeklySchedulePlanner {
         if (template == null) {
             return null;
         }
+        Map<String, WorkoutEntry> variants = variantResolver.resolveAll(
+                template.getDays().stream()
+                        .filter(java.util.Objects::nonNull)
+                        .map(DailyPlanDay::getWorkout)
+                        .filter(java.util.Objects::nonNull)
+                        .toList(),
+                template, memberCodes);
         List<DailyPlanDay> days = template.getDays().stream()
                 .filter(day -> day.getWorkout() != null)
                 .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
@@ -231,7 +239,8 @@ public class WeeklySchedulePlanner {
         List<DayOfWeek> weekdays = weekdaysFor(days.size(), perWeek, rule);
         List<PlanDayItem> rhythm = new ArrayList<>();
         for (int index = 0; index < days.size(); index++) {
-            WorkoutEntry workout = days.get(index).getWorkout();
+            WorkoutEntry base = days.get(index).getWorkout();
+            WorkoutEntry workout = variants.getOrDefault(base.getCode(), base);
             if (workout == null) {
                 continue;
             }
