@@ -51,10 +51,12 @@ class MemberScheduleServiceGapTest {
                 new WeeklySchedulePlanner(mock(DailyPlanTemplateRepository.class),
                         mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                         mock(ExerciseRepository.class),
-                        mock(com.calishealth.service.EquipmentAdapterService.class)),
+                        mock(com.calishealth.service.EquipmentAdapterService.class),
+                        mock(WorkoutVariantResolver.class)),
                 mock(MemberPlanSettingsService.class),
                 mock(com.calishealth.service.EquipmentAdapterService.class),
-                mock(com.calishealth.repository.SurveySessionRepository.class));
+                mock(com.calishealth.repository.SurveySessionRepository.class),
+                mock(WorkoutVariantResolver.class));
     }
 
     private void member() {

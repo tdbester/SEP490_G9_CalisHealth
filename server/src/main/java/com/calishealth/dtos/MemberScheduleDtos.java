@@ -36,9 +36,24 @@ public final class MemberScheduleDtos {
             int exerciseCount,
             int orderInDay,
             String status,
+            /**
+             * Nguồn của buổi: {@code SYSTEM} (kế hoạch hiện tại), {@code MANUAL}
+             * (member tự xếp), hoặc {@code SYSTEM_OPTIONAL} (bài của kế hoạch cũ,
+             * giữ lại để member chọn tập thêm).
+             */
+            String source,
             /** Danh sách bài tập trong workout (rỗng nếu không lấy được chi tiết). */
             List<TodayExerciseResponse> exercises
-    ) {}
+    ) {
+        /** Ctor cũ — buổi chưa khai nguồn được coi như hệ thống sinh. */
+        public ScheduleEntryResponse(Long id, LocalDate date, String workoutCode, String workoutName,
+                                     String workoutLevel, String category, int durationMinutes,
+                                     int exerciseCount, int orderInDay, String status,
+                                     List<TodayExerciseResponse> exercises) {
+            this(id, date, workoutCode, workoutName, workoutLevel, category, durationMinutes,
+                    exerciseCount, orderInDay, status, "SYSTEM", exercises);
+        }
+    }
 
     public record MemberScheduleResponse(
             Long id,

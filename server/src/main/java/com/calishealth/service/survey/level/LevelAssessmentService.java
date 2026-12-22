@@ -63,6 +63,7 @@ public class LevelAssessmentService {
     private final RecommendedPlanService plans;
     private final com.calishealth.service.MemberFitnessLevelService fitnessLevelsService;
     private final com.calishealth.service.survey.SurveyProfileSync profileSync;
+    private final com.calishealth.service.MemberPlanSettingsService planSettings;
 
     /** Câu hỏi "bạn muốn tập mấy buổi/tuần" -> member_profiles.days_per_week. */
     private static final String DAYS_PER_WEEK_QUESTION = "HOW_MANY_DAYS_PER_WEEK_DO_YOU_WANT_TO_TRAIN_WITH_CALISHE";
@@ -95,6 +96,17 @@ public class LevelAssessmentService {
         List<String> answeredEquipment = desiredEquipment(answers);
         String answeredGoal = desiredGoal(answers);
         int days = answeredDays != null ? answeredDays : profile == null ? 0 : profile.getDaysPerWeek();
+        if (answeredDays == null && profile != null) {
+            // Số buổi/tuần ĐANG áp dụng cho lịch tuần này: thứ 2 đổi ngay, các
+            // ngày khác chờ tuần sau. Cùng nguồn với /schedule và suggestion.
+            int effective = planSettings.effectiveDaysPerWeek(profile.getId());
+            if (effective > 0) {
+                days = effective;
+            }
+            if (days <= 0) {
+                days = 3;
+            }
+        }
         String goal = answeredGoal != null ? answeredGoal : profile == null || profile.getGoals() == null ? null : profile.getGoals().trim();
         // Bai tap duoc dieu chinh theo dung cu member dang co (ho so) hoac vua chon (khao sat).
         List<String> equipment = !answeredEquipment.isEmpty()

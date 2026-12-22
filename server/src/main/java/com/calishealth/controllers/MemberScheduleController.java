@@ -97,6 +97,12 @@ public class MemberScheduleController {
         return scheduleService.suggestedWeek(authentication.getName(), entries);
     }
 
+    /** Đưa lịch tuần hiện tại về đúng suggestion — nút "Xây dựng theo gợi ý". */
+    @PostMapping("/apply-suggestion")
+    public MemberScheduleResponse applySuggestedWeek(Authentication authentication) {
+        return scheduleService.applySuggestedWeek(authentication.getName());
+    }
+
     /** Lưu lịch của tuần hiện tại (các tuần khác giữ nguyên). */
     @PostMapping("/week")
     @ResponseStatus(HttpStatus.CREATED)

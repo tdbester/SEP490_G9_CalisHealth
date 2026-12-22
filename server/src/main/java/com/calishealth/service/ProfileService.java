@@ -65,6 +65,10 @@ public class ProfileService {
     /** Same fallback {@code member_profiles.days_per_week} declares as its column default. */
     private static final int DEFAULT_DAYS_PER_WEEK = 0;
 
+    /** Fixed levels of the onboarding question TRAINING_MINUTES_PER_SESSION. */
+    private static final java.util.Set<Integer> ALLOWED_MINUTES_PER_SESSION =
+            java.util.Set.of(15, 30, 45, 60);
+
     private static ResponseStatusException err(HttpStatus status, String message) {
         return new ResponseStatusException(status, message);
     }
@@ -269,6 +273,14 @@ public class ProfileService {
             }
             // The onboarding answer is only the starting value; once saved here it wins.
             if (r.daysPerWeek() != null) profile.setDaysPerWeek(r.daysPerWeek());
+            if (r.minutesPerSession() != null) {
+                if (ALLOWED_MINUTES_PER_SESSION.contains(r.minutesPerSession())) {
+                    profile.setMinutesPerSession(r.minutesPerSession());
+                } else {
+                    throw err(HttpStatus.BAD_REQUEST,
+                            "Minutes per session must be one of 15, 30, 45 or 60");
+                }
+            }
             if (r.goal() != null && !r.goal().isBlank()) {
                 profile.setGoals(r.goal().trim().toUpperCase(Locale.ROOT));
             }
@@ -289,14 +301,18 @@ public class ProfileService {
     memberProfiles.save(profile);
         // Đổi số buổi/tuần: chỉ áp dụng ngay khi hôm nay là thứ 2 (tuan mới bắt đầu).
         // Nếu giữa tuần thì thay đổi chờ tuần sau, tuần này giữ theo kế hoạch cũ.
-        boolean appliedNow = true;
         if (u.getRole() == UserRole.MEMBER && r.daysPerWeek() != null) {
-            appliedNow = planSettings.changeDaysPerWeek(profile, r.daysPerWeek());
+            planSettings.changeDaysPerWeek(profile, r.daysPerWeek());
         }
         // Member điền đủ level + số buổi/tuần + mục tiêu ở hồ sơ thì có kế hoạch tập
         // ngay, không cần làm khảo sát: dựng lịch tuần theo đúng tiêu chí chọn template
         // mà đường khảo sát dùng (level + số buổi/tuần + mục tiêu).
-        if (u.getRole() == UserRole.MEMBER && appliedNow) {
+        //
+        // Mục đích / level / dụng cụ / số phút áp dụng NGAY nên luôn dựng lại kế
+        // hoạch, kể cả khi số buổi/tuần đang chờ tuần sau: `buildFromProfile` dùng
+        // số buổi ĐANG áp dụng (`effectiveDaysPerWeek`) nên tuần này vẫn giữ đúng
+        // số buổi cũ, chỉ đổi nội dung bài theo cấu hình mới.
+        if (u.getRole() == UserRole.MEMBER) {
             try {
                 planBuilder.buildFromProfile(u.getEmail());
             } catch (RuntimeException exception) {

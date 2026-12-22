@@ -97,12 +97,14 @@ class MemberScheduleServiceSwapTest {
         schedule.setPlanMonth(day.withDayOfMonth(1));
         schedule.setEntries(List.of(entry));
 
+        WorkoutVariantResolver variantResolver = mock(WorkoutVariantResolver.class);
         WeeklySchedulePlanner planner = new WeeklySchedulePlanner(
                 templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
-                mock(ExerciseRepository.class), mock(EquipmentAdapterService.class));
+                mock(ExerciseRepository.class), mock(EquipmentAdapterService.class), variantResolver);
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), regressions, planner, planSettings,
-                mock(EquipmentAdapterService.class), mock(SurveySessionRepository.class));
+                mock(EquipmentAdapterService.class), mock(SurveySessionRepository.class),
+                variantResolver);
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
     }
 

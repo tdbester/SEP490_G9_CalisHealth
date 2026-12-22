@@ -26,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Ke hoach tuan cho member — nguon duy nhat cho ca 3 man:
@@ -59,6 +60,7 @@ public class WeeklySchedulePlanner {
     private final WeeklyRhythmRuleRepository rules;
     private final ExerciseRepository exercises;
     private final EquipmentAdapterService adapter;
+    private final WorkoutVariantResolver variantResolver;
 
     /**
      * Ke hoach tuan cho mot bo (level, muc tieu, so buoi/tuan).
@@ -103,7 +105,7 @@ public class WeeklySchedulePlanner {
             return null;
         }
         WeeklyRhythmRule rule = pickRule(level, goal, daysPerWeek);
-        return build(template, rule, daysPerWeek, memberCodes);
+        return build(template, rule, daysPerWeek, memberCodes, estimatedMinutes);
     }
 
     /**
@@ -191,22 +193,36 @@ public class WeeklySchedulePlanner {
      * @param rule     rule nhip tuan (null = chia deu mac dinh)
      */
     public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule) {
-        return build(template, rule, 0, List.of());
+        return build(template, rule, 0, List.of(), 0);
     }
 
     /**
      * Do ke hoach tuan tu template + rule, co dieu chinh theo dung cu member.
      *
-     * @param template    template da chon
-     * @param rule        rule nhip tuan (null = chia deu mac dinh)
      * @param daysPerWeek so buoi/tuan member chon o survey (0 = theo template)
      * @param memberCodes ma dung cu member dang co
      */
     public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule,
                               int daysPerWeek, List<String> memberCodes) {
+        return build(template, rule, daysPerWeek, memberCodes, 0);
+    }
+
+    /**
+     * Do ke hoach tuan tu template + rule, co dieu chinh theo dung cu member va
+     * gan dung so phut member da chon (thay vi suy tu thoi luong workout).
+     */
+    public PlanResponse build(DailyPlanTemplate template, WeeklyRhythmRule rule,
+                              int daysPerWeek, List<String> memberCodes, int requestedMinutes) {
         if (template == null) {
             return null;
         }
+        Map<String, WorkoutEntry> variants = variantResolver.resolveAll(
+                template.getDays().stream()
+                        .filter(java.util.Objects::nonNull)
+                        .map(DailyPlanDay::getWorkout)
+                        .filter(java.util.Objects::nonNull)
+                        .toList(),
+                template, memberCodes);
         List<DailyPlanDay> days = template.getDays().stream()
                 .filter(day -> day.getWorkout() != null)
                 .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
@@ -224,8 +240,15 @@ public class WeeklySchedulePlanner {
         List<DayOfWeek> weekdays = weekdaysFor(days.size(), perWeek, rule);
         List<PlanDayItem> rhythm = new ArrayList<>();
         for (int index = 0; index < days.size(); index++) {
-            WorkoutEntry workout = days.get(index).getWorkout();
+            WorkoutEntry base = days.get(index).getWorkout();
+            WorkoutEntry workout = variants.getOrDefault(base.getCode(), base);
             if (workout == null) {
+                continue;
+            }
+            List<PlanExerciseItem> exercises = exercises(workout, memberCodes);
+            if (exercises.isEmpty()) {
+                // Member thiếu dụng cụ cho MỌI bài của buổi này và không có bài
+                // thay thế -> không gợi ý buổi đó (không hiện buổi rỗng).
                 continue;
             }
             DayOfWeek day = weekdays.get(Math.min(index, weekdays.size() - 1));
@@ -233,23 +256,20 @@ public class WeeklySchedulePlanner {
                     WeeklyRhythm.WEEKDAY_CODES[day.getValue() - 1],
                     workout.getName(),
                     workout.getNameVi(),
-                    exercises(workout, memberCodes)));
+                    exercises));
         }
 
         int weeks = rule == null || rule.getPlanDurationWeeks() <= 0
                 ? DEFAULT_WEEKS : rule.getPlanDurationWeeks();
-        // So phut uoc tinh: TINH TU CAC BUOI TAP THAT trong template, khong lay
-        // thang con so CM nhap tay. Truoc day chip "45 phut/buoi" hien trong khi
-        // tung buoi trong ke hoach chi 30 hay 15 phut, vi template ghi 45 nhung
-        // cac workout ben trong ngan hon. Fallback ve template/rule khi workout
-        // chua co uoc tinh nao.
-        int minutes = actualMinutesPerSession(days);
-        if (minutes <= 0) {
-            minutes = template.getEstimatedMinutesPerSession() > 0
-                    ? template.getEstimatedMinutesPerSession()
-                    : (rule == null || rule.getMinutesPerSession() <= 0
-                            ? DEFAULT_MINUTES : rule.getMinutesPerSession());
-        }
+        // Nguon duy nhat cho chip "phut/buoi" la so phut member da chon o survey/profile.
+        // Thoi luong cua tung workout chi de hien chi tiet buoi tap, khong duoc phep
+        // ghi de cau tra loi cua member (truoc day 15 phut nhung chip hien 30).
+        int minutes = requestedMinutes > 0
+                ? requestedMinutes
+                : (template.getEstimatedMinutesPerSession() > 0
+                        ? template.getEstimatedMinutesPerSession()
+                        : (rule == null || rule.getMinutesPerSession() <= 0
+                                ? DEFAULT_MINUTES : rule.getMinutesPerSession()));
 
         return new PlanResponse(
                 template.getName(),
@@ -263,28 +283,6 @@ public class WeeklySchedulePlanner {
                 perWeek,
                 minutes,
                 rhythm);
-    }
-
-    /**
-     * So phut dai dien cho MOT buoi tap, tinh tu chinh cac workout trong template.
-     *
-     * <p>Lay trung binh uoc tinh cua cac buoi co du lieu {@code estimatedDuration}
-     * (CTE tinh theo so hiep, so rep va thoi gian nghi). Trung binh thay vi tong
-     * vi day la "phut moi buoi", khong phai ca tuan. Tra 0 khi chua buoi nao co
-     * uoc tinh de noi goi tu quyet dinh fallback.</p>
-     */
-    private static int actualMinutesPerSession(List<DailyPlanDay> days) {
-        List<Integer> perWorkout = days.stream()
-                .map(DailyPlanDay::getWorkout)
-                .filter(java.util.Objects::nonNull)
-                .map(WorkoutEntry::getEstimatedDuration)
-                .filter(java.util.Objects::nonNull)
-                .filter(minutes -> minutes > 0)
-                .toList();
-        if (perWorkout.isEmpty()) {
-            return 0;
-        }
-        return (int) Math.round(perWorkout.stream().mapToInt(Integer::intValue).average().orElse(0));
     }
 
     /**
@@ -317,18 +315,24 @@ public class WeeklySchedulePlanner {
      * co "can dung cu" de member tu chon bai khac trong cay progression.</p>
      */
     private List<PlanExerciseItem> exercises(WorkoutEntry workout, List<String> memberCodes) {
-        AdaptationResult adaptation = adapter.adapt(workout, memberCodes, null);
+        // Bắt buộc phù hợp dụng cụ: kế hoạch gợi ý chỉ chứa bài member tập được.
+        AdaptationResult adaptation = adapter.adapt(workout, memberCodes, null, true);
         // Adapter co the tra null (vidu khi bi stub lai trong test) -> coi nhu
         // khong co dieu chinh nao, dung dung ban goc.
         Map<String, AdaptedExercise> adaptedByCode = adaptation == null
                 ? Map.of()
                 : adaptation.details();
+        Set<String> dropped = adaptation == null ? Set.of() : adaptation.dropped();
         List<PlanExerciseItem> items = new ArrayList<>();
         for (WorkoutExerciseItem item : workout.getExercises()) {
             if (item.getExercise() == null) {
                 continue;
             }
             String originalCode = item.getExercise().getCode();
+            // Thiếu dụng cụ và không có bài thay thế -> không gợi ý bài này.
+            if (dropped.contains(originalCode)) {
+                continue;
+            }
             AdaptedExercise detail = adaptedByCode.get(originalCode);
             Exercise shown = item.getExercise();
             if (detail != null && detail.adapted()) {

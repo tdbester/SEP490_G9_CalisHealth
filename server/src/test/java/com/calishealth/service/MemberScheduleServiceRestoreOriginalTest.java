@@ -68,12 +68,14 @@ class MemberScheduleServiceRestoreOriginalTest {
         WeeklySchedulePlanner planner = new WeeklySchedulePlanner(templates,
                 mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(ExerciseRepository.class),
-                mock(com.calishealth.service.EquipmentAdapterService.class));
+                mock(com.calishealth.service.EquipmentAdapterService.class),
+                mock(WorkoutVariantResolver.class));
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, planner,
                 mock(MemberPlanSettingsService.class),
                 mock(com.calishealth.service.EquipmentAdapterService.class),
-                mock(com.calishealth.repository.SurveySessionRepository.class));
+                mock(com.calishealth.repository.SurveySessionRepository.class),
+                mock(WorkoutVariantResolver.class));
 
         User user = new User();
         user.setId(7L);

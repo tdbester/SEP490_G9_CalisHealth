@@ -52,7 +52,8 @@ class LevelAssessmentServiceDynamicPlanTest {
                 mock(com.calishealth.service.LevelBenchmarkService.class),
                 plans,
                 mock(com.calishealth.service.MemberFitnessLevelService.class),
-                mock(com.calishealth.service.survey.SurveyProfileSync.class));
+                mock(com.calishealth.service.survey.SurveyProfileSync.class),
+                mock(com.calishealth.service.MemberPlanSettingsService.class));
     }
 
     private static LevelAssessment assessment(String levelName) {

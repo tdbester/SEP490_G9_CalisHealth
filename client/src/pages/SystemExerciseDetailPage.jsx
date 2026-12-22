@@ -33,7 +33,7 @@ import MediaWithFallback from "../components/common/MediaWithFallback";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
-import { localized } from "../i18n";
+import { localized, currentLanguage } from "../i18n";
 import { exerciseTypeLabel, levelLabel, muscleGroupLabel } from "../utils/exerciseLabels";
 import DemoAnalysisPanel from "../components/exercise/DemoAnalysisPanel";
 import {
@@ -86,14 +86,18 @@ function DetailField({ label, value, full, sx }) {
 
 export function GuideSteps({ guide, guideVi }) {
   const { t } = useTranslation();
-  const viSteps = String(guideVi || "")
+  const splitLines = (value) => String(value || "")
     .split("\n")
     .map((step) => step.trim())
     .filter(Boolean);
-  const steps = String(guide || "")
-    .split("\n")
-    .map((step, index) => localized(localizeSeed(step.trim()), viSteps[index]))
-    .filter(Boolean);
+  const enSteps = splitLines(guide);
+  const viSteps = splitLines(guideVi);
+  // Chọn TRỌN MỘT ngôn ngữ, không ghép từng bước: ghép theo chỉ số làm bước 1
+  // tiếng Việt còn các bước sau tiếng Anh khi bản dịch ngắn hơn bản gốc.
+  const useVietnamese = currentLanguage() === "vi"
+    && viSteps.length > 0
+    && viSteps.length >= enSteps.length;
+  const steps = useVietnamese ? viSteps : enSteps.map(localizeSeed);
   if (steps.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary">

@@ -70,11 +70,13 @@ class MemberScheduleSuggestedPlanTest {
         WeeklySchedulePlanner planner = new WeeklySchedulePlanner(templates,
                 mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(ExerciseRepository.class),
-                mock(EquipmentAdapterService.class));
+                mock(EquipmentAdapterService.class),
+                mock(WorkoutVariantResolver.class));
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
                 mock(EquipmentAdapterService.class),
-                mock(com.calishealth.repository.SurveySessionRepository.class));
+                mock(com.calishealth.repository.SurveySessionRepository.class),
+                mock(WorkoutVariantResolver.class));
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
     }
 

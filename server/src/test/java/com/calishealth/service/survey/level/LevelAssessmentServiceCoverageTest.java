@@ -53,6 +53,7 @@ class LevelAssessmentServiceCoverageTest {
     private RecommendedPlanService plans;
     private MemberFitnessLevelService fitnessLevelsService;
     private SurveyProfileSync profileSync;
+    private com.calishealth.service.MemberPlanSettingsService planSettings;
     private LevelAssessmentService service;
 
     @BeforeEach
@@ -65,8 +66,9 @@ class LevelAssessmentServiceCoverageTest {
         plans = mock(RecommendedPlanService.class);
         fitnessLevelsService = mock(MemberFitnessLevelService.class);
         profileSync = mock(SurveyProfileSync.class);
+        planSettings = mock(com.calishealth.service.MemberPlanSettingsService.class);
         service = new LevelAssessmentService(results, fitnessLevels, profiles, surveys, benchmarks, plans,
-                fitnessLevelsService, profileSync);
+                fitnessLevelsService, profileSync, planSettings);
     }
 
     private static SurveySession session() {

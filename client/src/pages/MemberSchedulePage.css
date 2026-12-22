@@ -1039,6 +1039,17 @@
   text-decoration: line-through;
 }
 
+/* Buổi "tuỳ chọn": bài của kế hoạch cũ, giữ lại để member tập thêm nếu muốn. */
+.event-chip.is-optional {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.event-chip__status--optional {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
 /* Ô chứa từ 2 bài trở lên: không đủ chỗ cho 2 dòng tên + thời lượng mỗi chip,
    nên gộp thành 1 hàng "tên … thời lượng". Tên dài tự cắt bằng dấu ba chấm. */
 .calendar-cell__chips.is-compact {
@@ -1095,6 +1106,34 @@
   font-size: 9.5px;
   color: #a79bd6;
   padding-left: 3px;
+}
+
+/* Kế hoạch CŨ (SYSTEM_OPTIONAL) được gộp riêng, không lẫn vào chip chính. */
+.calendar-cell__optional {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px dashed rgba(167, 155, 214, 0.35);
+}
+
+.calendar-cell__optional-toggle {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 9px;
+  font-weight: 600;
+  color: #a79bd6;
+  cursor: pointer;
+}
+
+.calendar-cell__optional-toggle:hover,
+.calendar-cell__optional-toggle:focus-visible {
+  color: #d6ccff;
+  text-decoration: underline;
 }
 
 .calendar-dropzone {

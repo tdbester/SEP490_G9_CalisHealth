@@ -218,6 +218,15 @@ public class ProfileDtos {
             @Max(value = 7, message = "Train at most 7 days per week")
             Integer daysPerWeek,
 
+            /**
+             * Minutes per training session chosen in the onboarding survey
+             * ({@code TRAINING_MINUTES_PER_SESSION}). Null means "leave unchanged".
+             * Fixed levels only: 15 / 30 / 45 / 60.
+             */
+            @Min(value = 15, message = "Training time must be one of 15, 30, 45, 60")
+            @Max(value = 60, message = "Training time must be one of 15, 30, 45, 60")
+            Integer minutesPerSession,
+
             @Pattern(regexp = "^$|^(?i:HEALTH|SKILLS)$",
                     message = "Goal must be HEALTH or SKILLS")
             String goal,
@@ -227,16 +236,17 @@ public class ProfileDtos {
              * Null = giữ nguyên; danh sách rỗng = bỏ hết dụng cụ đã chọn.
              */
             @Size(max = 16, message = "Too many equipment entries")
-            List<String> availableEquipment,
+            List<String> availableEquipment) {
 
-            /**
-             * Thời gian luyện tập mỗi buổi (câu hỏi {@code TRAINING_MINUTES_PER_SESSION}):
-             * 15 / 30 / 45 / 60 phút (60 = "60 phút trở lên"). Null = giữ nguyên;
-             * giá trị khảo sát là mặc định ban đầu, sửa ở đây thì ghi đè.
-             */
-            @Min(value = 15, message = "Training time must be one of 15, 30, 45, 60")
-            @Max(value = 60, message = "Training time must be one of 15, 30, 45, 60")
-            Integer minutesPerSession) {}
+        /** Backward-compatible constructor for callers that predate minutesPerSession. */
+        public UpdateProfileRequest(String fullName, String phone, String gender,
+                                    LocalDate dateOfBirth, Boolean clearDateOfBirth, String bio,
+                                    String fitnessLevel, Integer daysPerWeek, String goal,
+                                    List<String> availableEquipment) {
+            this(fullName, phone, gender, dateOfBirth, clearDateOfBirth, bio, fitnessLevel,
+                    daysPerWeek, null, goal, availableEquipment);
+        }
+    }
 
     /**
      * Change password from the profile screen. Unlike the first-login endpoint in AuthDtos, the

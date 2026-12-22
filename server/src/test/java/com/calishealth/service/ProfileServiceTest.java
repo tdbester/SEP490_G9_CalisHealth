@@ -384,7 +384,7 @@ class ProfileServiceTest {
         lenient().when(planSettings.changeDaysPerWeek(any(), anyInt())).thenReturn(true);
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, false, null, "Advanced", 5, "HEALTH", null, null));
+                null, null, null, null, false, null, "Advanced", 5, null, "HEALTH", null));
 
         ArgumentCaptor<FitnessLevel> captor = ArgumentCaptor.forClass(FitnessLevel.class);
         verify(fitnessLevelsService).changeLevel(eq(p), captor.capture());
@@ -438,7 +438,7 @@ class ProfileServiceTest {
         lenient().when(planSettings.changeDaysPerWeek(any(), anyInt())).thenReturn(true);
 
         service.update(EMAIL, new UpdateProfileRequest(
-                null, null, null, null, false, null, "Advanced", 5, "HEALTH", null, null));
+                null, null, null, null, false, null, "Advanced", 5, null, "HEALTH", null));
 
         verify(fitnessLevelsService, never()).changeLevel(any(), any());
     }

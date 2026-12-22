@@ -55,13 +55,16 @@ class MemberPlanBuilderServiceTest {
         users = mock(UserRepository.class);
         planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(com.calishealth.repository.ExerciseRepository.class),
-                mock(com.calishealth.service.EquipmentAdapterService.class));
+                mock(com.calishealth.service.EquipmentAdapterService.class),
+                mock(WorkoutVariantResolver.class));
         planSettings = mock(MemberPlanSettingsService.class);
         when(planSettings.effectiveDaysPerWeek(anyLong())).thenAnswer(inv -> {
             MemberProfile profile = currentProfile;
             return profile == null ? 3 : profile.getDaysPerWeek();
         });
-        service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings);
+        service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings,
+                mock(com.calishealth.service.EquipmentAdapterService.class),
+                mock(WorkoutVariantResolver.class));
 
         User user = new User();
         user.setId(7L);
@@ -183,11 +186,103 @@ class MemberPlanBuilderServiceTest {
 
     private MemberProfile currentProfile;
 
+    @Test
+    @DisplayName("buildForNextWeek: khong bao gio gan buoi tap vao tuan chua toi")
+    void nextWeekBuildStaysInTheWeekThatJustStarted() {
+        givenProfile("Beginner", "HEALTH", 3);
+        DailyPlanTemplate template = template("T-BEG-3", "Beginner", "HEALTH", 3);
+        template.setDays(List.of(day(1, "W1"), day(2, "W2"), day(3, "W3")));
+        when(templates.findAll()).thenReturn(List.of(template));
+        when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.empty());
+        when(schedules.findByUserIdOrderByPlanMonthDesc(anyLong())).thenReturn(List.of());
+
+        LocalDate today = WeeklyRhythm.today();
+        // Job chay thu 2 -> tuan can dung la tuan chua HOM NAY, khong phai tuan sau.
+        LocalDate expectedStart = WeeklyRhythm.isMonday(today)
+                ? WeeklyRhythm.weekStart(today)
+                : WeeklyRhythm.nextMonday(today);
+        LocalDate expectedEnd = expectedStart.plusDays(6);
+
+        assertThat(service.buildForNextWeek(currentProfile)).isTrue();
+
+        ArgumentCaptor<MemberSchedule> captor = ArgumentCaptor.forClass(MemberSchedule.class);
+        verify(schedules, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        List<MemberScheduleEntry> entries = captor.getValue().getEntries();
+        assertThat(entries).isNotEmpty();
+        for (MemberScheduleEntry entry : entries) {
+            assertThat(entry.getScheduleDate()).isBetween(expectedStart, expectedEnd);
+        }
+    }
+
+    @Test
+    @DisplayName("buildForNextWeek: don buoi SYSTEM chua tap bi gan sai vao tuan chua toi")
+    void nextWeekBuildRemovesFutureSystemEntries() {
+        givenProfile("Beginner", "HEALTH", 3);
+        DailyPlanTemplate template = template("T-BEG-3", "Beginner", "HEALTH", 3);
+        template.setDays(List.of(day(1, "W1"), day(2, "W2"), day(3, "W3")));
+        when(templates.findAll()).thenReturn(List.of(template));
+        when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.empty());
+
+        LocalDate today = WeeklyRhythm.today();
+        LocalDate weekStart = WeeklyRhythm.isMonday(today)
+                ? WeeklyRhythm.weekStart(today)
+                : WeeklyRhythm.nextMonday(today);
+        // Lần chạy lỗi trước đã gắn buổi vào tuần SAU.
+        LocalDate staleDate = weekStart.plusWeeks(1);
+        MemberSchedule stale = new MemberSchedule();
+        stale.setId(9L);
+        stale.setPlanMonth(staleDate.withDayOfMonth(1));
+        MemberScheduleEntry staleEntry = new MemberScheduleEntry();
+        staleEntry.setScheduleDate(staleDate);
+        staleEntry.setWorkout(workout("STALE"));
+        staleEntry.setSource("SYSTEM");
+        staleEntry.setStatus("PENDING");
+        stale.setEntries(new ArrayList<>(List.of(staleEntry)));
+        when(schedules.findByUserIdOrderByPlanMonthDesc(anyLong())).thenReturn(List.of(stale));
+
+        assertThat(service.buildForNextWeek(currentProfile)).isTrue();
+
+        assertThat(stale.getEntries()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("buildForNextWeek: buoi MANUAL o tuan sau duoc giu nguyen")
+    void nextWeekBuildKeepsManualEntries() {
+        givenProfile("Beginner", "HEALTH", 3);
+        DailyPlanTemplate template = template("T-BEG-3", "Beginner", "HEALTH", 3);
+        template.setDays(List.of(day(1, "W1"), day(2, "W2"), day(3, "W3")));
+        when(templates.findAll()).thenReturn(List.of(template));
+        when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.empty());
+
+        LocalDate today = WeeklyRhythm.today();
+        LocalDate weekStart = WeeklyRhythm.isMonday(today)
+                ? WeeklyRhythm.weekStart(today)
+                : WeeklyRhythm.nextMonday(today);
+        MemberSchedule schedule = new MemberSchedule();
+        schedule.setId(9L);
+        schedule.setPlanMonth(weekStart.plusWeeks(1).withDayOfMonth(1));
+        MemberScheduleEntry manual = new MemberScheduleEntry();
+        manual.setScheduleDate(weekStart.plusWeeks(1));
+        manual.setWorkout(workout("MANUAL"));
+        manual.setSource("MANUAL");
+        schedule.setEntries(new ArrayList<>(List.of(manual)));
+        when(schedules.findByUserIdOrderByPlanMonthDesc(anyLong())).thenReturn(List.of(schedule));
+
+        assertThat(service.buildForNextWeek(currentProfile)).isTrue();
+
+        assertThat(schedule.getEntries()).hasSize(1);
+        assertThat(schedule.getEntries().get(0).getWorkout().getCode()).isEqualTo("MANUAL");
+    }
     private void givenProfile(String levelName, String goal, int daysPerWeek) {
         currentProfile = new MemberProfile();
         currentProfile.setId(11L);
         currentProfile.setGoals(goal);
         currentProfile.setDaysPerWeek(daysPerWeek);
+        // Hồ sơ thật luôn thuộc một user (dùng khi dọn buổi của tuần chưa tới).
+        User profileUser = new User();
+        profileUser.setId(7L);
+        profileUser.setEmail(EMAIL);
+        currentProfile.setUser(profileUser);
         if (levelName != null) {
             FitnessLevel level = new FitnessLevel();
             level.setId(1L);

@@ -43,6 +43,7 @@ class LevelAssessmentServiceExtraCoverageTest {
     private SurveyService surveys;
     private LevelBenchmarkService benchmarks;
     private SurveyProfileSync profileSync;
+    private com.calishealth.service.MemberPlanSettingsService planSettings;
     private LevelAssessmentService service;
 
     @BeforeEach
@@ -53,8 +54,11 @@ class LevelAssessmentServiceExtraCoverageTest {
         surveys = mock(SurveyService.class);
         benchmarks = mock(LevelBenchmarkService.class);
         profileSync = mock(SurveyProfileSync.class);
+        planSettings = mock(com.calishealth.service.MemberPlanSettingsService.class);
+        lenient().when(planSettings.effectiveDaysPerWeek(org.mockito.Mockito.anyLong())).thenReturn(3);
         service = new LevelAssessmentService(results, fitnessLevels, profiles, surveys, benchmarks,
-                mock(RecommendedPlanService.class), mock(MemberFitnessLevelService.class), profileSync);
+                mock(RecommendedPlanService.class), mock(MemberFitnessLevelService.class), profileSync,
+                planSettings);
 
         MemberProfile profile = new MemberProfile();
         profile.setId(9L);

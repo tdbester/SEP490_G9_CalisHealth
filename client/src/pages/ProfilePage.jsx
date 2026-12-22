@@ -53,6 +53,9 @@ const EMPTY_FORM = {
 /** 1..7 training days; the label spells out what the number means at a glance. */
 const DAYS_PER_WEEK_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 
+/** Fixed levels of the onboarding question TRAINING_MINUTES_PER_SESSION. */
+const MINUTES_PER_SESSION_OPTIONS = [15, 30, 45, 60];
+
 /**
  * Danh sách dụng cụ (mã -> nhãn) cho ô checkbox ở hồ sơ.
  *
@@ -63,7 +66,6 @@ const EQUIPMENT_LABEL_KEYS = {
   BODYWEIGHT_ONLY: "member.survey.questions.AVAILABLE_EQUIPMENT.options.BODYWEIGHT_ONLY",
   PULL_UP_BAR: "member.survey.questions.AVAILABLE_EQUIPMENT.options.PULL_UP_BAR",
   DIP_BARS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.DIP_BARS",
-  PULLUP_BARS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.PULLUP_BARS",
   RINGS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.RINGS",
   RESISTANCE_BAND: "member.survey.questions.AVAILABLE_EQUIPMENT.options.RESISTANCE_BAND",
   DUMBBELLS: "member.survey.questions.AVAILABLE_EQUIPMENT.options.DUMBBELLS",
@@ -263,6 +265,12 @@ export default function ProfilePage() {
 
     if (!form.fullName.trim()) {
       setFieldError({ fullName: t("member.profile.fullNameRequired") });
+      return;
+    }
+
+    // Số phút/buổi là bắt buộc để chọn đúng daily plan template.
+    if (!form.minutesPerSession) {
+      setFieldError({ minutesPerSession: t("member.profile.minutesRequired") });
       return;
     }
 
@@ -559,7 +567,7 @@ export default function ProfilePage() {
                       <MenuItem value="">
                         <em>{t("member.profile.notSpecified")}</em>
                       </MenuItem>
-                      {[15, 30, 45, 60].map((minutes) => (
+                      {MINUTES_PER_SESSION_OPTIONS.map((minutes) => (
                         <MenuItem key={minutes} value={String(minutes)}>
                           {minutes >= 60
                             ? t("member.profile.minutesPerSessionOption60")

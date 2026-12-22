@@ -29,6 +29,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
 
@@ -43,6 +44,8 @@ class WeeklySchedulePlannerTest {
     @Mock private WeeklyRhythmRuleRepository rules;
     @Mock private ExerciseRepository exercises;
     @Mock private EquipmentAdapterService adapter;
+
+    @Mock private WorkoutVariantResolver variantResolver;
 
     @InjectMocks private WeeklySchedulePlanner planner;
 
@@ -235,7 +238,7 @@ class WeeklySchedulePlannerTest {
         when(templates.findAll()).thenReturn(List.of(plan));
         when(rules.findFirstByLevelIgnoreCaseAndGoalAndDaysPerWeekAndActiveTrue("Beginner", "HEALTH", 2))
                 .thenReturn(Optional.of(rule(WeeklyRhythm.maskOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), 6, 45)));
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(AdaptationResult.empty());
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(AdaptationResult.empty());
 
         PlanResponse response = planner.plan("Beginner", "HEALTH", 2, List.of());
 
@@ -266,10 +269,10 @@ class WeeklySchedulePlannerTest {
     void buildSkipsNullWorkoutsAndSorts() {
         Exercise squat = exercise(1, "SQ", "Squat", null);
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 2, 30, true, LocalDateTime.now());
-        addDay(plan, 2, workout("W2", "Second", null));
+        addDay(plan, 2, workout("W2", "Second", null, item(exercise(2, "PU", "Push-up", null), 2, 10, null, 0)));
         addDay(plan, 1, workout("W1", "First", null, item(squat, 1, 5, null, 0)));
         addDay(plan, 3, null);
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(AdaptationResult.empty());
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(AdaptationResult.empty());
 
         PlanResponse response = planner.build(plan, null, 0, List.of());
 
@@ -282,8 +285,8 @@ class WeeklySchedulePlannerTest {
     @DisplayName("build: số buổi/tuần lấy từ survey khi > 0")
     void buildUsesSurveyDaysPerWeek() {
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 2, 30, true, LocalDateTime.now());
-        addDay(plan, 1, workout("W1", "First", null));
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(AdaptationResult.empty());
+        addDay(plan, 1, workout("W1", "First", null, item(exercise(1, "SQ", "Squat", null), 2, 5, null, 0)));
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(AdaptationResult.empty());
 
         PlanResponse response = planner.build(plan, null, 3, List.of());
 
@@ -296,15 +299,15 @@ class WeeklySchedulePlannerTest {
     void buildMinutesFallbackChain() {
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 1, 45, true, LocalDateTime.now());
         addDay(plan, 1, workout("W1", "First", 25));
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(AdaptationResult.empty());
-        assertThat(planner.build(plan, rule(1, 4, 60), 0, List.of()).minutesPerSession()).isEqualTo(25);
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(AdaptationResult.empty());
+        assertThat(planner.build(plan, rule(1, 4, 60), 0, List.of()).minutesPerSession()).isEqualTo(45);
 
         DailyPlanTemplate noEstimate = template(2, "Beginner", "HEALTH", 1, 45, true, LocalDateTime.now());
         addDay(noEstimate, 1, workout("W1", "First", 0));
         assertThat(planner.build(noEstimate, rule(1, 4, 60), 0, List.of()).minutesPerSession()).isEqualTo(45);
 
         DailyPlanTemplate noTemplateMinutes = template(3, "Beginner", "HEALTH", 1, 0, true, LocalDateTime.now());
-        addDay(noTemplateMinutes, 1, workout("W1", "First", null));
+        addDay(noTemplateMinutes, 1, workout("W1", "First", null, item(exercise(1, "SQ", "Squat", null), 2, 5, null, 0)));
         assertThat(planner.build(noTemplateMinutes, rule(1, 4, 60), 0, List.of()).minutesPerSession())
                 .isEqualTo(60);
 
@@ -339,7 +342,7 @@ class WeeklySchedulePlannerTest {
         Exercise squat = exercise(1, "SQ", "Squat", "BODYWEIGHT_ONLY");
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 1, 30, true, LocalDateTime.now());
         addDay(plan, 1, workout("W1", "First", null, item(squat, 2, 8, null, 0)));
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(null);
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(null);
 
         PlanExerciseItem result = planner.build(plan, null).rhythm().get(0).exercises().get(0);
 
@@ -356,7 +359,7 @@ class WeeklySchedulePlannerTest {
         Exercise bandPullUp = exercise(2, "BAND_PULL_UP", "Band pull up", "RESISTANCE_BAND");
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 1, 30, true, LocalDateTime.now());
         addDay(plan, 1, workout("W1", "First", null, item(pullUp, 3, 10, null, 60)));
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(new AdaptationResult(
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(new AdaptationResult(
                 Map.of("PULL_UP", "BAND_PULL_UP"),
                 Map.of("PULL_UP", new AdaptedExercise("BAND_PULL_UP", "Band pull up", "PULL_UP",
                         "Pull up", "RESISTANCE_BAND", "PULL_UP_BAR", true, false, "reason"))));
@@ -377,7 +380,7 @@ class WeeklySchedulePlannerTest {
         Exercise pullUp = exercise(1, "PULL_UP", "Pull up", "PULL_UP_BAR");
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 1, 30, true, LocalDateTime.now());
         addDay(plan, 1, workout("W1", "First", null, item(pullUp, 3, 10, null, 60)));
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(new AdaptationResult(
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(new AdaptationResult(
                 Map.of("PULL_UP", "GONE"),
                 Map.of("PULL_UP", new AdaptedExercise("GONE", "Gone", "PULL_UP", "Pull up",
                         "BODYWEIGHT_ONLY", "PULL_UP_BAR", true, true, "reason"))));
@@ -397,7 +400,7 @@ class WeeklySchedulePlannerTest {
         WorkoutEntry workout = workout("W1", "First", null, item(null, 3, 10, null, 0), item(squat, 1, 1, null, 0));
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 1, 30, true, LocalDateTime.now());
         addDay(plan, 1, workout);
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(AdaptationResult.empty());
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(AdaptationResult.empty());
 
         assertThat(planner.build(plan, null).rhythm().get(0).exercises()).hasSize(1);
     }
@@ -413,7 +416,7 @@ class WeeklySchedulePlannerTest {
                 item(squat, 2, 0, 0, 15));
         DailyPlanTemplate plan = template(1, "Beginner", "HEALTH", 1, 30, true, LocalDateTime.now());
         addDay(plan, 1, workout);
-        when(adapter.adapt(any(), anyList(), any())).thenReturn(AdaptationResult.empty());
+        when(adapter.adapt(any(), anyList(), any(), anyBoolean())).thenReturn(AdaptationResult.empty());
 
         List<PlanExerciseItem> items = planner.build(plan, null).rhythm().get(0).exercises();
 

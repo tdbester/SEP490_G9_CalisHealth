@@ -2,6 +2,7 @@ package com.calishealth.dtos;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * DTO cho phần điều chỉnh kế hoạch tập theo dụng cụ member đang có.
@@ -49,10 +50,21 @@ public final class EquipmentDtos {
      */
     public record AdaptationResult(
             Map<String, String> exerciseCodes,
-            Map<String, AdaptedExercise> details
+            Map<String, AdaptedExercise> details,
+            /**
+             * Mã các bài GỐC bị loại khỏi buổi tập vì member thiếu dụng cụ và
+             * không có bài thay thế. Chỉ có dữ liệu ở chế độ "bắt buộc phải
+             * phù hợp dụng cụ"; chế độ thường coi như rỗng.
+             */
+            Set<String> dropped
     ) {
+        /** Ctor cũ: không có bài nào bị loại. */
+        public AdaptationResult(Map<String, String> exerciseCodes, Map<String, AdaptedExercise> details) {
+            this(exerciseCodes, details, Set.of());
+        }
+
         public static AdaptationResult empty() {
-            return new AdaptationResult(Map.of(), Map.of());
+            return new AdaptationResult(Map.of(), Map.of(), Set.of());
         }
     }
 

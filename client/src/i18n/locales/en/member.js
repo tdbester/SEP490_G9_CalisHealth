@@ -204,7 +204,10 @@ export default {
     past: "Past",
     statusCompleted: "Done",
     statusSkipped: "Skipped",
+    statusOptional: "Optional",
     moreItems: "+{count} more",
+    optionalWorkouts: "{count} optional workout(s)",
+    optionalWorkoutsHide: "Hide optional workouts",
     dropHere: "Drop here",
     footCount: "{used} of {max} training day{plural} this week",
     planned: "Planned",
@@ -222,6 +225,7 @@ export default {
     // ---- popup with the exercise list of a scheduled workout ----
     exercisesTitle: "Exercises in this workout",
     exercisesSubtitle: "Use the ⋮ button on an exercise to scale it down or pick up a harder version — suggestions only include exercises you have unlocked in the progression tree.",
+    exercisesReadOnlyHint: "This workout has already passed (or is outside the current week), so it is view-only. To change exercises, open a workout from today onward.",
     exercisesEmpty: "This workout has no exercises yet.",
     exercisesLoading: "Loading the exercise list…",
     exercisesLoadFailed: "Could not load the exercise list for this workout.",
@@ -1181,7 +1185,11 @@ export default {
     age: "Age",
     yearsOld: "{count} years old",
     ageHelper: "Taken from your onboarding survey answers.",
-    minutesPerSession: "Training time per session",
+    minutesPerSession: "Minutes per session",
+    minutesHelper:
+      "Applies immediately to the suggested plan. Pick the same level you chose in the survey so the schedule and suggestion show the same duration.",
+    minutesValue: "{count} min/session",
+    minutesRequired: "Select the minutes per session.",
     minutesPerSessionHelper:
       "How long each training session takes. Comes from your onboarding survey and can be changed here.",
     minutesPerSessionOption: "About {count} minutes",

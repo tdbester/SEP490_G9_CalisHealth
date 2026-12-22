@@ -51,13 +51,16 @@ class MemberPlanBuilderServiceBranchCoverageTest {
     @Mock private UserRepository users;
     @Mock private WeeklySchedulePlanner planner;
     @Mock private MemberPlanSettingsService planSettings;
+    @Mock private EquipmentAdapterService adapter;
+    @Mock private WorkoutVariantResolver variantResolver;
 
     private MemberPlanBuilderService service;
     private User member;
 
     @BeforeEach
     void setUp() {
-        service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings);
+        service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner,
+                planSettings, adapter, variantResolver);
         member = new User();
         member.setId(7L);
         member.setEmail(EMAIL);
@@ -369,7 +372,7 @@ class MemberPlanBuilderServiceBranchCoverageTest {
         List<MemberScheduleEntry> entries = captor.getAllValues().stream()
                 .flatMap(schedule -> schedule.getEntries().stream())
                 .toList();
-        assertThat(entries).hasSize(2);
+        assertThat(entries).hasSize(3);
         assertThat(entries).extracting(MemberScheduleEntry::getScheduleDate).doesNotHaveDuplicates();
         for (MemberScheduleEntry entry : entries) {
             assertThat(entry.getScheduleDate()).isAfterOrEqualTo(WeeklyRhythm.today());
