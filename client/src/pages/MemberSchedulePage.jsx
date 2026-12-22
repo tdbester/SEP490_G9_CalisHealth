@@ -453,16 +453,54 @@ export default function MemberSchedulePage() {
   }, [grid, todayIso]);
 
   /**
+   * Mã workout của kế hoạch HIỆN TẠI (sau khi member cập nhật hồ sơ).
+   * Dùng để phân biệt buổi của kế hoạch mới với buổi còn sót của kế hoạch trước.
+   *
+   * <p>So khớp theo MÃ GỐC (bỏ hậu tố dụng cụ `-BW/-DB/-BAR/-DIP`) vì lịch đã
+   * lưu có thể là bài gốc còn kế hoạch hiện tại là variant (hoặc ngược lại) của
+   * cùng một buổi.</p>
+   */
+  const planCodes = useMemo(
+    () => new Set((planInfo?.days || []).map((day) => baseWorkoutCode(day.workoutCode)).filter(Boolean)),
+    [planInfo],
+  );
+
+  /**
+   * Buổi của ngày ĐÃ TRÔI QUA nhưng không còn thuộc kế hoạch hiện tại.
+   *
+   * <p>Đây là lịch sử của kế hoạch trước khi member cập nhật hồ sơ: vẫn hiển thị
+   * trên lưới nhưng KHÔNG chiếm hạn mức ngày/tuần của kế hoạch mới. Buổi quá khứ
+   * khớp kế hoạch hiện tại vẫn được tính để member không xếp trùng buổi đã tập.</p>
+   */
+  const isLegacyPastEntry = useCallback(
+    (iso, workoutCode) => {
+      if (!iso || iso >= todayIso || !workoutCode) return false;
+      // Chưa có kế hoạch để đối chiếu -> coi mọi buổi quá khứ là hợp lệ.
+      if (planCodes.size === 0) return false;
+      return !planCodes.has(baseWorkoutCode(workoutCode));
+    },
+    [todayIso, planCodes],
+  );
+
+  /** Entry có chiếm hạn mức ngày/tuần của kế hoạch hiện tại không. */
+  const countsToWeekLimit = useCallback(
+    (iso, entry) =>
+      String(entry?.source || "").toUpperCase() !== "SYSTEM_OPTIONAL" &&
+      !isLegacyPastEntry(iso, entry?.workoutCode),
+    [isLegacyPastEntry],
+  );
+
+  /**
    * Ngày đã có workout trong tuần hiện tại (tính từ state đang chỉnh, không
    * phải dữ liệu server) — dùng để chặn vượt giới hạn "N ngày/tuần".
    */
   const weekUsedDays = useMemo(() => {
     let count = 0;
     weekDaySet.forEach((iso) => {
-      if (planned[iso]?.length) count += 1;
+      if ((planned[iso] || []).some((entry) => countsToWeekLimit(iso, entry))) count += 1;
     });
     return count;
-  }, [planned, weekDaySet]);
+  }, [planned, weekDaySet, countsToWeekLimit]);
 
   /**
    * Mã các workout đã xếp trong tuần hiện tại. Workout này bị làm mờ ở sidebar
@@ -471,10 +509,12 @@ export default function MemberSchedulePage() {
   const weekUsedCodes = useMemo(() => {
     const codes = new Set();
     weekDaySet.forEach((iso) => {
-      (planned[iso] || []).forEach((entry) => codes.add(entry.workoutCode));
+      (planned[iso] || [])
+        .filter((entry) => countsToWeekLimit(iso, entry))
+        .forEach((entry) => codes.add(entry.workoutCode));
     });
     return codes;
-  }, [planned, weekDaySet]);
+  }, [planned, weekDaySet, countsToWeekLimit]);
 
   /** Đã đủ số ngày tập cho phép trong tuần chưa. */
   const daysLimitReached = weekUsedDays >= maxDaysPerWeek;
@@ -531,7 +571,7 @@ export default function MemberSchedulePage() {
   function countUsedDays(snapshot) {
     let count = 0;
     weekDaySet.forEach((iso) => {
-      if ((snapshot[iso] || []).length) count += 1;
+      if ((snapshot[iso] || []).some((entry) => countsToWeekLimit(iso, entry))) count += 1;
     });
     return count;
   }
@@ -1397,6 +1437,16 @@ export default function MemberSchedulePage() {
  * Đọc message lỗi từ response của backend (dùng chung với các màn khác).
  */
 export { messageFromPayload };
+
+/**
+ * Mã gốc của workout: bỏ hậu tố dụng cụ (`-BW`, `-DB`, `-BAR`, `-DIP`).
+ *
+ * <p>Dùng để so sánh buổi đã lưu với kế hoạch hiện tại: cùng một buổi có thể
+ * được lưu dưới dạng bài gốc hoặc variant tuỳ dụng cụ member có.</p>
+ */
+function baseWorkoutCode(code) {
+  return String(code || "").trim().replace(/-(BW|DB|BAR|DIP)$/i, "");
+}
 
 /** Chuyển entries của API thành map theo ngày để render nhanh. */
 /**

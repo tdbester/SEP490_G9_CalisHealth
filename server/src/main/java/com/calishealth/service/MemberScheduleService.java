@@ -349,10 +349,13 @@ public class MemberScheduleService {
 
         int maxDays = maxDaysPerWeek(user);
         List<MemberScheduleEntry> weekEntries = weekEntries(user, weekStart, weekEnd);
-        // Buổi "optional" là bài cũ giữ lại để member chọn tập thêm — không
-        // tính vào hạn mức ngày/tuần và không chiếm chỗ của kế hoạch mới.
+        Set<String> planCodes = currentPlanCodes(email);
+        // Buổi "optional" là bài cũ giữ lại để member chọn tập thêm, và buổi của
+        // ngày đã qua không còn thuộc kế hoạch hiện tại là lịch sử của kế hoạch
+        // trước — cả hai không tính vào hạn mức ngày/tuần.
         List<MemberScheduleEntry> countedEntries = weekEntries.stream()
                 .filter(entry -> !isOptionalSystem(entry))
+                .filter(entry -> !isLegacyPastEntry(entry, today, planCodes))
                 .toList();
 
         int usedDays = (int) countedEntries.stream()
@@ -370,6 +373,53 @@ public class MemberScheduleService {
                 weekEntries.stream().map(entry -> toEntryResponse(entry, displayMinutes(user))).toList(),
                 pendingChange(user),
                 effectiveFrom(user));
+    }
+
+    /**
+     * Mã workout của kế hoạch HIỆN TẠI (template đang áp dụng cho member).
+     *
+     * <p>Dùng để phân biệt buổi của kế hoạch mới với buổi còn sót của kế hoạch
+     * trước khi member cập nhật hồ sơ. Rỗng khi member chưa có kế hoạch.</p>
+     */
+    private Set<String> currentPlanCodes(String email) {
+        return planInfo(email)
+                .map(info -> info.days().stream()
+                        .map(PlanDayResponse::workoutCode)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toCollection(LinkedHashSet::new)))
+                .orElseGet(LinkedHashSet::new);
+    }
+
+    /**
+     * Buổi của ngày ĐÃ TRÔI QUA nhưng không còn thuộc kế hoạch hiện tại.
+     *
+     * <p>Đây là lịch sử của kế hoạch trước khi member cập nhật hồ sơ: member vẫn
+     * xem được nhưng nó KHÔNG chiếm chỗ trong hạn mức ngày/tuần của kế hoạch
+     * mới. Buổi quá khứ khớp kế hoạch hiện tại vẫn được tính để member không
+     * xếp trùng buổi đã tập.</p>
+     */
+    private static boolean isLegacyPastEntry(
+            MemberScheduleEntry entry, LocalDate today, Set<String> planCodes) {
+        if (entry == null || entry.getScheduleDate() == null || entry.getWorkout() == null
+                || entry.getWorkout().getCode() == null) {
+            return false;
+        }
+        if (!entry.getScheduleDate().isBefore(today)) {
+            return false;
+        }
+        // Không có kế hoạch để đối chiếu -> coi mọi buổi quá khứ là hợp lệ.
+        return !planCodes.isEmpty() && !planCodes.contains(baseWorkoutCode(entry.getWorkout().getCode()));
+    }
+
+    /**
+     * Mã gốc của workout: bỏ hậu tố dụng cụ ({@code -BW}, {@code -DB},
+     * {@code -BAR}, {@code -DIP}).
+     *
+     * <p>Lịch đã lưu có thể là bài gốc còn kế hoạch hiện tại là variant (hoặc
+     * ngược lại) của cùng một buổi, nên khi đối chiếu phải so theo mã gốc.</p>
+     */
+    private static String baseWorkoutCode(String code) {
+        return code == null ? null : code.trim().replaceFirst("-(BW|DB|BAR|DIP)$", "");
     }
 
     /**
@@ -532,6 +582,10 @@ public class MemberScheduleService {
         }
 
         List<PlanDayResponse> planDays = info.get().days();
+        Set<String> planCodes = planDays.stream()
+                .map(PlanDayResponse::workoutCode)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
         Map<String, WorkoutEntry> workoutByCode = workouts.findAll().stream()
                 .filter(WorkoutEntry::isActive)
                 .collect(Collectors.toMap(
@@ -547,6 +601,10 @@ public class MemberScheduleService {
                 : weekEntries(user, weekStart, weekEnd).stream()
                         // Buổi optional của kế hoạch cũ không chiếm chỗ gợi ý mới.
                         .filter(entry -> !isOptionalSystem(entry))
+                        // Buổi cũ của kế hoạch trước ở ngày đã qua cũng không
+                        // chiếm chỗ: member đã cập nhật hồ sơ thì kế hoạch mới
+                        // được xếp đủ buổi.
+                        .filter(entry -> !isLegacyPastEntry(entry, today, planCodes))
                         .collect(Collectors.toMap(
                                 MemberScheduleEntry::getScheduleDate,
                                 entry -> entry.getWorkout().getCode(),
@@ -666,7 +724,9 @@ public class MemberScheduleService {
         LocalDate weekEnd = WeeklyRhythm.weekEnd(today);
 
         // Ngày đã trôi qua sẽ còn lại sau khi lưu (không thể bỏ) và mã bài của
-        // chúng không được xếp trùng lần nữa trong tuần.
+        // chúng không được xếp trùng lần nữa trong tuần. Buổi cũ của kế hoạch
+        // trước (không còn thuộc kế hoạch hiện tại) không chiếm chỗ.
+        Set<String> planCodes = currentPlanCodes(email);
         Set<LocalDate> occupiedDates = new LinkedHashSet<>();
         Set<String> usedCodes = new LinkedHashSet<>();
         for (MemberScheduleEntry entry : weekEntries(user, weekStart, weekEnd)) {
@@ -674,11 +734,12 @@ public class MemberScheduleService {
                     || !entry.getScheduleDate().isBefore(today)) {
                 continue;
             }
-            usedCodes.add(entry.getWorkout().getCode());
             // Buổi optional của kế hoạch cũ không tính vào hạn mức ngày/tuần.
-            if (!isOptionalSystem(entry)) {
-                occupiedDates.add(entry.getScheduleDate());
+            if (isOptionalSystem(entry) || isLegacyPastEntry(entry, today, planCodes)) {
+                continue;
             }
+            usedCodes.add(entry.getWorkout().getCode());
+            occupiedDates.add(entry.getScheduleDate());
         }
 
         // Ngân sách còn lại của tuần sau khi trừ những ngày đã qua.
@@ -731,8 +792,10 @@ public class MemberScheduleService {
         }
 
         Set<LocalDate> occupiedDates = weekEntries(user, weekStart, weekEnd).stream()
-                // Buổi optional của kế hoạch cũ không chiếm chỗ của kế hoạch mới.
+                // Buổi optional của kế hoạch cũ không chiếm chỗ của kế hoạch mới,
+                // và buổi cũ ở ngày đã qua cũng vậy (member vừa cập nhật hồ sơ).
                 .filter(entry -> !isOptionalSystem(entry))
+                .filter(entry -> !isLegacyPastEntry(entry, today, currentPlanCodes(email)))
                 .map(MemberScheduleEntry::getScheduleDate)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         int remainingDays = Math.max(maxDaysPerWeek(user) - occupiedDates.size(), 0);
@@ -843,8 +906,11 @@ public class MemberScheduleService {
         // Số ngày đang có sẵn trong tuần (trước khi lưu). Dữ liệu cũ có thể đã
         // vượt hạn mức (vd template 3 ngày/tuần nhưng lịch cũ có 4 ngày) — khi đó
         // member vẫn phải lưu được để tự sửa lịch, nên hạn mức thực tế khi lưu là
-        // max(hạn mức của template, số ngày đang có sẵn).
+        // max(hạn mức của template, số ngày đang có sẵn). Buổi cũ của kế hoạch
+        // trước ở ngày đã qua không tính (xem isLegacyPastEntry).
+        Set<String> planCodes = currentPlanCodes(email);
         int existingDays = (int) weekEntries(user, weekStart, weekEnd).stream()
+                .filter(entry -> !isLegacyPastEntry(entry, today, planCodes))
                 .map(MemberScheduleEntry::getScheduleDate)
                 .distinct()
                 .count();
@@ -943,6 +1009,12 @@ public class MemberScheduleService {
             }
 
             String code = request.workoutCode().trim();
+            // Buổi cũ của kế hoạch trước ở ngày đã qua: là lịch sử, không chiếm
+            // hạn mức ngày/tuần và không chặn mã bài của kế hoạch mới.
+            if (request.date().isBefore(today) && !allowedCodes.isEmpty()
+                    && !allowedCodes.contains(code)) {
+                continue;
+            }
             if (!seenCodes.add(code)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "\"" + code + "\" is already planned this week. "

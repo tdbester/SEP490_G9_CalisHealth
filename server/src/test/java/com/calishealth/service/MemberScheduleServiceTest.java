@@ -74,6 +74,7 @@ class MemberScheduleServiceTest {
     @Mock private UserRepository users;
     @Mock private MemberPlanSettingsService planSettings;
     @Mock private com.calishealth.service.EquipmentAdapterService equipmentAdapter;
+    @Mock private WorkoutVariantResolver variantResolver;
     private WeeklySchedulePlanner planner;
     private MemberScheduleService service;
 
@@ -231,14 +232,16 @@ class MemberScheduleServiceTest {
     void setUp() {
         planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(ExerciseRepository.class), equipmentAdapter,
-                mock(WorkoutVariantResolver.class));
+                variantResolver);
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
                 equipmentAdapter,
                 mock(com.calishealth.repository.SurveySessionRepository.class),
-                mock(WorkoutVariantResolver.class));
+                variantResolver);
         // Chua co ban ghi cau hinh -> so buoi/tuan lay tu ho so.
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
+        // Khong co variant phu hop -> dung workout goc cua template.
+        lenient().when(variantResolver.resolveAll(any(), any(), any())).thenReturn(Map.of());
     }
     private void stubProfileEmpty() {
         lenient().when(profiles.findByUserId(7L)).thenReturn(Optional.empty());
@@ -610,8 +613,21 @@ class MemberScheduleServiceTest {
     /**
      * Template 3 ngày/tuần với 3 workout, dùng chung cho các test gợi ý.
      */
-    private DailyPlanTemplate threeDayPlan() {
-        DailyPlanTemplate plan = template(1L, "PLAN", "Beginner", 3, true);
+    /** Template 2 ngày/tuần (W1, W2) cho test hạn mức. */
+    private DailyPlanTemplate twoDayPlan() {
+        DailyPlanTemplate plan = template(2L, "PLAN2", "Beginner", 2, true);
+        List<DailyPlanDay> days = new java.util.ArrayList<>();
+        for (int i = 1; i <= 2; i++) {
+            DailyPlanDay day = new DailyPlanDay();
+            day.setDayNumber(i);
+            day.setWorkout(workout("W" + i, "Workout " + i, "Beginner", true));
+            days.add(day);
+        }
+        plan.setDays(days);
+        return plan;
+    }
+
+    private DailyPlanTemplate threeDayPlan() {        DailyPlanTemplate plan = template(1L, "PLAN", "Beginner", 3, true);
         List<DailyPlanDay> days = new java.util.ArrayList<>();
         for (int i = 1; i <= 3; i++) {
             DailyPlanDay day = new DailyPlanDay();
@@ -817,7 +833,9 @@ class MemberScheduleServiceTest {
         LocalDate pastSuggestedDay = LocalDate.of(2026, 12, 7);
 
         WorkoutEntry suggested = workout("W1", "Workout 1", "Beginner", true);
-        WorkoutEntry actual = workout("W9", "Workout 9", "Beginner", true);
+        // Buổi ở ngày đã qua THUỘC kế hoạch hiện tại nhưng khác buổi gợi ý của
+        // ngày đó -> đây mới là "lệch gợi ý" thật sự.
+        WorkoutEntry actual = workout("W2", "Workout 2", "Beginner", true);
 
         MemberSchedule current = schedule(1L, LocalDate.of(2026, 12, 1));
         current.setEntries(List.of(entry(1L, pastSuggestedDay, actual, 0, "PENDING")));
@@ -826,9 +844,8 @@ class MemberScheduleServiceTest {
         lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
         when(workouts.findAll()).thenReturn(List.of(
                 suggested,
-                workout("W2", "Workout 2", "Beginner", true),
-                workout("W3", "Workout 3", "Beginner", true),
-                actual));
+                actual,
+                workout("W3", "Workout 3", "Beginner", true)));
 
         try (org.mockito.MockedStatic<WeeklyRhythm> rhythm = pinToday(today)) {
             SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
@@ -840,6 +857,125 @@ class MemberScheduleServiceTest {
             // Các ngày còn lại vẫn được gợi ý (dồn sang ngày trống phía sau).
             assertFalse(suggestion.days().isEmpty());
         }
+    }
+
+    @Test
+    @DisplayName("Gợi ý tuần: buổi cũ của kế hoạch trước ở ngày đã qua không bị coi là lệch")
+    void suggestedWeekIgnoresLegacyPastEntryForMismatch() {
+        stubUser();
+        stubProfile("Beginner", 3);
+
+        LocalDate today = LocalDate.of(2026, 12, 10);
+        LocalDate monday = LocalDate.of(2026, 12, 7);
+        WorkoutEntry legacy = workout("W9", "Old plan workout", "Beginner", true);
+
+        MemberSchedule current = schedule(1L, LocalDate.of(2026, 12, 1));
+        current.setEntries(List.of(entry(1L, monday, legacy, 0, "PENDING")));
+
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), any())).thenReturn(Optional.of(current));
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+        when(workouts.findAll()).thenReturn(List.of(
+                workout("W1", "Workout 1", "Beginner", true),
+                workout("W2", "Workout 2", "Beginner", true),
+                workout("W3", "Workout 3", "Beginner", true),
+                legacy));
+
+        try (org.mockito.MockedStatic<WeeklyRhythm> rhythm = pinToday(today)) {
+            SuggestedWeekResponse suggestion = service.suggestedWeek(EMAIL);
+
+            // Member đã cập nhật hồ sơ: buổi cũ không chiếm chỗ nên không có
+            // cảnh báo lệch, và W1 vẫn được gợi ý lại.
+            assertTrue(suggestion.mismatchedPastDays().isEmpty());
+            assertTrue(suggestion.days().stream()
+                    .anyMatch(day -> "W1".equals(day.workoutCode())));
+        }
+    }
+
+    @Test
+    @DisplayName("Week rule: buổi cũ của kế hoạch trước ở ngày đã qua không tính vào hạn mức")
+    void weekRuleIgnoresLegacyPastEntry() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+
+        LocalDate today = LocalDate.of(2026, 12, 10); // Thứ 5
+        LocalDate monday = today.with(DayOfWeek.MONDAY);
+        WorkoutEntry legacy = workout("W9", "Old plan workout", "Beginner", true);
+        WorkoutEntry current = workout("W1", "Workout 1", "Beginner", true);
+        MemberSchedule schedule = schedule(1L, today);
+        schedule.setEntries(new java.util.ArrayList<>(List.of(
+                entry(1L, monday, legacy, 0, "PENDING"),
+                entry(2L, today, current, 0, "PENDING"))));
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), eq(today.withDayOfMonth(1))))
+                .thenReturn(Optional.of(schedule));
+
+        try (org.mockito.MockedStatic<WeeklyRhythm> rhythm = pinToday(today)) {
+            WeekRuleResponse rule = service.weekRule(EMAIL);
+
+            // Buổi cũ của kế hoạch trước không chiếm hạn mức của kế hoạch mới.
+            assertEquals(1, rule.usedDays());
+            assertEquals(1, rule.usedWorkouts());
+            assertFalse(rule.daysLimitReached());
+        }
+    }
+
+    @Test
+    @DisplayName("Week rule: buổi quá khứ KHỚP kế hoạch hiện tại vẫn được tính")
+    void weekRuleCountsPastEntryMatchingCurrentPlan() {
+        stubUser();
+        stubProfile("Beginner", 3);
+        lenient().when(templates.findAll()).thenReturn(List.of(threeDayPlan()));
+
+        LocalDate today = LocalDate.of(2026, 12, 10); // Thứ 5
+        LocalDate monday = today.with(DayOfWeek.MONDAY);
+        WorkoutEntry planned = workout("W1", "Workout 1", "Beginner", true);
+        MemberSchedule schedule = schedule(1L, today);
+        schedule.setEntries(new java.util.ArrayList<>(List.of(
+                entry(1L, monday, planned, 0, "COMPLETED"))));
+        when(schedules.findByUserIdAndPlanMonth(eq(7L), eq(today.withDayOfMonth(1))))
+                .thenReturn(Optional.of(schedule));
+
+        try (org.mockito.MockedStatic<WeeklyRhythm> rhythm = pinToday(today)) {
+            // Đã tập buổi của kế hoạch mới -> vẫn tính để không xếp trùng.
+            assertEquals(1, service.weekRule(EMAIL).usedDays());
+        }
+    }
+
+    @Test
+    @DisplayName("Save week: buổi cũ ở ngày đã qua không chặn kế hoạch mới đủ ngày")
+    void saveWeekIgnoresLegacyPastEntryWhenValidating() {
+        stubUser();
+        stubProfile("Beginner", 2);
+        lenient().when(templates.findAll()).thenReturn(List.of(twoDayPlan()));
+
+        LocalDate today = LocalDate.of(2026, 12, 10); // Thứ 5
+        LocalDate past = today.with(DayOfWeek.MONDAY);
+        WorkoutEntry legacy = workout("W9", "Old plan workout", "Beginner", true);
+        WorkoutEntry w1 = workout("W1", "Workout 1", "Beginner", true);
+        WorkoutEntry w2 = workout("W2", "Workout 2", "Beginner", true);
+        when(workouts.findByCode("W1")).thenReturn(Optional.of(w1));
+        when(workouts.findByCode("W2")).thenReturn(Optional.of(w2));
+        when(workouts.findAll()).thenReturn(List.of(legacy, w1, w2));
+
+        MemberSchedule schedule = schedule(1L, today);
+        schedule.setEntries(new java.util.ArrayList<>(List.of(entry(1L, past, legacy, 0, "PENDING"))));
+        lenient().when(schedules.findByUserIdAndPlanMonth(eq(7L), eq(today.withDayOfMonth(1))))
+                .thenReturn(Optional.of(schedule));
+        lenient().when(schedules.saveAndFlush(any(MemberSchedule.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (org.mockito.MockedStatic<WeeklyRhythm> rhythm = pinToday(today)) {
+            // Payload gồm buổi cũ của ngày quá khứ (client gửi lại) + 2 buổi mới.
+            service.saveWeek(EMAIL, new SaveWeekRequest(null, List.of(
+                    new ScheduleEntryRequest(past, "W9", 0),
+                    new ScheduleEntryRequest(today, "W1", 0),
+                    new ScheduleEntryRequest(today.plusDays(1), "W2", 0))));
+        }
+
+        assertEquals(1, schedule.getEntries().stream()
+                .filter(item -> item.getScheduleDate().isBefore(today)).count());
+        assertEquals(2, schedule.getEntries().stream()
+                .filter(item -> !item.getScheduleDate().isBefore(today)).count());
     }
 
     // ------------------------------------------------------- applySuggestedWeek
@@ -887,10 +1023,12 @@ class MemberScheduleServiceTest {
             service.applySuggestedWeek(EMAIL);
         }
 
-        // Ngày quá khứ được giữ, phần còn lại chỉ thêm vừa đủ ngân sách (2 ngày).
-        assertEquals(3, schedule.getEntries().stream()
-                .map(MemberScheduleEntry::getScheduleDate).distinct().count());
+        // Ngày quá khứ của kế hoạch trước được giữ nhưng không chiếm hạn mức,
+        // nên kế hoạch mới vẫn nhận đủ 3 buổi.
         assertTrue(schedule.getEntries().contains(pastEntry));
+        assertEquals(3, schedule.getEntries().stream()
+                .filter(item -> !item.getScheduleDate().isBefore(today))
+                .map(MemberScheduleEntry::getScheduleDate).distinct().count());
     }
 
     @Test
