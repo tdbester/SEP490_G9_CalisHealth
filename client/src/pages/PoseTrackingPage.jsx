@@ -1001,7 +1001,6 @@ export default function PoseTrackingPage() {
   const stopSession = async (target = -1) => {
     stopSpeaking();
     setRunning(false);
-
     await submitResults();
 
     /**
