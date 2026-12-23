@@ -9,9 +9,9 @@ import { profileApi } from '../api/profile';
 import { equipmentLabel, equipmentNote } from '../utils/equipmentNote';
 import { contentText, levelLabel, muscleGroupLabel } from '../utils/exerciseLabels';
 import { checkWorkoutEquipment } from '../utils/equipmentChecker';
-import { startWorkoutSession, setWorkoutOrigin, setWorkoutQueue, readWorkoutResults } from '../utils/workoutResults';
+import { startWorkoutSession, setWorkoutSessionScope, setWorkoutOrigin, setWorkoutQueue, readWorkoutResults } from '../utils/workoutResults';
+import { planScope, readSessionProgress, clearSessionProgress } from '../utils/sessionProgress';
 import {
-  activeDailyWorkout,
   isDailyPlanCompleted,
   readDailyPlanProgress,
   setActiveDailyWorkout,
@@ -153,12 +153,15 @@ export default function DailyWorkoutPlan() {
    * `nextExercises` là các bài còn lại của buổi tập — màn tracking dùng để
    * chuyển sang bài tiếp theo khi member bấm "Finish".
    */
-  const openExercise = (workout, exercise, index) => {
+  const openExercise = (workout, exercise, index, { resume = false } = {}) => {
     // Vào bài đầu tiên của buổi -> bắt đầu phiên tập mới, xoá kết quả cũ
     // để màn kết quả cuối chỉ tổng hợp đúng các bài của buổi này.
-    if (index === 0) {
-      startWorkoutSession();
+    // Khi TIẾP TỤC thì giữ nguyên phiên: kết quả các bài đã tập còn cần.
+    if (index === 0 && !resume) {
+      startWorkoutSession(planScope(workout.workoutCode));
     }
+    // Ghi phạm vi để màn tập biết tiến độ này thuộc buổi nào (chỉ trong ngày).
+    setWorkoutSessionScope(planScope(workout.workoutCode));
     // Luôn ghi nhớ nơi bắt đầu và buổi tập đang thực hiện: màn kết quả cuối
     // buổi quay lại "/plan" và đánh dấu buổi tập này là đã hoàn thành.
     setWorkoutOrigin('/plan');
@@ -181,6 +184,8 @@ export default function DailyWorkoutPlan() {
       workout.workoutCode,
       (workout.exercises || []).map((item) => item.exerciseCode),
     );
+    // Tiếp tục: khôi phục đúng set đang dở của bài member đã rời đi.
+    const resumePoint = resume ? readSessionProgress(planScope(workout.workoutCode)) : null;
     navigate(`/exercises/${encodeURIComponent(exercise.exerciseCode)}`, {
       state: {
         sets: exercise.sets,
@@ -195,6 +200,9 @@ export default function DailyWorkoutPlan() {
         total: workout.exercises.length,
         // Mở từ daily training plan -> không áp khoá của Exercise Tree.
         fromWorkoutSession: true,
+        // Tiếp tục buổi đang dở -> màn tập khôi phục đúng set đã dừng.
+        resumeCompletedSets: resumePoint?.completedSets,
+        nextSetNumber: resumePoint?.setNumber,
         nextExercises: workout.exercises.slice(index + 1).map((item) => ({
           exerciseCode: item.exerciseCode,
           exerciseName: item.exerciseName,
@@ -239,13 +247,30 @@ export default function DailyWorkoutPlan() {
   };
 
   /**
-   * Buổi tập đang dở của hôm nay (nếu có) — dùng để hiện nút "Tiếp tục".
+   * Tập lại buổi từ đầu: xoá tiến độ trong ngày rồi vào bài đầu tiên.
    *
-   * <p>Chỉ trong cùng ngày: tiến độ được lưu theo ngày nên sang ngày mới là reset.</p>
+   * <p>Cần xoá vì nếu còn tiến độ, màn tập sẽ khôi phục set cũ và member
+   * tưởng mình vẫn đang ở giữa buổi.</p>
    */
-  const resumeTarget = useMemo(() => {
-    if (!Array.isArray(workouts) || workouts.length === 0) return null;
-    return activeDailyWorkout(workouts.map((item) => item.workoutCode));
+  const restartWorkout = (workout) => {
+    if (!workout.exercises?.length) return;
+    clearSessionProgress(planScope(workout.workoutCode));
+    verifyAndContinue(workout, () => openExercise(workout, workout.exercises[0], 0));
+  };
+
+  /**
+   * Tiến độ tập dở của từng buổi hôm nay (bài nào, set nào).
+   *
+   * <p>Chỉ đọc được trong ngày: key được gắn ngày nên sang ngày mới là rỗng và
+   * member chỉ còn "Tập lại từ đầu" (xem `sessionProgress.js`).</p>
+   */
+  const resumeByWorkout = useMemo(() => {
+    const map = {};
+    (workouts || []).forEach((item) => {
+      const point = readSessionProgress(planScope(item.workoutCode));
+      if (point && point.completedSets.length > 0) map[item.workoutCode] = point;
+    });
+    return map;
   }, [workouts]);
 
   /**
@@ -255,18 +280,34 @@ export default function DailyWorkoutPlan() {
    * trong buổi; nếu gọi, màn kết quả cuối buổi sẽ mất các bài trước đó.</p>
    */
   const resumeWorkout = (workout) => {
+    const scope = planScope(workout.workoutCode);
     const doneCodes = new Set(
       readWorkoutResults().filter((item) => item.totalCount > 0).map((item) => item.exerciseCode),
     );
+    // Điểm dừng đã lưu: đúng bài, đúng set member rời đi giữa chừng.
+    const resume = readSessionProgress(scope);
+    const resumeCode = resume?.exerciseCode || "";
+    const resumeIndex = resumeCode
+      ? (workout.exercises || []).findIndex((item) => item.exerciseCode === resumeCode)
+      : -1;
+    if (resumeIndex >= 0) {
+      verifyAndContinue(workout, () => openExercise(
+        workout,
+        workout.exercises[resumeIndex],
+        resumeIndex,
+        { resume: true },
+      ));
+      return;
+    }
     const nextIndex = (workout.exercises || []).findIndex(
       (item) => !doneCodes.has(item.exerciseCode),
     );
     if (nextIndex < 0) {
       // Đã tập hết các bài nhưng buổi chưa được đánh dấu hoàn thành -> mở bài cuối.
-      openExercise(workout, workout.exercises[workout.exercises.length - 1], workout.exercises.length - 1);
+      openExercise(workout, workout.exercises[workout.exercises.length - 1], workout.exercises.length - 1, { resume: true });
       return;
     }
-    verifyAndContinue(workout, () => openExercise(workout, workout.exercises[nextIndex], nextIndex));
+    verifyAndContinue(workout, () => openExercise(workout, workout.exercises[nextIndex], nextIndex, { resume: true }));
   };
   const continueFromEquipmentModal = () => {
     const pending = equipmentModal;
@@ -578,16 +619,22 @@ export default function DailyWorkoutPlan() {
                 type="button"
                 className="start-button"
                 data-guide={workoutIndex === 0 ? "plan-start" : undefined}
-                onClick={() => startWorkout(workout)}
+                onClick={() => (
+                  resumeByWorkout[workout.workoutCode] || progress.completed.includes(workout.workoutCode)
+                    ? restartWorkout(workout)
+                    : startWorkout(workout)
+                )}
                 disabled={workout.exercises.length === 0 || equipmentChecking}
               >
-                {progress.completed.includes(workout.workoutCode)
-                  ? t('member.plan.replayWorkout')
-                  : t('member.plan.startWorkout')}
+                {resumeByWorkout[workout.workoutCode]
+                  ? t('member.session.restartWorkout')
+                  : progress.completed.includes(workout.workoutCode)
+                    ? t('member.plan.replayWorkout')
+                    : t('member.plan.startWorkout')}
               </button>
               {/* Buổi tập đang dở trong ngày: member thoát ra giữa buổi rồi quay
                   lại vẫn tập tiếp được thay vì làm lại từ bài đầu. */}
-              {resumeTarget?.workoutCode === workout.workoutCode && (
+              {resumeByWorkout[workout.workoutCode] && (
                 <button
                   type="button"
                   className="resume-button"

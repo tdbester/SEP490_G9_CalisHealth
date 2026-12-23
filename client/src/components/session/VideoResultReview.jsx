@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import SessionTopbar from "./SessionTopbar";
 import { JOINT_LABEL_KEYS } from "../../utils/demoFormIssues";
-import { applyLowScoreBonus } from "../../utils/formScoreBoost";
 import "../../pages/RestCountdownPage.css";
 
 /** Uploaded videos are reviewed without starting a rest timer or a camera. */
@@ -12,7 +11,7 @@ export default function VideoResultReview({ review }) {
   const vi = i18n.resolvedLanguage?.startsWith("vi");
   const text = (vn, en) => vi ? vn : en;
   const next = review.nextExercises?.[0];
-  const score = applyLowScoreBonus(review.formScore);
+  const score = Number.isFinite(review.formScore) ? Math.round(review.formScore) : null;
   const scoreTone = (value) => !Number.isFinite(value) ? "" : value >= 70 ? "vr-score-good" : value >= 60 ? "vr-score-fair" : "vr-score-low";
   const formatScore = (value) => Number.isFinite(value) ? `${Math.round(value)}%` : "—";
   const setResults = Array.isArray(review.setResults) ? review.setResults : [];
@@ -95,7 +94,7 @@ export default function VideoResultReview({ review }) {
                 <td>{set.setNumber ?? index + 1}</td>
                 <td>{review.category === "HOLD" ? set.totalSeconds : set.totalReps} {unit}</td>
                 <td>{review.category === "HOLD" ? set.cleanSeconds : set.cleanReps} {unit}</td>
-                <td>{applyLowScoreBonus(set.formScore) != null ? `${applyLowScoreBonus(set.formScore)}%` : "—"}</td>
+                <td>{formatScore(set.formScore)}</td>
               </tr>)}</tbody>
             </table></div>
           </section>}

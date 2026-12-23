@@ -11,7 +11,7 @@ import trackingApi from "../api/tracking";
 import api from "../api/client";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
-import { capAccuracyForFormIssues } from "../utils/formScoreBoost";
+import { applyFormPenalty, totalOccurrences } from "../utils/formAccuracy";
 import "./VideoScanPage.css";
 
 const MAX_BYTES = 500 * 1024 * 1024;
@@ -446,9 +446,12 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     }
     if (!aliveRef.current) return;
 
-    const finalAccuracy = capAccuracyForFormIssues(
+    // Phạt nhẹ theo tỷ lệ lỗi thật (số lần phạm lỗi / số rep hoặc số giây đã
+    // quét) và có trần phạt, thay vì chặn trần theo số khớp bị cảnh báo.
+    const finalAccuracy = applyFormPenalty(
       serverAccuracy ?? computedAccuracy,
-      formIssues.length,
+      totalOccurrences(issueStats),
+      total,
     ) ?? computedAccuracy;
 
     // Tích lũy vào buổi tập để màn kết quả cuối tổng hợp.
@@ -457,9 +460,6 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       exerciseName,
       isHold,
       accuracy: finalAccuracy,
-      // Video không có set nào được ghi nhận -> coi như bài bị skip, không
-      // có accuracy để tính trung bình ở màn kết quả.
-      skipped: validSets.length === 0,
       formScore,
       setResults: validSets,
       validCount: valid,

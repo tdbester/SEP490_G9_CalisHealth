@@ -94,7 +94,8 @@ public class WorkoutService {
             return true;
         }
         List<String> codes = workout.getExercises().stream()
-                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .map(WorkoutExerciseItem::getExercise)
                 .filter(java.util.Objects::nonNull)
                 .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
                 .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))
@@ -564,7 +565,10 @@ public class WorkoutService {
      */
     private String equipmentOf(WorkoutEntry workout) {
         return workout.getExercises().stream()
-                .map(item -> item.getExercise())
+                // `@OrderColumn` có thể chèn phần tử null khi `display_order`
+                // bị hở -> phải loại null TRƯỚC khi gọi getExercise().
+                .filter(java.util.Objects::nonNull)
+                .map(WorkoutExerciseItem::getExercise)
                 .filter(java.util.Objects::nonNull)
                 .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
                 .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))

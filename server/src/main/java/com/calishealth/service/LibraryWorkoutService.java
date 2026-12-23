@@ -237,7 +237,10 @@ public class LibraryWorkoutService {
      */
     private List<String> equipmentCodesOf(WorkoutEntry workout) {
         return workout.getExercises().stream()
-                .map(item -> item.getExercise())
+                // `@OrderColumn` có thể chèn phần tử null khi `display_order`
+                // bị hở -> phải loại null TRƯỚC khi gọi getExercise().
+                .filter(java.util.Objects::nonNull)
+                .map(WorkoutExerciseItem::getExercise)
                 .filter(java.util.Objects::nonNull)
                 .map(exercise -> EquipmentCodes.normalise(exercise.getEquipment()))
                 .filter(code -> !EquipmentCodes.BODYWEIGHT.equals(code))
@@ -707,7 +710,8 @@ public class LibraryWorkoutService {
             return new WorkoutLockState(false, List.of());
         }
         List<String> lockedNames = workout.getExercises().stream()
-                .map(item -> item.getExercise())
+                .filter(java.util.Objects::nonNull)
+                .map(WorkoutExerciseItem::getExercise)
                 .filter(java.util.Objects::nonNull)
                 .filter(exercise -> lockedIds.contains(exercise.getId()))
                 .map(Exercise::getName)
@@ -729,7 +733,10 @@ public class LibraryWorkoutService {
      */
     private WorkoutListItemDTO toListItem(WorkoutEntry workout, Set<Long> lockedExerciseIds) {
         boolean locked = !lockedExerciseIds.isEmpty() && workout.getExercises().stream()
-                .map(item -> item.getExercise() == null ? null : item.getExercise().getId())
+                .filter(java.util.Objects::nonNull)
+                .map(WorkoutExerciseItem::getExercise)
+                .filter(java.util.Objects::nonNull)
+                .map(Exercise::getId)
                 .anyMatch(lockedExerciseIds::contains);
         return new WorkoutListItemDTO(
                 workout.getId(),

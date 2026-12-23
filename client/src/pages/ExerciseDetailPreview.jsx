@@ -8,7 +8,11 @@ import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import CameraCheckModal from "../components/exercise/CameraCheckModal";
 import UploadVideoModal from "../components/exercise/UploadVideoModal";
 import PhysiologyPanel from "../components/exercise/PhysiologyPanel";
-import { startWorkoutSession, setWorkoutOrigin, readWorkoutOrigin } from "../utils/workoutResults";
+import {
+  setWorkoutSessionScope,
+  setWorkoutOrigin,
+  readWorkoutOrigin,
+} from "../utils/workoutResults";
 import { normalizeExercisePayload, resolveExerciseCategory } from "../utils/libraryWorkout";
 import { equipmentLabel, equipmentNote } from "../utils/equipmentNote";
 import { contentText, muscleGroupLabel } from "../utils/exerciseLabels";
@@ -83,9 +87,11 @@ export default function ExerciseDetailPreview() {
    */
   useEffect(() => {
     if (state?.index || state?.preserveWorkout) return;
-    startWorkoutSession();
+    // Không xoá phiên: member có thể đang tập dở trong ngày và muốn
+    // "Tiếp tục tập". Chỉ gắn phạm vi của bài đang mở.
+    setWorkoutSessionScope(`exercise:${String(code).trim()}`);
     setWorkoutOrigin("/library");
-  }, [state?.index, state?.preserveWorkout]);
+  }, [code, state?.index, state?.preserveWorkout]);
 
   useEffect(() => {
     let cancelled = false;
@@ -394,6 +400,9 @@ export default function ExerciseDetailPreview() {
                 index: state?.index,
                 total: state?.total,
                 nextExercises: state?.nextExercises || [],
+                // Có tiến độ trong ngày -> màn tập khôi phục đúng set đang dở.
+                resumeCompletedSets: state?.resumeCompletedSets,
+                nextSetNumber: state?.nextSetNumber,
               },
             })
           }

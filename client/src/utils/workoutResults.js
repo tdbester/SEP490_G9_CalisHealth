@@ -10,6 +10,7 @@
  */
 
 import { ensureWorkoutStorageOwner } from "./workoutStorage.js";
+import { progressDayKey, clearSessionProgress } from "./sessionProgress.js";
 
 /** Key lưu phiên buổi tập (id + danh sách kết quả). */
 const WORKOUT_KEY = "calishealth.workout.session";
@@ -39,12 +40,25 @@ const WORKOUT_QUEUE_KEY = "calishealth.workout.queue";
  * @property {string} source - "camera" | "video"
  */
 
-/** Đọc phiên buổi tập hiện tại (id + kết quả). */
-function readSession() {
+/**
+ * Đọc phiên buổi tập hiện tại (id + kết quả).
+ *
+ * <p>Phiên được gắn NGÀY và PHẠM VI (buổi tập nào). Sang ngày mới hoặc mở
+ * buổi tập khác thì dữ liệu cũ không còn giá trị -> trả về phiên rỗng, đúng
+ * quy tắc "tiến độ chỉ áp dụng trong ngày".</p>
+ *
+ * @param {string} [scope] - phạm vi đang mở; bỏ trống thì không kiểm tra phạm vi
+ */
+function readSession(scope) {
   ensureWorkoutStorageOwner();
   try {
     const raw = JSON.parse(localStorage.getItem(WORKOUT_KEY) || "null");
-    if (raw && typeof raw === "object" && Array.isArray(raw.results)) return raw;
+    if (raw && typeof raw === "object" && Array.isArray(raw.results)) {
+      // Bản ghi của ngày khác / buổi tập khác -> coi như chưa tập gì.
+      if (raw.day && raw.day !== progressDayKey()) return { id: "", results: [] };
+      if (scope && raw.scope && raw.scope !== scope) return { id: "", results: [] };
+      return raw;
+    }
   } catch {
     // Bộ nhớ đầy / private mode -> tạo phiên mới.
   }
@@ -55,7 +69,10 @@ function readSession() {
 function writeSession(session) {
   ensureWorkoutStorageOwner();
   try {
-    localStorage.setItem(WORKOUT_KEY, JSON.stringify(session));
+    localStorage.setItem(
+      WORKOUT_KEY,
+      JSON.stringify({ day: progressDayKey(), ...session }),
+    );
   } catch {
     // Bộ nhớ đầy / private mode -> bỏ qua, vẫn chạy được.
   }
@@ -64,11 +81,41 @@ function writeSession(session) {
 /**
  * Bắt đầu buổi tập mới -> xoá toàn bộ kết quả đã tích lũy.
  *
- * Gọi khi member bấm "Start workout" trên màn "Today's plan".
+ * Gọi khi member bấm "Start workout" trên màn "Today's plan" hoặc mở một
+ * workout/bài tập mới từ thư viện.
+ *
+ * @param {string} [scope] - phạm vi buổi tập (xem `sessionProgress.js`)
  */
-export function startWorkoutSession() {
+export function startWorkoutSession(scope) {
   try { localStorage.removeItem("calishealth.workout.videoReview"); } catch { /* Storage unavailable. */ }
-  writeSession({ id: `w-${Date.now()}`, results: [] });
+  // Tập lại từ đầu -> xoá luôn vị trí dừng của phạm vi này, nếu không nút
+  // "Tiếp tục tập" vẫn hiện dù member vừa chọn tập lại.
+  if (scope) clearSessionProgress(scope);
+  writeSession({ id: `w-${Date.now()}`, scope: scope || "", results: [] });
+}
+
+/**
+ * Ghi phạm vi của buổi tập đang chạy mà KHÔNG xoá kết quả đã có.
+ *
+ * <p>Dùng khi member mở lại đúng buổi tập đang dở: phiên cũ được giữ để
+ * "Tiếp tục tập" còn số liệu các bài/set đã xong.</p>
+ *
+ * <p>Nếu member mở một buổi/bài KHÁC (phạm vi khác) thì kết quả của buổi trước
+ * không được mang sang: bắt đầu phiên mới cho phạm vi mới.</p>
+ *
+ * @param {string} scope
+ */
+export function setWorkoutSessionScope(scope) {
+  const session = readSession();
+  if (!session.id) {
+    startWorkoutSession(scope);
+    return;
+  }
+  if (scope && session.scope && session.scope !== scope) {
+    startWorkoutSession(scope);
+    return;
+  }
+  writeSession({ ...session, scope: scope || session.scope || "" });
 }
 
 /**
@@ -168,8 +215,17 @@ export function clearWorkoutOrigin() {
 export function ensureWorkoutSession() {
   const session = readSession();
   if (!session.id) {
-    writeSession({ id: `w-${Date.now()}`, results: [] });
+    writeSession({ id: `w-${Date.now()}`, scope: "", results: [] });
   }
+}
+
+/**
+ * Đọc phạm vi của buổi tập đang chạy (rỗng nếu chưa có phiên).
+ *
+ * @returns {string}
+ */
+export function readWorkoutSessionScope() {
+  return readSession().scope || "";
 }
 
 /** Đọc toàn bộ kết quả đã tích lũy trong buổi tập. */

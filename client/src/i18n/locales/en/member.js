@@ -402,6 +402,11 @@ export default {
     backToSchedule: "Back to schedule",
   },
 
+  /** Shared label for screens that run a training session (library and daily plan). */
+  session: {
+    restartWorkout: "Start over",
+  },
+
   tracking: {
     title: "Real-time AI Pose Tracking",
     holdLabel: "Hold",

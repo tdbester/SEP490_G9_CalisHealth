@@ -440,19 +440,34 @@ export default function EquipmentSubstitutionListPage() {
                 {pageRows.map((item) => (
                   <TableRow key={item.id} hover sx={{ "& td": { borderColor: CM.border, py: 1.5 } }}>
                     <TableCell sx={{ textAlign: "left !important" }}>
-                      <Stack direction="row" spacing={1.25} alignItems="center" justifyContent="flex-start" sx={{ minWidth: 0 }}>
+                      {/*
+                        Theme `MuiTableCell` ép mọi Stack con về căn giữa
+                        (`& > .MuiStack-root { justifyContent: center }`), độ ưu tiên
+                        cao hơn prop của Stack -> phải dùng !important để logo, tên
+                        và mã bài thẳng hàng bên trái.
+                      */}
+                      <Stack
+                        direction="row"
+                        spacing={1.25}
+                        alignItems="flex-start"
+                        sx={{
+                          minWidth: 0,
+                          justifyContent: "flex-start !important",
+                          alignItems: "flex-start !important",
+                        }}
+                      >
                         <Box className="workout-row-mark" aria-hidden="true"><FitnessCenterRoundedIcon /></Box>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere", color: "#fff" }}>
+                        <Box sx={{ minWidth: 0, textAlign: "left" }}>
+                          <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere", color: "#fff", textAlign: "left" }}>
                             {nameOf(item.code)}
                           </Typography>
-                          <Typography variant="caption" sx={{ color: CM.textDim }}>{item.code}</Typography>
+                          <Typography variant="caption" sx={{ color: CM.textDim, display: "block", textAlign: "left" }}>{item.code}</Typography>
                         </Box>
                       </Stack>
                     </TableCell>
                     <TableCell sx={{ textAlign: "left !important" }}>
-                      <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600 }}>{nameOf(item.replacementCode)}</Typography>
-                      <Typography variant="caption" sx={{ color: CM.textDim }}>{item.replacementCode}</Typography>
+                      <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600, textAlign: "left" }}>{nameOf(item.replacementCode)}</Typography>
+                      <Typography variant="caption" sx={{ color: CM.textDim, display: "block", textAlign: "left" }}>{item.replacementCode}</Typography>
                     </TableCell>
                     <TableCell>
                       <DarkPill tone="sky">{equipmentLabel(item.requiredEquipment)}</DarkPill>

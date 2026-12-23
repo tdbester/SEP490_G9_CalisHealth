@@ -1322,8 +1322,14 @@ public class MemberScheduleService {
             WorkoutEntry unsaved = workouts.findByCode(workoutCode == null ? "" : workoutCode.trim())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                             "No workout \"" + workoutCode + "\" is scheduled on " + day));
-            // Chip chưa lưu là do hệ thống gợi ý -> cũng phải lọc theo dụng cụ.
-            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), true);
+            // Chip CHƯA LƯU: giữ nguyên bài tập như trong thư viện.
+            //
+            // Trước đây nhánh này truyền `true` (coi là SYSTEM) nên chạy
+            // EquipmentAdapter ở chế độ strict và BỎ các bài member thiếu dụng
+            // cụ -> vừa drag buổi tập sang ngày khác là "mất bài". Nay member
+            // chưa chủ động lưu lịch thì không được tự ý cắt bài; việc kiểm tra
+            // dụng cụ đã có ở bước bắt đầu tập (equipment modal).
+            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), false);
         }
 
         // SYSTEM_OPTIONAL là buổi hệ thống sinh trước đó, vẫn phải lọc y hệt SYSTEM.
@@ -1491,7 +1497,10 @@ public class MemberScheduleService {
                 : request.replacementCode().trim();
 
         boolean inWorkout = entry.getWorkout().getExercises().stream()
-                .anyMatch(item -> originalCode.equals(item.getExercise().getCode()));
+                .filter(java.util.Objects::nonNull)
+                .map(WorkoutExerciseItem::getExercise)
+                .filter(java.util.Objects::nonNull)
+                .anyMatch(item -> originalCode.equals(item.getCode()));
         if (!inWorkout) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "\"" + originalCode + "\" is not part of this workout");
@@ -1815,6 +1824,15 @@ public class MemberScheduleService {
             MemberScheduleEntry previous = preservedByKey == null
                     ? null
                     : preservedByKey.get(entryKey(request.date(), workout.getCode()));
+            if (previous == null && preservedByKey != null) {
+                // Buổi tập vừa bị KÉO sang ngày khác: key theo (ngày, mã bài) đổi
+                // nên không khớp nữa. Tìm theo mã bài để không mất trạng thái đã
+                // tập và các bài member đã thay dụng cụ/độ khó.
+                previous = preservedByKey.values().stream()
+                        .filter(candidate -> workout.getCode().equals(candidate.getWorkout().getCode()))
+                        .findFirst()
+                        .orElse(null);
+            }
             if (previous != null) {
                 entry.setStatus(previous.getStatus());
                 entry.setSource(previous.getSource());

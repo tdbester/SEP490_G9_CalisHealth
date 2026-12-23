@@ -10,6 +10,8 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { contentText } from "../utils/exerciseLabels";
 import { getLevelLabel } from "../utils/levelLabel";
 import { startLibraryWorkout } from "../utils/libraryWorkout";
+import { libraryWorkoutScope } from "../utils/sessionProgress";
+import { useSessionResume } from "../components/session/SessionResumeActions";
 import { localizeSeed } from "../utils/seedText";
 
 export default function SystemWorkoutDetailPage() {
@@ -96,7 +98,14 @@ export default function SystemWorkoutDetailPage() {
    * Workout hệ thống có bài đang khoá trong Exercise Tree thì không tập được:
    * phải mở khoá TẤT CẢ bài trong workout trước.
    */
-  const startWorkout = () => {
+  /**
+   * Phạm vi tiến độ của workout này — dùng chung cho nút "Tiếp tục tập" và
+   * phần lưu set đang dở. Chỉ áp dụng trong ngày (xem `sessionProgress.js`).
+   */
+  const progressScope = libraryWorkoutScope("system", currentWorkoutId);
+  const { canResume } = useSessionResume({ scope: progressScope });
+
+  const startWorkout = (options = {}) => {
     if (workout?.locked) {
       setErrorMessage(
         t("member.catalog.workoutLocked", {
@@ -105,7 +114,10 @@ export default function SystemWorkoutDetailPage() {
       );
       return;
     }
-    const started = startLibraryWorkout(navigate, workout?.exercises || []);
+    const started = startLibraryWorkout(navigate, workout?.exercises || [], {
+      restart: options.restart === true,
+      scope: progressScope,
+    });
     if (!started) {
       setErrorMessage(t("member.catalog.couldNotStart"));
     }
@@ -149,9 +161,10 @@ export default function SystemWorkoutDetailPage() {
               <span className="rounded-full bg-[#201748] px-3 py-1">{t("member.catalog.totalTime", { count: workout.estimatedDuration })}</span>
             </div>
             {!isMock && (
+              <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={startWorkout}
+                onClick={() => startWorkout()}
                 disabled={workout.locked}
                 aria-disabled={workout.locked}
                 className={`inline-flex items-center gap-2 rounded-xl border px-5 py-2.5 text-xs font-semibold text-white transition-colors ${
@@ -165,8 +178,21 @@ export default function SystemWorkoutDetailPage() {
                 </svg>
                 {workout.locked
                   ? t("member.catalog.workoutLockedBadge")
-                  : t("member.catalog.startWorkout")}
+                  : canResume
+                    ? t("member.plan.resumeWorkout")
+                    : t("member.catalog.startWorkout")}
               </button>
+              {/* Đã có tiến độ trong ngày -> cho phép chọn tập lại từ đầu. */}
+              {canResume && !workout.locked && (
+                <button
+                  type="button"
+                  onClick={() => startWorkout({ restart: true })}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#3c3063] bg-[#1a1438] px-5 py-2.5 text-xs font-semibold text-slate-200 transition-all hover:bg-[#251d4d] hover:text-white"
+                >
+                  {t("member.session.restartWorkout")}
+                </button>
+              )}
+              </div>
             )}
             {/* Giải thích vì sao workout bị khoá — member biết cần mở khoá bài nào. */}
             {workout.locked && !isMock && (

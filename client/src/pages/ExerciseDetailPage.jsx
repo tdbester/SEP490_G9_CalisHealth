@@ -14,6 +14,7 @@ import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { getExerciseMovementGroup } from "../utils/exerciseMedia";
 import { startLibraryExercise } from "../utils/libraryWorkout";
+import { useSessionResume } from "../components/session/SessionResumeActions";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { localized, currentLanguage } from "../i18n";
 import { getUploadedDemoVideoUrl } from "../utils/exerciseDemoVideo";
@@ -464,6 +465,8 @@ export default function ExerciseDetailPage() {
    * được bình thường.
    */
   const isExerciseLocked = Boolean(exercise.locked);
+  /** Phạm vi tiến độ của bài này (chỉ trong ngày) — dùng cho nút Tiếp tục. */
+  const { canResume } = useSessionResume({ kind: "exercise", id: exercise.code || currentExerciseId });
   // Chuỗi của dữ liệu mẫu được dịch lúc render để đổi ngôn ngữ không cần tải lại trang.
   const localizedExercise = localizeSeedDeep(exercise);
   // Nội dung dài từ DB: chọn bản tiếng Việt lúc render theo ngôn ngữ HIỆN TẠI.
@@ -867,24 +870,38 @@ export default function ExerciseDetailPage() {
               size="lg"
             />
             {exercise.code && (
-              <button
-                type="button"
-                onClick={() => startLibraryExercise(navigate, exercise)}
-                disabled={isExerciseLocked}
-                aria-disabled={isExerciseLocked}
-                className={`exercise-start-btn flex items-center gap-2 rounded-2xl px-5 py-2 text-sm font-semibold text-white shadow-md transition-all ${
-                  isExerciseLocked
-                    ? "cursor-not-allowed bg-slate-600 opacity-70"
-                    : "bg-[#22c55e] hover:bg-[#16a34a]"
-                }`}
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-                {isExerciseLocked
-                  ? t("member.catalog.exerciseLockedBadge")
-                  : t("member.catalog.startExercise")}
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => startLibraryExercise(navigate, exercise)}
+                  disabled={isExerciseLocked}
+                  aria-disabled={isExerciseLocked}
+                  className={`exercise-start-btn flex items-center gap-2 rounded-2xl px-5 py-2 text-sm font-semibold text-white shadow-md transition-all ${
+                    isExerciseLocked
+                      ? "cursor-not-allowed bg-slate-600 opacity-70"
+                      : "bg-[#22c55e] hover:bg-[#16a34a]"
+                  }`}
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  {isExerciseLocked
+                    ? t("member.catalog.exerciseLockedBadge")
+                    : canResume
+                      ? t("member.plan.resumeWorkout")
+                      : t("member.catalog.startExercise")}
+                </button>
+                {/* Đã có tiến độ trong ngày -> cho phép chọn tập lại từ đầu. */}
+                {canResume && !isExerciseLocked && (
+                  <button
+                    type="button"
+                    onClick={() => startLibraryExercise(navigate, exercise, { restart: true })}
+                    className="rounded-2xl border border-[#3c3063] bg-[#1a1438] px-5 py-2 text-sm font-semibold text-slate-200 transition-all hover:bg-[#251d4d] hover:text-white"
+                  >
+                    {t("member.session.restartWorkout")}
+                  </button>
+                )}
+              </div>
             )}
             {/* Bài đang khoá trong Exercise Tree -> member phải mở khoá trước khi tập. */}
             {isExerciseLocked && (
