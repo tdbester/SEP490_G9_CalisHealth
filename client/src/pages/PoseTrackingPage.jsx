@@ -11,7 +11,8 @@ import SessionTopbar from "../components/session/SessionTopbar";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
-import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
+import { addWorkoutResult, readWorkoutOrigin, readWorkoutSessionScope } from "../utils/workoutResults";
+import { writeSessionProgress } from "../utils/sessionProgress";
 import { normalizeSets } from "../utils/setResults";
 import { buildExerciseDetailState } from "../utils/retrySession";
 import useGuide from "../guide/useGuide";
@@ -20,7 +21,7 @@ import { createDemoScoringSession } from "../utils/demoScoringSession";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { contentText } from "../utils/exerciseLabels";
-import { capAccuracyForFormIssues } from "../utils/formScoreBoost";
+import { applyFormPenalty, totalOccurrences } from "../utils/formAccuracy";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
 import "./PoseTrackingPage.css";
@@ -910,12 +911,13 @@ export default function PoseTrackingPage() {
       const clean = isHold ? cleanSeconds : validReps;
       accuracy = counted > 0 ? Math.round((clean / counted) * 100) : 0;
     }
-    // Có lỗi form -> mỗi lỗi trừ 7 điểm so với mốc 100%.
-    accuracy = capAccuracyForFormIssues(accuracy, syncedIssues.length) ?? accuracy;
-
-    // Không có set nào có số liệu -> bài bị SKIP (member bấm Continue/Finish
-    // dù chưa tập) -> không có accuracy để tính trung bình ở màn kết quả.
-    const skipped = sets.length === 0;
+    // Phạt nhẹ theo tỷ lệ lỗi thật (số lần phạm lỗi / tổng rep hoặc tổng giây)
+    // và có trần phạt, thay vì chặn trần theo số khớp bị cảnh báo.
+    accuracy = applyFormPenalty(
+      accuracy,
+      totalOccurrences(issueStats),
+      isHold ? totalSeconds : totalReps,
+    ) ?? accuracy;
 
     // Tích lũy kết quả bài này vào buổi tập -> màn kết quả cuối tổng hợp.
     const validCount = isHold ? cleanSeconds : validReps;
@@ -926,8 +928,6 @@ export default function PoseTrackingPage() {
       isHold,
       setResults: sets,
       accuracy: Math.round(accuracy),
-      // Bài bị skip: không có accuracy -> màn result loại khỏi trung bình.
-      skipped,
       validCount,
       invalidCount: Math.max(0, totalCount - validCount),
       totalCount,
@@ -1001,13 +1001,26 @@ export default function PoseTrackingPage() {
   const stopSession = async (target = -1) => {
     stopSpeaking();
     setRunning(false);
-
     await submitResults();
+
+    /**
+     * Giữ lại vị trí dở để "Tiếp tục tập" mở lại đúng bài, đúng set.
+     *
+     * <p>Trước đây mọi lối thoát đều xoá sạch set đã xong -> member thoát giữa
+     * buổi là mất vị trí. Nay chỉ dọn cấu hình phiên (màn tập sẽ nạp lại từ
+     * route state) còn tiến độ thì ghi lại, kèm NGÀY nên sang ngày mới tự hết
+     * hiệu lực (xem `sessionProgress.js`).</p>
+     */
+    const finishedSets = isHold ? getHoldSetResults() : getSetResults();
+    writeSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`, {
+      exerciseCode: config.exerciseCode,
+      exerciseIndex: config.index,
+      setNumber: currentSetNumber,
+      completedSets: finishedSets.slice(0, Math.max(0, currentSetNumber - 1)),
+    });
 
     try {
       sessionStorage.removeItem(SESSION_CONFIG_KEY);
-      sessionStorage.removeItem(COMPLETED_SETS_KEY);
-      sessionStorage.removeItem(LAST_SET_KEY);
       sessionStorage.removeItem(FORM_ISSUES_KEY);
       sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
     } catch {
@@ -1071,6 +1084,15 @@ export default function PoseTrackingPage() {
     } catch {
       // Bộ nhớ đầy / private mode -> bỏ qua.
     }
+
+    // Ghi lại vị trí dừng (bài nào, set nào) để "Tiếp tục tập" mở lại đúng set.
+    // Chỉ có giá trị trong ngày — key được gắn ngày ở `sessionProgress.js`.
+    writeSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`, {
+      exerciseCode: config.exerciseCode,
+      exerciseIndex: config.index,
+      setNumber: currentSetNumber + 1,
+      completedSets: finishedSets,
+    });
 
     // Lưu snapshot lỗi form theo từng set trước khi rời màn.
     //
@@ -1238,6 +1260,41 @@ export default function PoseTrackingPage() {
     setPrepRemaining(shouldSkipPreparation ? 0 : 10);
     setRunning(true);
   }, [isHold, config.reps, config.sets, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber, location.state?.redoSetNumber, location.state?.finishWorkout, location.state?.endWorkout, submitResults, goToNextExercise, navigate, shouldSkipPreparation]);
+
+  /**
+   * Khôi phục đúng set đang dở khi member bấm "Tiếp tục tập".
+   *
+   * <p>Dữ liệu lấy từ `location.state` (do màn chi tiết / kế hoạch truyền
+   * xuống) hoặc từ điểm dừng đã lưu của buổi tập hôm nay. Chỉ khôi phục set đã
+   * hoàn thành + số set kế tiếp, KHÔNG đụng tới điều hướng: member vẫn đang ở
+   * màn tập và chỉ cần đếm tiếp từ set dở dang.</p>
+   *
+   * <p>Sang ngày mới, dữ liệu này rỗng (xem `sessionProgress.js`) nên member
+   * tập lại từ set 1.</p>
+   */
+  const resumeRestoreRef = useRef(
+    Boolean(location.state?.resumeCompletedSets)
+      || (Array.isArray(location.state?.completedSets) && !location.state?.fromRest),
+  );
+  useEffect(() => {
+    if (!resumeRestoreRef.current) return;
+    resumeRestoreRef.current = false;
+
+    let saved = location.state?.completedSets;
+    if (!Array.isArray(saved)) {
+      saved = readSessionProgress(readWorkoutSessionScope())?.completedSets || [];
+    }
+    if (!Array.isArray(saved) || saved.length === 0) return;
+
+    const nextSetNumber = location.state?.nextSetNumber
+      ?? saved.length + 1;
+    const issueSnapshot = readIssueSnapshot();
+    if (isHold) {
+      restoreHold(saved, nextSetNumber, null, issueSnapshot);
+    } else {
+      restore(saved, config.reps, nextSetNumber, null, issueSnapshot);
+    }
+  }, [isHold, config.reps, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber]);
 
   const isPreparing = prepRemaining > 0;
   const prepText = (key, vi, en) => t(key, {

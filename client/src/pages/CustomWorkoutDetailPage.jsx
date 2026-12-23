@@ -8,6 +8,8 @@ import FavoriteButton from "../components/favorites/FavoriteButton";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { startLibraryWorkout } from "../utils/libraryWorkout";
+import { libraryWorkoutScope } from "../utils/sessionProgress";
+import { useSessionResume } from "../components/session/SessionResumeActions";
 
 export default function CustomWorkoutDetailPage() {
   const { t } = useTranslation();
@@ -60,8 +62,15 @@ export default function CustomWorkoutDetailPage() {
    * Bấm "Start workout" -> xếp hàng toàn bộ bài trong workout và mở buổi tập với
    * AI Pose Tracking, giống luồng kế hoạch ngày (Exercise 1 of N -> ... -> kết quả).
    */
-  const startWorkout = () => {
-    const started = startLibraryWorkout(navigate, workout?.exercises || []);
+  /** Phạm vi tiến độ của workout này (chỉ trong ngày). */
+  const progressScope = libraryWorkoutScope("custom", id);
+  const { canResume } = useSessionResume({ scope: progressScope });
+
+  const startWorkout = (options = {}) => {
+    const started = startLibraryWorkout(navigate, workout?.exercises || [], {
+      restart: options.restart === true,
+      scope: progressScope,
+    });
     if (!started) {
       setErrorMessage(t("member.catalog.couldNotStart"));
     }
@@ -110,16 +119,28 @@ export default function CustomWorkoutDetailPage() {
               <span className="rounded-full bg-[#201748] px-3 py-1">{t("member.catalog.totalSets", { count: workout.setsCount })}</span>
               <span className="rounded-full bg-[#201748] px-3 py-1">{workout.duration}</span>
             </div>
-            <button
-              type="button"
-              onClick={startWorkout}
-              className="inline-flex items-center gap-2 rounded-xl border border-emerald-600/80 bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-600"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-              {t("member.catalog.startWorkout")}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => startWorkout()}
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-600/80 bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-600"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                {canResume ? t("member.plan.resumeWorkout") : t("member.catalog.startWorkout")}
+              </button>
+              {/* Đã có tiến độ trong ngày -> cho phép chọn tập lại từ đầu. */}
+              {canResume && (
+                <button
+                  type="button"
+                  onClick={() => startWorkout({ restart: true })}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#3c3063] bg-[#1a1438] px-5 py-2.5 text-xs font-semibold text-slate-200 transition-all hover:bg-[#251d4d] hover:text-white"
+                >
+                  {t("member.session.restartWorkout")}
+                </button>
+              )}
+            </div>
           </section>
 
           <section className="space-y-3">

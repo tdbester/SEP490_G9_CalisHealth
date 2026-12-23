@@ -24,7 +24,6 @@ import {
   mergeIssueStat,
   normalizeJoint,
 } from "../utils/demoFormIssues";
-import { applyLowScoreBonus } from "../utils/formScoreBoost";
 
 /** Dịch chuỗi phản hồi / lỗi form theo ngôn ngữ hiện tại. */
 const t = (key) => i18n.t(key);
@@ -368,7 +367,7 @@ export default function useHoldTracker({
       totalSeconds,
       // Số giây giữ đúng tư thế đã tích luỹ thật (không suy ra từ tỉ lệ frame).
       cleanSeconds: Math.round(current.cleanSeconds),
-      formScore: applyLowScoreBonus(demoSetScore),
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
     };
 
     // Set number không vượt quá maxSets.
@@ -521,7 +520,7 @@ export default function useHoldTracker({
       totalSeconds: Math.round(current.holdSeconds),
       // Số giây giữ đúng tư thế đã tích luỹ thật.
       cleanSeconds: Math.round(current.cleanSeconds),
-      formScore: applyLowScoreBonus(demoSetScore),
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
     });
     return results;
   }, []);
@@ -809,7 +808,7 @@ export default function useHoldTracker({
       targetSeconds: current.targetSeconds,
       setNumber: current.setNumber,
       completedSetCount: current.completedSets.length,
-      formScore: applyLowScoreBonus(demoSetScore),
+      formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
       lastFeedback: current.lastFeedback,
       lastFeedbackKey: current.lastFeedbackKey,
       feedbackTone: tone,

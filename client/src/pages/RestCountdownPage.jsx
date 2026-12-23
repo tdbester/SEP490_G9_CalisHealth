@@ -7,7 +7,6 @@ import { ensureWorkoutStorageOwner } from "../utils/workoutStorage";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import { removeSet } from "../utils/setResults";
 import { buildRestSummary } from "../utils/restSummary";
-import { applyLowScoreBonus } from "../utils/formScoreBoost";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import "./RestCountdownPage.css";
@@ -289,8 +288,7 @@ function CameraRestCountdownPage() {
       }),
     [lastSet, config, exerciseName, doneSetNumber],
   );
-  /** Điểm form hiển thị ở màn nghỉ phải khớp điểm đã cộng 10% ở màn tracking. */
-  const displayFormScore = applyLowScoreBonus(lastSet?.formScore);
+  const displayFormScore = lastSet?.formScore != null ? Math.round(lastSet.formScore) : null;
 
   /** Bài HOLD giữ nguyên cách hiển thị cũ (đã ổn). */
   const metricValue = summary.value;

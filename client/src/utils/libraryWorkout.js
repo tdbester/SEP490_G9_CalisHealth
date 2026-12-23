@@ -10,7 +10,12 @@
  * Dữ liệu bài tập trong workout từ API luôn có `exerciseCode` — đây là mã mà
  * màn tracking dùng để gửi kết quả lên server.
  */
-import { startWorkoutSession, setWorkoutOrigin } from "./workoutResults";
+import {
+  startWorkoutSession,
+  setWorkoutOrigin,
+  setWorkoutSessionScope,
+} from "./workoutResults";
+import { libraryWorkoutScope, readSessionProgress } from "./sessionProgress";
 
 /** Nghỉ mặc định giữa các set (giống luồng kế hoạch ngày). */
 export const LIBRARY_DEFAULT_REST_SECONDS = 60;
@@ -83,28 +88,47 @@ export function toWorkoutQueue(exercises) {
  *
  * @param {Function} navigate - react-router `navigate`
  * @param {Array<object>} exercises - danh sách bài của workout
+ * @param {{restart?: boolean, scope?: string}} [options] - `restart` = bấm
+ *   "Tập lại từ đầu" (xoá tiến độ cũ); mặc định giữ tiến độ trong ngày.
  * @returns {boolean} true nếu đã mở được buổi tập
  */
-export function startLibraryWorkout(navigate, exercises) {
+export function startLibraryWorkout(navigate, exercises, { restart = false, scope = "" } = {}) {
   const queue = toWorkoutQueue(exercises);
   if (!queue.length) return false;
 
-  // Phiên tích lũy kết quả mới cho buổi tập này.
-  startWorkoutSession();
+  const sessionScope = scope || libraryWorkoutScope("custom", queue.map((item) => item.exerciseCode).join("-"));
+  // Chỉ xoá phiên khi member CHỦ ĐỘNG tập lại từ đầu. Bấm "Bắt đầu" lúc đang
+  // tập dở trong ngày thì giữ nguyên vị trí để còn "Tiếp tục".
+  if (restart) {
+    startWorkoutSession(sessionScope);
+  } else {
+    setWorkoutSessionScope(sessionScope);
+  }
   // Màn kết quả cuối buổi sẽ quay lại thư viện (thay vì "/plan").
   setWorkoutOrigin("/library");
 
-  const [first, ...rest] = queue;
-  navigate(`/exercises/${encodeURIComponent(first.exerciseCode)}`, {
+  const resume = restart ? null : readSessionProgress(sessionScope);
+  // Tiếp tục giữa buổi: mở đúng bài member đã dừng, không phải bài đầu.
+  const resumeIndex = resume
+    ? Math.max(0, queue.findIndex((item) => item.exerciseCode === resume.exerciseCode))
+    : 0;
+  const startIndex = resumeIndex >= 0 ? resumeIndex : 0;
+  const current = queue[startIndex] || queue[0];
+  const rest = queue.slice(startIndex + 1);
+
+  navigate(`/exercises/${encodeURIComponent(current.exerciseCode)}`, {
     state: {
-      sets: first.sets,
-      reps: first.reps,
-      durationSeconds: first.durationSeconds,
-      restSeconds: first.restSeconds,
-      category: first.category,
-      index: 1,
+      sets: current.sets,
+      reps: current.reps,
+      durationSeconds: current.durationSeconds,
+      restSeconds: current.restSeconds,
+      category: current.category,
+      index: startIndex + 1,
       total: queue.length,
       nextExercises: rest,
+      // Có tiến độ trong ngày -> màn tập khôi phục đúng set đang dở.
+      resumeCompletedSets: resume?.completedSets || undefined,
+      nextSetNumber: resume?.setNumber,
     },
   });
   return true;
@@ -118,9 +142,10 @@ export function startLibraryWorkout(navigate, exercises) {
  *
  * @param {Function} navigate
  * @param {object} exercise - bài tập (cần `code` hoặc `exerciseCode`)
+ * @param {{restart?: boolean, scope?: string}} [options]
  * @returns {boolean} true nếu bài tập tập được
  */
-export function startLibraryExercise(navigate, exercise) {
+export function startLibraryExercise(navigate, exercise, { restart = false, scope = "" } = {}) {
   const code = exercise?.code ?? exercise?.exerciseCode ?? null;
   if (!code) return false;
 
@@ -131,7 +156,15 @@ export function startLibraryExercise(navigate, exercise) {
   const reps = exercise?.defaultReps ?? exercise?.reps ?? null;
   const duration = exercise?.defaultDuration ?? exercise?.duration ?? null;
 
+  const sessionScope = scope || `exercise:${String(code).trim()}`;
+  if (restart) {
+    startWorkoutSession(sessionScope);
+  } else {
+    setWorkoutSessionScope(sessionScope);
+  }
   setWorkoutOrigin("/library");
+
+  const resume = restart ? null : readSessionProgress(sessionScope);
   navigate(`/exercises/${encodeURIComponent(code)}`, {
     state: {
       sets,
@@ -143,6 +176,9 @@ export function startLibraryExercise(navigate, exercise) {
       // (và màn tracking) không bị mất dữ liệu khi API public không trả về
       // đúng bài (bài custom / bài member tự tạo).
       exercise: normalizeExercisePayload(exercise),
+      // Có tiến độ trong ngày -> màn tập khôi phục đúng set đang dở.
+      resumeCompletedSets: resume?.completedSets || undefined,
+      nextSetNumber: resume?.setNumber,
     },
   });
   return true;

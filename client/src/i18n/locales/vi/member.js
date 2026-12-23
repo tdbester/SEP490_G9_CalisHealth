@@ -400,6 +400,11 @@ export default {
     backToSchedule: "Về lịch tập",
   },
 
+  /** Nhãn dùng chung cho các màn có phiên tập (thư viện và kế hoạch ngày). */
+  session: {
+    restartWorkout: "Tập lại từ đầu",
+  },
+
   tracking: {
     title: "Theo dõi tư thế bằng AI",
     holdLabel: "Giữ",
