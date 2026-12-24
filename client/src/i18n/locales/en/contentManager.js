@@ -1223,6 +1223,7 @@ export default {
       noVideo: "This exercise has no uploaded demo video yet, so it cannot be analysed.",
       corsBlocked:
         "The video host does not allow cross-origin access, so the browser cannot read the frames. Upload the video to the system again.",
+      loadFailed: "The demo video could not be loaded (the file may have been deleted or the URL no longer exists). Please upload the video again.",
       loadingModel: "Loading the AI model…",
       scanning: "Scanning video… {{count}}% ({{frames}} frames)",
       scanningShort: "Scanning video… {{count}}%",

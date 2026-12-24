@@ -1727,6 +1727,7 @@ export default {
       noRepsFound: "Không tìm thấy lần tập hoàn chỉnh nào trong video. Hãy quay lại ít nhất một lần tập trọn vẹn.",
       corsBlocked:
         "Máy chủ lưu video không cho phép truy cập chéo origin nên trình duyệt không đọc được khung hình. Hãy tải video lại vào hệ thống hoặc dùng video nhúng trực tiếp.",
+      loadFailed: "Không tải được video demo (tệp có thể đã bị xoá hoặc đường dẫn không còn tồn tại). Hãy tải video lại vào hệ thống hoặc dùng video nhúng trực tiếp.",
       scanFailed: "Không quét được video. Vui lòng thử lại.",
       saveFailed: "Không lưu được kết quả phân tích. Vui lòng thử lại.",
       success: "Đã lưu kết quả phân tích. Bài tập này giờ có thể được đếm và chấm điểm.",

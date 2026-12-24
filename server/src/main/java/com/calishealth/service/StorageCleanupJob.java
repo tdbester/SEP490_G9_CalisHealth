@@ -22,6 +22,10 @@ public class StorageCleanupJob {
     @Scheduled(cron = "${app.storage.cleanup-cron:0 0 3 * * *}")
     public void runDaily() {
         try {
+            if (!cleanup.isAutoCleanupEnabled()) {
+                log.info("Media auto-cleanup is disabled in storage settings; skipped");
+                return;
+            }
             MediaCleanupService.CleanupRun run = cleanup.runDaily();
             log.info("Media auto-cleanup: {} file(s) moved to trash, {} purged, {} bytes freed",
                     run.trashed(), run.purged(), run.freedBytes());
@@ -33,6 +37,10 @@ public class StorageCleanupJob {
     @EventListener(ApplicationReadyEvent.class)
     public void reconcileOnStartup() {
         try {
+            if (!cleanup.isAutoCleanupEnabled()) {
+                log.info("Media auto-cleanup is disabled in storage settings; startup reconcile skipped");
+                return;
+            }
             cleanup.reconcile();
         } catch (RuntimeException exception) {
             log.warn("Could not reconcile media files on startup: {}", exception.getMessage());

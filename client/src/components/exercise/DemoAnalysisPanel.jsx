@@ -65,16 +65,27 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
   // Phải bật `crossorigin` để MediaPipe (GPU) đọc được frame của video
   // nằm ở origin khác (Cloudinary / backend :8080).
   const [corsBlocked, setCorsBlocked] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !demoVideoUrl) return undefined;
+    if (!video || !demoVideoUrl) {
+      setCorsBlocked(false);
+      setLoadFailed(false);
+      return undefined;
+    }
     let cancelled = false;
     attachScannableVideo(video, demoVideoUrl)
       .then((result) => {
-        if (!cancelled) setCorsBlocked(Boolean(result.corsBlocked));
+        if (!cancelled) {
+          setCorsBlocked(Boolean(result.corsBlocked));
+          setLoadFailed(Boolean(result.loadFailed));
+        }
       })
       .catch(() => {
-        if (!cancelled) setCorsBlocked(true);
+        if (!cancelled) {
+          setCorsBlocked(false);
+          setLoadFailed(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -256,6 +267,14 @@ export default function DemoAnalysisPanel({ exerciseCode, demoVideoUrl }) {
         {corsBlocked && (
           <Alert severity="warning" sx={{ mb: 2 }}>
             {t("contentManager.detail.demoScoring.corsBlocked")}
+          </Alert>
+        )}
+
+        {/* Video khong tai duoc (404 / file da bi xoa / loi mang) -> khong
+            phai loi CORS, can tai lai video vao he thong. */}
+        {loadFailed && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {t("contentManager.detail.demoScoring.loadFailed")}
           </Alert>
         )}
 

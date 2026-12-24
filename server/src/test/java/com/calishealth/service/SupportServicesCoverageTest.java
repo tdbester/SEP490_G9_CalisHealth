@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -105,6 +106,7 @@ class SupportServicesCoverageTest {
     @DisplayName("Job don dep: chay hang ngay -> ghi nhan ket qua")
     void cleanupJobRunsDaily() {
         MediaCleanupService cleanup = mock(MediaCleanupService.class);
+        when(cleanup.isAutoCleanupEnabled()).thenReturn(true);
         when(cleanup.runDaily()).thenReturn(new MediaCleanupService.CleanupRun(2, 1, 1024L));
         StorageCleanupJob job = new StorageCleanupJob(cleanup);
 
@@ -114,9 +116,24 @@ class SupportServicesCoverageTest {
     }
 
     @Test
+    @DisplayName("Job don dep: tat tu dong -> khong chay va khong dong bo")
+    void cleanupJobSkippedWhenDisabled() {
+        MediaCleanupService cleanup = mock(MediaCleanupService.class);
+        when(cleanup.isAutoCleanupEnabled()).thenReturn(false);
+        StorageCleanupJob job = new StorageCleanupJob(cleanup);
+
+        job.runDaily();
+        job.reconcileOnStartup();
+
+        verify(cleanup, never()).runDaily();
+        verify(cleanup, never()).reconcile();
+    }
+
+    @Test
     @DisplayName("Job don dep: loi -> khong nem loi")
     void cleanupJobSurvivesFailure() {
         MediaCleanupService cleanup = mock(MediaCleanupService.class);
+        when(cleanup.isAutoCleanupEnabled()).thenReturn(true);
         when(cleanup.runDaily()).thenThrow(new RuntimeException("cloudinary down"));
         StorageCleanupJob job = new StorageCleanupJob(cleanup);
 
@@ -127,6 +144,7 @@ class SupportServicesCoverageTest {
     @DisplayName("Job don dep: khoi dong app -> dong bo media")
     void cleanupJobReconcilesOnStartup() {
         MediaCleanupService cleanup = mock(MediaCleanupService.class);
+        when(cleanup.isAutoCleanupEnabled()).thenReturn(true);
         StorageCleanupJob job = new StorageCleanupJob(cleanup);
 
         job.reconcileOnStartup();

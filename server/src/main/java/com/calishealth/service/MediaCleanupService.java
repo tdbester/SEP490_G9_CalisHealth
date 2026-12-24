@@ -190,11 +190,11 @@ public class MediaCleanupService {
     /** Runs the whole cleanup. Without auto-cleanup only the registry is reconciled; nothing is deleted. */
     @Transactional
     public CleanupRun runDaily() {
-        reconcile();
-        StorageSettings settings = registry.settings();
-        if (!settings.isAutoCleanupEnabled()) {
+        if (!isAutoCleanupEnabled()) {
             return new CleanupRun(0, 0, 0);
         }
+        reconcile();
+        StorageSettings settings = registry.settings();
         LocalDateTime now = LocalDateTime.now();
         List<MediaFile> expired = new ArrayList<>(media.findExpiredInactive(now));
 
@@ -223,6 +223,11 @@ public class MediaCleanupService {
         settings.setLastCleanupFreedBytes(purged.freedBytes());
         settingsRepository.save(settings);
         return new CleanupRun(trashed, purged.purged().size(), purged.freedBytes());
+    }
+
+    /** True when the daily auto-cleanup is enabled in the admin storage settings. */
+    public boolean isAutoCleanupEnabled() {
+        return registry.settings().isAutoCleanupEnabled();
     }
 
     /**

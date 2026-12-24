@@ -1721,6 +1721,7 @@ export default {
       noRepsFound: "No full reps were found in the video. Record at least one complete repetition.",
       corsBlocked:
         "The video host does not allow cross-origin access, so the browser cannot read the frames. Upload the video to the system or use a same-origin embed.",
+      loadFailed: "The demo video could not be loaded (the file may have been deleted or the URL no longer exists). Please upload the video again.",
       scanFailed: "Could not scan the video. Please try again.",
       saveFailed: "Could not save the analysis. Please try again.",
       success: "Analysis saved. This exercise can now be tracked and scored.",
