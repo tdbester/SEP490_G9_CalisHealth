@@ -27,6 +27,7 @@
 }
 
 .exercises-modal__head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -102,6 +103,7 @@
 
 .exercises-modal__list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   margin: 0;
   padding: 0 20px 8px;
@@ -268,19 +270,43 @@
 
 /* ---- Hộp thoại gợi ý bài thay thế ---- */
 
+/* Lớp phủ qua portal (document.body): dùng toàn viewport, không bị khung
+   modal bài tập cắt mất đầu/cuối như trước (absolute + overflow:hidden). */
+.exercises-modal__confirm.is-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+}
+
 .exercises-modal__confirm-box.is-swap {
   position: relative;
-  width: min(460px, 100%);
-  max-height: min(70vh, 560px);
+  width: min(480px, 100%);
+  max-height: min(88vh, 640px);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   border-color: rgba(150, 130, 255, 0.34);
 }
 
+/* Đầu popup: tiêu đề + mô tả + nút đóng luôn cố định, không bị danh sách đẩy lên. */
+.exercises-modal__confirm-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.exercises-modal__confirm-head-text {
+  min-width: 0;
+}
+
+.exercises-modal__confirm-box.is-swap .exercises-modal__confirm-head .exercises-modal__confirm-title {
+  margin-bottom: 4px;
+}
+
 .exercises-modal__confirm-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+  flex: none;
   width: 28px;
   height: 28px;
   display: inline-flex;
@@ -301,7 +327,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-right: 34px;
   color: #ffffff;
 }
 
@@ -309,11 +334,25 @@
   color: #b0a4dd;
 }
 
-/* Danh sách bài gợi ý: cuộn được, mỗi bài một dòng phẳng. */
+/* Danh sách bài gợi ý: cuộn được, mỗi bài một dòng phẳng.
+   min-height:0 là then chốt — thiếu nó, flex item không co lại được nên danh
+   sách dài đẩy phần đầu (tiêu đề/nút đóng) và phần cuối lên/xuống ngoài khung. */
 .exercises-modal__confirm-box.is-swap .exercises-modal__options {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   margin: 14px 0 0;
+  padding-right: 2px;
+}
+
+.exercises-modal__confirm-box.is-swap .exercises-modal__confirm-actions {
+  flex: none;
+}
+
+.exercises-modal__confirm-box.is-swap .exercises-modal__no-match {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .exercises-modal__option-check {
@@ -776,6 +815,7 @@
 }
 
 .exercises-modal__foot {
+  flex: none;
   padding: 12px 20px 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }

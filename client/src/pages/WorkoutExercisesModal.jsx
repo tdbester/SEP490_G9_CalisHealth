@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -68,14 +69,29 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
     };
   }, [date, workoutCode, t]);
 
-  // Đóng bằng phím Escape.
+  // Đóng bằng phím Escape — chỉ đóng modal này khi không có lớp popup nào
+  // (hộp gợi ý dễ/khó hơn, cảnh báo bài khó hơn) đang mở phía trên.
   useEffect(() => {
     function onKeyDown(event) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !swapTarget && !pendingHarder) onClose();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [onClose, swapTarget, pendingHarder]);
+
+  // Escape trong hộp cảnh báo bài khó hơn: chỉ đóng hộp cảnh báo (về lại
+  // danh sách bài), không đóng cả modal buổi tập.
+  useEffect(() => {
+    if (!pendingHarder) return undefined;
+    function onKeyDown(event) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setPendingHarder(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [pendingHarder]);
 
   // Reset mọi trạng thái tạm khi modal đóng — nếu không, mở lại modal sẽ thấy
   // menu 3 chấm của bài trước vẫn đang mở.
@@ -491,14 +507,19 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
           />
         )}
 
-        {/* Hộp thoại cảnh báo khi member chọn bài KHÓ hơn. */}
-        {pendingHarder && (
-          <div
-            className="exercises-modal__confirm"
-            role="alertdialog"
-            aria-modal="true"
-          >
-            <div className="exercises-modal__confirm-box">
+        {/* Hộp thoại cảnh báo khi member chọn bài KHÓ hơn — qua portal ra
+            <body> như SwapExerciseDialog để không bị khung modal cắt mất. */}
+        {pendingHarder &&
+          createPortal(
+            <div
+              className="exercises-modal__confirm is-portal"
+              role="alertdialog"
+              aria-modal="true"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) setPendingHarder(null);
+              }}
+            >
+              <div className="exercises-modal__confirm-box">
               <h3 className="exercises-modal__confirm-title">
                 {t("member.schedule.harderWarningTitle")}
               </h3>
@@ -536,9 +557,10 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                   {t("member.schedule.harderWarningConfirm")}
                 </button>
               </div>
-            </div>
-          </div>
-        )}
+              </div>
+            </div>,
+            document.body,
+          )}
 
         <footer className="exercises-modal__foot">
           <button
