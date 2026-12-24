@@ -3,7 +3,9 @@ package com.calishealth.service;
 import com.calishealth.dtos.AuthDtos.*;
 import com.calishealth.models.AuthToken;
 import com.calishealth.models.AuthToken.TokenType;
+import com.calishealth.models.MemberProfile;
 import com.calishealth.models.User;
+import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.TokenRepository;
 import com.calishealth.repository.UserActivityRepository;
 import com.calishealth.repository.UserRepository;
@@ -28,6 +30,7 @@ public class AuthService {
     private final JwtService jwt;
     private final EmailService mail;
     private final UserActivityRepository activity;
+    private final MemberProfileRepository memberProfiles;
 
     @Value("${app.frontend-url}") private String frontendUrl;
 
@@ -66,6 +69,15 @@ public class AuthService {
         u.setPassword(encoder.encode(r.password()));
         u.setPasswordChangedAt(LocalDateTime.now());
         users.save(u);
+        // Mỗi tài khoản sở hữu 1 dòng member_profiles từ lúc đăng ký: trước đây dòng này
+        // chỉ được tạo khi member mở màn Profile, nên tài khoản mới làm xong survey mà
+        // chưa bấm "Start my training plan" bị activatePlan thoát sớm và không lưu được
+        // hồ sơ/lịch tập. Tạo sẵn ở đây để mọi luồng sau đó luôn có hồ sơ để ghi vào.
+        if (memberProfiles.findByUser_Id(u.getId()).isEmpty()) {
+            MemberProfile profile = new MemberProfile();
+            profile.setUser(u);
+            memberProfiles.save(profile);
+        }
 
         AuthToken t = createToken(u, TokenType.VERIFY_EMAIL, 24 * 60);
         mail.send(email, "[CLH] Verify your account",

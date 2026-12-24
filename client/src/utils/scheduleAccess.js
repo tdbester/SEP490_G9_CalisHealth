@@ -1,9 +1,15 @@
 /**
  * Điều kiện được vào màn "Lịch tập" và xây dựng lịch.
  *
- * <p>Member chỉ xếp lịch được khi hệ thống đủ dữ liệu để sinh kế hoạch:
- * đã làm khảo sát onboarding, HOẶC đã điền đủ thông tin bắt buộc trong hồ sơ
- * (trình độ, mục tiêu, số buổi/tuần, dụng cụ đang có).</p>
+ * <p>Member chỉ xếp lịch được khi hồ sơ đã đủ dữ liệu để sinh kế hoạch
+ * (trình độ, mục tiêu, số buổi/tuần, dụng cụ đang có) — tức là khảo sát đã
+ * được CHỐT xuống hồ sơ bằng nút "Bắt đầu kế hoạch tập", hoặc member đã tự
+ * điền đủ thông tin trong hồ sơ.</p>
+ *
+ * <p>Chỉ có phiên survey COMPLETED thôi thì chưa đủ: completed chỉ có nghĩa
+ * là hệ thống đã chấm level, dữ liệu chỉ ghi vào hồ sơ khi member xác nhận
+ * bắt đầu kế hoạch. Trước đây cho qua chỉ vì COMPLETED nên member lọt vào
+ * màn lịch trống dù hồ sơ hoàn toàn trống.</p>
  *
  * <p>Nếu chưa đủ thông tin, member được đưa tới khảo sát để lấy trình độ và
  * kế hoạch gợi ý — không đưa vào thẳng màn lịch trống trơn.</p>
@@ -93,7 +99,29 @@ export async function checkScheduleAccess() {
     return { allowed: true, reason: "ok" };
   }
 
+  // Chỉ hồ sơ ĐÃ LƯU đủ dữ liệu mới được vào lịch. COMPLETED một mình không
+  // đủ nữa: có account đã chấm xong survey nhưng chưa bấm "Bắt đầu kế hoạch
+  // tập" nên member_profiles vẫn trống — cho qua theo COMPLETED sẽ lọt vào
+  // màn lịch trống. Chưa đủ thì đẩy về /survey: SurveyFlow đưa member đã
+  // COMPLETED sang màn Result để bấm nút bắt đầu kế hoạch (lưu hồ sơ thật).
   if (hasScheduleProfile(profile)) return { allowed: true, reason: "ok" };
-  if (await hasCompletedSurvey()) return { allowed: true, reason: "ok" };
   return { allowed: false, reason: "survey" };
+}
+
+/**
+ * Hồ sơ đã được chốt xuống DB sau survey chưa?
+ *
+ * <p>COMPLETED chỉ là đã chấm level; hồ sơ chỉ có dữ liệu khi member bấm
+ * "Start my training plan". Dùng để mở lại lối vào survey cho member đã
+ * COMPLETED nhưng chưa kích hoạt (trước đây mọi cửa vào survey đều đóng
+ * với họ nên kẹt ở màn kết quả).</p>
+ *
+ * @returns {Promise<boolean>} true nếu hồ sơ đã đủ để xếp lịch.
+ */
+export async function hasActivatedProfile() {
+  try {
+    return hasScheduleProfile(await profileApi.get());
+  } catch {
+    return false;
+  }
 }
