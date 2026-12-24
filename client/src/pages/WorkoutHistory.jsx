@@ -20,11 +20,13 @@ const todayStr = () => dayjs().format("YYYY-MM-DD");
 
 /**
  * Tổng hợp từ danh sách khi backend chưa trả về summary.
- * Danh sách không có số rep / giây giữ nên clean rep ratio và hold time để trống.
+ * Danh sách không có số rep / giây giữ nên clean rep ratio và hold time để trống,
+ * nhưng tổng số hiệp suy được từ sessionSets (số hiệp thật) của từng buổi.
  */
 function summarize(workouts) {
   const totalMinutes = workouts.reduce((sum, w) => sum + (w.durationMin || 0), 0);
-  return { totalWorkouts: workouts.length, totalMinutes, cleanRepRatio: null, totalHoldSeconds: null, totalSets: null };
+  const totalSets = workouts.reduce((sum, w) => sum + (Number(w.sessionSets) || 0), 0);
+  return { totalWorkouts: workouts.length, totalMinutes, cleanRepRatio: null, totalHoldSeconds: null, totalSets };
 }
 
 export default function WorkoutHistory() {
@@ -72,7 +74,15 @@ export default function WorkoutHistory() {
       ),
     [rawWorkouts],
   );
-  const summary = apiData?.summary ?? summarize(workouts);
+  const summaryFromApi = apiData?.summary;
+  const summary = summaryFromApi
+    ? {
+        ...summaryFromApi,
+        // Backend cũ không trả totalSets -> suy từ sessionSets của các buổi đã tải,
+        // không để thẻ "Tổng số hiệp" trống.
+        totalSets: summaryFromApi.totalSets ?? workouts.reduce((sum, w) => sum + (Number(w.sessionSets) || 0), 0),
+      }
+    : summarize(workouts);
   const latestId = workouts[0]?.id;
 
   const visible = apiData

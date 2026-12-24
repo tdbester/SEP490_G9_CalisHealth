@@ -110,8 +110,13 @@ public final class MemberTrackingDtos {
             int durationMin,
             Integer accuracy, // null: buổi không có số đo form nào
             int exerciseCount,
+            int sessionSets, // tổng hiệp thật của buổi (đếm dòng session_set_results; buổi cũ = SUM sets_completed)
             boolean isLatest
     ) {
+        public WorkoutSessionSummaryDto(Long id, String name, String category, LocalDateTime completedAt,
+                                        int durationMin, Integer accuracy, int exerciseCount, boolean isLatest) {
+            this(id, name, category, completedAt, durationMin, accuracy, exerciseCount, 0, isLatest);
+        }
     }
 
     // ============================================================
@@ -183,8 +188,13 @@ public final class MemberTrackingDtos {
     public record RepsSummaryDto(
             int valid,
             int total,
-            int cleanRatio
+            int cleanRatio,
+            /** Điểm form trung bình theo từng set của bài REPS; null khi chưa set nào có điểm form. */
+            Integer formScore
     ) {
+        public RepsSummaryDto(int valid, int total, int cleanRatio) {
+            this(valid, total, cleanRatio, null);
+        }
     }
 
     /** Bài HOLD đo bằng thời gian giữ; entries = 0 nghĩa là không có bài hold nào trong khoảng này. */
@@ -249,11 +259,13 @@ public final class MemberTrackingDtos {
             Integer holdCleanRatio,
             Integer holdFormScore,
             int totalSets,
-            long restSecondsActual
+            long restSecondsActual,
+            /** Điểm form trung bình theo từng set (mọi bài); null khi chưa có set nào được chấm form. */
+            Integer formAccuracy
     ) {
         public AiInsightDto(String title, String text, int sessionCount, long totalReps, int totalHoldSeconds,
                             int validReps, int cleanRatio, String periodKey) {
-            this(title, text, sessionCount, totalReps, totalHoldSeconds, validReps, cleanRatio, periodKey, null, null, 0, 0L);
+            this(title, text, sessionCount, totalReps, totalHoldSeconds, validReps, cleanRatio, periodKey, null, null, 0, 0L, null);
         }
     }
 }

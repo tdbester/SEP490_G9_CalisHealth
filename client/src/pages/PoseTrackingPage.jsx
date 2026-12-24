@@ -12,7 +12,7 @@ import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { addWorkoutResult, readWorkoutOrigin, readWorkoutSessionScope } from "../utils/workoutResults";
-import { writeSessionProgress } from "../utils/sessionProgress";
+import { clearSessionProgress, writeSessionProgress } from "../utils/sessionProgress";
 import { normalizeSets } from "../utils/setResults";
 import { buildExerciseDetailState } from "../utils/retrySession";
 import useGuide from "../guide/useGuide";
@@ -754,6 +754,9 @@ export default function PoseTrackingPage() {
    */
   const goToNextExercise = useCallback(() => {
     const next = config.nextExercises?.[0];
+    // Bài này đã hoàn thành và kết quả đã gửi -> xóa tiến độ "tiếp tục tập"
+    // của phạm vi này, tránh lần tập sau khôi phục lại các set của buổi trước.
+    clearSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`);
     try {
       sessionStorage.removeItem(SESSION_CONFIG_KEY);
       sessionStorage.removeItem(COMPLETED_SETS_KEY);
@@ -994,6 +997,7 @@ export default function PoseTrackingPage() {
     }
 
     // Bài cuối cùng -> mở màn kết quả tổng hợp của cả buổi tập.
+    clearSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`);
     try {
       sessionStorage.removeItem(SESSION_CONFIG_KEY);
       sessionStorage.removeItem(COMPLETED_SETS_KEY);
@@ -1034,7 +1038,7 @@ export default function PoseTrackingPage() {
      * route state) còn tiến độ thì ghi lại, kèm NGÀY nên sang ngày mới tự hết
      * hiệu lực (xem `sessionProgress.js`).</p>
      */
-    const finishedSets = isHold ? getHoldSetResults() : getSetResults();
+    const finishedSets = normalizeSets(isHold ? getHoldSetResults() : getSetResults());
     writeSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`, {
       exerciseCode: config.exerciseCode,
       exerciseIndex: config.index,
@@ -1077,7 +1081,7 @@ export default function PoseTrackingPage() {
   const startRest = () => {
     // Giữ cả set đang tập dở: bấm "Continue" nghĩa là kết thúc set hiện tại
     // và sang set kế tiếp, nên số set phải tăng đúng 1.
-    const finishedSets = isHold ? getHoldSetResults() : getSetResults();
+    const finishedSets = normalizeSets(isHold ? getHoldSetResults() : getSetResults());
 
     // Số liệu set vừa xong để màn nghỉ hiển thị "Last set summary".
     const lastSet = isHold

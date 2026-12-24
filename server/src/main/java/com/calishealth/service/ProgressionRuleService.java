@@ -229,13 +229,25 @@ public class ProgressionRuleService {
                     "This exercise is still locked. Complete its prerequisites in the Exercise Tree first.");
         }
 
-        int totalReps = request.sets().stream().mapToInt(SetResultInput::totalReps).sum();
-        int cleanReps = request.sets().stream().mapToInt(SetResultInput::cleanReps).sum();
-        int totalSeconds = request.sets().stream().mapToInt(SetResultInput::totalSeconds).sum();
-        int cleanSeconds = request.sets().stream().mapToInt(SetResultInput::cleanSeconds).sum();
-        BigDecimal cleanRate = rate(measure, request.sets());
+        // Mỗi số hiệp chỉ lưu kết quả LẦN CUỐI (set tập lại ghi đè set cũ). Nếu
+        // client còn sót bản cũ của cùng một setNumber trong mảng (snapshot của
+        // lần tập trước), giữ bản cuối cùng thay vì cộng trùng thành nhiều hiệp.
+        java.util.Map<Integer, SetResultInput> latestBySetNumber = new LinkedHashMap<>();
+        for (int i = 0; i < request.sets().size(); i++) {
+            SetResultInput input = request.sets().get(i);
+            int number = input.setNumber() != null ? input.setNumber() : i + 1;
+            latestBySetNumber.put(number, input);
+        }
+        java.util.List<SetResultInput> sets = new java.util.ArrayList<>(latestBySetNumber.values());
+        sets.sort(java.util.Comparator.comparingInt(s -> s.setNumber() != null ? s.setNumber() : 0));
+
+        int totalReps = sets.stream().mapToInt(SetResultInput::totalReps).sum();
+        int cleanReps = sets.stream().mapToInt(SetResultInput::cleanReps).sum();
+        int totalSeconds = sets.stream().mapToInt(SetResultInput::totalSeconds).sum();
+        int cleanSeconds = sets.stream().mapToInt(SetResultInput::cleanSeconds).sum();
+        BigDecimal cleanRate = rate(measure, sets);
         BigDecimal plannedAccuracy = plannedRate(measure, request);
-        int restActual = request.sets().stream()
+        int restActual = sets.stream()
                 .mapToInt(s -> s.restSecondsBefore() == null ? 0 : s.restSecondsBefore()).sum();
 
         LocalDateTime finishedAt = LocalDateTime.now();
@@ -245,7 +257,7 @@ public class ProgressionRuleService {
         var result = new com.calishealth.models.SessionExerciseResult();
         result.setWorkoutSessionId(sessionId);
         result.setExercise(exercise);
-        result.setSetsCompleted(request.sets().size());
+        result.setSetsCompleted(sets.size());
         result.setValidReps(cleanReps);
         result.setInvalidReps(totalReps - cleanReps);
         result.setAccuracy(cleanRate);
@@ -254,7 +266,7 @@ public class ProgressionRuleService {
         // Điểm tư thế của bài = trung bình các set có gửi điểm form.
         // Mỗi set đã mang điểm của LẦN TẬP CUỐI CÙNG (client ghi đè set khi
         // member chọn "làm lại set") -> điểm bài luôn phản ánh lần tập mới nhất.
-        result.setFormScore(averageFormScore(request.sets()));
+        result.setFormScore(averageFormScore(sets));
         result.setPlannedSets(request.plannedSets());
         result.setPlannedRepsPerSet(request.plannedRepsPerSet());
         result.setPlannedSecondsPerSet(request.plannedSecondsPerSet());
@@ -263,8 +275,8 @@ public class ProgressionRuleService {
         result.setPlannedAccuracy(plannedAccuracy);
         result.setFinalAccuracy(request.finalAccuracy());
         result = exerciseResults.save(result);
-        for (int index = 0; index < request.sets().size(); index++) {
-            SetResultInput input = request.sets().get(index);
+        for (int index = 0; index < sets.size(); index++) {
+            SetResultInput input = sets.get(index);
             var set = new com.calishealth.models.SessionSetResult();
             set.setSessionExerciseResult(result);
             // Số thứ tự set do client gửi (để biết set nào bị tập lại) —
@@ -280,7 +292,7 @@ public class ProgressionRuleService {
             setResults.save(set);
         }
 
-        recordBest(profile, exercise, request.sets(), cleanRate);
+        recordBest(profile, exercise, sets, cleanRate);
 
         // Cộng điểm leaderboard ngay khi buổi tập hoàn thành, không đợi job
         // cuối tuần — điểm phải phản ánh hoạt động mới nhất.
@@ -294,7 +306,7 @@ public class ProgressionRuleService {
         List<ExerciseRef> newlyUnlocked = new ArrayList<>();
         for (ProgressionRule rule : rules.findAllByPrerequisiteExercise_IdAndStatus(exercise.getId(), STATUS_ACTIVE)) {
             Outcome outcome = evaluate(rule.getMeasureType(), rule.getRequiredSets(), rule.getRequiredReps(),
-                    rule.getRequiredSeconds(), rule.getMinAccuracy(), request.sets());
+                    rule.getRequiredSeconds(), rule.getMinAccuracy(), sets);
             evaluations.add(new RuleEvaluation(rule.getId(), ref(rule.getExercise()), outcome.passed(),
                     outcome.qualifyingSets(), rule.getRequiredSets(), outcome.cleanRate(), rule.getMinAccuracy(),
                     outcome.message()));
