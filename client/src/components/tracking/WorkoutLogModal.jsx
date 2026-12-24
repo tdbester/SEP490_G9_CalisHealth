@@ -7,9 +7,27 @@ import { contentText } from "../../utils/exerciseLabels";
 import { formatDateShort, formatExerciseDuration, formatMinutes } from "../../utils/duration";
 import "./WorkoutLogModal.css";
 
-/** API trả tổng của bài (mọi set) -> cột "Reps / set" = tổng / số set; bài hold tính giây giữ thay cho rep. */
+/** Fallback cho buổi cũ chưa lưu per-set: API trả tổng -> trung bình mỗi set. */
 function perSet(total, sets) {
   return sets > 0 ? Math.round(total / sets) : total;
+}
+
+/** Chuẩn hoá set thật từ API (session_set_results) — giữ nguyên thứ tự, bỏ set rỗng. */
+function realSets(exercise) {
+  if (!Array.isArray(exercise?.setResults)) return [];
+  return exercise.setResults
+    .map((s, i) => ({
+      setNumber: Number(s.setNumber) || i + 1,
+      totalReps: Number(s.totalReps) || 0,
+      cleanReps: s.cleanReps != null ? Number(s.cleanReps) : null,
+      totalSeconds: Number(s.totalSeconds) || 0,
+      cleanSeconds: s.cleanSeconds != null ? Number(s.cleanSeconds) : null,
+      elapsedSeconds: s.elapsedSeconds != null ? Number(s.elapsedSeconds) : null,
+      restSecondsBefore: s.restSecondsBefore != null ? Number(s.restSecondsBefore) : null,
+      formScore: s.formScore != null ? Math.round(Number(s.formScore)) : null,
+    }))
+    .filter((s) => s.totalReps > 0 || s.totalSeconds > 0)
+    .sort((a, b) => a.setNumber - b.setNumber);
 }
 
 /**
@@ -69,25 +87,55 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
               </p>
             )}
             <ol className="wlm-list">
-              {exercises.map((exercise, index) => (
-                <li key={`${exercise.name}-${index}`} className="wlm-row">
-                  <span className="wlm-row-name">
-                    <span className="wlm-row-index">{index + 1}</span>
-                    {contentText(exercise.name, exercise.nameVi)}
-                  </span>
-                  <span className="wlm-row-stat" data-label={t("member.workoutLog.totalSets")}>
-                    {exercise.sets}
-                    <small>{t("member.workoutLog.setsUnit")}</small>
-                  </span>
-                  <span className="wlm-row-stat" data-label={exercise.hold ? t("member.workoutLog.holdPerSet") : t("member.workoutLog.repsPerSet")}>
-                    {exercise.hold ? perSet(exercise.durationSec, exercise.sets) : perSet(exercise.reps, exercise.sets)}
-                    <small>{exercise.hold ? t("member.workoutLog.secHold") : t("member.workoutLog.repsUnit")}</small>
-                  </span>
-                  <span className="wlm-row-stat wlm-row-time" data-label={t("member.workoutLog.exerciseTime")}>
-                    {formatExerciseDuration(exercise.durationSec, t)}
-                  </span>
+              {exercises.map((exercise, index) => {
+                const sets = realSets(exercise);
+                const perSetValues = sets.length
+                  ? sets.map((s) => (exercise.hold ? s.totalSeconds : s.totalReps)).join(" · ")
+                  : `${exercise.hold ? perSet(exercise.durationSec, exercise.sets) : perSet(exercise.reps, exercise.sets)}`;
+                return (
+                <li key={`${exercise.name}-${index}`} className="wlm-row-wrap">
+                  <div className="wlm-row">
+                    <span className="wlm-row-name">
+                      <span className="wlm-row-index">{index + 1}</span>
+                      {contentText(exercise.name, exercise.nameVi)}
+                    </span>
+                    <span className="wlm-row-stat" data-label={t("member.workoutLog.totalSets")}>
+                      {sets.length || exercise.sets}
+                      <small>{t("member.workoutLog.setsUnit")}</small>
+                    </span>
+                    <span className="wlm-row-stat wlm-row-perset" data-label={exercise.hold ? t("member.workoutLog.holdPerSet") : t("member.workoutLog.repsPerSet")}>
+                      {perSetValues}
+                      <small>{exercise.hold ? t("member.workoutLog.secHold") : t("member.workoutLog.repsUnit")}</small>
+                    </span>
+                    <span className="wlm-row-stat wlm-row-time" data-label={t("member.workoutLog.exerciseTime")}>
+                      {formatExerciseDuration(exercise.durationSec, t)}
+                    </span>
+                  </div>
+                  {sets.length > 0 && (
+                    <div className="wlm-set-breakdown">
+                      <span className="wlm-set-title">{t("member.workoutLog.setBreakdown")}</span>
+                      <ul>
+                        {sets.map((s) => (
+                          <li key={s.setNumber}>
+                            <strong>{t("member.workoutLog.setLabel", { number: s.setNumber })}</strong>
+                            <span>{exercise.hold
+                              ? t("member.workoutLog.cleanSeconds", { clean: s.cleanSeconds ?? s.totalSeconds, total: s.totalSeconds })
+                              : t("member.workoutLog.cleanReps", { clean: s.cleanReps ?? s.totalReps, total: s.totalReps })}</span>
+                            {s.formScore != null && <span>{t("member.workoutLog.formScore", { score: s.formScore })}</span>}
+                            {s.restSecondsBefore != null && s.restSecondsBefore > 0 && (
+                              <span>{t("member.workoutLog.restBefore", { seconds: s.restSecondsBefore })}</span>
+                            )}
+                            {s.elapsedSeconds != null && (
+                              <span>{formatExerciseDuration(s.elapsedSeconds, t)}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </li>
-              ))}
+                );
+              })}
             </ol>
           </section>
 

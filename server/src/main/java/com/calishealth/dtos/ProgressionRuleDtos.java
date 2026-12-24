@@ -106,21 +106,29 @@ public final class ProgressionRuleDtos {
             @Min(0) int cleanReps,
             @Min(0) int totalSeconds,
             @Min(0) int cleanSeconds,
-            @DecimalMin("0") @DecimalMax("100") BigDecimal formScore
+            @DecimalMin("0") @DecimalMax("100") BigDecimal formScore,
+            @Min(0) Integer elapsedSeconds,
+            @Min(0) Integer restSecondsBefore
     ) {
         /**
          * Constructor rút gọn cho client cũ / test: không gửi số thứ tự set và
          * điểm tư thế.
          */
         public SetResultInput(int totalReps, int cleanReps, int totalSeconds, int cleanSeconds) {
-            this(null, totalReps, cleanReps, totalSeconds, cleanSeconds, null);
+            this(null, totalReps, cleanReps, totalSeconds, cleanSeconds, null, totalSeconds, null);
         }
 
         /**
          * Constructor rút gọn có số thứ tự set (dùng khi kiểm thử "làm lại set").
          */
         public SetResultInput(Integer setNumber, int totalReps, int cleanReps, int totalSeconds, int cleanSeconds) {
-            this(setNumber, totalReps, cleanReps, totalSeconds, cleanSeconds, null);
+            this(setNumber, totalReps, cleanReps, totalSeconds, cleanSeconds, null, totalSeconds, null);
+        }
+
+        /** Constructor tương thích ngược (test/client cũ): có điểm tư thế nhưng chưa có elapsed/rest-before. */
+        public SetResultInput(Integer setNumber, int totalReps, int cleanReps, int totalSeconds, int cleanSeconds,
+                              BigDecimal formScore) {
+            this(setNumber, totalReps, cleanReps, totalSeconds, cleanSeconds, formScore, totalSeconds, null);
         }
     }
 
@@ -132,8 +140,17 @@ public final class ProgressionRuleDtos {
              * {@code LIBRARY} (hoặc bỏ trống) khi tập bài lẻ / workout trong thư viện.
              * V83 thêm cột `workout_sessions.source` để phân biệt 2 luồng tập.
              */
-            @Size(max = 20) String source
-    ) {}
+            @Size(max = 20) String source,
+            @Min(1) Integer plannedSets,
+            @Min(0) Integer plannedRepsPerSet,
+            @Min(0) Integer plannedSecondsPerSet,
+            @Min(0) Integer plannedRestSeconds,
+            @DecimalMin("0") @DecimalMax("100") BigDecimal finalAccuracy
+    ) {
+        public SubmitExerciseResultRequest(String exerciseCode, List<@Valid SetResultInput> sets, String source) {
+            this(exerciseCode, sets, source, null, null, null, null, null);
+        }
+    }
 
     public record RuleEvaluation(
             Long ruleId,
@@ -152,6 +169,13 @@ public final class ProgressionRuleDtos {
             ExerciseRef exercise,
             BigDecimal cleanRate,
             List<RuleEvaluation> evaluations,
-            List<ExerciseRef> newlyUnlocked
-    ) {}
+            List<ExerciseRef> newlyUnlocked,
+            BigDecimal plannedAccuracy,
+            BigDecimal finalAccuracy
+    ) {
+        public ExerciseResultResponse(Long sessionId, ExerciseRef exercise, BigDecimal cleanRate,
+                                      List<RuleEvaluation> evaluations, List<ExerciseRef> newlyUnlocked) {
+            this(sessionId, exercise, cleanRate, evaluations, newlyUnlocked, null, null);
+        }
+    }
 }

@@ -39,6 +39,8 @@ export function normalizeSet(raw, fallbackNumber = 1) {
     totalSeconds: toCount(raw?.totalSeconds),
     cleanSeconds: toCount(raw?.cleanSeconds),
     formScore: toScore(raw?.formScore),
+    elapsedSeconds: raw?.elapsedSeconds != null ? toCount(raw.elapsedSeconds) : null,
+    restSecondsBefore: raw?.restSecondsBefore != null ? toCount(raw.restSecondsBefore) : null,
   };
 }
 

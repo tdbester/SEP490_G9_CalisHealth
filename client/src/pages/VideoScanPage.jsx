@@ -165,6 +165,7 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
         setNumber: scanSetsRef.current.length + 1,
         // Reps tracker normally uses wall time; upload processing uses media time.
         ...(!isHold ? { totalSeconds: Math.round(elapsed), cleanSeconds: Math.round(elapsed) } : {}),
+        elapsedSeconds: Math.round(elapsed),
       });
     }
     if (startNext) {
@@ -434,6 +435,11 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
           sets: validSets,
           // V83: phân biệt buổi tập theo kế hoạch ngày với buổi tập trong thư viện.
           source: readWorkoutOrigin() === "/plan" ? "DAILY_PLAN" : "LIBRARY",
+          plannedSets: sets ?? null,
+          plannedRepsPerSet: isHold ? null : (targetReps ?? null),
+          plannedSecondsPerSet: isHold ? (targetSeconds ?? null) : null,
+          plannedRestSeconds: state?.restSeconds ?? null,
+          finalAccuracy: applyFormPenalty(computedAccuracy, totalOccurrences(issueStats), total) ?? computedAccuracy,
         });
         serverAccuracy = response?.cleanRate != null ? Number(response.cleanRate) : null;
       } catch (err) {

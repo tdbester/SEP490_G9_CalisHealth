@@ -11,6 +11,8 @@ import com.calishealth.exception.ResourceNotFoundException;
 import com.calishealth.models.Exercise;
 import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.User;
+import com.calishealth.repository.ExerciseReferenceFrameRepository;
+import com.calishealth.repository.ExerciseReferenceRepRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.ExerciseModerationHistoryRepository;
 import com.calishealth.repository.FitnessLevelRepository;
@@ -47,6 +49,19 @@ public class PersonalExerciseService {
     private final ExerciseMuscleGroupCatalog muscleGroupCatalog;
     private final SystemNotificationService systemNotifications;
     private final ContentNameGuardService contentNameGuard;
+    private final ExerciseReferenceRepRepository referenceReps;
+    private final ExerciseReferenceFrameRepository referenceFrames;
+
+    /**
+     * Xóa toàn bộ quỹ đạo tham chiếu (rep + frame) của bài khi video demo bị
+     * thay thế hoặc bài bị xóa — dữ liệu cũ từ video cũ không còn đúng nữa,
+     * tránh member/Content Manager tưởng bài mới đã được scan MediaPipe.
+     */
+    private void purgeReferenceTrajectory(Long exerciseId) {
+        if (exerciseId == null) return;
+        referenceFrames.deleteByExerciseId(exerciseId);
+        referenceReps.deleteByExerciseId(exerciseId);
+    }
 
     /**
      * Level do Content Manager quản lý trong Level & Benchmark Criteria nên tên level lấy động
@@ -338,6 +353,7 @@ public class PersonalExerciseService {
                 exercise.setHasReference(false);
                 exercise.setDemoScore(null);
                 exercise.setDemoAnalyzedAt(null);
+                purgeReferenceTrajectory(exercise.getId());
             }
             // Bản nháp sửa nhiều lần vẫn ở DRAFT cho tới khi member bấm "Gửi duyệt".
             boolean demoReady = exercise.isHasReference();
@@ -472,6 +488,14 @@ public class PersonalExerciseService {
             if (request.shareWithCommunity() != null) {
                 exercise.setShareWithCommunity(request.shareWithCommunity());
             }
+            if (replacementVideoUrl != null) {
+                // Video mới -> quỹ đạo của video cũ không còn đúng: xóa rep/frame
+                // cũ và tắt cờ đã scan để member quét lại trước khi dùng.
+                exercise.setHasReference(false);
+                exercise.setDemoScore(null);
+                exercise.setDemoAnalyzedAt(null);
+                purgeReferenceTrajectory(exercise.getId());
+            }
             exercise.setStatus(rejectionReason == null
                     ? Exercise.EntryStatus.ACCEPTED
                     : Exercise.EntryStatus.REJECTED);
@@ -501,6 +525,7 @@ public class PersonalExerciseService {
         User member = requireMember(memberEmail);
         Exercise exercise = exercises.findByIdAndCreatedBy_IdAndSource(exerciseId, member.getId(), "CUSTOM")
                 .orElseThrow(() -> new ResourceNotFoundException("Personal exercise not found"));
+        purgeReferenceTrajectory(exercise.getId());
         exercises.delete(exercise);
         if (exercise.getVideoUrl() != null) {
             mediaRegistry.release(exercise.getVideoUrl(), "Exercise was deleted");

@@ -234,10 +234,13 @@ public class ProgressionRuleService {
         int totalSeconds = request.sets().stream().mapToInt(SetResultInput::totalSeconds).sum();
         int cleanSeconds = request.sets().stream().mapToInt(SetResultInput::cleanSeconds).sum();
         BigDecimal cleanRate = rate(measure, request.sets());
+        BigDecimal plannedAccuracy = plannedRate(measure, request);
+        int restActual = request.sets().stream()
+                .mapToInt(s -> s.restSecondsBefore() == null ? 0 : s.restSecondsBefore()).sum();
 
         LocalDateTime finishedAt = LocalDateTime.now();
-        Long sessionId = insertSession(profile.getId(), exercise.getName(), finishedAt.minusSeconds(totalSeconds),
-                finishedAt, totalSeconds, totalReps, normalizeSource(request.source()));
+        Long sessionId = insertSession(profile.getId(), exercise.getName(), finishedAt.minusSeconds(totalSeconds + restActual),
+                finishedAt, totalSeconds, totalReps, normalizeSource(request.source()), restActual);
 
         var result = new com.calishealth.models.SessionExerciseResult();
         result.setWorkoutSessionId(sessionId);
@@ -252,6 +255,13 @@ public class ProgressionRuleService {
         // Mỗi set đã mang điểm của LẦN TẬP CUỐI CÙNG (client ghi đè set khi
         // member chọn "làm lại set") -> điểm bài luôn phản ánh lần tập mới nhất.
         result.setFormScore(averageFormScore(request.sets()));
+        result.setPlannedSets(request.plannedSets());
+        result.setPlannedRepsPerSet(request.plannedRepsPerSet());
+        result.setPlannedSecondsPerSet(request.plannedSecondsPerSet());
+        result.setPlannedRestSeconds(request.plannedRestSeconds());
+        result.setRestSecondsActual(restActual);
+        result.setPlannedAccuracy(plannedAccuracy);
+        result.setFinalAccuracy(request.finalAccuracy());
         result = exerciseResults.save(result);
         for (int index = 0; index < request.sets().size(); index++) {
             SetResultInput input = request.sets().get(index);
@@ -265,6 +275,8 @@ public class ProgressionRuleService {
             set.setTotalSeconds(input.totalSeconds());
             set.setCleanSeconds(input.cleanSeconds());
             set.setFormScore(input.formScore());
+            set.setElapsedSeconds(input.elapsedSeconds());
+            set.setRestSecondsBefore(input.restSecondsBefore());
             setResults.save(set);
         }
 
@@ -290,7 +302,7 @@ public class ProgressionRuleService {
                 newlyUnlocked.add(ref(rule.getExercise()));
             }
         }
-        return new ExerciseResultResponse(sessionId, ref(exercise), cleanRate, evaluations, newlyUnlocked);
+        return new ExerciseResultResponse(sessionId, ref(exercise), cleanRate, evaluations, newlyUnlocked, plannedAccuracy, request.finalAccuracy());
     }
 
     /**
@@ -305,11 +317,16 @@ public class ProgressionRuleService {
      */
     private Long insertSession(Long profileId, String name, LocalDateTime startedAt, LocalDateTime finishedAt,
                                int activeSeconds, int totalReps, String source) {
+        return insertSession(profileId, name, startedAt, finishedAt, activeSeconds, totalReps, source, 0);
+    }
+
+    private Long insertSession(Long profileId, String name, LocalDateTime startedAt, LocalDateTime finishedAt,
+                               int activeSeconds, int totalReps, String source, int restSecondsActual) {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement(
                     "INSERT INTO workout_sessions (member_profile_id, workout_name, session_date, status, started_at, "
-                            + "finished_at, active_seconds, total_reps, source) VALUES (?, ?, ?, 'COMPLETED', ?, ?, ?, ?, ?)",
+                            + "finished_at, active_seconds, total_reps, source, rest_seconds_actual) VALUES (?, ?, ?, 'COMPLETED', ?, ?, ?, ?, ?, ?)",
                     Statement.RETURN_GENERATED_KEYS);
             statement.setLong(1, profileId);
             statement.setString(2, name);
@@ -319,9 +336,32 @@ public class ProgressionRuleService {
             statement.setInt(6, activeSeconds);
             statement.setInt(7, totalReps);
             statement.setString(8, source);
+            statement.setInt(9, restSecondsActual);
             return statement;
         }, keys);
         return keys.getKey().longValue();
+    }
+
+    /** % theo ke hoach: moi set dat bao nhieu % muc tieu, trung binh theo set (khop plannedCompletion o client). */
+    static BigDecimal plannedRate(String measure, SubmitExerciseResultRequest request) {
+        boolean hold = MEASURE_HOLD.equals(measure);
+        int plannedSets = request.plannedSets() == null ? 0 : request.plannedSets();
+        int target = hold ? (request.plannedSecondsPerSet() == null ? 0 : request.plannedSecondsPerSet())
+                : (request.plannedRepsPerSet() == null ? 0 : request.plannedRepsPerSet());
+        // Client cu khong gui plannedSets: fallback theo so set thuc te, muc tieu lay tu default cua bai neu co.
+        if (plannedSets <= 0) plannedSets = request.sets().size();
+        if (target <= 0) return null;
+        int clean = 0;
+        java.util.Map<Integer, Integer> latest = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < request.sets().size(); i++) {
+            var s = request.sets().get(i);
+            int n = s.setNumber() != null ? s.setNumber() : i + 1;
+            if (n >= 1 && n <= plannedSets) latest.put(n, hold ? s.cleanSeconds() : s.cleanReps());
+        }
+        for (int v : latest.values()) clean += Math.min(target, v);
+        int denominator = plannedSets * target;
+        if (denominator <= 0) return null;
+        return BigDecimal.valueOf(clean).multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(denominator), 3, RoundingMode.HALF_UP);
     }
 
     private void recordBest(com.calishealth.models.MemberProfile profile, Exercise exercise, List<SetResultInput> sets,

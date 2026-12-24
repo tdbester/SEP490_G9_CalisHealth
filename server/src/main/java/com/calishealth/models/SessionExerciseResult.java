@@ -45,6 +45,14 @@ public class SessionExerciseResult {
     @Column(name = "form_score", precision = 5, scale = 2)
     private BigDecimal formScore;
 
+    @Column(name = "planned_sets") private Integer plannedSets;
+    @Column(name = "planned_reps_per_set") private Integer plannedRepsPerSet;
+    @Column(name = "planned_seconds_per_set") private Integer plannedSecondsPerSet;
+    @Column(name = "planned_rest_seconds") private Integer plannedRestSeconds;
+    @Column(name = "rest_seconds_actual") private Integer restSecondsActual = 0;
+    @Column(name = "planned_accuracy", precision = 6, scale = 3) private BigDecimal plannedAccuracy;
+    @Column(name = "final_accuracy", precision = 6, scale = 3) private BigDecimal finalAccuracy;
+
     @Column(name = "workout_session_id", nullable = false)
     private Long workoutSessionId;
 

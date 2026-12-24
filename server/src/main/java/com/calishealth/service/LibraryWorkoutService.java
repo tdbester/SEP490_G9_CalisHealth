@@ -94,14 +94,20 @@ public class LibraryWorkoutService {
                     WorkoutSpecification.withSystemFilters(filter, types, dailyPlanWorkoutIds),
                     Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
             Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
-            List<WorkoutListItemDTO> all = candidates.stream()
+            // Số buổi theo từng nhóm cơ tính trên toàn bộ ứng viên SAU lock/equipment
+            // nhưng TRƯỚC khi lọc nhóm cơ — sidebar hiển thị tổng thật, không phải
+            // số đếm trên lát trang hiện tại (5 buổi/trang).
+            List<WorkoutEntry> beforeMuscle = candidates.stream()
                     .filter(workout -> !filterByLock || matchesLockStatus(
                             toListItem(workout, lockedExerciseIds).locked(), lockStatus))
                     .filter(workout -> !filterByEquipment || matchesEquipment(workout, filter.getEquipment()))
+                    .toList();
+            Map<String, Long> muscleCounts = muscleGroupCountsOf(beforeMuscle);
+            List<WorkoutListItemDTO> all = beforeMuscle.stream()
                     .filter(workout -> !filterByMuscle || matchesMuscleGroup(workout, filter.getMuscleGroup()))
                     .map(workout -> toListItem(workout, lockedExerciseIds))
                     .toList();
-            return paginate(all, filter);
+            return paginate(all, filter, muscleCounts);
         }
 
         Page<WorkoutEntry> result = workouts.findAll(
@@ -112,6 +118,14 @@ public class LibraryWorkoutService {
         // Tập bài đang khoá của member — tính MỘT LẦN cho cả trang để tránh N+1 query.
         Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, result.getContent());
 
+        // Đếm nhóm cơ trên TOÀN BỘ ứng viên khớp bộ lọc SQL (không phải trang hiện tại).
+        List<WorkoutEntry> allCandidates = workouts.findAll(
+                WorkoutSpecification.withSystemFilters(filter, types, dailyPlanWorkoutIds),
+                Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        Map<String, Long> muscleCounts = allCandidates == null || allCandidates.isEmpty()
+                ? Map.of()
+                : muscleGroupCountsOf(allCandidates);
+
         return new PageResponseDTO<>(
                 result.getContent().stream().map(workout -> toListItem(workout, lockedExerciseIds)).toList(),
                 result.getNumber(),
@@ -119,13 +133,59 @@ public class LibraryWorkoutService {
                 result.getTotalElements(),
                 result.getTotalPages(),
                 result.hasNext(),
-                result.hasPrevious());
+                result.hasPrevious(),
+                muscleCounts);
+    }
+
+    /**
+     * Đếm số workout theo từng nhóm cơ trên toàn bộ danh sách ứng viên.
+     * Một workout có thể thuộc nhiều nhóm (bài trong workout thuộc nhiều nhóm)
+     * nên được tính cho từng nhóm; khóa "All" = tổng số workout.
+     */
+    private Map<String, Long> muscleGroupCountsOf(List<WorkoutEntry> candidates) {
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        counts.put("All", (long) candidates.size());
+        for (WorkoutEntry workout : candidates) {
+            java.util.LinkedHashSet<String> groups = new java.util.LinkedHashSet<>();
+            if (workout.getExercises() != null) {
+                for (var item : workout.getExercises()) {
+                    if (item == null || item.getExercise() == null) continue;
+                    var exercise = item.getExercise();
+                    if (exercise.getMuscleGroups() != null) {
+                        for (var link : exercise.getMuscleGroups()) {
+                            if (link != null && link.getMuscleGroup() != null
+                                    && link.getMuscleGroup().getName() != null
+                                    && !link.getMuscleGroup().getName().isBlank()) {
+                                groups.add(link.getMuscleGroup().getName().trim());
+                            }
+                        }
+                    }
+                    if (groups.isEmpty() && exercise.getMuscleGroup() != null) {
+                        for (String part : exercise.getMuscleGroup().split("[,&/]")) {
+                            if (!part.isBlank()) groups.add(part.trim());
+                        }
+                    }
+                }
+            }
+            for (String group : groups) {
+                counts.merge(group, 1L, Long::sum);
+            }
+        }
+        return counts;
     }
 
     /** Cắt trang theo kích thước trang yêu cầu. */
     private PageResponseDTO<WorkoutListItemDTO> paginate(
             List<WorkoutListItemDTO> all,
             WorkoutFilterRequestDTO filter
+    ) {
+        return paginate(all, filter, null);
+    }
+
+    private PageResponseDTO<WorkoutListItemDTO> paginate(
+            List<WorkoutListItemDTO> all,
+            WorkoutFilterRequestDTO filter,
+            Map<String, Long> muscleGroupCounts
     ) {
         int size = Math.max(1, filter.getSize());
         int totalElements = all.size();
@@ -141,7 +201,8 @@ public class LibraryWorkoutService {
                 totalElements,
                 totalPages,
                 page < totalPages - 1,
-                page > 0);
+                page > 0,
+                muscleGroupCounts);
     }
 
     /**

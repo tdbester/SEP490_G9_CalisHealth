@@ -42,6 +42,9 @@ public class SessionSetResult {
     @Column(name = "form_score", precision = 5, scale = 2)
     private BigDecimal formScore;
 
+    @Column(name = "elapsed_seconds") private Integer elapsedSeconds;
+    @Column(name = "rest_seconds_before") private Integer restSecondsBefore;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "session_exercise_result_id", nullable = false)
     private SessionExerciseResult sessionExerciseResult;

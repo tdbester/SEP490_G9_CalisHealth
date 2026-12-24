@@ -257,6 +257,9 @@ export default function PoseTrackingPage() {
   const landmarksRef = useRef([]);
   /** Cờ đánh dấu "vừa quay lại từ màn nghỉ" — dùng bởi effect khôi phục set. */
   const restReturnRef = useRef(Boolean(location.state?.fromRest));
+  // Thời gian nghỉ thực tế tích lũy qua các màn nghỉ của bài này (giây):
+  // màn nghỉ gửi `restSecondsActual` mỗi lần quay lại tracking.
+  const accumulatedRestRef = useRef(0);
 
   const shouldSkipPreparation = Boolean(
     location.state?.finishWorkout || location.state?.endWorkout,
@@ -880,6 +883,20 @@ export default function PoseTrackingPage() {
       ]),
     );
 
+    // Độ chính xác cuối tại client = % clean thật trừ phạt lỗi form (cùng công
+    // thức áp cho màn kết quả) -> gửi lên để /tracking/assessment dùng đúng
+    // số này thay vì tự tính lại khác với màn kết quả buổi tập.
+    const clientCountedForFinal = isHold ? totalSeconds : totalReps;
+    const clientCleanForFinal = isHold ? cleanSeconds : validReps;
+    const clientBaseForFinal = clientCountedForFinal > 0
+      ? Math.round((clientCleanForFinal / clientCountedForFinal) * 100)
+      : 0;
+    const clientFinalAccuracy = applyFormPenalty(
+      clientBaseForFinal,
+      totalOccurrences(issueStats),
+      clientCountedForFinal,
+    ) ?? clientBaseForFinal;
+
     // Accuracy lấy từ server (% clean) nếu gửi được, không thì tính tại client.
     let accuracy = null;
     if (sets.length > 0) {
@@ -889,6 +906,12 @@ export default function PoseTrackingPage() {
           sets,
           // V83: phân biệt buổi tập theo kế hoạch ngày với buổi tập trong thư viện.
           source: readWorkoutOrigin() === "/plan" ? "DAILY_PLAN" : "LIBRARY",
+          // Mục tiêu kế hoạch của bài -> server tính plannedAccuracy (set thiếu tính 0).
+          plannedSets: config.sets ?? null,
+          plannedRepsPerSet: isHold ? null : (config.reps ?? null),
+          plannedSecondsPerSet: isHold ? (config.durationSeconds ?? null) : null,
+          plannedRestSeconds: config.restSeconds ?? null,
+          finalAccuracy: clientFinalAccuracy,
         });
         accuracy = response?.cleanRate != null ? Number(response.cleanRate) : null;
         toast.success(t("member.tracking.sessionSaved"));
@@ -1208,6 +1231,15 @@ export default function PoseTrackingPage() {
       } catch {
         saved = [];
       }
+    }
+
+    // Nghỉ thực tế vừa trải qua ở màn nghỉ -> cộng vào tổng tích lũy và gắn
+    // vào set vừa xong (hiệp kế tiếp ghi `restSecondsBefore` khi submit).
+    const restActualJustNow = Math.max(0, Math.round(Number(location.state?.restSecondsActual) || 0));
+    if (restActualJustNow > 0 && Array.isArray(saved) && saved.length > 0) {
+      accumulatedRestRef.current += restActualJustNow;
+      const lastIdx = saved.length - 1;
+      saved = saved.map((s, i) => (i === lastIdx ? { ...s, restSecondsBefore: restActualJustNow } : s));
     }
 
     const nextSetNumber = location.state?.nextSetNumber ?? config.sets;

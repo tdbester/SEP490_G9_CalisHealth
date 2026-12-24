@@ -577,6 +577,7 @@ export default function WorkoutSystemListPage() {
   const [errorMessage, setErrorMessage] = useState("");
   /** Tổng số trang do server trả về (phân trang phía server, không cắt ở client). */
   const [serverTotalPages, setServerTotalPages] = useState(1);
+  const [muscleGroupCounts, setMuscleGroupCounts] = useState(null);
 
   const { levels: systemLevels } = useSystemLevels();
   const levelOptions = useMemo(
@@ -620,6 +621,7 @@ export default function WorkoutSystemListPage() {
       // Server đã phân trang: chỉ hiển thị đúng trang hiện tại, không tải hết
       // rồi cắt ở client (trước đây tải hết nên filter và số trang bị lệch).
       setServerTotalPages(Math.max(1, firstPage?.totalPages ?? 1));
+      setMuscleGroupCounts(firstPage?.muscleGroupCounts && typeof firstPage.muscleGroupCounts === "object" ? firstPage.muscleGroupCounts : null);
       setWorkouts(apiWorkouts.filter((workout) => workout.title));
     } catch (error) {
       console.error("Could not load system workouts.", error);
@@ -666,9 +668,15 @@ export default function WorkoutSystemListPage() {
     setFilter("muscle", next.join(","));
   };
 
-  const getMuscleCount = useCallback((muscle) => (
-    workouts.filter((workout) => matchesMuscleGroup(workout, muscle)).length
-  ), [workouts]);
+  const getMuscleCount = useCallback((muscle) => {
+    if (muscleGroupCounts) {
+      const value = muscleGroupCounts[muscle] ?? muscleGroupCounts[muscle?.trim?.()] ?? null;
+      if (value != null) return value;
+      if (muscle === "All") return Object.values(muscleGroupCounts).reduce((a, b) => Math.max(a, Number(b) || 0), 0);
+      return 0;
+    }
+    return workouts.filter((workout) => matchesMuscleGroup(workout, muscle)).length;
+  }, [muscleGroupCounts, workouts]);
 
   const handleCardClick = (workout) => {
     const typeParam = activeTab === "skills" ? "skills" : "health";

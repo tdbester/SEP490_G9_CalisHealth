@@ -41,8 +41,15 @@ public class DemoReferenceDtos {
             BigDecimal demoScore,
             Integer repCount,
             List<ReferenceRepView> reps,
-            List<ReferenceFrameView> frames
-    ) {}
+            List<ReferenceFrameView> frames,
+            java.time.LocalDateTime demoAnalyzedAt
+    ) {
+        public ReferenceTrajectoryView(String exerciseCode, String exerciseName, boolean hasReference,
+                                       BigDecimal demoScore, Integer repCount,
+                                       List<ReferenceRepView> reps, List<ReferenceFrameView> frames) {
+            this(exerciseCode, exerciseName, hasReference, demoScore, repCount, reps, frames, null);
+        }
+    }
 
     /** Ket qua phan tich demo (chua apply). */
     public record DemoAnalysisView(

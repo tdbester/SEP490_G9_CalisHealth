@@ -496,7 +496,7 @@ public class ExerciseService {
                 // Bản dịch tên/mô tả không phải nội dung bị ẩn: guest vẫn thấy
                 // chúng ở màn chi tiết công khai. Riêng `guideVi` đi kèm với
                 // `guide` (đã bị gỡ ở trên) nên cũng phải gỡ để không lộ hướng dẫn.
-                response.nameVi(), response.descriptionVi(), null, response.moderationStatus());
+                response.nameVi(), response.descriptionVi(), null, response.moderationStatus(), response.demoAnalyzedAt());
     }
 
     @Transactional(readOnly = true)
@@ -571,7 +571,7 @@ public class ExerciseService {
                 response.demoScore(),
                 response.equipment(),
                 locked,
-                response.nameVi(), response.descriptionVi(), response.guideVi(), response.moderationStatus());
+                response.nameVi(), response.descriptionVi(), response.guideVi(), response.moderationStatus(), response.demoAnalyzedAt());
     }
 
     /** Bài do hệ thống tạo (không phải member tự tạo) hay không. */
@@ -1148,7 +1148,8 @@ public class ExerciseService {
                 exercise.getNameVi(),
                 exercise.getInstructionsVi(),
                 exercise.getExecutionStepsVi(),
-                exercise.getStatus()
+                exercise.getStatus(),
+                exercise.getDemoAnalyzedAt()
         );
     }
 }

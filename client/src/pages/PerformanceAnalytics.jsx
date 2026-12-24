@@ -49,11 +49,24 @@ function insightTitle(insight, t) {
 /** Nội dung nhận xét AI (tỉ lệ rep sạch), dịch theo ngôn ngữ đang chọn. */
 function insightText(insight, t) {
   if (insight?.cleanRatio == null) return insight?.text ?? "";
+  const setsPart = insight.totalSets > 0
+    ? t("member.analytics.insightTextSets", { sets: insight.totalSets })
+    : "";
+  const restPart = insight.restSecondsActual > 0
+    ? t("member.analytics.insightTextRest", { rest: formatHold(insight.restSecondsActual, t) })
+    : "";
+  const holdPart = insight.holdFormScore != null
+    ? t("member.analytics.insightTextHoldForm", { score: insight.holdFormScore })
+    : insight.holdCleanRatio != null
+      ? t("member.analytics.insightTextHoldClean", { ratio: insight.holdCleanRatio })
+      : "";
   return t("member.analytics.insightText", {
     ratio: insight.cleanRatio,
     valid: insight.validReps,
     total: insight.totalReps,
-  });
+    setsPart,
+    restPart,
+  }) + holdPart;
 }
 
 /** Vòng tiến độ theo phần trăm; percent = null thì hiện "—" (chưa đo). */

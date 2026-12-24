@@ -172,6 +172,10 @@ function CameraRestCountdownPage() {
     // Dừng giọng đếm ngược trước khi sang màn tracking (màn kia sẽ tự đọc
     // phản hồi mới theo đúng ngôn ngữ đang chọn).
     stopSpeaking();
+    // Thời gian nghỉ THỰC TẾ đã trôi qua trên màn nghỉ (kế hoạch - còn lại):
+    // bấm Skip sớm -> nghỉ ít hơn kế hoạch, chờ hết giờ -> đủ kế hoạch,
+    // nút -15/+15 cũng phản ánh đúng qua `remaining`.
+    const restSecondsActual = Math.max(0, Math.round((restSeconds || 0) - (remaining || 0)));
     // Hết set cuối của bài: màn tracking vẫn phải chạy để LƯU kết quả bài vừa
     // tập, rồi nó mở màn CHI TIẾT của bài kế tiếp (không vào thẳng màn tập).
     navigate("/session/tracking", {
@@ -180,11 +184,12 @@ function CameraRestCountdownPage() {
         fromRest: true,
         completedSets,
         nextSetNumber,
+        restSecondsActual,
         // Set cuối cùng đã xong -> màn tracking lưu kết quả rồi chuyển bài.
         finishWorkout: isLastSet,
       },
     });
-  }, [navigate, completedSets, nextSetNumber, isLastSet]);
+  }, [navigate, completedSets, nextSetNumber, isLastSet, restSeconds, remaining]);
 
   /**
    * "Lam lai set" -> tap lai set vua xong.

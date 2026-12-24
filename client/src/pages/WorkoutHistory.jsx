@@ -24,7 +24,7 @@ const todayStr = () => dayjs().format("YYYY-MM-DD");
  */
 function summarize(workouts) {
   const totalMinutes = workouts.reduce((sum, w) => sum + (w.durationMin || 0), 0);
-  return { totalWorkouts: workouts.length, totalMinutes, cleanRepRatio: null, totalHoldSeconds: null };
+  return { totalWorkouts: workouts.length, totalMinutes, cleanRepRatio: null, totalHoldSeconds: null, totalSets: null };
 }
 
 export default function WorkoutHistory() {
@@ -98,6 +98,12 @@ export default function WorkoutHistory() {
       value: summary.totalHoldSeconds != null ? formatDuration(summary.totalHoldSeconds, t) : "—",
       icon: TimerRoundedIcon,
       tone: "violet",
+    },
+    {
+      label: t("member.history.statTotalSets"),
+      value: summary.totalSets != null ? summary.totalSets.toLocaleString() : "—",
+      icon: FitnessCenterRoundedIcon,
+      tone: "purple",
     },
   ];
 

@@ -368,6 +368,9 @@ export default function useHoldTracker({
       // Số giây giữ đúng tư thế đã tích luỹ thật (không suy ra từ tỉ lệ frame).
       cleanSeconds: Math.round(current.cleanSeconds),
       formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
+      elapsedSeconds: current.setStartedAt != null
+        ? Math.max(0, Math.round((Date.now() - current.setStartedAt) / 1000))
+        : totalSeconds,
     };
 
     // Set number không vượt quá maxSets.
@@ -521,6 +524,9 @@ export default function useHoldTracker({
       // Số giây giữ đúng tư thế đã tích luỹ thật.
       cleanSeconds: Math.round(current.cleanSeconds),
       formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
+      elapsedSeconds: current.setStartedAt != null
+        ? Math.max(0, Math.round((Date.now() - current.setStartedAt) / 1000))
+        : Math.round(current.holdSeconds),
     });
     return results;
   }, []);
