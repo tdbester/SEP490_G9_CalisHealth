@@ -48,6 +48,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/auth/change-password", "/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/dashboard").permitAll()
+                        // Leaderboard tuần hiện tại mở cho GUEST xem bảng công khai
+                        // (top 50 theo level). myEntry chỉ có khi đã đăng nhập.
+                        // Các endpoint leaderboard còn lại (my-score, history,
+                        // breakdown, admin/compute) vẫn yêu cầu xác thực ở dưới.
+                        .requestMatchers(HttpMethod.GET, "/api/leaderboard/week/current").permitAll()
                         .requestMatchers(
                             "/api/auth/**",
                             "/swagger-ui.html",

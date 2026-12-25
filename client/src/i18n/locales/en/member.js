@@ -2117,6 +2117,7 @@ export default {
     newRank: "New",
     emptyTitle: "No rankings yet",
     emptyHint: "Complete a workout to be the first member on the board.",
+    guestNotice: "You are viewing the leaderboard as a guest. Log in to see your own ranking and join the weekly score race.",
     yourRanking: "Your ranking",
     tryAgain: "Try again",
     backToDashboard: "Back to dashboard",

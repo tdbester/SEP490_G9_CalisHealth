@@ -2123,6 +2123,7 @@ export default {
     newRank: "Mới",
     emptyTitle: "Chưa có bảng xếp hạng",
     emptyHint: "Hoàn thành một buổi tập để là người đầu tiên xuất hiện trên bảng.",
+    guestNotice: "Bạn đang xem Bảng xếp hạng với tư cách khách. Đăng nhập để xem hạng của chính mình và tham gia đua điểm tuần.",
     yourRanking: "Xếp hạng của bạn",
     tryAgain: "Thử lại",
     backToDashboard: "Về trang chủ",

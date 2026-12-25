@@ -1,6 +1,7 @@
 package com.calishealth.controllers;
 
 import com.calishealth.models.MemberWeeklyScore;
+import com.calishealth.security.SessionIdentity;
 import com.calishealth.repository.MemberWeeklyScoreRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.service.WeeklyLeaderboardService;
@@ -43,8 +44,11 @@ public class LeaderboardController {
 
         List<MemberWeeklyScore> entries = scoreRepository.findLeaderboardForWeekAndLevel(weekStart, levelId, top50);
 
-        LeaderboardEntryDTO myEntry = memberProfileRepository
-            .findByUser_Email(authentication.getName())
+        // GUEST xem leaderboard công khai: không có myEntry (principal có thể
+        // là "anonymousUser" hoặc authentication null ở permitAll).
+        String email = SessionIdentity.emailOf(authentication);
+        LeaderboardEntryDTO myEntry = email == null ? null : memberProfileRepository
+            .findByUser_Email(email)
             .flatMap(member -> scoreRepository.findForMemberAndWeekAndLevel(member.getId(), weekStart, levelId))
             .map(score -> LeaderboardEntryDTO.from(
                 score,

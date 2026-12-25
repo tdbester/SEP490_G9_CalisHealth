@@ -66,6 +66,15 @@ export default {
     imeIdleHint: "Hãy chuyển bộ gõ sang tiếng Anh trước khi nhập.",
   },
 
+  /** Hộp thoại mời khách (guest) đăng nhập khi bấm vào chức năng chỉ dành cho member. */
+  loginRequired: {
+    title: "Cần đăng nhập để sử dụng tính năng",
+    message:
+      "Đăng nhập để tiếp tục vào mục này. Bạn vẫn xem được Bảng điều khiển, Thư viện và Bảng xếp hạng với giới hạn công khai.",
+    login: "Đăng nhập",
+    later: "Để sau",
+  },
+
   /** Thẻ đổi mật khẩu trong trang hồ sơ thành viên. */
   security: {
     title: "Bảo mật & đăng nhập",

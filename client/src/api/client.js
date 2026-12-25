@@ -49,12 +49,18 @@ api.interceptors.response.use(
     }
     const isLoginRequest = /\/auth\/login(?:\?|$)/i.test(err.config?.url || "");
     const isPublicDashboardRequest = /^\/dashboard(?:\?|$)/i.test(err.config?.url || "");
+    const isPublicLeaderboardRequest = /^\/leaderboard\/week\/current(?:\?|$)/i.test(err.config?.url || "");
     const isCurrentUserRequest = /\/auth\/me(?:\?|$)/i.test(err.config?.url || "");
     const isHomeAuthCheck = isCurrentUserRequest && window.location.pathname === "/";
+    // Guest không có token: 401 ở endpoint công khai không được đá về /login
+    // (vd leaderboard khi token hết hạn). Chỉ member có token hết hạn mới logout.
+    const hasStoredToken = Boolean(getStoredAuthToken().token);
     if (
       err.response?.status === 401 &&
+      hasStoredToken &&
       !isLoginRequest &&
       !isPublicDashboardRequest &&
+      !isPublicLeaderboardRequest &&
       !isHomeAuthCheck
     ) {
       localStorage.removeItem("token");

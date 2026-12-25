@@ -66,6 +66,15 @@ export default {
     imeIdleHint: "Switch your input method to English before typing.",
   },
 
+  /** Dialog inviting guests to log in when they open a member-only feature. */
+  loginRequired: {
+    title: "Log in required to use this feature",
+    message:
+      "Log in to continue to this section. You can still view Dashboard, Library and Leaderboard with public limits.",
+    login: "Log in",
+    later: "Later",
+  },
+
   /** Thẻ đổi mật khẩu trong trang hồ sơ thành viên. */
   security: {
     title: "Security & sign-in",

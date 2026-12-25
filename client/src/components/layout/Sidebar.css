@@ -72,6 +72,18 @@
   font-weight: 600;
 }
 
+.sidebar-nav-item.is-guest-locked {
+  opacity: 0.78;
+}
+
+.sidebar-nav-lock {
+  width: 14px !important;
+  height: 14px !important;
+  margin-left: auto;
+  color: #8f86b8;
+  flex-shrink: 0;
+}
+
 /* Mobile: sidebar nằm trong drawer — xem @media trong AdminLayout.css. */
 @media (max-width: 1024px) {
   .sidebar {
