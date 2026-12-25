@@ -258,7 +258,11 @@ public final class ExerciseDtos {
             String equipment,
             /** Bản tiếng Việt do content manager nhập; null = chưa dịch (client rơi về tiếng Anh). */
             String nameVi,
-            String descriptionVi
+            String descriptionVi,
+            /** Workout đang nằm trong Daily Training Plan đang bật (derived, không có cột riêng). */
+            boolean usedInDailyPlan,
+            int dailyPlanCount,
+            List<String> dailyPlanCodes
     ) {
         /** Constructor tương thích ngược — trước khi tách selfActive khỏi active. */
         public WorkoutResponse(
@@ -278,7 +282,7 @@ public final class ExerciseDtos {
                 List<WorkoutPlanItemResponse> planItems
         ) {
             this(code, name, description, type, level, daysPerWeek, daySequence, templateStatus,
-                    active, updatedAt, source, createdByName, exercises, planItems, active, true, null, null, null);
+                    active, updatedAt, source, createdByName, exercises, planItems, active, true, null, null, null, false, 0, List.of());
         }
 
         /** Constructor tương thích ngược — trước khi có trường equipment. */
@@ -301,7 +305,7 @@ public final class ExerciseDtos {
                 boolean levelActive
         ) {
             this(code, name, description, type, level, daysPerWeek, daySequence, templateStatus,
-                    active, updatedAt, source, createdByName, exercises, planItems, selfActive, levelActive, null, null, null);
+                    active, updatedAt, source, createdByName, exercises, planItems, selfActive, levelActive, null, null, null, false, 0, List.of());
         }
     }
 

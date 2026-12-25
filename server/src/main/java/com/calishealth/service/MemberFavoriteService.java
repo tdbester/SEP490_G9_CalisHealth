@@ -96,11 +96,11 @@ public class MemberFavoriteService {
         // Màn Favorites phải hiện đúng trạng thái này, nếu không member sẽ bấm
         // "Bắt đầu tập" rồi mới bị server chặn với lỗi khó hiểu.
         // Tính MỘT LẦN cho cả danh sách để tránh N+1 query.
-        Set<Long> lockedExerciseIds = lockedExerciseIdsOf(member, rows, exercisesById);
+        Set<Long> lockedExerciseIds = lockedExerciseIdsOf(member, rows, exercisesById, workoutsById);
 
         List<FavoriteItemResponseDTO> items = new ArrayList<>(rows.size());
         for (MemberFavorite row : rows) {
-            FavoriteItemResponseDTO dto = toDto(row, exercisesById, workoutsById, lockedExerciseIds);
+            FavoriteItemResponseDTO dto = toDto(row, exercisesById, workoutsById, lockedExerciseIds, member.getId());
             if (dto != null) {
                 items.add(dto);
             }
@@ -118,14 +118,27 @@ public class MemberFavoriteService {
     private Set<Long> lockedExerciseIdsOf(
             User member,
             List<MemberFavorite> rows,
-            Map<Long, Exercise> exercisesById
+            Map<Long, Exercise> exercisesById,
+            Map<Long, WorkoutEntry> workoutsById
     ) {
-        List<Long> systemExerciseIds = rows.stream()
+        List<Long> ids = new ArrayList<>(rows.stream()
                 .filter(row -> row.getItemType() == MemberFavorite.ItemType.SYSTEM_EXERCISE)
                 .map(MemberFavorite::getItemId)
                 .filter(id -> exercisesById.containsKey(id))
-                .distinct()
-                .toList();
+                .toList());
+        // Workout hệ thống yêu thích: bài bên trong cũng quyết định khóa ở Favorites.
+        rows.stream()
+                .filter(row -> row.getItemType() == MemberFavorite.ItemType.SYSTEM_WORKOUT)
+                .map(MemberFavorite::getItemId)
+                .map(workoutsById::get)
+                .filter(java.util.Objects::nonNull)
+                .filter(WorkoutEntry::isSystem)
+                .flatMap(workout -> workout.getExercises().stream())
+                .filter(java.util.Objects::nonNull)
+                .map(item -> item.getExercise() == null ? null : item.getExercise().getId())
+                .filter(java.util.Objects::nonNull)
+                .forEach(ids::add);
+        List<Long> systemExerciseIds = ids.stream().distinct().toList();
         if (systemExerciseIds.isEmpty()) {
             return Set.of();
         }
@@ -162,15 +175,18 @@ public class MemberFavoriteService {
             MemberFavorite row,
             Map<Long, Exercise> exercisesById,
             Map<Long, WorkoutEntry> workoutsById,
-            Set<Long> lockedExerciseIds
+            Set<Long> lockedExerciseIds,
+            Long memberId
     ) {
         if (isExercise(row.getItemType())) {
             Exercise exercise = exercisesById.get(row.getItemId());
             if (exercise == null) {
                 return null;
             }
+            boolean levelLocked = row.getItemType() == MemberFavorite.ItemType.SYSTEM_EXERCISE
+                    && unlockService.isLevelLockedFor(memberId, exercise.getLevel());
             boolean locked = row.getItemType() == MemberFavorite.ItemType.SYSTEM_EXERCISE
-                    && lockedExerciseIds.contains(exercise.getId());
+                    && (lockedExerciseIds.contains(exercise.getId()) || levelLocked);
             return new FavoriteItemResponseDTO(
                     row.getId(),
                     row.getItemType().name(),
@@ -188,13 +204,23 @@ public class MemberFavoriteService {
                     exercise.getDefaultReps(),
                     exercise.getDefaultDuration(),
                     row.getCreatedAt(),
-                    locked);
+                    locked,
+                    levelLocked);
         }
 
         WorkoutEntry workout = workoutsById.get(row.getItemId());
         if (workout == null) {
             return null;
         }
+        boolean levelLocked = workout.isSystem()
+                && unlockService.isLevelLockedFor(memberId, workout.getLevel());
+        Boolean locked = workout.isSystem()
+                ? (levelLocked || workout.getExercises().stream()
+                        .filter(java.util.Objects::nonNull)
+                        .map(item -> item.getExercise() == null ? null : item.getExercise().getId())
+                        .filter(java.util.Objects::nonNull)
+                        .anyMatch(lockedExerciseIds::contains))
+                : null;
         return new FavoriteItemResponseDTO(
                 row.getId(),
                 row.getItemType().name(),
@@ -217,7 +243,8 @@ public class MemberFavoriteService {
                 null,
                 null,
                 row.getCreatedAt(),
-                null);
+                locked,
+                levelLocked);
     }
 
     private static boolean isExercise(MemberFavorite.ItemType type) {

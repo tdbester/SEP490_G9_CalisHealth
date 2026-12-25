@@ -1393,6 +1393,8 @@ export default {
     workoutLockedBadge: "Locked",
     workoutLocked:
       "This workout is locked. Unlock {{exercises}} in the Exercise Tree before starting it.",
+    workoutLevelLocked:
+      "This workout requires {{level}} — above your current level. Train lower-level workouts first.",
     exerciseLockedBadge: "Locked",
     exerciseLocked:
       "This exercise is still locked. Complete its prerequisites in the Exercise Tree first.",
@@ -1494,6 +1496,8 @@ export default {
     /** Exercise locked in the Exercise Tree -> cannot be trained. */
     exerciseLocked:
       "This exercise is locked in the Exercise Tree. Complete its prerequisites to unlock it first.",
+    exerciseLevelLocked:
+      "This item requires a higher level than your current level, so it cannot be trained yet.",
     exerciseLockedBadge: "Locked",
   },
 

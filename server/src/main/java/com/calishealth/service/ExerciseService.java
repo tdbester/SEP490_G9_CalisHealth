@@ -246,11 +246,19 @@ public class ExerciseService {
             return null;
         }
         Map<Long, String> states = unlockService.statesByExercise(member.getId());
-        Set<Long> locked = exercises.stream()
+        Set<Long> locked = new java.util.HashSet<>(exercises.stream()
                 .map(Exercise::getId)
                 .filter(id -> ExerciseUnlockService.STATE_LOCKED.equals(states.get(id)))
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
-        return locked;
+                .collect(java.util.stream.Collectors.toUnmodifiableSet()));
+        // Bài ngoài cây progression không có trong states: vẫn áp cổng level như isLocked().
+        for (Exercise exercise : exercises) {
+            if (exercise != null && exercise.getId() != null && exercise.isSystem()
+                    && !states.containsKey(exercise.getId())
+                    && unlockService.isLevelLockedFor(member.getId(), exercise.getLevel())) {
+                locked.add(exercise.getId());
+            }
+        }
+        return java.util.Collections.unmodifiableSet(locked);
     }
 
     @Transactional(readOnly = true)

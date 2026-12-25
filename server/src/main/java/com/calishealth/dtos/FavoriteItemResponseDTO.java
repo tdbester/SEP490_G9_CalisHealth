@@ -44,5 +44,20 @@ public record FavoriteItemResponseDTO(
         Integer defaultReps,
         Integer defaultDuration,
         LocalDateTime createdAt,
-        Boolean locked
-) {}
+        Boolean locked,
+        /** True khi level của nội dung vượt quá trình độ member (khóa theo cổng level). */
+        Boolean levelLocked
+) {
+        /** Constructor tương thích ngược — trước khi có trường levelLocked. */
+        public FavoriteItemResponseDTO(
+                Long id, String itemType, Long itemId, String title, String level,
+                String authorName, String source, String meta, int totalItems,
+                int estimatedDuration, String code, String category, Integer defaultSets,
+                Integer defaultReps, Integer defaultDuration, LocalDateTime createdAt,
+                Boolean locked
+        ) {
+            this(id, itemType, itemId, title, level, authorName, source, meta, totalItems,
+                    estimatedDuration, code, category, defaultSets, defaultReps,
+                    defaultDuration, createdAt, locked, Boolean.FALSE);
+        }
+}

@@ -215,6 +215,7 @@ const normalizeWorkout = (workout) => ({
   isShared: Boolean(workout.isSharedWithCommunity),
   // Workout hệ thống chỉ tập được khi MỌI bài trong nó đã mở khoá trong Exercise Tree.
   locked: Boolean(workout.locked),
+  levelLocked: Boolean(workout.levelLocked),
   lockedExerciseNames: Array.isArray(workout.lockedExerciseNames) ? workout.lockedExerciseNames : [],
   exercises: Array.isArray(workout.exercises)
     ? workout.exercises.map((exercise) => ({

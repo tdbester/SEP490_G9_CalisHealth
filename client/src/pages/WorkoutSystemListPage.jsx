@@ -308,6 +308,7 @@ function normalizeWorkout(workout) {
     description: workout.description || "",
     // Workout hệ thống có bài chưa mở khoá trong Exercise Tree -> không tập được.
     locked: Boolean(workout.locked),
+    levelLocked: Boolean(workout.levelLocked),
     isMock: Boolean(workout.isMock),
   };
 }
@@ -376,7 +377,9 @@ function ExerciseCard({ workout, onClick }) {
         {/* Workout có bài chưa mở khoá trong Exercise Tree -> báo trước cho member. */}
         {workout.locked && (
           <span
-            title={t("member.catalog.workoutLockedBadge")}
+            title={workout.levelLocked
+              ? t("member.catalog.workoutLevelLocked", { level })
+              : t("member.catalog.workoutLockedBadge")}
             className="rounded-full border border-amber-700/70 bg-amber-950/40 px-2.5 py-1 text-[10px] font-semibold text-amber-300"
           >
             {t("member.catalog.workoutLockedBadge")}

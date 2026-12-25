@@ -106,13 +106,16 @@ export default function SystemWorkoutDetailPage() {
   const progressScope = libraryWorkoutScope("system", currentWorkoutId);
   const { canResume } = useSessionResume({ scope: progressScope });
 
+  const lockedMessage = () =>
+    workout?.levelLocked
+      ? t("member.catalog.workoutLevelLocked", { level: workout.level })
+      : t("member.catalog.workoutLocked", {
+          exercises: (workout.lockedExerciseNames || []).join(", "),
+        });
+
   const startWorkout = (options = {}) => {
     if (workout?.locked) {
-      setErrorMessage(
-        t("member.catalog.workoutLocked", {
-          exercises: (workout.lockedExerciseNames || []).join(", "),
-        }),
-      );
+      setErrorMessage(lockedMessage());
       return;
     }
     const started = startLibraryWorkout(navigate, workout?.exercises || [], {
@@ -202,9 +205,7 @@ export default function SystemWorkoutDetailPage() {
                 role="alert"
                 className="rounded-xl border border-amber-800/70 bg-amber-950/30 px-4 py-3 text-xs text-amber-200"
               >
-                {t("member.catalog.workoutLocked", {
-                  exercises: (workout.lockedExerciseNames || []).join(", "),
-                })}
+                {lockedMessage()}
               </div>
             )}
           </section>

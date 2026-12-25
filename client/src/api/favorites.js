@@ -40,7 +40,12 @@ export const normalizeItemId = (itemId) => {
 /** Danh sách mọi mục Member đã đánh dấu sao. */
 export const getFavorites = async () => {
   const response = await api.get("/v1/library/favorites");
-  return response.data || [];
+  const items = Array.isArray(response.data) ? response.data : [];
+  return items.map((item) => ({
+    ...item,
+    locked: item.locked == null ? item.locked : Boolean(item.locked),
+    levelLocked: Boolean(item.levelLocked),
+  }));
 };
 
 /** Bật/tắt yêu thích một mục. Trả về { itemType, itemId, favorite, count }. */

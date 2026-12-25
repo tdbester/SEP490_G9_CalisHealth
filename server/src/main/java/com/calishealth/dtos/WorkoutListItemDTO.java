@@ -28,7 +28,9 @@ public record WorkoutListItemDTO(
          * <p>Rỗng = workout không cần dụng cụ nào (chỉ trọng lượng cơ thể). Còn lại là
          * mã dụng cụ đầu tiên tìm được (chuẩn trong {@link EquipmentCodes}).</p>
          */
-        String equipment
+        String equipment,
+        /** True khi level của workout (hoặc bài trong workout) vượt quá trình độ member. */
+        boolean levelLocked
 ) {
     /** Constructor tương thích ngược — trước khi có trường equipment. */
     public WorkoutListItemDTO(
@@ -48,6 +50,17 @@ public record WorkoutListItemDTO(
             boolean locked
     ) {
         this(id, title, description, level, type, authorName, createdAt, saveCount, totalExercises,
-                totalSets, estimatedDuration, muscleGroup, isSharedWithCommunity, locked, null);
+                totalSets, estimatedDuration, muscleGroup, isSharedWithCommunity, locked, null, false);
+    }
+
+    /** Constructor tương thích ngược — trước khi có trường levelLocked. */
+    public WorkoutListItemDTO(
+            Long id, String title, String description, String level, String type,
+            String authorName, LocalDateTime createdAt, int saveCount, int totalExercises,
+            int totalSets, int estimatedDuration, String muscleGroup,
+            boolean isSharedWithCommunity, boolean locked, String equipment
+    ) {
+        this(id, title, description, level, type, authorName, createdAt, saveCount, totalExercises,
+                totalSets, estimatedDuration, muscleGroup, isSharedWithCommunity, locked, equipment, false);
     }
 }

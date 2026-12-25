@@ -657,6 +657,12 @@ export default {
     colType: "Loại",
     colSource: "Nguồn",
     colMuscleGroup: "Nhóm cơ",
+    colAllocation: "Phân bổ",
+    filterByAllocation: "Lọc theo phân bổ",
+    allocationAll: "Tất cả phân bổ",
+    allocationLibrary: "Thư viện",
+    allocationDailyPlan: "Hàng ngày",
+    dailyPlanUsedIn: "Đang dùng trong {{count}} kế hoạch",
     colLevel: "Trình độ",
     colStatus: "Trạng thái",
     colUpdated: "Cập nhật",
@@ -1342,6 +1348,7 @@ export default {
     errPlanLevel: "Hãy chọn một cấp độ.",
     errAssignDays: "Hãy xếp buổi tập cho {{days}}.",
     dayNumber: "Ngày {{day}}",
+    usedInOtherPlans: "Đã dùng ở kế hoạch khác",
   },
 
   /** Trình soạn khảo sát (Content Manager). */

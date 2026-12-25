@@ -1397,6 +1397,8 @@ export default {
     workoutLockedBadge: "Đang khoá",
     workoutLocked:
       "Buổi tập này đang bị khoá. Hãy mở khoá {{exercises}} trong Cây bài tập trước khi bắt đầu.",
+    workoutLevelLocked:
+      "Buổi tập này yêu cầu trình độ {{level}} — cao hơn trình độ hiện tại của bạn. Hãy tập các buổi ở trình độ thấp hơn trước.",
     exerciseLockedBadge: "Đang khoá",
     exerciseLocked:
       "Bài tập này vẫn đang khoá. Hãy hoàn thành các bài tiền kiện trong Cây bài tập trước.",
@@ -1499,6 +1501,8 @@ export default {
     /** Bài đang khoá trong Cây bài tập -> không tập được. */
     exerciseLocked:
       "Bài tập này đang bị khoá trong Cây bài tập. Hãy hoàn thành bài tiền kiện để mở khoá rồi tập.",
+    exerciseLevelLocked:
+      "Mục này yêu cầu trình độ cao hơn trình độ hiện tại của bạn nên chưa tập được.",
     exerciseLockedBadge: "Đang khoá",
   },
 

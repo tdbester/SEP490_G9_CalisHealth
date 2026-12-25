@@ -657,6 +657,12 @@ export default {
     colType: "Type",
     colSource: "Source",
     colMuscleGroup: "Muscle group",
+    colAllocation: "Allocation",
+    filterByAllocation: "Filter by allocation",
+    allocationAll: "All allocations",
+    allocationLibrary: "Library",
+    allocationDailyPlan: "Daily Plan",
+    dailyPlanUsedIn: "Used in {{count}} plan(s)",
     colLevel: "Level",
     colStatus: "Status",
     colUpdated: "Updated",
@@ -1343,6 +1349,7 @@ export default {
     errPlanLevel: "Choose a level.",
     errAssignDays: "Assign a workout to {{days}}.",
     dayNumber: "Day {{day}}",
+    usedInOtherPlans: "Used in another plan",
   },
 
   /** Trình soạn khảo sát (Content Manager). */
