@@ -1195,6 +1195,86 @@
   font-size: 14px;
 }
 
+/* Fallback chạm: workout/chip đang được "cầm" chờ chạm ngày đích. */
+.workout-chipcard.is-picked,
+.event-chip.is-picked {
+  border-color: var(--today-ring, #a78bfa);
+  outline: 2px solid var(--today-ring, #a78bfa);
+  outline-offset: 1px;
+}
+
+.workout-chipcard__pick {
+  margin-left: auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.55);
+  background: rgba(108, 79, 230, 0.22);
+  color: #e4dcff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.workout-chipcard__pick[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.event-chip__move {
+  align-self: flex-start;
+  min-height: 24px;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  background: rgba(21, 15, 51, 0.55);
+  color: #e4dcff;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.event-chip__move[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.schedule-alert--picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(108, 79, 230, 0.18);
+  border-color: rgba(167, 139, 250, 0.6);
+  color: #e4dcff;
+}
+
+.calendar-cell.is-pick-target {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--today-ring, #a78bfa);
+}
+
+.calendar-cell__weekday {
+  display: none;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Desktop có chuột kéo-thả được: ẩn nút fallback chạm để không chiếm chỗ
+   trong ô 72px / card 82px. Chỉ hiện trên màn hẹp hoặc thiết bị không hover. */
+@media (hover: hover) and (min-width: 768px) {
+  .workout-chipcard__pick,
+  .event-chip__move {
+    display: none;
+  }
+}
+
 /* --------------------------------------------------------------- responsive */
 
 @media (max-width: 1000px) {
@@ -1223,5 +1303,68 @@
     /* Giữ 72px như desktop: ô 64px không đủ chỗ cho chip 2 dòng + thời lượng
        (cần ~40px, chỉ còn 64 - 27 = 37px) nên dòng "19 min" bị cắt mất. */
     grid-auto-rows: 72px;
+  }
+}
+
+/* Màn hẹp: lịch chuyển sang danh sách từng ngày (JS: isNarrow) để tên buổi
+   không bị cắt trong ô ~50px và hiện hết số buổi trong ngày. */
+@media (max-width: 767px) {
+  .calendar-weekdays {
+    display: none;
+  }
+
+  .calendar-grid {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .calendar-row {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
+  }
+
+  .calendar-cell {
+    min-height: 64px;
+    border-right: none;
+    border-bottom: 1px solid var(--panel-border);
+    overflow: visible;
+  }
+
+  .calendar-cell__weekday {
+    display: inline;
+  }
+
+  .calendar-cell__chips {
+    overflow: visible;
+  }
+
+  .event-chip__name {
+    white-space: normal;
+  }
+
+  .calendar-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding: 10px 12px;
+    row-gap: 8px;
+  }
+
+  .schedule-head__actions {
+    width: 100%;
+  }
+
+  .schedule-head__actions > button {
+    flex: 1 1 auto;
+  }
+
+  .workout-chipcard {
+    height: auto;
+    min-height: 82px;
+  }
+
+  .event-chip {
+    min-height: 44px;
   }
 }

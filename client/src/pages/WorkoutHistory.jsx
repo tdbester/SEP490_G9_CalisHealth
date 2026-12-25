@@ -188,11 +188,18 @@ export default function WorkoutHistory() {
     },
   ];
 
+  // Bộ lọc ngày dùng <input type="date"> hiển thị trực tiếp (bấm/chạm là trình
+  // duyệt tự mở picker) thay vì nút icon + input ẩn 1px: input ẩn + showPicker()
+  // không hoạt động trên iOS Safari, Cốc Cốc Android và Firefox Android.
   const openDatePicker = () => {
     const input = dateInputRef.current;
     if (!input) return;
-    if (typeof input.showPicker === "function") input.showPicker();
-    else input.click();
+    try {
+      if (typeof input.showPicker === "function") input.showPicker();
+      else input.focus();
+    } catch {
+      input.focus();
+    }
   };
 
   const renderRow = (workout) => {
@@ -278,22 +285,15 @@ export default function WorkoutHistory() {
             </span>
           )}
           <div className="wh-date-picker">
-            <button
-              type="button"
-              className={`wh-icon-btn ${isFiltered ? "active" : ""}`}
-              aria-label={t("member.history.searchByDate")}
-              onClick={openDatePicker}
-            >
-              <CalendarTodayOutlinedIcon />
-            </button>
+            <CalendarTodayOutlinedIcon className="wh-date-picker__icon" aria-hidden="true" />
             <input
               ref={dateInputRef}
               type="date"
-              tabIndex={-1}
-              aria-hidden="true"
+              aria-label={t("member.history.searchByDate")}
               max={todayStr()}
               value={date || ""}
               onChange={(e) => setDate(e.target.value || null)}
+              onClick={openDatePicker}
             />
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 .suggestion-page {
   min-height: 100vh;
+  min-height: 100dvh;
   padding: 24px 32px 40px;
   background: #0d0a1c;
   color: #efeaff;

@@ -223,6 +223,11 @@ export default {
     tipMoveToDay: "Kéo buổi tập sang ngày khác trong tuần để chuyển, hoặc thả vào ngày đã có buổi tập để hoán đổi.",
     tipDropToSchedule: "Thả buổi tập vào một ngày trong tuần này để xếp lịch.",
     tipDefault: "Mẹo: kéo buổi tập đã xếp để di chuyển, hoặc thả lại vào danh sách để xoá.",
+    pickToSchedule: "Chọn ngày để xếp",
+    pickHintLibrary: "Đã chọn “{name}” — chạm vào một ngày trong tuần này để xếp lịch.",
+    pickHintEntry: "Đã chọn “{name}” — chạm vào ngày đích để chuyển buổi tập.",
+    cancelPick: "Hủy",
+    moveToDay: "Di chuyển buổi tập",
     // ---- pop-up danh sách bài tập của buổi tập ----
     exercisesTitle: "Bài tập trong buổi tập",
     exercisesSubtitle: "Bấm nút ⋮ ở một bài để giảm độ khó hoặc tăng độ khó — hệ thống chỉ gợi ý những bài bạn đã mở khoá trong cây progression.",

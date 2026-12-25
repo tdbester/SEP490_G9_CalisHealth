@@ -199,6 +199,7 @@
 .streak-cell {
   position: relative;
   height: clamp(58px, calc((100vh - 220px) / 6), 72px);
+  height: clamp(58px, calc((100dvh - 220px) / 6), 72px);
   min-height: 0;
   display: flex;
   flex-direction: column;

@@ -100,7 +100,7 @@ export function plannedFromSuggestion(days, workouts) {
 }
 
 /** Card workout kéo được ở sidebar trái. */
-function WorkoutCard({ workout, dragging, used, onDragStart, onDragEnd, onOpen, t }) {
+function WorkoutCard({ workout, dragging, used, picked, onDragStart, onDragEnd, onOpen, onPick, t }) {
   // Phân biệt "bấm để xem bài tập" với "kéo để xếp lịch": chỉ coi là click khi
   // chuột không di chuyển quá vài pixel.
   const pointerRef = useRef({ x: 0, y: 0, moved: false });
@@ -108,7 +108,7 @@ function WorkoutCard({ workout, dragging, used, onDragStart, onDragEnd, onOpen, 
     <div
       className={`workout-chipcard${dragging ? " is-dragging" : ""}${
         used ? " is-used" : ""
-      }`}
+      }${picked ? " is-picked" : ""}`}
       draggable={!used}
       role={onOpen ? "button" : undefined}
       tabIndex={onOpen ? 0 : undefined}
@@ -181,13 +181,27 @@ function WorkoutCard({ workout, dragging, used, onDragStart, onDragEnd, onOpen, 
             count: workout.exerciseCount,
           })}
         </span>
+        {!used && (
+          <button
+            type="button"
+            className="workout-chipcard__pick"
+            aria-pressed={Boolean(picked)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPick?.();
+            }}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            + {t("member.schedule.pickToSchedule")}
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
 /** Chip workout đã xếp trong một ô ngày. */
-function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, onOpen, t }) {
+function EventChip({ entry, dragging, locked, picked, onDragStart, onDragEnd, onRemove, onOpen, onPick, t }) {
   // Phân biệt "bấm để xem bài tập" với "kéo để di chuyển": một kéo-chuột có
   // thể kết thúc bằng một click, nên ta chỉ coi là click khi chuột không di
   // chuyển quá vài pixel và thời gian giữ ngắn.
@@ -210,7 +224,9 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
     <div
       className={`event-chip event-chip--${categoryClass(entry.category)}${
         dragging ? " is-dragging" : ""
-      }${locked ? " is-locked" : ""}${isOptional ? " is-optional" : ""}`}
+      }${locked ? " is-locked" : ""}${isOptional ? " is-optional" : ""}${
+        picked ? " is-picked" : ""
+      }`}
       draggable={!locked}
       onMouseDown={(event) => {
         pointerRef.current = {
@@ -271,6 +287,19 @@ function EventChip({ entry, dragging, locked, onDragStart, onDragEnd, onRemove, 
           {statusLabel}
         </span>
       )}
+      {!locked && (
+        <button
+          type="button"
+          className="event-chip__move"
+          aria-pressed={Boolean(picked)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onPick?.();
+          }}
+        >
+          {t("member.schedule.moveToDay")}
+        </button>
+      )}
       {locked ? null : (
         <button
           type="button"
@@ -321,6 +350,20 @@ export default function MemberSchedulePage() {
   const [error, setError] = useState(null);
   const [savedMessage, setSavedMessage] = useState("");
   const [dragging, setDragging] = useState(null); // { type: "library" | "entry", code, key?, fromIso? }
+  // Fallback chạm (mobile / Firefox không có HTML5 DnD): chạm để "cầm" workout,
+  // rồi chạm ngày đích. { type:"library", code } | { type:"entry", key, fromIso, code, name }
+  const [picked, setPicked] = useState(null);
+  // Màn hẹp (<768px): lịch hiển thị dạng danh sách ngày, hiện hết buổi trong ngày.
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (event) => setIsNarrow(event.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const weekdayShort = weekdayLabels();
   const [overDate, setOverDate] = useState(null);
   const [overLibrary, setOverLibrary] = useState(false);
   /** Buổi tập đang mở pop-up danh sách bài tập: { iso, code, name }. */
@@ -824,6 +867,60 @@ export default function MemberSchedulePage() {
     });
   }
 
+  /** Chạm để "cầm" workout từ thư viện (fallback khi không kéo-thả được). */
+  function togglePickedLibrary(workout) {
+    setError(null);
+    setPicked((previous) =>
+      previous?.type === "library" && previous.code === workout.code
+        ? null
+        : { type: "library", code: workout.code, name: workout.name },
+    );
+  }
+
+  /** Chạm để "cầm" một buổi đã xếp để chuyển sang ngày khác. */
+  function togglePickedEntry(entry, iso) {
+    setError(null);
+    setPicked((previous) =>
+      previous?.type === "entry" && previous.key === entry.key
+        ? null
+        : { type: "entry", key: entry.key, fromIso: iso, code: entry.workoutCode, name: entry.workoutName },
+    );
+  }
+
+  /** Chạm vào ô ngày khi đang "cầm" workout: xếp lịch hoặc chuyển buổi. */
+  function handlePickDay(iso) {
+    if (!picked) return;
+    if (!isEditableDay(iso)) {
+      setError(
+        isPastDay(iso)
+          ? t("member.schedule.pastDayBlocked")
+          : t("member.schedule.outOfRange"),
+      );
+      return;
+    }
+    if (picked.type === "library") {
+      const workout = workouts.find((item) => item.code === picked.code);
+      if (!workout) {
+        setPicked(null);
+        return;
+      }
+      const blocked = addToDay(iso, workout);
+      if (blocked) {
+        setError(blocked);
+      } else {
+        setPicked(null);
+        setError(null);
+      }
+      return;
+    }
+    if (iso === picked.fromIso) {
+      setPicked(null);
+      return;
+    }
+    moveEntry(picked.fromIso, picked.key, iso);
+    setPicked(null);
+  }
+
   function beginDrag(payload) {
     dragSession.current = payload;
     setDragging(payload);
@@ -833,6 +930,7 @@ export default function MemberSchedulePage() {
 
   function resetDrag() {
     dragSession.current = null;
+    setPicked(null);
     setDragging(null);
     setOverDate(null);
     setOverLibrary(false);
@@ -983,6 +1081,18 @@ export default function MemberSchedulePage() {
         </div>
       </header>
 
+      {picked && (
+        <div className="schedule-alert schedule-alert--picked" role="status">
+          <span>
+            {picked.type === "library"
+              ? t("member.schedule.pickHintLibrary", { name: picked.name })
+              : t("member.schedule.pickHintEntry", { name: picked.name })}
+          </span>
+          <button type="button" className="schedule-alert__action" onClick={() => setPicked(null)}>
+            {t("member.schedule.cancelPick")}
+          </button>
+        </div>
+      )}
       {error && <div className="schedule-alert">{error}</div>}
       {!error && savedMessage && (
         <div className="schedule-alert schedule-alert--success">{savedMessage}</div>
@@ -1165,6 +1275,8 @@ export default function MemberSchedulePage() {
                   workout={workout}
                   t={t}
                   dragging={dragging?.type === "library" && dragging.code === workout.code}
+                  picked={picked?.type === "library" && picked.code === workout.code}
+                  onPick={() => togglePickedLibrary(workout)}
                   used={weekUsedCodes.has(workout.code)}
                   onDragStart={() =>
                     beginDrag({ type: "library", code: workout.code })
@@ -1301,7 +1413,7 @@ export default function MemberSchedulePage() {
                 String(entry.source || "").toUpperCase() === "SYSTEM_OPTIONAL";
               const regular = entries.filter((entry) => !isOptionalEntry(entry));
               const optional = entries.filter(isOptionalEntry);
-              const shown = regular.slice(0, MAX_CHIPS_PER_CELL);
+              const shown = isNarrow ? regular : regular.slice(0, MAX_CHIPS_PER_CELL);
               const hidden = regular.length - shown.length;
               const optionalOpen = expandedOptional.has(cell.iso);
               const toggleOptional = () => setExpandedOptional((previous) => {
@@ -1313,11 +1425,15 @@ export default function MemberSchedulePage() {
               // Không gợi ý thả vào chính ô đang chứa chip được kéo.
               const isNoopTarget =
                 dragging?.type === "entry" && dragging.fromIso === cell.iso;
+              const isPickTarget =
+                Boolean(picked) && isEditable &&
+                !(picked.type === "entry" && picked.fromIso === cell.iso);
 
               return (
                 <div
                   key={cell.iso}
                   data-iso={cell.iso}
+                  onClick={picked ? () => handlePickDay(cell.iso) : undefined}
                   className={[
                     "calendar-cell",
                     cell.inMonth ? "" : "is-outside-month",
@@ -1331,11 +1447,15 @@ export default function MemberSchedulePage() {
                     // hiển thị rõ khác ngày có buổi tập.
                     isEditable && entries.length === 0 ? "is-rest-day" : "",
                     isOver ? "is-drop-target" : "",
+                    isPickTarget ? "is-pick-target" : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
                 >
                   <span className="calendar-cell__date">
+                    <span className="calendar-cell__weekday">
+                      {weekdayShort[(cell.date.getDay() + 6) % 7]} ·{" "}
+                    </span>
                     {cell.dayOfMonth}
                     {isToday && <span className="calendar-cell__today-tag">{t("member.schedule.today")}</span>}
                     {isPast && <span className="calendar-cell__past-tag">{t("member.schedule.past")}</span>}
@@ -1364,6 +1484,8 @@ export default function MemberSchedulePage() {
                         }
                         onDragEnd={resetDrag}
                         onRemove={() => removeFromDay(cell.iso, entry.key)}
+                        picked={picked?.type === "entry" && picked.key === entry.key}
+                        onPick={() => togglePickedEntry(entry, cell.iso)}
                         onOpen={() =>
                           setExerciseModal({
                             iso: cell.iso,
@@ -1411,6 +1533,8 @@ export default function MemberSchedulePage() {
                             }
                             onDragEnd={resetDrag}
                             onRemove={() => removeFromDay(cell.iso, entry.key)}
+                        picked={picked?.type === "entry" && picked.key === entry.key}
+                        onPick={() => togglePickedEntry(entry, cell.iso)}
                             onOpen={() =>
                               setExerciseModal({
                                 iso: cell.iso,
@@ -1445,7 +1569,7 @@ export default function MemberSchedulePage() {
       </div>
 
       <footer className="schedule-foot">
-        <p className="schedule-foot__tip">{tipText(dragging, overLibrary, t)}</p>
+        <p className="schedule-foot__tip">{tipText(dragging, overLibrary, picked, t)}</p>
         <p className="schedule-foot__count">
           {t("member.schedule.footCount", {
             used: weekUsedDays,
@@ -1535,7 +1659,13 @@ function groupEntries(entries) {
   }, {});
 }
 
-function tipText(dragging, overLibrary, t) {
+function tipText(dragging, overLibrary, picked, t) {
+  if (picked?.type === "library") {
+    return t("member.schedule.pickHintLibrary", { name: picked.name });
+  }
+  if (picked?.type === "entry") {
+    return t("member.schedule.pickHintEntry", { name: picked.name });
+  }
   if (dragging?.type === "entry") {
     return overLibrary
       ? t("member.schedule.tipMoveToLibrary")

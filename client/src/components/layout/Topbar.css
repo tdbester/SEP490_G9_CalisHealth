@@ -35,7 +35,11 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: var(--topbar-height);
+  /* Cộng thêm inset tai thỏ để nội dung không bị notch che khi viewport-fit=cover. */
+  height: calc(var(--topbar-height) + var(--safe-top, 0px));
+  padding-top: var(--safe-top, 0px);
+  padding-left: calc(16px + var(--safe-left, 0px));
+  padding-right: calc(16px + var(--safe-right, 0px));
   /* Topbar needs explicit dark bg when parent is light */
   background-color: #1A1230 !important;
   border-bottom: 1px solid var(--topbar-border);
@@ -532,6 +536,10 @@
 @media (max-width: 768px) {
   .topbar {
     padding: 0 12px;
+    /* Giữ safe-area sau shorthand padding ở trên (rule sau thắng rule trước). */
+    padding-top: var(--safe-top, 0px);
+    padding-left: calc(12px + var(--safe-left, 0px));
+    padding-right: calc(12px + var(--safe-right, 0px));
   }
 
   .topbar-right {

@@ -5,6 +5,7 @@
 }.admin-layout {
   font-family: var(--font-app);
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: #0c0822;
   font-feature-settings: "liga" 1, "calt" 1, "tnum" 1;
   font-variant-ligatures: common-ligatures contextual;
@@ -13,11 +14,12 @@
 
 .admin-content {
   margin-left: var(--sidebar-width);
-  padding-top: calc(var(--topbar-height) + 24px);
-  padding-left: 32px;
-  padding-right: 32px;
-  padding-bottom: 40px;
+  padding-top: calc(var(--topbar-height) + var(--safe-top, 0px) + 24px);
+  padding-left: calc(32px + var(--safe-left, 0px));
+  padding-right: calc(32px + var(--safe-right, 0px));
+  padding-bottom: calc(40px + var(--safe-bottom, 0px));
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: #0c0822;
   box-sizing: border-box;
   min-width: 0;
@@ -83,7 +85,7 @@
   .admin-content {
     padding-left: 12px;
     padding-right: 12px;
-    padding-top: calc(var(--topbar-height) + 16px);
-    padding-bottom: 28px;
+    padding-top: calc(var(--topbar-height) + var(--safe-top, 0px) + 16px);
+    padding-bottom: calc(28px + var(--safe-bottom, 0px));
   }
 }

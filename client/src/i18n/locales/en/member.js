@@ -223,6 +223,11 @@ export default {
     tipMoveToDay: "Drag the workout to another day of this week to move it, or drop it on a day that already has a workout to swap them.",
     tipDropToSchedule: "Drop the workout on a day of this week to schedule it.",
     tipDefault: "Tip: drag a scheduled workout to move it, or drop it back on the list to remove it.",
+    pickToSchedule: "Pick a day to schedule",
+    pickHintLibrary: "Selected “{name}” — tap a day this week to schedule it.",
+    pickHintEntry: "Selected “{name}” — tap the destination day to move this workout.",
+    cancelPick: "Cancel",
+    moveToDay: "Move workout",
     // ---- popup with the exercise list of a scheduled workout ----
     exercisesTitle: "Exercises in this workout",
     exercisesSubtitle: "Use the ⋮ button on an exercise to scale it down or pick up a harder version — suggestions only include exercises you have unlocked in the progression tree.",

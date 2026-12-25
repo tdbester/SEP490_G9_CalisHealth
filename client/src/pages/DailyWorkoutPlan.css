@@ -1,6 +1,7 @@
 /* Daily Workout Plan - Member view */
 .daily-plan-page {
   min-height: 100vh;
+  min-height: 100dvh;
   font-family: var(--font-app);
   background: linear-gradient(180deg, #05030F 0%, #0B0720 100%);
   padding: 2rem;

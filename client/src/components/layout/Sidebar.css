@@ -2,10 +2,11 @@
 .sidebar {
   font-family: var(--font-app);
   position: fixed;
-  top: var(--topbar-height);
+  top: calc(var(--topbar-height) + var(--safe-top, 0px));
   left: 0;
   width: var(--sidebar-width);
-  min-height: calc(100vh - var(--topbar-height));
+  min-height: calc(100vh - var(--topbar-height) - var(--safe-top, 0px));
+  min-height: calc(100dvh - var(--topbar-height) - var(--safe-top, 0px));
   background-color: var(--sidebar-bg);
   border-right: 1px solid var(--sidebar-border);
   z-index: 1200;

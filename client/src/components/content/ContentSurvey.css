@@ -19,6 +19,7 @@
   width: min(760px, 100%);
   /* Bước preview phải đọc như một màn hình: khung ngoài không cuộn, chỉ phần thân cuộn bên trong. */
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow: hidden;
   padding: 20px 24px 16px;
   gap: 12px;

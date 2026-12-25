@@ -64,6 +64,7 @@
   z-index: 1400;
   width: min(340px, calc(100vw - 24px));
   max-height: min(460px, calc(100vh - 80px));
+  max-height: min(460px, calc(100dvh - 80px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
