@@ -9,13 +9,14 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = new URL("../", import.meta.url);
-const read = (file) => readFileSync(new URL(file, root), "utf8");
+const read = (file) => readFileSync(new URL(file, root), "utf8").replace(/\r\n/g, "\n");
 const source = read("src/pages/VideoScanPage.jsx");
 const prefix = source.slice(0, source.indexOf('  return (\n    <div className="vs-page">'));
 assert(prefix.length > 100, "VideoScanPage render boundary must be found");
 const executable = prefix.replace(/^import .*;\r?\n/gm, "")
   .replace("export default function VideoScanPage", "function VideoScanPage")
   + "return { startScan, finishScan, phase, file, saveError, modelStatus };\n}\n"
+  + source.slice(source.indexOf("function fileFingerprint("), source.indexOf("function waitForVideo("))
   + source.slice(source.indexOf("function waitForVideo("))
   + "\nglobalThis.Page = VideoScanPage;";
 
@@ -45,8 +46,10 @@ function harness({ outcome = "done", count = 4, existing = [], failSave = false,
   function useRef(initial) {
     const index = cursor++;
     if (!(index in cells)) cells[index] = { current: initial };
-    // Hook order: finish ref, alive ref, save state, alive effect, next memo, video ref.
-    if (index === 5) cells[index].current = video;
+    // Hook order: finish ref(0), alive ref(1), save state, alive effect,
+    // priorSets memo, priorSubmissions memo, replaced state, pendingDuplicate
+    // state, autoStarted ref(8), nextExercises memo, video ref(10).
+    if (index === 10) cells[index].current = video;
     return cells[index];
   }
   function useMemo(fn, deps) {
@@ -112,12 +115,16 @@ function harness({ outcome = "done", count = 4, existing = [], failSave = false,
     api: { get: async () => ({ data: { hasReference: true } }) },
     trackingApi: { submitExerciseResult: async (payload) => { apiCalls++; submitted.push(JSON.parse(JSON.stringify(payload))); if (remainingSaveFailures-- > 0) throw Error("save failed"); return {}; } },
     readWorkoutOrigin: () => "/library",
+    readWorkoutSessionScope: () => null,
+    writeSessionProgress: () => {},
     addWorkoutResult: (value) => { const old = results.findIndex((r) => r.exerciseCode === value.exerciseCode); if (old >= 0) results.splice(old, 1); results.push(value); },
     sessionStorage: { setItem() {} }, URL: { createObjectURL: () => "blob:same-file", revokeObjectURL() {} },
     toast: { error() {} }, console: { error() {} }, clearTimeout, setTimeout: (callback) => setTimeout(callback, 0),
   });
   vm.runInContext(executable, context, { filename: fileURLToPath(new URL("src/pages/VideoScanPage.jsx", root)) });
-  const onBusyChange = (value) => { busy = value; };
+  // VideoScanPage báo pha hiện tại ("pick" | "scanning" | "saving" | ...) —
+  // chỉ "saving" mới chặn đóng/bận, còn lại đều không giữ busy.
+  const onBusyChange = (value) => { busy = value === "saving"; };
   function render() {
     cursor = 0;
     result = context.Page({ scanConfig: config, initialFile: file, embedded: true, onBusyChange });
@@ -247,7 +254,7 @@ await test("video review is isolated from camera-rest effects and preserves the 
   const detail = read("src/pages/ExerciseDetailPreview.jsx");
   assert(rest.includes("return review ? <VideoResultReview review={review} /> : <CameraRestCountdownPage />"));
   assert(!/setInterval|\/session\/tracking|getUserMedia/.test(review));
-  assert(review.includes("reopenUpload: true, preserveWorkout: true"));
+  assert(/reopenUpload:\s*true/.test(review) && /preserveWorkout:\s*true/.test(review));
   assert(review.includes('navigate("/session/result")'));
   assert(detail.includes("state?.index || state?.preserveWorkout"));
 });

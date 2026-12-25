@@ -64,14 +64,14 @@ export default function ExerciseDetailPreview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   // null | "video" | "camera" | "upload"
-  const [activeModal, setActiveModal] = useState(state?.reopenUpload ? "upload" : null);
+  const [activeModal, setActiveModal] = useState(state?.reopenUpload ? "upload" : state?.reopenCamera ? "camera" : null);
   /**
    * URL video demo của bài đã trả lỗi tải (404 khi asset bị xoá trên Cloudinary).
    * Lưu theo URL chứ không phải cờ boolean: khi chuyển sang bài khác URL đổi nên
    * trạng thái lỗi tự reset, không cần effect dọn tay.
    */
   const [failedVideoSrc, setFailedVideoSrc] = useState(null);
-  useEffect(() => { setActiveModal(state?.reopenUpload ? "upload" : null); }, [code, state?.reopenUpload]);
+  useEffect(() => { setActiveModal(state?.reopenUpload ? "upload" : state?.reopenCamera ? "camera" : null); }, [code, state?.reopenUpload, state?.reopenCamera]);
   const closeModal = () => setActiveModal(null);
 
   /**

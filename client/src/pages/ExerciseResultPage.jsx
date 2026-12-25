@@ -13,7 +13,6 @@ import { translateIssueList } from "../utils/demoFormIssues";
 import { contentText } from "../utils/exerciseLabels";
 import { stopSpeaking } from "../utils/voiceSpeech";
 import { aggregateCounts, averageSetAccuracy, plannedCompletion } from "../utils/setResults";
-import { applyFormPenalty, totalOccurrences } from "../utils/formAccuracy";
 import "./ExerciseResultPage.css";
 
 /** Ngưỡng đạt của bài tập — Figma hiển thị "Pass threshold: 70% accuracy". */
@@ -149,14 +148,8 @@ export default function ExerciseResultPage() {
           )
         : null;
       if (rate == null && itemTotal > 0) rate = Math.round((itemValid / itemTotal) * 100);
-      // Phạt nhẹ theo tỷ lệ lỗi thật của bài này (có trần phạt), không buff.
-      if (rate != null) {
-        rate = applyFormPenalty(
-          rate,
-          totalOccurrences(item.issueStats),
-          itemTotal,
-        ) ?? rate;
-      }
+      // Tỷ lệ đạt chuẩn = đạt chuẩn / tổng số (averageSetAccuracy đã theo công
+      // thức này) — không trừ phạt form; formScore là chỉ số riêng.
       if (rate != null) exerciseRates.push(rate);
     }
 

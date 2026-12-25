@@ -11,7 +11,8 @@ import trackingApi from "../api/tracking";
 import api from "../api/client";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
-import { applyFormPenalty, totalOccurrences } from "../utils/formAccuracy";
+import { writeSessionProgress } from "../utils/sessionProgress";
+import { readWorkoutSessionScope } from "../utils/workoutResults";
 import "./VideoScanPage.css";
 
 const MAX_BYTES = 500 * 1024 * 1024;
@@ -439,7 +440,9 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
           plannedRepsPerSet: isHold ? null : (targetReps ?? null),
           plannedSecondsPerSet: isHold ? (targetSeconds ?? null) : null,
           plannedRestSeconds: state?.restSeconds ?? null,
-          finalAccuracy: applyFormPenalty(computedAccuracy, totalOccurrences(issueStats), total) ?? computedAccuracy,
+          // Tỷ lệ đạt chuẩn = số đạt chuẩn / tổng số ghi nhận (không phạt thêm
+          // form: chất lượng tư thế đã có formScore riêng). 12/12 phải hiện 100%.
+          finalAccuracy: computedAccuracy,
         });
         serverAccuracy = response?.cleanRate != null ? Number(response.cleanRate) : null;
       } catch (err) {
@@ -452,13 +455,31 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     }
     if (!aliveRef.current) return;
 
-    // Phạt nhẹ theo tỷ lệ lỗi thật (số lần phạm lỗi / số rep hoặc số giây đã
-    // quét) và có trần phạt, thay vì chặn trần theo số khớp bị cảnh báo.
-    const finalAccuracy = applyFormPenalty(
-      serverAccuracy ?? computedAccuracy,
-      totalOccurrences(issueStats),
-      total,
-    ) ?? computedAccuracy;
+    // Tỷ lệ đạt chuẩn = số đạt chuẩn / tổng số ghi nhận. Ưu tiên % sạch server
+    // tự tính lại từ set (cùng công thức), fallback về computedAccuracy tại
+    // client. Chất lượng form nằm ở formScore riêng, không trừ vào tỉ lệ này.
+    const finalAccuracy = serverAccuracy != null ? Math.round(serverAccuracy) : computedAccuracy;
+
+    // Ghi tiến độ trong ngày ngay sau mỗi video (kể cả khi chưa đủ set): nút
+    // "Lưu và thoát" ở /session/rest và "Tiếp tục tập" ở /plan/thư viện mở lại
+    // đúng bài, đúng set kế tiếp, giữ nguyên các set đã quét bằng video — dù
+    // chưa gửi server (server chỉ nhận khi đủ set của bài).
+    try {
+      const scope = readWorkoutSessionScope() || `exercise:${exerciseCode}`;
+      const normalizedForProgress = validSets.map((s, idx) => ({
+        ...s,
+        setNumber: idx + 1,
+      }));
+      writeSessionProgress(scope, {
+        exerciseCode,
+        exerciseIndex: state?.index ?? 0,
+        setNumber: normalizedForProgress.length + 1,
+        completedSets: normalizedForProgress,
+        mode: "video",
+      });
+    } catch {
+      // Bộ nhớ đầy / private mode -> bỏ qua, vẫn mở màn kết quả video.
+    }
 
     // Tích lũy vào buổi tập để màn kết quả cuối tổng hợp.
     addWorkoutResult({

@@ -84,6 +84,16 @@ public class MemberPlanBuilderService {
      */
     @Transactional
     public boolean buildFromProfile(String email) {
+        return buildFromProfile(email, false);
+    }
+
+    /**
+     * Như {@link #buildFromProfile(String)} nhưng khi {@code equipmentChanged} thì
+     * xoá các buổi hệ thống cũ không còn dùng được với dụng cụ mới trước khi
+     * dựng lại lịch (thay vì giữ lại dưới dạng {@code SYSTEM_OPTIONAL}).
+     */
+    @Transactional
+    public boolean buildFromProfile(String email, boolean equipmentChanged) {
         User user = users.findByEmail(email).orElse(null);
         if (user == null) {
             return false;
@@ -101,13 +111,48 @@ public class MemberPlanBuilderService {
                     user.getId(), levelName(profile), goalOf(profile));
             return false;
         }
+        List<String> owned = ownedEquipment(profile);
         Map<LocalDate, WorkoutEntry> plan = spreadTrainingDays(template, WeeklyRhythm.today(),
-                rhythmRule(profile), ownedEquipment(profile), user.getId());
+                rhythmRule(profile), owned, user.getId());
+        if (equipmentChanged) {
+            // Doi dung cu: cac buoi he thong cu (SYSTEM va SYSTEM_OPTIONAL) chua
+            // tap tu hom nay tro di khong con dung duoc nua -> xoa sach truoc khi
+            // dung lai theo dung cu moi, tranh member thay bai can day khang luc
+            // da bo chon van con trong lich ("nủa moi nủa cu").
+            purgePendingSystemEntries(user, WeeklyRhythm.today());
+        }
         if (plan.isEmpty()) {
             return false;
         }
-        applyToSchedule(user, template, plan);
+        applyToSchedule(user, template, plan, equipmentChanged);
         return true;
+    }
+
+    /**
+     * Xoa cac buoi he thong chua tap (SYSTEM / SYSTEM_OPTIONAL, PENDING) chua
+     * cac ngay tu {@code from} tro di. Buoo MANUAL va buoi da COMPLETED/SKIPPED
+     * la du lieu that cua member -> giu nguyen.
+     */
+    private void purgePendingSystemEntries(User user, LocalDate from) {
+        if (user == null || from == null) {
+            return;
+        }
+        for (MemberSchedule schedule : schedules.findByUserIdOrderByPlanMonthDesc(user.getId())) {
+            List<MemberScheduleEntry> stale = schedule.getEntries().stream()
+                    .filter(entry -> entry.getScheduleDate() != null
+                            && !entry.getScheduleDate().isBefore(from))
+                    .filter(entry -> isSource(entry, SOURCE_SYSTEM)
+                            || isSource(entry, SOURCE_SYSTEM_OPTIONAL))
+                    .filter(entry -> !isDone(entry))
+                    .toList();
+            if (stale.isEmpty()) {
+                continue;
+            }
+            stale.forEach(schedule.getEntries()::remove);
+            schedules.save(schedule);
+            log.info("Removed {} stale system workout(s) after equipment change for member {}",
+                    stale.size(), user.getId());
+        }
     }
 
     /**
@@ -335,6 +380,11 @@ public class MemberPlanBuilderService {
      */
     private void applyToSchedule(User user, DailyPlanTemplate template,
                                  Map<LocalDate, WorkoutEntry> plan) {
+        applyToSchedule(user, template, plan, false);
+    }
+
+    private void applyToSchedule(User user, DailyPlanTemplate template,
+                                 Map<LocalDate, WorkoutEntry> plan, boolean equipmentChanged) {
         for (Map.Entry<LocalDate, WorkoutEntry> item : plan.entrySet()) {
             LocalDate date = item.getKey();
             MemberSchedule schedule = findOrCreateSchedule(user, date.withDayOfMonth(1));
@@ -353,10 +403,19 @@ public class MemberPlanBuilderService {
             if (alreadyPlanned) {
                 continue;
             }
-            // Buổi SYSTEM cũ (chưa tập) -> giữ lại dưới dạng optional; chỉ giữ
-            // một bản optional mới nhất cho mỗi ngày để lịch không phình ra.
+            // Buổi SYSTEM cũ (chưa tập): đổi dụng cụ -> XOÁ hẳn (member không có
+            // dụng cụ thì không được thấy buổi cũ nữa); đổi cấu hình khác -> giữ
+            // lại dưới dạng optional ("nửa mới nửa cũ").
             boolean changed = false;
             for (MemberScheduleEntry entry : sameDay) {
+                if (equipmentChanged) {
+                    if ((isSource(entry, SOURCE_SYSTEM) || isSource(entry, SOURCE_SYSTEM_OPTIONAL))
+                            && !isDone(entry)) {
+                        schedule.getEntries().remove(entry);
+                        changed = true;
+                    }
+                    continue;
+                }
                 if (!isSource(entry, SOURCE_SYSTEM) || isDone(entry)) {
                     continue;
                 }

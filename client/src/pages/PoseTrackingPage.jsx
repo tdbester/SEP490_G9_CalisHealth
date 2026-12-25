@@ -21,7 +21,6 @@ import { createDemoScoringSession } from "../utils/demoScoringSession";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
 import { contentText } from "../utils/exerciseLabels";
-import { applyFormPenalty, totalOccurrences } from "../utils/formAccuracy";
 import { mediaUrl } from "../api/contentManager";
 import { toast } from "react-toastify";
 import "./PoseTrackingPage.css";
@@ -886,19 +885,14 @@ export default function PoseTrackingPage() {
       ]),
     );
 
-    // Độ chính xác cuối tại client = % clean thật trừ phạt lỗi form (cùng công
-    // thức áp cho màn kết quả) -> gửi lên để /tracking/assessment dùng đúng
-    // số này thay vì tự tính lại khác với màn kết quả buổi tập.
+    // Tỷ lệ đạt chuẩn = số đạt chuẩn / tổng số ghi nhận (không phạt form; chất
+    // lượng tư thế nằm ở formScore riêng). Gửi lên để /tracking/assessment dùng
+    // đúng số này thay vì tự tính lại khác với màn kết quả buổi tập.
     const clientCountedForFinal = isHold ? totalSeconds : totalReps;
     const clientCleanForFinal = isHold ? cleanSeconds : validReps;
-    const clientBaseForFinal = clientCountedForFinal > 0
+    const clientFinalAccuracy = clientCountedForFinal > 0
       ? Math.round((clientCleanForFinal / clientCountedForFinal) * 100)
       : 0;
-    const clientFinalAccuracy = applyFormPenalty(
-      clientBaseForFinal,
-      totalOccurrences(issueStats),
-      clientCountedForFinal,
-    ) ?? clientBaseForFinal;
 
     // Accuracy lấy từ server (% clean) nếu gửi được, không thì tính tại client.
     let accuracy = null;
@@ -937,13 +931,8 @@ export default function PoseTrackingPage() {
       const clean = isHold ? cleanSeconds : validReps;
       accuracy = counted > 0 ? Math.round((clean / counted) * 100) : 0;
     }
-    // Phạt nhẹ theo tỷ lệ lỗi thật (số lần phạm lỗi / tổng rep hoặc tổng giây)
-    // và có trần phạt, thay vì chặn trần theo số khớp bị cảnh báo.
-    accuracy = applyFormPenalty(
-      accuracy,
-      totalOccurrences(issueStats),
-      isHold ? totalSeconds : totalReps,
-    ) ?? accuracy;
+    // Tỷ lệ đạt chuẩn = đạt chuẩn / tổng số (fallback ở trên đã đúng công thức
+    // này; server cleanRate cũng cùng công thức) — formScore là chỉ số riêng.
 
     // Tích lũy kết quả bài này vào buổi tập -> màn kết quả cuối tổng hợp.
     const validCount = isHold ? cleanSeconds : validReps;
@@ -1044,6 +1033,7 @@ export default function PoseTrackingPage() {
       exerciseIndex: config.index,
       setNumber: currentSetNumber,
       completedSets: finishedSets.slice(0, Math.max(0, currentSetNumber - 1)),
+      mode: "camera",
     });
 
     try {
@@ -1119,6 +1109,7 @@ export default function PoseTrackingPage() {
       exerciseIndex: config.index,
       setNumber: currentSetNumber + 1,
       completedSets: finishedSets,
+      mode: "camera",
     });
 
     // Lưu snapshot lỗi form theo từng set trước khi rời màn.
@@ -1316,7 +1307,7 @@ export default function PoseTrackingPage() {
     if (!resumeRestoreRef.current) return;
     resumeRestoreRef.current = false;
 
-    let saved = location.state?.completedSets;
+    let saved = location.state?.resumeCompletedSets || location.state?.completedSets;
     if (!Array.isArray(saved)) {
       saved = readSessionProgress(readWorkoutSessionScope())?.completedSets || [];
     }

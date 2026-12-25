@@ -129,6 +129,11 @@ export function startLibraryWorkout(navigate, exercises, { restart = false, scop
       // Có tiến độ trong ngày -> màn tập khôi phục đúng set đang dở.
       resumeCompletedSets: resume?.completedSets || undefined,
       nextSetNumber: resume?.setNumber,
+      resumeMode: resume?.mode || null,
+      priorSets: resume?.mode === "video" ? resume.completedSets : undefined,
+      reopenUpload: resume?.mode === "video",
+      reopenCamera: resume?.mode === "camera",
+      preserveWorkout: restart ? undefined : Boolean(resume?.completedSets?.length),
     },
   });
   return true;
@@ -179,6 +184,11 @@ export function startLibraryExercise(navigate, exercise, { restart = false, scop
       // Có tiến độ trong ngày -> màn tập khôi phục đúng set đang dở.
       resumeCompletedSets: resume?.completedSets || undefined,
       nextSetNumber: resume?.setNumber,
+      resumeMode: resume?.mode || null,
+      priorSets: resume?.mode === "video" ? resume.completedSets : undefined,
+      reopenUpload: resume?.mode === "video",
+      reopenCamera: resume?.mode === "camera",
+      preserveWorkout: restart ? undefined : Boolean(resume?.completedSets?.length),
     },
   });
   return true;

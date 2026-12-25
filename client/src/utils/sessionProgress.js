@@ -137,6 +137,7 @@ export function readSessionProgress(scope, date = new Date()) {
     exerciseIndex,
     setNumber,
     completedSets,
+    mode: entry.mode || null,
     updatedAt: Number(entry.updatedAt) || 0,
   };
 }
@@ -183,6 +184,8 @@ export function writeSessionProgress(scope, patch = {}, date = new Date()) {
     exerciseIndex,
     setNumber,
     completedSets,
+    // Mode cua set cuoi cung (camera/video) de resume mo dung popup.
+    mode: patch.mode ?? previous.mode ?? null,
     updatedAt: Date.now(),
   };
   writeDayMap(entries, date);

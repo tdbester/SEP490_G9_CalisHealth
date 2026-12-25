@@ -9,6 +9,8 @@ import { removeSet } from "../utils/setResults";
 import { buildRestSummary } from "../utils/restSummary";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
+import { writeSessionProgress } from "../utils/sessionProgress";
+import { readWorkoutSessionScope, readWorkoutOrigin } from "../utils/workoutResults";
 import "./RestCountdownPage.css";
 
 /** Key lưu cấu hình phiên để sống sót khi F5 (location.state mất khi reload). */
@@ -321,6 +323,63 @@ function CameraRestCountdownPage() {
     });
   };
 
+  /**
+   * "Luu va thoat" -> ghi tien do trong ngay (mode camera) roi roi man,
+   * giu nguyen completedSets de "Tiep tuc tap" o /plan/thu vien khoi phuc
+   * dung set. Khac voi End workout (ket thuc han -> /session/result).
+   */
+  const handleSaveAndExit = useCallback(() => {
+    stopSpeaking();
+    const code = config.exerciseCode || state?.exerciseCode || "";
+    if (code) {
+      writeSessionProgress(readWorkoutSessionScope() || `exercise:${code}`, {
+        exerciseCode: code,
+        exerciseIndex: config.index ?? state?.index ?? 0,
+        setNumber: nextSetNumber,
+        completedSets,
+        mode: "camera",
+      });
+    }
+    try {
+      sessionStorage.removeItem(COMPLETED_SETS_KEY);
+      sessionStorage.removeItem(LAST_SET_KEY);
+      sessionStorage.removeItem("calishealth.workout.videoReview");
+    } catch { /* khong quan trong */ }
+    navigate(readWorkoutOrigin() || "/plan");
+  }, [config.exerciseCode, config.index, state?.exerciseCode, state?.index, completedSets, nextSetNumber, navigate]);
+
+  /**
+   * Hybrid: set ke tiep upload video thay vi tap truc tiep. Truyen toan bo
+   * set camera da xong lam priorSets de VideoScan noi tiep dung so hieu set.
+   */
+  const handleUploadNextSet = useCallback(() => {
+    stopSpeaking();
+    const code = config.exerciseCode || state?.exerciseCode || "";
+    if (!code) return;
+    writeSessionProgress(readWorkoutSessionScope() || `exercise:${code}`, {
+      exerciseCode: code,
+      exerciseIndex: config.index ?? state?.index ?? 0,
+      setNumber: nextSetNumber,
+      completedSets,
+      mode: "video",
+    });
+    navigate(`/exercises/${encodeURIComponent(code)}`, {
+      state: {
+        ...config,
+        exerciseCode: code,
+        index: config.index ?? state?.index,
+        total: config.total ?? state?.total,
+        nextExercises,
+        priorSets: completedSets,
+        resumeCompletedSets: completedSets,
+        priorSubmissions: state?.priorSubmissions || [],
+        nextSetNumber,
+        reopenUpload: true,
+        preserveWorkout: true,
+      },
+    });
+  }, [config, state, completedSets, nextSetNumber, nextExercises, navigate]);
+
   /** Hết set cuối thì không còn set kế tiếp — nút chính chuyển sang kết thúc buổi tập. */
 
   /**
@@ -557,6 +616,20 @@ function CameraRestCountdownPage() {
               : t("member.rest.skipRestAction", { count: nextSetNumber })}
           </button>
 
+          {!isLastSet && (
+            <button type="button" className="rc-redo-btn" onClick={handleUploadNextSet}>
+              <span className="rc-redo-btn__text">
+                {t("member.rest.uploadNextSet", { count: nextSetNumber })}
+                <span className="rc-redo-btn__hint">{t("member.rest.saveAndExitHint")}</span>
+              </span>
+            </button>
+          )}
+          <button type="button" className="rc-redo-btn" onClick={handleSaveAndExit}>
+            <span className="rc-redo-btn__text">
+              {t("member.rest.saveAndExit")}
+              <span className="rc-redo-btn__hint">{t("member.rest.saveAndExitHint")}</span>
+            </span>
+          </button>
           <button type="button" className="rc-end-btn" onClick={handleEndWorkout}>
             <span className="rc-end-dot" aria-hidden="true" />
             {t("member.rest.endWorkout")}

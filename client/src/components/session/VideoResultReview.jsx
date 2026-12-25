@@ -2,6 +2,9 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import SessionTopbar from "./SessionTopbar";
 import { JOINT_LABEL_KEYS } from "../../utils/demoFormIssues";
+import { writeSessionProgress } from "../../utils/sessionProgress";
+import { readWorkoutSessionScope, readWorkoutOrigin } from "../../utils/workoutResults";
+import { stopSpeaking } from "../../utils/voiceSpeech";
 import "../../pages/RestCountdownPage.css";
 
 /** Uploaded videos are reviewed without starting a rest timer or a camera. */
@@ -60,6 +63,35 @@ export default function VideoResultReview({ review }) {
       nextExercises: review.nextExercises.slice(1), preserveWorkout: true,
     },
   });
+  // Hybrid: set ke tiep tap truc tiep bang camera, giu nguyen cac set video da xong.
+  const continueLive = () => navigate(`/exercises/${encodeURIComponent(review.exerciseCode)}`, {
+    state: {
+      ...review,
+      resumeCompletedSets: setResults,
+      nextSetNumber,
+      reopenCamera: true,
+      preserveWorkout: true,
+    },
+  });
+  // Luu va thoat: ghi tien do trong ngay (mode video) roi roi man, de
+  // "Tiep tuc tap" o /plan/thu vien mo lai dung bai, dung set ke tiep.
+  const handleSaveAndExit = () => {
+    try { stopSpeaking(); } catch { /* khong quan trong */ }
+    const scope = readWorkoutSessionScope() || `exercise:${review.exerciseCode}`;
+    writeSessionProgress(scope, {
+      exerciseCode: review.exerciseCode,
+      exerciseIndex: review.index ?? 0,
+      setNumber: nextSetNumber,
+      completedSets: setResults,
+      mode: "video",
+    });
+    try {
+      sessionStorage.removeItem("calishealth.workout.videoReview");
+      sessionStorage.removeItem("calishealth.tracking.completedSets");
+      sessionStorage.removeItem("calishealth.tracking.lastSet");
+    } catch { /* khong quan trong */ }
+    navigate(readWorkoutOrigin() || "/plan");
+  };
   return (
     <div className="rc-page">
       <SessionTopbar onBack={redo} />
@@ -119,6 +151,19 @@ export default function VideoResultReview({ review }) {
           )}
           <button type="button" className="rc-redo-btn" onClick={redo}>{text("Làm lại · Tải video khác", "Redo · Upload another video")}</button>
           {!review.needsMoreSets && next && <button type="button" className="rc-skip-btn" onClick={advance}>{text("Bài tập tiếp theo", "Next exercise")}</button>}
+          {review.needsMoreSets && (
+            <button type="button" className="rc-redo-btn" onClick={continueLive}>
+              <span className="rc-redo-btn__text">
+                {t("member.rest.liveNextSet", { count: nextSetNumber })}
+              </span>
+            </button>
+          )}
+          <button type="button" className="rc-redo-btn" onClick={handleSaveAndExit}>
+            <span className="rc-redo-btn__text">
+              {t("member.rest.saveAndExit")}
+              <span className="rc-redo-btn__hint">{t("member.rest.saveAndExitHint")}</span>
+            </span>
+          </button>
           <button type="button" className="rc-end-btn" onClick={() => navigate("/session/result")}>
             {!review.needsMoreSets && !next
               ? text("Xem kết quả buổi tập", "View workout results")

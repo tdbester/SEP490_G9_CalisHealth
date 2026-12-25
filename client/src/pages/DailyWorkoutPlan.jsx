@@ -203,6 +203,11 @@ export default function DailyWorkoutPlan() {
         // Tiếp tục buổi đang dở -> màn tập khôi phục đúng set đã dừng.
         resumeCompletedSets: resumePoint?.completedSets,
         nextSetNumber: resumePoint?.setNumber,
+        resumeMode: resumePoint?.mode || null,
+        priorSets: resumePoint?.mode === "video" ? resumePoint.completedSets : undefined,
+        reopenUpload: resumePoint?.mode === "video",
+        reopenCamera: resumePoint?.mode === "camera",
+        preserveWorkout: Boolean(resumePoint?.completedSets?.length),
         nextExercises: workout.exercises.slice(index + 1).map((item) => ({
           exerciseCode: item.exerciseCode,
           exerciseName: item.exerciseName,
