@@ -18,6 +18,7 @@
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
+  color-scheme: dark;
   background: radial-gradient(
       120% 90% at 50% 0%,
       rgba(59, 29, 122, 0.55) 0%,

@@ -40,7 +40,14 @@ export default function CameraCheckModal({ bodyDetected = false, onReady, onUplo
     let stream;
     let cancelled = false;
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "user" }, audio: false })
+      .getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      })
       .then((media) => {
         if (cancelled) {
           media.getTracks().forEach((track) => track.stop());

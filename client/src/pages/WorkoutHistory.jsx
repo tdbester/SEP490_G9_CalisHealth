@@ -285,15 +285,22 @@ export default function WorkoutHistory() {
             </span>
           )}
           <div className="wh-date-picker">
-            <CalendarTodayOutlinedIcon className="wh-date-picker__icon" aria-hidden="true" />
+            <button
+              type="button"
+              className={`wh-icon-btn ${isFiltered ? "active" : ""}`}
+              aria-label={t("member.history.searchByDate")}
+              onClick={openDatePicker}
+            >
+              <CalendarTodayOutlinedIcon />
+            </button>
             <input
               ref={dateInputRef}
               type="date"
-              aria-label={t("member.history.searchByDate")}
+              tabIndex={-1}
+              aria-hidden="true"
               max={todayStr()}
               value={date || ""}
               onChange={(e) => setDate(e.target.value || null)}
-              onClick={openDatePicker}
             />
           </div>
         </div>

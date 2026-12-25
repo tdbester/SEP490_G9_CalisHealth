@@ -4,6 +4,7 @@
 .survey-page {
   min-height: 100vh;
   min-height: 100dvh;
+  color-scheme: dark;
   display: flex;
   flex-direction: column;
   align-items: center;

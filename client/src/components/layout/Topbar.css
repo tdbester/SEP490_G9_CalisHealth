@@ -323,6 +323,10 @@
 .topbar-popover {
   position: absolute;
   top: calc(var(--topbar-height) - 2px);
+  max-height: calc(100vh - var(--topbar-height) - var(--safe-top, 0px) - 16px);
+  max-height: calc(100dvh - var(--topbar-height) - var(--safe-top, 0px) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 1400;
   width: min(310px, calc(100vw - 24px));
   padding: 12px;

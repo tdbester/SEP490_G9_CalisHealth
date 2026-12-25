@@ -2,6 +2,7 @@
 .pt-page {
   min-height: 100vh;
   min-height: 100dvh;
+  color-scheme: dark;
   background: #0d0b1a;
   color: #fff;
   display: flex;
