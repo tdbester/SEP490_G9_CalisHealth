@@ -9,7 +9,7 @@ import { removeSet } from "../utils/setResults";
 import { buildRestSummary } from "../utils/restSummary";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
-import { writeSessionProgress } from "../utils/sessionProgress";
+import { writeSessionProgress, readSessionProgress } from "../utils/sessionProgress";
 import { readWorkoutSessionScope, readWorkoutOrigin } from "../utils/workoutResults";
 import "./RestCountdownPage.css";
 
@@ -363,6 +363,7 @@ function CameraRestCountdownPage() {
       completedSets,
       mode: "video",
     });
+    const savedSubmissions = readSessionProgress(readWorkoutSessionScope() || `exercise:${code}`)?.submissions || [];
     navigate(`/exercises/${encodeURIComponent(code)}`, {
       state: {
         ...config,
@@ -372,7 +373,9 @@ function CameraRestCountdownPage() {
         nextExercises,
         priorSets: completedSets,
         resumeCompletedSets: completedSets,
-        priorSubmissions: state?.priorSubmissions || [],
+        priorSubmissions: (Array.isArray(state?.priorSubmissions) && state.priorSubmissions.length > 0)
+          ? state.priorSubmissions
+          : savedSubmissions,
         nextSetNumber,
         reopenUpload: true,
         preserveWorkout: true,

@@ -84,6 +84,7 @@ export default function VideoResultReview({ review }) {
       setNumber: nextSetNumber,
       completedSets: setResults,
       mode: "video",
+      submissions: Array.isArray(review.priorSubmissions) ? review.priorSubmissions : [],
     });
     try {
       sessionStorage.removeItem("calishealth.workout.videoReview");

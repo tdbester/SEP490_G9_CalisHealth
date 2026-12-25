@@ -760,13 +760,38 @@ public class MemberTrackingRepository {
         );
         int totalSets = totalSetsCount == null ? 0 : totalSetsCount;
 
+        // Tỉ lệ lần đúng = trung bình accuracy của MỌI buổi COMPLETED có số đo form
+        // (toàn thời gian, không phụ thuộc ngày/category đang lọc ở danh sách).
+        Double averageAccuracyValue = jdbcTemplate.queryForObject(
+                """
+                SELECT AVG(session_acc) FROM (
+                    SELECT COALESCE(
+                        (SELECT AVG(ssr.form_score) FROM session_set_results ssr
+                         JOIN session_exercise_results s2 ON s2.id = ssr.session_exercise_result_id
+                         WHERE s2.workout_session_id = ws.id AND ssr.form_score IS NOT NULL),
+                        (SELECT AVG(s2.form_score) FROM session_exercise_results s2
+                         WHERE s2.workout_session_id = ws.id AND s2.form_score IS NOT NULL)
+                    ) AS session_acc
+                    FROM workout_sessions ws
+                    WHERE ws.member_profile_id = ?
+                      AND ws.status = 'COMPLETED'
+                ) x
+                WHERE session_acc IS NOT NULL
+                """,
+                Double.class,
+                profileId
+        );
+        Integer averageAccuracy = averageAccuracyValue != null ? (int) Math.round(averageAccuracyValue) : null;
+
         WorkoutHistorySummaryDto summary = new WorkoutHistorySummaryDto(
                 totalWorkouts,
                 totalMinutes,
                 totalHours,
                 cleanRepRatio,
                 ((Number) repsHoldMap.get("hold_sec")).intValue(),
-                totalSets
+                totalSets,
+                averageAccuracy,
+                (int) totalReps
         );
 
         return new WorkoutHistoryResponse(summary, workouts);

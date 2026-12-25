@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import UndoRoundedIcon from "@mui/icons-material/UndoRounded";
 import {
   clearSessionProgress,
   exerciseScope,
@@ -109,9 +110,11 @@ export default function SessionResumeActions({
       <button
         type="button"
         className={secondaryClassName}
+        style={canResume ? { display: "inline-flex", alignItems: "center", gap: 8, backgroundColor: "#eab308", borderColor: "#ca8a04", color: "#1c1917" } : undefined}
         onClick={handleRestart}
         disabled={disabled}
       >
+        {canResume && <UndoRoundedIcon sx={{ fontSize: 18 }} />}
         {canResume ? t("member.session.restartWorkout") : t("member.catalog.startWorkout")}
       </button>
     </>

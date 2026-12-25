@@ -11,7 +11,7 @@ import trackingApi from "../api/tracking";
 import api from "../api/client";
 import { addWorkoutResult, readWorkoutOrigin } from "../utils/workoutResults";
 import { createDemoScoringSession } from "../utils/demoScoringSession";
-import { writeSessionProgress } from "../utils/sessionProgress";
+import { writeSessionProgress, readSessionProgress } from "../utils/sessionProgress";
 import { readWorkoutSessionScope } from "../utils/workoutResults";
 import "./VideoScanPage.css";
 
@@ -53,10 +53,19 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     [state?.priorSets],
   );
   /** Video đã gửi trước đó: { fingerprint, setCount } để phát hiện gửi trùng. */
-  const priorSubmissions = useMemo(
-    () => (Array.isArray(state?.priorSubmissions) ? state.priorSubmissions : []),
-    [state?.priorSubmissions],
-  );
+  const priorSubmissions = useMemo(() => {
+    if (Array.isArray(state?.priorSubmissions) && state.priorSubmissions.length > 0) {
+      return state.priorSubmissions;
+    }
+    // Resume ("Tiếp tục tập") có thể mất route state -> đọc fingerprint đã lưu
+    // trong tiến độ hôm nay để vẫn cảnh báo trùng file.
+    try {
+      const scope = readWorkoutSessionScope() || `exercise:${exerciseCode}`;
+      return readSessionProgress(scope)?.submissions || [];
+    } catch {
+      return [];
+    }
+  }, [state?.priorSubmissions, exerciseCode]);
   /**
    * Gửi lại một video đã dùng: tiến độ của video đó bị gỡ và thay bằng kết
    * quả lần quét mới thay vì cộng dồn thêm set.
@@ -464,6 +473,17 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
     // "Lưu và thoát" ở /session/rest và "Tiếp tục tập" ở /plan/thư viện mở lại
     // đúng bài, đúng set kế tiếp, giữ nguyên các set đã quét bằng video — dù
     // chưa gửi server (server chỉ nhận khi đủ set của bài).
+    // Danh sách video đã gửi (thay thế mục cũ nếu quét lại cùng video) — phải
+    // ghi luôn vào tiến độ hôm nay để "Tiếp tục tập" vẫn cảnh báo trùng file.
+    const submission = {
+      fingerprint: fileFingerprint(file),
+      setCount: validSets.length - effectivePriorSets.length,
+      startIndex: effectivePriorSets.length,
+    };
+    const nextSubmissions = [
+      ...effectivePriorSubmissions.filter((item) => item.fingerprint !== submission.fingerprint),
+      submission,
+    ];
     try {
       const scope = readWorkoutSessionScope() || `exercise:${exerciseCode}`;
       const normalizedForProgress = validSets.map((s, idx) => ({
@@ -476,6 +496,7 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
         setNumber: normalizedForProgress.length + 1,
         completedSets: normalizedForProgress,
         mode: "video",
+        submissions: nextSubmissions,
       });
     } catch {
       // Bộ nhớ đầy / private mode -> bỏ qua, vẫn mở màn kết quả video.
@@ -503,21 +524,10 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
 
     setPhase("done");
 
-    // Danh sách video đã gửi (thay thế mục cũ nếu quét lại cùng video).
-    // `startIndex` ghi vị trí bắt đầu của video trong mảng set -> quét lại
-    // video đó thì gỡ đúng các set của nó, không phải đoán theo số lượng cuối.
-    const submission = {
-      fingerprint: fileFingerprint(file),
-      setCount: validSets.length - effectivePriorSets.length,
-      startIndex: effectivePriorSets.length,
-    };
     const videoReview = {
       ...state,
       priorSets: effectivePriorSets,
-      priorSubmissions: [
-        ...effectivePriorSubmissions.filter((item) => item.fingerprint !== submission.fingerprint),
-        submission,
-      ],
+      priorSubmissions: nextSubmissions,
       exerciseCode, exerciseName, category: isHold ? "HOLD" : "REPS",
       sets, reps: targetReps, durationSeconds: targetSeconds,
       nextExercises, valid, invalid, totalCount: total,

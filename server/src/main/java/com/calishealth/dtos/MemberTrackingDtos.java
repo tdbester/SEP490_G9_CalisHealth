@@ -92,13 +92,15 @@ public final class MemberTrackingDtos {
             int totalWorkouts,
             int totalMinutes,
             double totalHours,
-            Integer cleanRepRatio, // valid ÷ tổng rep bài REPS; null khi chưa có rep nào
+            Integer cleanRepRatio, // valid ÷ tổng rep bài REPS; null khi chưa có rep nào (giữ tương thích)
             int totalHoldSeconds, // tổng thời gian giữ của bài HOLD
-            int totalSets // tổng số hiệp toàn thời gian (SUM sets_completed)
+            int totalSets, // tổng số hiệp toàn thời gian (SUM sets_completed) — giữ tương thích
+            Integer averageAccuracy, // trung bình accuracy của mọi buổi COMPLETED có số đo form
+            int totalReps // tổng rep của bài REPS toàn thời gian
     ) {
         public WorkoutHistorySummaryDto(int totalWorkouts, int totalMinutes, double totalHours,
                                         Integer cleanRepRatio, int totalHoldSeconds) {
-            this(totalWorkouts, totalMinutes, totalHours, cleanRepRatio, totalHoldSeconds, 0);
+            this(totalWorkouts, totalMinutes, totalHours, cleanRepRatio, totalHoldSeconds, 0, null, 0);
         }
     }
 

@@ -4,6 +4,7 @@ import Modal from '../components/Modal';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import UndoRoundedIcon from '@mui/icons-material/UndoRounded';
 import { memberScheduleApi } from '../api/memberSchedule';
 import { profileApi } from '../api/profile';
 import { equipmentLabel, equipmentNote } from '../utils/equipmentNote';
@@ -205,6 +206,7 @@ export default function DailyWorkoutPlan() {
         nextSetNumber: resumePoint?.setNumber,
         resumeMode: resumePoint?.mode || null,
         priorSets: resumePoint?.mode === "video" ? resumePoint.completedSets : undefined,
+        priorSubmissions: resumePoint?.submissions || [],
         reopenUpload: resumePoint?.mode === "video",
         reopenCamera: resumePoint?.mode === "camera",
         preserveWorkout: Boolean(resumePoint?.completedSets?.length),
@@ -622,7 +624,7 @@ export default function DailyWorkoutPlan() {
 
               <button
                 type="button"
-                className="start-button"
+                className={`start-button${resumeByWorkout[workout.workoutCode] || progress.completed.includes(workout.workoutCode) ? " is-restart" : ""}`}
                 data-guide={workoutIndex === 0 ? "plan-start" : undefined}
                 onClick={() => (
                   resumeByWorkout[workout.workoutCode] || progress.completed.includes(workout.workoutCode)
@@ -631,6 +633,9 @@ export default function DailyWorkoutPlan() {
                 )}
                 disabled={workout.exercises.length === 0 || equipmentChecking}
               >
+                {(resumeByWorkout[workout.workoutCode] || progress.completed.includes(workout.workoutCode)) && (
+                  <UndoRoundedIcon sx={{ fontSize: 18, verticalAlign: "middle", marginRight: 6 }} />
+                )}
                 {resumeByWorkout[workout.workoutCode]
                   ? t('member.session.restartWorkout')
                   : progress.completed.includes(workout.workoutCode)

@@ -392,6 +392,15 @@
   transform: translateY(0);
 }
 
+.start-button.is-restart {
+  background: #eab308;
+  color: #1c1917;
+  box-shadow: 0 4px 12px rgba(202, 138, 4, 0.35);
+}
+.start-button.is-restart:hover {
+  background: #ca8a04;
+  box-shadow: 0 6px 16px rgba(202, 138, 4, 0.45);
+}
 .start-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;

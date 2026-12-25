@@ -90,8 +90,8 @@ export default function WorkoutLogModal({ workout, status = "ready", onClose }) 
               {exercises.map((exercise, index) => {
                 const sets = realSets(exercise);
                 const perSetValues = sets.length
-                  ? sets.map((s) => (exercise.hold ? s.totalSeconds : s.totalReps)).join(" · ")
-                  : `${exercise.hold ? perSet(exercise.durationSec, exercise.sets) : perSet(exercise.reps, exercise.sets)}`;
+                  ? sets.map((s) => (exercise.hold ? (s.cleanSeconds ?? s.totalSeconds) : (s.cleanReps ?? s.totalReps))).join(" · ")
+                  : `${exercise.hold ? perSet(exercise.cleanSeconds ?? exercise.durationSec, exercise.sets) : perSet(exercise.cleanReps ?? exercise.reps, exercise.sets)}`;
                 return (
                 <li key={`${exercise.name}-${index}`} className="wlm-row-wrap">
                   <div className="wlm-row">

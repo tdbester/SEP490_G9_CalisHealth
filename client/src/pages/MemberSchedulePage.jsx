@@ -1369,6 +1369,7 @@ export default function MemberSchedulePage() {
                             iso: cell.iso,
                             code: entry.workoutCode,
                             name: entry.workoutName,
+                            status: entry.status,
                           })
                         }
                       />
@@ -1415,6 +1416,7 @@ export default function MemberSchedulePage() {
                                 iso: cell.iso,
                                 code: entry.workoutCode,
                                 name: entry.workoutName,
+                                status: entry.status,
                               })
                             }
                           />
@@ -1460,8 +1462,8 @@ export default function MemberSchedulePage() {
           date={exerciseModal.iso}
           workoutCode={exerciseModal.code}
           workoutName={exerciseModal.name}
-          // Ngày đã qua (hoặc ngoài tuần hiện tại) chỉ xem: ẩn menu đổi bài.
-          readOnly={!isEditableDay(exerciseModal.iso)}
+          // Ngày đã qua, ngoài tuần hiện tại, hoặc buổi đã tập xong: chỉ xem.
+          readOnly={!isEditableDay(exerciseModal.iso) || String(exerciseModal.status || "").toUpperCase() === "COMPLETED"}
           onClose={() => setExerciseModal(null)}
         />
       )}
