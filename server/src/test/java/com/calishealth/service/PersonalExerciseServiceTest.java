@@ -74,7 +74,9 @@ class PersonalExerciseServiceTest {
         contentNameGuard = mock(ContentNameGuardService.class);
         service = new PersonalExerciseService(
                 exercises, moderationHistory, users, fitnessLevels, moderation, videoStorage,
-                mediaRegistry, muscleGroupCatalog, systemNotifications, contentNameGuard);
+                mediaRegistry, muscleGroupCatalog, systemNotifications, contentNameGuard,
+                mock(com.calishealth.repository.ExerciseReferenceRepRepository.class),
+                mock(com.calishealth.repository.ExerciseReferenceFrameRepository.class));
 
         User member = new User();
         member.setId(7L);

@@ -39,6 +39,8 @@ export function normalizeSet(raw, fallbackNumber = 1) {
     totalSeconds: toCount(raw?.totalSeconds),
     cleanSeconds: toCount(raw?.cleanSeconds),
     formScore: toScore(raw?.formScore),
+    elapsedSeconds: raw?.elapsedSeconds != null ? toCount(raw.elapsedSeconds) : null,
+    restSecondsBefore: raw?.restSecondsBefore != null ? toCount(raw.restSecondsBefore) : null,
   };
 }
 
@@ -68,8 +70,14 @@ function toScore(value) {
  */
 export function normalizeSets(sets) {
   if (!Array.isArray(sets)) return [];
-  return sets
-    .map((set, index) => normalizeSet(set, index + 1))
+  // Mỗi số hiệp chỉ giữ kết quả LẦN CUỐI (set tập lại ghi đè set cũ), kể cả khi
+  // mảng đầu vào còn sót bản cũ từ snapshot/tiến độ của lần tập trước.
+  const byNumber = new Map();
+  sets.forEach((set, index) => {
+    const normalized = normalizeSet(set, index + 1);
+    byNumber.set(normalized.setNumber, normalized);
+  });
+  return [...byNumber.values()]
     .filter((set) => set.totalReps > 0 || set.totalSeconds > 0)
     .sort((a, b) => a.setNumber - b.setNumber);
 }

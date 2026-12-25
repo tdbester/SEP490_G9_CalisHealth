@@ -1,5 +1,6 @@
 import api from "./client";
 import i18n from "../i18n";
+import { profileApi } from "./profile";
 
 /** Mã khảo sát onboarding của member (surveys.survey_code). */
 export const ONBOARDING_SURVEY_CODE = "CALISHEALTH_ONBOARDING";
@@ -53,7 +54,37 @@ export async function needsOnboarding() {
   try {
     await surveyApi.definition();
     const sessions = await surveyApi.sessions();
-    return !sessions.some((s) => s.status === "COMPLETED" || s.status === "SKIPPED");
+    if (!sessions.some((s) => s.status === "COMPLETED" || s.status === "SKIPPED")) {
+      return true;
+    }
+    // COMPLETED mới chỉ là đã chấm level: hồ sơ chỉ được chốt xuống DB khi member
+    // bấm "Start my training plan". Nếu hồ sơ vẫn chưa đủ dữ liệu xếp lịch thì
+    // member vẫn cần vào lại survey (màn Result) để kích hoạt — trước đây mọi
+    // cửa vào đều đóng với trường hợp này nên họ kẹt ở màn kết quả trống.
+    if (sessions.some((s) => s.status === "COMPLETED")) {
+      return !(await hasActivatedProfile());
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Hồ sơ đã được chốt xuống DB sau survey chưa (đủ dữ liệu để xếp lịch)?
+ * Đọc từ GET /profile, cùng tiêu chí với rào /schedule ở scheduleAccess.js.
+ *
+ * @returns {Promise<boolean>} false nếu gọi API lỗi (không chặn member).
+ */
+export async function hasActivatedProfile() {
+  try {
+    const profile = await profileApi.get();
+    const member = profile?.member;
+    if (!member?.levelName || !member?.goal) return false;
+    const days = member.effectiveDaysPerWeek ?? member.daysPerWeek;
+    if (!days || Number(days) < 1) return false;
+    const equipment = member.effectiveEquipment ?? member.availableEquipment;
+    return Array.isArray(equipment) && equipment.length > 0;
   } catch {
     return false;
   }

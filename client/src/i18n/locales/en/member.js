@@ -226,7 +226,7 @@ export default {
     // ---- popup with the exercise list of a scheduled workout ----
     exercisesTitle: "Exercises in this workout",
     exercisesSubtitle: "Use the ⋮ button on an exercise to scale it down or pick up a harder version — suggestions only include exercises you have unlocked in the progression tree.",
-    exercisesReadOnlyHint: "This workout has already passed (or is outside the current week), so it is view-only. To change exercises, open a workout from today onward.",
+    exercisesReadOnlyHint: "This workout is in the past or already completed, so you can only view what you trained — difficulty cannot be changed. To swap an exercise, open an unfinished workout from today onward.",
     exercisesEmpty: "This workout has no exercises yet.",
     exercisesLoading: "Loading the exercise list…",
     exercisesLoadFailed: "Could not load the exercise list for this workout.",
@@ -588,14 +588,14 @@ export default {
     cleanReps: "clean reps",
     validReps: "Valid reps",
     totalReps: "Total reps",
-    cleanRepFormula: "Clean reps ÷ Total reps × 100",
+    cleanRepFormula: "Average form score per set (each set counts equally)",
     cleanHoldRatio: "Clean Hold Ratio",
     holdScore: "AI form score across your hold sets",
     noHoldExercises: "No hold exercises (plank, L-sit, lever…) recorded {{period}}.",
     cleanHold: "clean hold",
     totalHoldTime: "Total hold time",
     bestHoldSet: "Best hold / set",
-    cleanHoldFormula: "Sum of hold form scores ÷ Number of holds",
+    cleanHoldFormula: "Average form score per hold set (each set counts equally)",
     volumeProgression: "Volume Load Progression",
     volumeHoldSubtitle: "Total time held in hold exercises per {{bucket}}",
     volumeRepsSubtitle: "Total completed reps per {{bucket}}",
@@ -634,7 +634,10 @@ export default {
     insightTitle_one: "You completed {{reps}} reps{{holdPart}} in {{count}} session {{period}}",
     insightTitle_other: "You completed {{reps}} reps{{holdPart}} in {{count}} sessions {{period}}",
     insightTitleHold: " and {{holds}} of holds",
-    insightText: "{{ratio}}% of your reps were clean ({{valid}} of {{total}} reps).",
+    insightText: "{{ratio}}% of your reps were clean ({{valid}} of {{total}} reps){{setsPart}}{{restPart}}.",
+    insightTextForm: "Your average form score is {{score}}% across the sets you trained{{setsPart}}{{restPart}}.",
+    insightTextSets: " across {{sets}} sets",
+    insightTextRest: ", with {{rest}} of actual rest between sets",
   },
 
   rest: {
@@ -664,6 +667,10 @@ export default {
     redoSetAction: "Redo set {{count}}",
     redoSetHint: "The score will use your latest attempt",
     endWorkout: "End workout",
+    saveAndExit: "Save & exit",
+    saveAndExitHint: "Save today's progress and resume later today",
+    uploadNextSet: "Upload video for set {{count}}",
+    liveNextSet: "Train live for set {{count}}",
     defaultExerciseName: "Exercise",
     nextTargetReps: "{{count}} reps",
     nextTargetSeconds: "{{count}}s",
@@ -682,6 +689,10 @@ export default {
     statTotalTime: "Total workout time",
     statCleanRatio: "Clean rep ratio",
     statHoldTime: "Total hold time",
+    statTotalSets: "Total reps",
+    statTotalReps: "Total reps",
+    last3Days: "Last 3 days",
+    emptyHistory: "No completed workouts yet.",
     today: "Today",
     backToToday: "Back to today",
     searchByDate: "Search by date",
@@ -1382,6 +1393,8 @@ export default {
     workoutLockedBadge: "Locked",
     workoutLocked:
       "This workout is locked. Unlock {{exercises}} in the Exercise Tree before starting it.",
+    workoutLevelLocked:
+      "This workout requires {{level}} — above your current level. Train lower-level workouts first.",
     exerciseLockedBadge: "Locked",
     exerciseLocked:
       "This exercise is still locked. Complete its prerequisites in the Exercise Tree first.",
@@ -1483,6 +1496,8 @@ export default {
     /** Exercise locked in the Exercise Tree -> cannot be trained. */
     exerciseLocked:
       "This exercise is locked in the Exercise Tree. Complete its prerequisites to unlock it first.",
+    exerciseLevelLocked:
+      "This item requires a higher level than your current level, so it cannot be trained yet.",
     exerciseLockedBadge: "Locked",
   },
 
@@ -1721,6 +1736,7 @@ export default {
       noRepsFound: "No full reps were found in the video. Record at least one complete repetition.",
       corsBlocked:
         "The video host does not allow cross-origin access, so the browser cannot read the frames. Upload the video to the system or use a same-origin embed.",
+      loadFailed: "The demo video could not be loaded (the file may have been deleted or the URL no longer exists). Please upload the video again.",
       scanFailed: "Could not scan the video. Please try again.",
       saveFailed: "Could not save the analysis. Please try again.",
       success: "Analysis saved. This exercise can now be tracked and scored.",
@@ -1782,6 +1798,12 @@ export default {
     setsUnit: "sets",
     secHold: "sec hold",
     repsUnit: "reps",
+    setBreakdown: "Per-set breakdown",
+    setLabel: "Set {{number}}",
+    cleanReps: "{{clean}}/{{total}} clean reps",
+    cleanSeconds: "{{clean}}/{{total}} clean sec",
+    formScore: "Form {{score}}",
+    restBefore: "Rest before {{seconds}}s",
     exerciseCount_one: "{{count}} exercise",
     exerciseCount_other: "{{count}} exercises",
   },
@@ -2099,6 +2121,7 @@ export default {
     newRank: "New",
     emptyTitle: "No rankings yet",
     emptyHint: "Complete a workout to be the first member on the board.",
+    guestNotice: "You are viewing the leaderboard as a guest. Log in to see your own ranking and join the weekly score race.",
     yourRanking: "Your ranking",
     tryAgain: "Try again",
     backToDashboard: "Back to dashboard",

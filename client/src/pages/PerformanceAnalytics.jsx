@@ -46,14 +46,25 @@ function insightTitle(insight, t) {
   });
 }
 
-/** Nội dung nhận xét AI (tỉ lệ rep sạch), dịch theo ngôn ngữ đang chọn. */
+/** Nội dung nhận xét AI (điểm form trung bình theo set), dịch theo ngôn ngữ đang chọn. */
 function insightText(insight, t) {
-  if (insight?.cleanRatio == null) return insight?.text ?? "";
-  return t("member.analytics.insightText", {
-    ratio: insight.cleanRatio,
-    valid: insight.validReps,
-    total: insight.totalReps,
-  });
+  if (insight?.formAccuracy == null) return insight?.text ?? "";
+  const setsPart = insight.totalSets > 0
+    ? t("member.analytics.insightTextSets", { sets: insight.totalSets })
+    : "";
+  const restPart = insight.restSecondsActual > 0
+    ? t("member.analytics.insightTextRest", { rest: formatHold(insight.restSecondsActual, t) })
+    : "";
+  const holdPart = insight.holdFormScore != null
+    ? t("member.analytics.insightTextHoldForm", { score: insight.holdFormScore })
+    : insight.holdCleanRatio != null
+      ? t("member.analytics.insightTextHoldClean", { ratio: insight.holdCleanRatio })
+      : "";
+  return t("member.analytics.insightTextForm", {
+    score: insight.formAccuracy,
+    setsPart,
+    restPart,
+  }) + holdPart;
 }
 
 /** Vòng tiến độ theo phần trăm; percent = null thì hiện "—" (chưa đo). */
@@ -143,9 +154,13 @@ export default function PerformanceAnalytics() {
 
   const data = state.status === "ready" && state.data?.sessions > 0 ? state.data : null;
 
-  const cleanRatio = data?.reps.total
-    ? Math.round((data.reps.valid / data.reps.total) * 100)
-    : null;
+  // Vòng tròn REPS hiện điểm form trung bình theo từng set (server trả reps.formScore);
+  // bản cũ không có field này thì tính tỉ lệ rep sạch để tương thích.
+  const cleanRatio = data?.reps.formScore != null
+    ? data.reps.formScore
+    : data?.reps.total
+      ? Math.round((data.reps.valid / data.reps.total) * 100)
+      : null;
   // BE bản cũ chưa trả số liệu hold -> coi như không có bài hold thay vì làm vỡ trang
   const hold = data?.hold ?? { entries: 0, totalSeconds: 0, bestSetSeconds: 0, formScore: null };
   const showHold = volumeMetric === "hold";

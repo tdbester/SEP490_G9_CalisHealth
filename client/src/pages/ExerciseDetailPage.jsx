@@ -15,6 +15,7 @@ import { getLevelLabel } from "../utils/levelLabel";
 import { getExerciseMovementGroup } from "../utils/exerciseMedia";
 import { startLibraryExercise } from "../utils/libraryWorkout";
 import { useSessionResume } from "../components/session/SessionResumeActions";
+import UndoRoundedIcon from "@mui/icons-material/UndoRounded";
 import { localizeSeed, localizeSeedDeep } from "../utils/seedText";
 import { localized, currentLanguage } from "../i18n";
 import { getUploadedDemoVideoUrl } from "../utils/exerciseDemoVideo";
@@ -775,6 +776,7 @@ export default function ExerciseDetailPage() {
           background-color: #522cd9 !important;
         }
         .exercise-detail-page button.exercise-tree-btn {
+          margin-left: auto !important;
           min-width: 180px !important;
           height: 42px !important;
           justify-content: center !important;
@@ -801,6 +803,15 @@ export default function ExerciseDetailPage() {
         }
         .exercise-detail-page button.exercise-start-btn:hover {
           background-color: #16a34a !important;
+        }
+        .exercise-detail-page button.exercise-restart-btn {
+          background-color: #eab308 !important;
+          color: #1c1917 !important;
+          border: 1px solid #ca8a04 !important;
+        }
+        .exercise-detail-page button.exercise-restart-btn:hover {
+          background-color: #ca8a04 !important;
+          color: #1c1917 !important;
         }
       `}</style>
 
@@ -862,7 +873,7 @@ export default function ExerciseDetailPage() {
               </p>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-3 max-sm:w-full max-sm:justify-end">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3 max-sm:w-full">
             <FavoriteButton
               itemType={currentFavoriteType}
               itemId={exercise.id || exercise.code}
@@ -896,8 +907,9 @@ export default function ExerciseDetailPage() {
                   <button
                     type="button"
                     onClick={() => startLibraryExercise(navigate, exercise, { restart: true })}
-                    className="rounded-2xl border border-[#3c3063] bg-[#1a1438] px-5 py-2 text-sm font-semibold text-slate-200 transition-all hover:bg-[#251d4d] hover:text-white"
+                    className="exercise-restart-btn flex items-center gap-2 rounded-2xl border border-yellow-600 bg-[#eab308] px-5 py-2 text-sm font-semibold text-[#1c1917] shadow-md transition-all hover:bg-[#ca8a04]"
                   >
+                    <UndoRoundedIcon sx={{ fontSize: 18 }} />
                     {t("member.session.restartWorkout")}
                   </button>
                 )}

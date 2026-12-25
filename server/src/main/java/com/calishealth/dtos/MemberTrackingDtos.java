@@ -92,9 +92,16 @@ public final class MemberTrackingDtos {
             int totalWorkouts,
             int totalMinutes,
             double totalHours,
-            Integer cleanRepRatio, // valid ÷ tổng rep bài REPS; null khi chưa có rep nào
-            int totalHoldSeconds // tổng thời gian giữ của bài HOLD
+            Integer cleanRepRatio, // valid ÷ tổng rep bài REPS; null khi chưa có rep nào (giữ tương thích)
+            int totalHoldSeconds, // tổng thời gian giữ của bài HOLD
+            int totalSets, // tổng số hiệp toàn thời gian (SUM sets_completed) — giữ tương thích
+            Integer averageAccuracy, // trung bình accuracy của mọi buổi COMPLETED có số đo form
+            int totalReps // tổng rep của bài REPS toàn thời gian
     ) {
+        public WorkoutHistorySummaryDto(int totalWorkouts, int totalMinutes, double totalHours,
+                                        Integer cleanRepRatio, int totalHoldSeconds) {
+            this(totalWorkouts, totalMinutes, totalHours, cleanRepRatio, totalHoldSeconds, 0, null, 0);
+        }
     }
 
     public record WorkoutSessionSummaryDto(
@@ -105,8 +112,13 @@ public final class MemberTrackingDtos {
             int durationMin,
             Integer accuracy, // null: buổi không có số đo form nào
             int exerciseCount,
+            int sessionSets, // tổng hiệp thật của buổi (đếm dòng session_set_results; buổi cũ = SUM sets_completed)
             boolean isLatest
     ) {
+        public WorkoutSessionSummaryDto(Long id, String name, String category, LocalDateTime completedAt,
+                                        int durationMin, Integer accuracy, int exerciseCount, boolean isLatest) {
+            this(id, name, category, completedAt, durationMin, accuracy, exerciseCount, 0, isLatest);
+        }
     }
 
     // ============================================================
@@ -131,7 +143,32 @@ public final class MemberTrackingDtos {
             int sets,
             int reps,
             int durationSec,
-            Double formAccuracy
+            Double formAccuracy,
+            int cleanReps,
+            int cleanSeconds,
+            List<SetDetailDto> setResults,
+            Integer plannedSets,
+            Double plannedAccuracy,
+            Double finalAccuracy,
+            Double formScore,
+            @com.fasterxml.jackson.annotation.JsonIgnore Long resultId
+    ) {
+        public ExerciseDetailDto(Long exerciseId, String name, String type, boolean hold, int sets,
+                                 int reps, int durationSec, Double formAccuracy) {
+            this(exerciseId, name, type, hold, sets, reps, durationSec, formAccuracy, 0, 0, List.of(), null, null, null, null, null);
+        }
+        public ExerciseDetailDto(Long exerciseId, String name, String type, boolean hold, int sets,
+                                 int reps, int durationSec, Double formAccuracy, int cleanReps, int cleanSeconds,
+                                 List<SetDetailDto> setResults, Integer plannedSets, Double plannedAccuracy,
+                                 Double finalAccuracy, Double formScore) {
+            this(exerciseId, name, type, hold, sets, reps, durationSec, formAccuracy, cleanReps, cleanSeconds,
+                    setResults, plannedSets, plannedAccuracy, finalAccuracy, formScore, null);
+        }
+    }
+
+    public record SetDetailDto(
+            int setNumber, int totalReps, int cleanReps, int totalSeconds, int cleanSeconds,
+            Integer elapsedSeconds, Integer restSecondsBefore, Double formScore
     ) {
     }
 
@@ -153,8 +190,13 @@ public final class MemberTrackingDtos {
     public record RepsSummaryDto(
             int valid,
             int total,
-            int cleanRatio
+            int cleanRatio,
+            /** Điểm form trung bình theo từng set của bài REPS; null khi chưa set nào có điểm form. */
+            Integer formScore
     ) {
+        public RepsSummaryDto(int valid, int total, int cleanRatio) {
+            this(valid, total, cleanRatio, null);
+        }
     }
 
     /** Bài HOLD đo bằng thời gian giữ; entries = 0 nghĩa là không có bài hold nào trong khoảng này. */
@@ -162,8 +204,12 @@ public final class MemberTrackingDtos {
             int entries,
             int totalSeconds,
             int bestSetSeconds, // trung bình mỗi set của lượt bài hold tốt nhất (không có số liệu từng set)
-            Integer formScore // trung bình điểm form AI các bài hold; null khi chưa đo
+            Integer formScore, // trung bình điểm form AI các bài hold; null khi chưa đo
+            int cleanSeconds
     ) {
+        public HoldSummaryDto(int entries, int totalSeconds, int bestSetSeconds, Integer formScore) {
+            this(entries, totalSeconds, bestSetSeconds, formScore, 0);
+        }
     }
 
     /**
@@ -211,7 +257,17 @@ public final class MemberTrackingDtos {
             int validReps,
             int cleanRatio,
             /** MONTH | QUARTER | YEAR */
-            String periodKey
+            String periodKey,
+            Integer holdCleanRatio,
+            Integer holdFormScore,
+            int totalSets,
+            long restSecondsActual,
+            /** Điểm form trung bình theo từng set (mọi bài); null khi chưa có set nào được chấm form. */
+            Integer formAccuracy
     ) {
+        public AiInsightDto(String title, String text, int sessionCount, long totalReps, int totalHoldSeconds,
+                            int validReps, int cleanRatio, String periodKey) {
+            this(title, text, sessionCount, totalReps, totalHoldSeconds, validReps, cleanRatio, periodKey, null, null, 0, 0L, null);
+        }
     }
 }

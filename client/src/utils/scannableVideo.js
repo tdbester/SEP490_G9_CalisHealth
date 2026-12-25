@@ -11,11 +11,13 @@
  *   deu tra `Access-Control-Allow-Origin`, nen chi can bat `crossorigin`.
  *
  * CACH DUNG
- *   1) `attachScannableVideo(video, url)` -> Promise<{ corsBlocked }>.
+ *   1) `attachScannableVideo(video, url)` -> Promise<{ corsBlocked, loadFailed }>.
  *      - Thu lai `crossorigin="anonymous"` truoc khi gan `src`.
- *      - Neu video tu origin khac KHONG cho phep CORS, browser chan load ->
- *        doi thu lai khong co `crossorigin` de video van phat, va tra
- *        `corsBlocked = true` de UI hien thong bao chinh xac.
+ *      - Chi bao `corsBlocked = true` khi lan 2 (KHONG crossorigin) tail thanh
+ *        cong con lan 1 that bai:luc do video phat duoc nhung MediaPipe khong
+ *        doc duoc khung hinh.
+ *      - Neu CA HAI lan deu that bai (404 / file bi xoa / mang loi) thi bao
+ *        `loadFailed = true`, KHONG bao nham la CORS.
  *   2) Video cung origin (blob URL cua member, file local) -> khong can CORS.
  */
 
@@ -25,7 +27,7 @@ const LOAD_TIMEOUT_MS = 20000;
 /**
  * @param {HTMLVideoElement|null} video
  * @param {string} url
- * @returns {Promise<{ corsBlocked: boolean }>}
+ * @returns {Promise<{ corsBlocked: boolean, loadFailed: boolean }>}
  */
 export function attachScannableVideo(video, url) {
   if (!video || !url) {
@@ -65,10 +67,14 @@ export function attachScannableVideo(video, url) {
 
   // Lan 1: bat crossorigin -> MediaPipe doc duoc frame.
   return loadOnce(true)
-    .then(() => ({ corsBlocked: false }))
+    .then(() => ({ corsBlocked: false, loadFailed: false }))
     .catch(() =>
-      // Lan 2: khong co crossorigin -> video van phat duoc, nhung khong quet duoc.
-      loadOnce(false).then(() => ({ corsBlocked: true })),
+      // Lan 2: khong co crossorigin. Chi that bai do CORS khi lan nay load duoc
+      // con lan co crossorigin bi chan; neu lan nay cung loi thi video khong tai
+      // duoc (404 / mat file / loi mang), khong phai CORS.
+      loadOnce(false)
+        .then(() => ({ corsBlocked: true, loadFailed: false }))
+        .catch(() => ({ corsBlocked: false, loadFailed: true })),
     );
 }
 

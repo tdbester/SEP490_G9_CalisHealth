@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Alert, Box, Button, Card, CardContent, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogContentText, DialogTitle, Divider, Grid, Stack, TextField, Typography,
+  DialogContent, DialogContentText, DialogTitle, Divider, Grid, Stack, TextField, Tooltip, Typography,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
@@ -93,6 +93,7 @@ export default function ExerciseModerationDetailPage() {
     movementGroup: historyRow.movementGroup,
     equipment: historyRow.equipment,
     hasReference: historyRow.hasReference,
+    demoAnalyzedAt: historyRow.demoAnalyzedAt,
     demoScore: historyRow.demoScore,
     moderationStatus: historyRow.decision,
     active: false,
@@ -147,6 +148,12 @@ export default function ExerciseModerationDetailPage() {
         </Stack>}
       />
 
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }} flexWrap="wrap">
+        <Tooltip title={entry.hasReference ? t("admin.moderation.mediaPipeScannedAt", { time: formatDateTime(entry.demoAnalyzedAt) }) : t("admin.moderation.mediaPipeNotScannedHint")}>
+          <span><DarkPill tone={entry.hasReference ? "success" : "warning"}>{entry.hasReference ? t("admin.moderation.mediaPipeScanned") : t("admin.moderation.mediaPipeNotScanned")}</DarkPill></span>
+        </Tooltip>
+        {entry.hasReference && entry.demoAnalyzedAt && <Typography variant="caption" sx={{ color: CM.textMuted }}>{formatDateTime(entry.demoAnalyzedAt)}</Typography>}
+      </Stack>
       {isHistoryView && <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }} flexWrap="wrap"><DarkPill tone={historyRow.decision === "APPROVED" ? "success" : "danger"}>{historyRow.decision === "APPROVED" ? t("admin.moderationDetail.approved") : t("admin.moderationDetail.rejected")}</DarkPill>{historyRow.decision === "REJECTED" && <Button size="small" color="error" variant="text" onClick={() => setReasonOpen(true)} sx={{ py: 0.25, px: 1, fontSize: 11.5 }}>{t("admin.moderationDetail.viewReason")}</Button>}</Stack>}
       {isHistoryOnly && <Alert severity="info" sx={{ mt: 2 }}>{t("admin.moderationDetail.deletedNotice")}</Alert>}
       {actionError && <Alert severity="error" sx={{ mt: 2 }}>{actionError}</Alert>}

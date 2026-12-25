@@ -226,7 +226,7 @@ export default {
     // ---- pop-up danh sách bài tập của buổi tập ----
     exercisesTitle: "Bài tập trong buổi tập",
     exercisesSubtitle: "Bấm nút ⋮ ở một bài để giảm độ khó hoặc tăng độ khó — hệ thống chỉ gợi ý những bài bạn đã mở khoá trong cây progression.",
-    exercisesReadOnlyHint: "Buổi tập này đã qua (hoặc nằm ngoài tuần hiện tại) nên bạn chỉ xem được thông tin. Muốn đổi bài, hãy mở một buổi từ hôm nay trở đi.",
+    exercisesReadOnlyHint: "Buổi tập này đã qua hoặc đã hoàn thành nên bạn chỉ xem được mình đã tập gì, không thể tăng giảm độ khó. Muốn đổi bài, hãy mở một buổi từ hôm nay trở đi chưa tập xong.",
     exercisesEmpty: "Buổi tập này chưa có bài nào.",
     exercisesLoading: "Đang tải danh sách bài tập...",
     exercisesLoadFailed: "Không tải được danh sách bài tập của buổi tập.",
@@ -590,7 +590,7 @@ export default {
     cleanReps: "lần đúng",
     validReps: "Lần hợp lệ",
     totalReps: "Tổng số lần",
-    cleanRepFormula: "Lần đúng ÷ Tổng số lần × 100",
+    cleanRepFormula: "Trung bình điểm form của từng hiệp (mỗi hiệp tính như nhau)",
     cleanHoldRatio: "Tỉ lệ giữ đúng form",
     holdScore: "Điểm form AI trên các bài giữ của bạn",
     noHoldExercises:
@@ -598,7 +598,7 @@ export default {
     cleanHold: "giữ đúng form",
     totalHoldTime: "Tổng thời gian giữ",
     bestHoldSet: "Bài giữ tốt nhất / hiệp",
-    cleanHoldFormula: "Tổng điểm form của các bài giữ ÷ Số bài giữ",
+    cleanHoldFormula: "Trung bình điểm form của từng hiệp giữ (mỗi hiệp tính như nhau)",
     volumeProgression: "Tiến trình tải tập",
     volumeHoldSubtitle: "Tổng thời gian giữ trong bài giữ theo {{bucket}}",
     volumeRepsSubtitle: "Tổng số lần hoàn thành theo {{bucket}}",
@@ -637,7 +637,10 @@ export default {
     insightTitle_one: "Bạn đã hoàn thành {{reps}} lần{{holdPart}} trong {{count}} buổi tập {{period}}",
     insightTitle_other: "Bạn đã hoàn thành {{reps}} lần{{holdPart}} trong {{count}} buổi tập {{period}}",
     insightTitleHold: " và {{holds}} giữ",
-    insightText: "{{ratio}}% số lần tập của bạn đạt chuẩn ({{valid}}/{{total}} lần).",
+    insightText: "{{ratio}}% số lần tập của bạn đạt chuẩn ({{valid}}/{{total}} lần){{setsPart}}{{restPart}}.",
+    insightTextForm: "Điểm form trung bình của bạn là {{score}}% qua các hiệp đã tập{{setsPart}}{{restPart}}.",
+    insightTextSets: " trong {{sets}} hiệp",
+    insightTextRest: ", thời gian nghỉ thực tế giữa các hiệp là {{rest}}",
   },
 
   rest: {
@@ -667,6 +670,10 @@ export default {
     redoSetAction: "Làm lại hiệp {{count}}",
     redoSetHint: "Điểm sẽ lấy từ lần tập mới nhất",
     endWorkout: "Kết thúc buổi tập",
+    saveAndExit: "Lưu và thoát",
+    saveAndExitHint: "Lưu tiến độ hôm nay và tiếp tục tập lại sau trong ngày",
+    uploadNextSet: "Tải video cho hiệp {{count}}",
+    liveNextSet: "Tập trực tiếp hiệp {{count}}",
     defaultExerciseName: "Bài tập",
     nextTargetReps: "{{count}} lần",
     nextTargetSeconds: "{{count}} giây",
@@ -685,6 +692,10 @@ export default {
     statTotalTime: "Tổng thời gian tập",
     statCleanRatio: "Tỉ lệ lần đúng",
     statHoldTime: "Tổng thời gian giữ",
+    statTotalSets: "Tổng số rep",
+    statTotalReps: "Tổng số rep",
+    last3Days: "3 ngày gần nhất",
+    emptyHistory: "Chưa có buổi tập nào được hoàn thành.",
     today: "Hôm nay",
     backToToday: "Quay lại hôm nay",
     searchByDate: "Tìm theo ngày",
@@ -1386,6 +1397,8 @@ export default {
     workoutLockedBadge: "Đang khoá",
     workoutLocked:
       "Buổi tập này đang bị khoá. Hãy mở khoá {{exercises}} trong Cây bài tập trước khi bắt đầu.",
+    workoutLevelLocked:
+      "Buổi tập này yêu cầu trình độ {{level}} — cao hơn trình độ hiện tại của bạn. Hãy tập các buổi ở trình độ thấp hơn trước.",
     exerciseLockedBadge: "Đang khoá",
     exerciseLocked:
       "Bài tập này vẫn đang khoá. Hãy hoàn thành các bài tiền kiện trong Cây bài tập trước.",
@@ -1488,6 +1501,8 @@ export default {
     /** Bài đang khoá trong Cây bài tập -> không tập được. */
     exerciseLocked:
       "Bài tập này đang bị khoá trong Cây bài tập. Hãy hoàn thành bài tiền kiện để mở khoá rồi tập.",
+    exerciseLevelLocked:
+      "Mục này yêu cầu trình độ cao hơn trình độ hiện tại của bạn nên chưa tập được.",
     exerciseLockedBadge: "Đang khoá",
   },
 
@@ -1727,6 +1742,7 @@ export default {
       noRepsFound: "Không tìm thấy lần tập hoàn chỉnh nào trong video. Hãy quay lại ít nhất một lần tập trọn vẹn.",
       corsBlocked:
         "Máy chủ lưu video không cho phép truy cập chéo origin nên trình duyệt không đọc được khung hình. Hãy tải video lại vào hệ thống hoặc dùng video nhúng trực tiếp.",
+      loadFailed: "Không tải được video demo (tệp có thể đã bị xoá hoặc đường dẫn không còn tồn tại). Hãy tải video lại vào hệ thống hoặc dùng video nhúng trực tiếp.",
       scanFailed: "Không quét được video. Vui lòng thử lại.",
       saveFailed: "Không lưu được kết quả phân tích. Vui lòng thử lại.",
       success: "Đã lưu kết quả phân tích. Bài tập này giờ có thể được đếm và chấm điểm.",
@@ -1788,6 +1804,12 @@ export default {
     setsUnit: "hiệp",
     secHold: "giây giữ",
     repsUnit: "lần",
+    setBreakdown: "Chi tiết từng hiệp",
+    setLabel: "Hiệp {{number}}",
+    cleanReps: "{{clean}}/{{total}} lần đúng",
+    cleanSeconds: "{{clean}}/{{total}} giây đúng",
+    formScore: "Form {{score}}",
+    restBefore: "Nghỉ trước {{seconds}}s",
     exerciseCount_one: "{{count}} bài tập",
     exerciseCount_other: "{{count}} bài tập",
   },
@@ -2105,6 +2127,7 @@ export default {
     newRank: "Mới",
     emptyTitle: "Chưa có bảng xếp hạng",
     emptyHint: "Hoàn thành một buổi tập để là người đầu tiên xuất hiện trên bảng.",
+    guestNotice: "Bạn đang xem Bảng xếp hạng với tư cách khách. Đăng nhập để xem hạng của chính mình và tham gia đua điểm tuần.",
     yourRanking: "Xếp hạng của bạn",
     tryAgain: "Thử lại",
     backToDashboard: "Về trang chủ",

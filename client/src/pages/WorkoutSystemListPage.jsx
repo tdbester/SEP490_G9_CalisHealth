@@ -308,6 +308,7 @@ function normalizeWorkout(workout) {
     description: workout.description || "",
     // Workout hệ thống có bài chưa mở khoá trong Exercise Tree -> không tập được.
     locked: Boolean(workout.locked),
+    levelLocked: Boolean(workout.levelLocked),
     isMock: Boolean(workout.isMock),
   };
 }
@@ -376,7 +377,9 @@ function ExerciseCard({ workout, onClick }) {
         {/* Workout có bài chưa mở khoá trong Exercise Tree -> báo trước cho member. */}
         {workout.locked && (
           <span
-            title={t("member.catalog.workoutLockedBadge")}
+            title={workout.levelLocked
+              ? t("member.catalog.workoutLevelLocked", { level })
+              : t("member.catalog.workoutLockedBadge")}
             className="rounded-full border border-amber-700/70 bg-amber-950/40 px-2.5 py-1 text-[10px] font-semibold text-amber-300"
           >
             {t("member.catalog.workoutLockedBadge")}
@@ -577,6 +580,7 @@ export default function WorkoutSystemListPage() {
   const [errorMessage, setErrorMessage] = useState("");
   /** Tổng số trang do server trả về (phân trang phía server, không cắt ở client). */
   const [serverTotalPages, setServerTotalPages] = useState(1);
+  const [muscleGroupCounts, setMuscleGroupCounts] = useState(null);
 
   const { levels: systemLevels } = useSystemLevels();
   const levelOptions = useMemo(
@@ -620,6 +624,7 @@ export default function WorkoutSystemListPage() {
       // Server đã phân trang: chỉ hiển thị đúng trang hiện tại, không tải hết
       // rồi cắt ở client (trước đây tải hết nên filter và số trang bị lệch).
       setServerTotalPages(Math.max(1, firstPage?.totalPages ?? 1));
+      setMuscleGroupCounts(firstPage?.muscleGroupCounts && typeof firstPage.muscleGroupCounts === "object" ? firstPage.muscleGroupCounts : null);
       setWorkouts(apiWorkouts.filter((workout) => workout.title));
     } catch (error) {
       console.error("Could not load system workouts.", error);
@@ -666,9 +671,15 @@ export default function WorkoutSystemListPage() {
     setFilter("muscle", next.join(","));
   };
 
-  const getMuscleCount = useCallback((muscle) => (
-    workouts.filter((workout) => matchesMuscleGroup(workout, muscle)).length
-  ), [workouts]);
+  const getMuscleCount = useCallback((muscle) => {
+    if (muscleGroupCounts) {
+      const value = muscleGroupCounts[muscle] ?? muscleGroupCounts[muscle?.trim?.()] ?? null;
+      if (value != null) return value;
+      if (muscle === "All") return Object.values(muscleGroupCounts).reduce((a, b) => Math.max(a, Number(b) || 0), 0);
+      return 0;
+    }
+    return workouts.filter((workout) => matchesMuscleGroup(workout, muscle)).length;
+  }, [muscleGroupCounts, workouts]);
 
   const handleCardClick = (workout) => {
     const typeParam = activeTab === "skills" ? "skills" : "health";

@@ -220,7 +220,8 @@ public class DemoReferenceService {
                 exercise.getDemoScore(),
                 repCount,
                 reps,
-                frames);
+                frames,
+                exercise.getDemoAnalyzedAt());
     }
 
     private ReferenceRepView toRepView(ExerciseReferenceRep rep) {

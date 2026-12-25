@@ -543,6 +543,7 @@ export default function useRepsTracker({
       totalSeconds,
       cleanSeconds: totalSeconds,
       formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
+      elapsedSeconds: totalSeconds,
     };
 
     const nextSetNumber = Math.min(current.setNumber + 1, maxSets);
@@ -708,6 +709,7 @@ export default function useRepsTracker({
       totalSeconds: seconds,
       cleanSeconds: seconds,
       formScore: demoSetScore != null ? Math.round(demoSetScore) : null,
+      elapsedSeconds: seconds,
     });
     return results;
   }, []);

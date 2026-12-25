@@ -55,7 +55,9 @@ class PersonalExerciseServiceFormRuleTest {
                 mock(MediaRegistryService.class),
                 mock(ExerciseMuscleGroupCatalog.class),
                 mock(SystemNotificationService.class),
-                mock(ContentNameGuardService.class));
+                mock(ContentNameGuardService.class),
+                mock(com.calishealth.repository.ExerciseReferenceRepRepository.class),
+                mock(com.calishealth.repository.ExerciseReferenceFrameRepository.class));
 
         User member = new User();
         member.setId(7L);

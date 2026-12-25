@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
@@ -27,9 +28,26 @@ export default function SwapExerciseDialog({
 
   const list = useMemo(() => (Array.isArray(options) ? options : []), [options]);
 
-  return (
+  // Đóng bằng Escape — popup này nằm trên modal bài tập, không để Esc đóng cả hai lớp.
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [onClose]);
+
+  // Render qua portal ra <body>: trước đây dialog nằm TRONG khung modal bài tập
+  // (position:absolute; inset:0 + overflow:hidden + max-height:84vh) nên khi danh
+  // sách gợi ý dài, hộp bị tràn lên trên/xuống dưới và bị cắt mất tiêu đề, phần
+  // mô tả trên đầu và nút đóng. Portal + position:fixed cho dialog dùng toàn
+  // viewport, phần đầu/cuối cố định, chỉ danh sách ở giữa tự cuộn trong khung.
+  return createPortal(
     <div
-      className="exercises-modal__confirm"
+      className="exercises-modal__confirm is-portal"
       role="dialog"
       aria-modal="true"
       aria-label={t(
@@ -37,8 +55,29 @@ export default function SwapExerciseDialog({
           ? "member.schedule.swapDialogTitleEasier"
           : "member.schedule.swapDialogTitleHarder",
       )}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div className="exercises-modal__confirm-box is-swap">
+        <div className="exercises-modal__confirm-head">
+          <div className="exercises-modal__confirm-head-text">
+            <h3 className="exercises-modal__confirm-title">
+              {isEasier ? (
+                <TrendingDownRoundedIcon sx={{ fontSize: 18 }} />
+              ) : (
+                <TrendingUpRoundedIcon sx={{ fontSize: 18 }} />
+              )}
+              {t(
+                isEasier
+                  ? "member.schedule.swapDialogTitleEasier"
+                  : "member.schedule.swapDialogTitleHarder",
+              )}
+            </h3>
+            <p className="exercises-modal__confirm-text">
+              {t("member.schedule.swapDialogSubtitle", { name: exerciseName || "" })}
+            </p>
+          </div>
           <button
             type="button"
             className="exercises-modal__confirm-close"
@@ -47,22 +86,7 @@ export default function SwapExerciseDialog({
           >
             <CloseRoundedIcon sx={{ fontSize: 18 }} />
           </button>
-
-          <h3 className="exercises-modal__confirm-title">
-            {isEasier ? (
-              <TrendingDownRoundedIcon sx={{ fontSize: 18 }} />
-            ) : (
-              <TrendingUpRoundedIcon sx={{ fontSize: 18 }} />
-            )}
-            {t(
-              isEasier
-                ? "member.schedule.swapDialogTitleEasier"
-                : "member.schedule.swapDialogTitleHarder",
-            )}
-          </h3>
-          <p className="exercises-modal__confirm-text">
-            {t("member.schedule.swapDialogSubtitle", { name: exerciseName || "" })}
-          </p>
+        </div>
 
           {list.length === 0 ? (
             <div className="exercises-modal__no-match">
@@ -135,7 +159,8 @@ export default function SwapExerciseDialog({
               {t("common.close")}
             </button>
           </div>
-        </div>
-    </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

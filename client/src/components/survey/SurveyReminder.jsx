@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { surveyApi } from "../../api/survey";
+import { hasActivatedProfile, surveyApi } from "../../api/survey";
 import { ArrowRight } from "./SurveyIcons";
 import { useTranslation } from "react-i18next";
 import "./SurveyReminder.css";
@@ -18,8 +18,16 @@ export default function SurveyReminder() {
     let active = true;
     surveyApi
       .sessions()
-      .then((sessions) => {
-        if (!active || sessions.some((s) => s.status === "COMPLETED")) return;
+      .then(async (sessions) => {
+        if (!active) return;
+        // Đã COMPLETED nhưng hồ sơ chưa được chốt (chưa bấm "Start my training
+        // plan") thì vẫn phải hiện nút quay lại survey để kích hoạt kế hoạch —
+        // trước đây ẩn hẳn nên member kẹt, không tìm thấy chỗ làm lại.
+        if (sessions.some((s) => s.status === "COMPLETED")) {
+          if (await hasActivatedProfile()) return;
+          if (active) setStatus("COMPLETED");
+          return;
+        }
         // Ưu tiên phiên đang làm dở; nếu không có thì lấy phiên mới nhất
         // (thường là phiên vừa bỏ qua) để nút "Làm survey" mở lại đúng phiên đó.
         const resumable =

@@ -250,6 +250,7 @@ public class ProfileService {
      * meaningful for a MEMBER, so they are written for that role only.
      */
     private void syncProfile(User u, UpdateProfileRequest r) {
+        boolean equipmentChanged = false;
         MemberProfile profile = memberProfiles.findByUser_Id(u.getId()).orElseGet(() -> {
             MemberProfile created = new MemberProfile();
             created.setUser(u);
@@ -286,7 +287,10 @@ public class ProfileService {
             }
             // Dụng cụ sẵn có: null = giữ nguyên, danh sách rỗng = bỏ hết.
             if (r.availableEquipment() != null) {
-                profile.setAvailableEquipment(EquipmentCodes.toJson(r.availableEquipment()));
+                List<String> oldEquipment = EquipmentCodes.parse(profile.getAvailableEquipment());
+                List<String> newEquipment = EquipmentCodes.sanitise(r.availableEquipment());
+                equipmentChanged = !oldEquipment.equals(newEquipment);
+                profile.setAvailableEquipment(EquipmentCodes.toJson(newEquipment));
             }
             // Thời gian luyện tập mỗi buổi: cùng bộ mức cố định với khảo sát và
             // nhịp tuần (15 / 30 / 45 / 60 phút, 60 = "60 phút trở lên").
@@ -314,7 +318,7 @@ public class ProfileService {
         // số buổi cũ, chỉ đổi nội dung bài theo cấu hình mới.
         if (u.getRole() == UserRole.MEMBER) {
             try {
-                planBuilder.buildFromProfile(u.getEmail());
+                planBuilder.buildFromProfile(u.getEmail(), equipmentChanged);
             } catch (RuntimeException exception) {
                 // Không có template phù hợp / lỗi dữ liệu -> member vẫn dùng được hệ
                 // thống, chỉ là chưa có lịch tự động. Không chặn việc lưu hồ sơ.

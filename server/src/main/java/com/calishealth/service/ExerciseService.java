@@ -246,11 +246,19 @@ public class ExerciseService {
             return null;
         }
         Map<Long, String> states = unlockService.statesByExercise(member.getId());
-        Set<Long> locked = exercises.stream()
+        Set<Long> locked = new java.util.HashSet<>(exercises.stream()
                 .map(Exercise::getId)
                 .filter(id -> ExerciseUnlockService.STATE_LOCKED.equals(states.get(id)))
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
-        return locked;
+                .collect(java.util.stream.Collectors.toUnmodifiableSet()));
+        // Bài ngoài cây progression không có trong states: vẫn áp cổng level như isLocked().
+        for (Exercise exercise : exercises) {
+            if (exercise != null && exercise.getId() != null && exercise.isSystem()
+                    && !states.containsKey(exercise.getId())
+                    && unlockService.isLevelLockedFor(member.getId(), exercise.getLevel())) {
+                locked.add(exercise.getId());
+            }
+        }
+        return java.util.Collections.unmodifiableSet(locked);
     }
 
     @Transactional(readOnly = true)
@@ -496,7 +504,7 @@ public class ExerciseService {
                 // Bản dịch tên/mô tả không phải nội dung bị ẩn: guest vẫn thấy
                 // chúng ở màn chi tiết công khai. Riêng `guideVi` đi kèm với
                 // `guide` (đã bị gỡ ở trên) nên cũng phải gỡ để không lộ hướng dẫn.
-                response.nameVi(), response.descriptionVi(), null, response.moderationStatus());
+                response.nameVi(), response.descriptionVi(), null, response.moderationStatus(), response.demoAnalyzedAt());
     }
 
     @Transactional(readOnly = true)
@@ -571,7 +579,7 @@ public class ExerciseService {
                 response.demoScore(),
                 response.equipment(),
                 locked,
-                response.nameVi(), response.descriptionVi(), response.guideVi(), response.moderationStatus());
+                response.nameVi(), response.descriptionVi(), response.guideVi(), response.moderationStatus(), response.demoAnalyzedAt());
     }
 
     /** Bài do hệ thống tạo (không phải member tự tạo) hay không. */
@@ -1148,7 +1156,8 @@ public class ExerciseService {
                 exercise.getNameVi(),
                 exercise.getInstructionsVi(),
                 exercise.getExecutionStepsVi(),
-                exercise.getStatus()
+                exercise.getStatus(),
+                exercise.getDemoAnalyzedAt()
         );
     }
 }

@@ -10,6 +10,7 @@ import com.calishealth.models.AuthToken;
 import com.calishealth.models.AuthToken.TokenType;
 import com.calishealth.models.User;
 import com.calishealth.models.UserRole;
+import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.TokenRepository;
 import com.calishealth.repository.UserActivityRepository;
 import com.calishealth.repository.UserRepository;
@@ -50,6 +51,7 @@ class AuthServiceTest {
     @Mock private JwtService jwt;
     @Mock private EmailService mail;
     @Mock private UserActivityRepository activity;
+    @Mock private MemberProfileRepository memberProfiles;
     @InjectMocks private AuthService service;
 
     private static final String EMAIL = "member@example.test";

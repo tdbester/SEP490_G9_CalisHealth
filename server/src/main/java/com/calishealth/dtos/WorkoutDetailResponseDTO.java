@@ -30,5 +30,20 @@ public record WorkoutDetailResponseDTO(
          * Tên các bài đang khoá trong workout — member biết cần mở khoá bài nào.
          * Rỗng khi {@code locked} = false.
          */
-        List<String> lockedExerciseNames
-) {}
+        List<String> lockedExerciseNames,
+        /** True khi level của workout (hoặc bài trong workout) vượt quá trình độ member. */
+        boolean levelLocked
+) {
+        /** Constructor tương thích ngược — trước khi có trường levelLocked. */
+        public WorkoutDetailResponseDTO(
+                Long id, String title, String description, String level, String type,
+                boolean isSharedWithCommunity, int saveCount, String authorName,
+                LocalDateTime createdAt, int totalExercises, int totalSets,
+                int estimatedDuration, List<WorkoutExerciseItemDTO> exercises,
+                boolean locked, List<String> lockedExerciseNames
+        ) {
+            this(id, title, description, level, type, isSharedWithCommunity, saveCount,
+                    authorName, createdAt, totalExercises, totalSets, estimatedDuration,
+                    exercises, locked, lockedExerciseNames, false);
+        }
+}

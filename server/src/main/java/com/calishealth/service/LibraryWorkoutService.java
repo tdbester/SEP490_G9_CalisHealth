@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -80,6 +81,7 @@ public class LibraryWorkoutService {
         boolean filterByLock = !ExerciseService.LOCK_STATUS_ALL.equals(lockStatus);
         boolean filterByEquipment = EquipmentFilter.isActive(filter.getEquipment());
         boolean filterByMuscle = filter.getMuscleGroup() != null && !filter.getMuscleGroup().isBlank();
+        Long memberId = memberIdOf(memberEmail);
 
         // Workout đang nằm trong Daily Training Plan chỉ vào được từ kế hoạch ngày
         // (/plan), không hiện trong thư viện của member. Loại ở tầng SQL để phân
@@ -94,14 +96,20 @@ public class LibraryWorkoutService {
                     WorkoutSpecification.withSystemFilters(filter, types, dailyPlanWorkoutIds),
                     Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
             Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
-            List<WorkoutListItemDTO> all = candidates.stream()
+            // Số buổi theo từng nhóm cơ tính trên toàn bộ ứng viên SAU lock/equipment
+            // nhưng TRƯỚC khi lọc nhóm cơ — sidebar hiển thị tổng thật, không phải
+            // số đếm trên lát trang hiện tại (5 buổi/trang).
+            List<WorkoutEntry> beforeMuscle = candidates.stream()
                     .filter(workout -> !filterByLock || matchesLockStatus(
-                            toListItem(workout, lockedExerciseIds).locked(), lockStatus))
+                            toListItem(workout, lockedExerciseIds, memberId).locked(), lockStatus))
                     .filter(workout -> !filterByEquipment || matchesEquipment(workout, filter.getEquipment()))
-                    .filter(workout -> !filterByMuscle || matchesMuscleGroup(workout, filter.getMuscleGroup()))
-                    .map(workout -> toListItem(workout, lockedExerciseIds))
                     .toList();
-            return paginate(all, filter);
+            Map<String, Long> muscleCounts = muscleGroupCountsOf(beforeMuscle);
+            List<WorkoutListItemDTO> all = beforeMuscle.stream()
+                    .filter(workout -> !filterByMuscle || matchesMuscleGroup(workout, filter.getMuscleGroup()))
+                    .map(workout -> toListItem(workout, lockedExerciseIds, memberId))
+                    .toList();
+            return paginate(all, filter, muscleCounts);
         }
 
         Page<WorkoutEntry> result = workouts.findAll(
@@ -112,20 +120,74 @@ public class LibraryWorkoutService {
         // Tập bài đang khoá của member — tính MỘT LẦN cho cả trang để tránh N+1 query.
         Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, result.getContent());
 
+        // Đếm nhóm cơ trên TOÀN BỘ ứng viên khớp bộ lọc SQL (không phải trang hiện tại).
+        List<WorkoutEntry> allCandidates = workouts.findAll(
+                WorkoutSpecification.withSystemFilters(filter, types, dailyPlanWorkoutIds),
+                Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        Map<String, Long> muscleCounts = allCandidates == null || allCandidates.isEmpty()
+                ? Map.of()
+                : muscleGroupCountsOf(allCandidates);
+
         return new PageResponseDTO<>(
-                result.getContent().stream().map(workout -> toListItem(workout, lockedExerciseIds)).toList(),
+                result.getContent().stream().map(workout -> toListItem(workout, lockedExerciseIds, memberId)).toList(),
                 result.getNumber(),
                 result.getSize(),
                 result.getTotalElements(),
                 result.getTotalPages(),
                 result.hasNext(),
-                result.hasPrevious());
+                result.hasPrevious(),
+                muscleCounts);
+    }
+
+    /**
+     * Đếm số workout theo từng nhóm cơ trên toàn bộ danh sách ứng viên.
+     * Một workout có thể thuộc nhiều nhóm (bài trong workout thuộc nhiều nhóm)
+     * nên được tính cho từng nhóm; khóa "All" = tổng số workout.
+     */
+    private Map<String, Long> muscleGroupCountsOf(List<WorkoutEntry> candidates) {
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        counts.put("All", (long) candidates.size());
+        for (WorkoutEntry workout : candidates) {
+            java.util.LinkedHashSet<String> groups = new java.util.LinkedHashSet<>();
+            if (workout.getExercises() != null) {
+                for (var item : workout.getExercises()) {
+                    if (item == null || item.getExercise() == null) continue;
+                    var exercise = item.getExercise();
+                    if (exercise.getMuscleGroups() != null) {
+                        for (var link : exercise.getMuscleGroups()) {
+                            if (link != null && link.getMuscleGroup() != null
+                                    && link.getMuscleGroup().getName() != null
+                                    && !link.getMuscleGroup().getName().isBlank()) {
+                                groups.add(link.getMuscleGroup().getName().trim());
+                            }
+                        }
+                    }
+                    if (groups.isEmpty() && exercise.getMuscleGroup() != null) {
+                        for (String part : exercise.getMuscleGroup().split("[,&/]")) {
+                            if (!part.isBlank()) groups.add(part.trim());
+                        }
+                    }
+                }
+            }
+            for (String group : groups) {
+                counts.merge(group, 1L, Long::sum);
+            }
+        }
+        return counts;
     }
 
     /** Cắt trang theo kích thước trang yêu cầu. */
     private PageResponseDTO<WorkoutListItemDTO> paginate(
             List<WorkoutListItemDTO> all,
             WorkoutFilterRequestDTO filter
+    ) {
+        return paginate(all, filter, null);
+    }
+
+    private PageResponseDTO<WorkoutListItemDTO> paginate(
+            List<WorkoutListItemDTO> all,
+            WorkoutFilterRequestDTO filter,
+            Map<String, Long> muscleGroupCounts
     ) {
         int size = Math.max(1, filter.getSize());
         int totalElements = all.size();
@@ -141,7 +203,8 @@ public class LibraryWorkoutService {
                 totalElements,
                 totalPages,
                 page < totalPages - 1,
-                page > 0);
+                page > 0,
+                muscleGroupCounts);
     }
 
     /**
@@ -159,6 +222,13 @@ public class LibraryWorkoutService {
      * <p>Gọi {@code statesByExercise} đúng một lần rồi lọc ra các bài LOCKED, thay vì
      * gọi {@code isLocked} cho từng bài (mỗi lần đó lại quét cả cây).</p>
      */
+    private Long memberIdOf(String memberEmail) {
+        if (memberEmail == null || memberEmail.isBlank()) {
+            return null;
+        }
+        return users.findByEmail(memberEmail).map(User::getId).orElse(null);
+    }
+
     private Set<Long> lockedExerciseIdsOf(String memberEmail, List<WorkoutEntry> workouts) {
         if (memberEmail == null || memberEmail.isBlank() || workouts.isEmpty()) {
             return Set.of();
@@ -259,11 +329,12 @@ public class LibraryWorkoutService {
             List<WorkoutEntry> candidates,
             String filter,
             WorkoutFilterRequestDTO request,
-            Set<Long> lockedExerciseIds
+            Set<Long> lockedExerciseIds,
+            Long memberId
     ) {
         List<WorkoutListItemDTO> all = candidates.stream()
                 .filter(workout -> matchesEquipment(workout, filter))
-                .map(workout -> toListItem(workout, lockedExerciseIds))
+                .map(workout -> toListItem(workout, lockedExerciseIds, memberId))
                 .toList();
 
         int size = Math.max(1, request.getSize());
@@ -323,9 +394,9 @@ public class LibraryWorkoutService {
             Set<Long> lockedExerciseIds = lockedExerciseIdsOf(memberEmail, candidates);
             List<WorkoutListItemDTO> all = candidates.stream()
                     .filter(workout -> !filterByLock || matchesLockStatus(
-                            toListItem(workout, lockedExerciseIds).locked(), lockStatus))
+                            toListItem(workout, lockedExerciseIds, member.getId()).locked(), lockStatus))
                     .filter(workout -> !filterByEquipment || matchesEquipment(workout, filter.getEquipment()))
-                    .map(workout -> toListItem(workout, lockedExerciseIds))
+                    .map(workout -> toListItem(workout, lockedExerciseIds, member.getId()))
                     .toList();
             return paginate(all, filter);
         }
@@ -678,7 +749,8 @@ public class LibraryWorkoutService {
                 workout.getEstimatedDuration(),
                 items,
                 lockState.locked(),
-                lockState.lockedExerciseNames());
+                lockState.lockedExerciseNames(),
+                lockState.levelLocked());
     }
 
     /**
@@ -705,10 +777,8 @@ public class LibraryWorkoutService {
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .toList();
+        boolean levelLocked = unlockService.isLevelLockedFor(member.getId(), workout.getLevel());
         Set<Long> lockedIds = unlockService.lockedExerciseIds(exerciseIds, member.getId());
-        if (lockedIds.isEmpty()) {
-            return new WorkoutLockState(false, List.of());
-        }
         List<String> lockedNames = workout.getExercises().stream()
                 .filter(java.util.Objects::nonNull)
                 .map(WorkoutExerciseItem::getExercise)
@@ -717,27 +787,39 @@ public class LibraryWorkoutService {
                 .map(Exercise::getName)
                 .distinct()
                 .toList();
-        return new WorkoutLockState(true, lockedNames);
+        if (levelLocked) {
+            List<String> names = new ArrayList<>(lockedNames);
+            names.add(0, "Workout requires " + workout.getLevel() + " level");
+            lockedNames = names;
+        }
+        return new WorkoutLockState(levelLocked || !lockedIds.isEmpty(), lockedNames, levelLocked);
     }
 
     /** Kết quả kiểm tra khoá của workout. */
-    private record WorkoutLockState(boolean locked, List<String> lockedExerciseNames) {}
+    private record WorkoutLockState(boolean locked, List<String> lockedExerciseNames, boolean levelLocked) {
+        WorkoutLockState(boolean locked, List<String> lockedExerciseNames) {
+            this(locked, lockedExerciseNames, false);
+        }
+    }
 
     private WorkoutListItemDTO toListItem(WorkoutEntry workout) {
-        return toListItem(workout, Set.of());
+        return toListItem(workout, Set.of(), null);
     }
 
     /**
      * @param lockedExerciseIds các bài đang khoá của member — workout chứa bất kỳ bài nào
      *                           trong tập này thì workout đó bị khoá.
+     * @param memberId          id member đang xem (null = guest / không áp cổng level)
      */
-    private WorkoutListItemDTO toListItem(WorkoutEntry workout, Set<Long> lockedExerciseIds) {
-        boolean locked = !lockedExerciseIds.isEmpty() && workout.getExercises().stream()
+    private WorkoutListItemDTO toListItem(WorkoutEntry workout, Set<Long> lockedExerciseIds, Long memberId) {
+        boolean levelLocked = workout.isSystem()
+                && unlockService.isLevelLockedFor(memberId, workout.getLevel());
+        boolean locked = levelLocked || (!lockedExerciseIds.isEmpty() && workout.getExercises().stream()
                 .filter(java.util.Objects::nonNull)
                 .map(WorkoutExerciseItem::getExercise)
                 .filter(java.util.Objects::nonNull)
                 .map(Exercise::getId)
-                .anyMatch(lockedExerciseIds::contains);
+                .anyMatch(lockedExerciseIds::contains));
         return new WorkoutListItemDTO(
                 workout.getId(),
                 workout.getName(),
@@ -758,7 +840,8 @@ public class LibraryWorkoutService {
                         .collect(Collectors.joining(", ")),
                 workout.isSharedWithCommunity(),
                 locked,
-                equipmentCodesOf(workout).stream().findFirst().orElse(null));
+                equipmentCodesOf(workout).stream().findFirst().orElse(null),
+                levelLocked);
     }
 
     private WorkoutEntry requireOwnedWorkout(Long memberId, Long workoutId) {

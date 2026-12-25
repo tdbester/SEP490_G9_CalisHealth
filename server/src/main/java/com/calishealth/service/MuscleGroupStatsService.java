@@ -47,7 +47,9 @@ public class MuscleGroupStatsService {
                     -- không được tính vào số trên card (xem
                     -- DailyPlanTemplateRepository#findScheduledWorkoutIds).
                     AND NOT EXISTS (
-                        SELECT 1 FROM daily_plan_template_days d WHERE d.workout_id = w.id
+                        SELECT 1 FROM daily_plan_template_days d
+                        JOIN daily_plan_templates t ON t.id = d.template_id
+                        WHERE d.workout_id = w.id AND t.active = 1
                     )
                 GROUP BY mg.id, mg.dashboard_code, mg.name, mg.icon_key, mg.tone
                 ORDER BY mg.id

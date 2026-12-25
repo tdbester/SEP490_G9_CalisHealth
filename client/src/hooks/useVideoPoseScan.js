@@ -160,6 +160,7 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
 
     // Preserve video-time spacing when the same model scans another file.
     const scanTimestampBase = lastTimestampRef.current + 1;
+    let lastReportAt = 0;
     for (let time = 0; time <= duration; time += SAMPLE_STEP) {
       if (cancelRef.current) return;
 
@@ -189,11 +190,18 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
         }
       }
 
-      setFramesScanned(scanned);
-      setProgress(Math.min(100, Math.round((time / duration) * 100)));
-      // Cho trình duyệt kịp render thanh tiến độ.
-      await nextTick();
+      // Tối ưu an toàn (Option A): GIỮ NGUYÊN lưới 12fps + timestamp + scoring.
+      // Chỉ bỏ nextTick mỗi frame và throttle cập nhật progress/state React
+      // xuống ~100ms/lần (trước đây setState + setTimeout(0) mỗi frame khiến
+      // main thread bị chặn bởi render). Frame cuối luôn báo cáo đầy đủ.
+      const now = Date.now();
+      if (now - lastReportAt >= 100 || time + SAMPLE_STEP > duration) {
+        lastReportAt = now;
+        setFramesScanned(scanned);
+        setProgress(Math.min(100, Math.round((time / duration) * 100)));
+      }
     }
+    setFramesScanned(scanned);
 
     // Bị huỷ đúng lúc quét xong -> không báo hoàn tất cho lần quét đã bỏ.
     if (cancelRef.current || runIdRef.current !== runId) return;
@@ -229,6 +237,9 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
 
 /**
  * Seek video tới `time` và chờ frame mới được vẽ.
+ * Tối ưu an toàn (Option A): resolve ngay khi `seeked` bắn và
+ * `readyState >= 2` — bỏ `requestVideoFrameCallback`/double-RAF thừa.
+ * Lưới mẫu 12fps không đổi nên landmarks/scoring không đổi.
  * @param {HTMLVideoElement} video
  * @param {number} time
  */
@@ -241,18 +252,20 @@ function seekTo(video, time) {
     }
 
     let settled = false;
+    let timer = null;
     const finish = () => {
       if (settled) return;
       settled = true;
+      if (timer) clearTimeout(timer);
       video.removeEventListener("seeked", onSeeked);
+      video.removeEventListener("canplay", finish);
       resolve();
     };
     const onSeeked = () => {
-      // Chờ browser vẽ xong frame mới rồi mới detect.
-      if (typeof video.requestVideoFrameCallback === "function") {
-        video.requestVideoFrameCallback(() => finish());
+      if (video.readyState >= 2) {
+        finish();
       } else {
-        requestAnimationFrame(() => requestAnimationFrame(finish));
+        video.addEventListener("canplay", finish, { once: true });
       }
     };
 
@@ -264,12 +277,7 @@ function seekTo(video, time) {
       return;
     }
 
-    // Fallback: nếu 'seeked' không bắn (video ngắn, browser cache) thì vẫn tiến.
-    setTimeout(finish, 600);
+    // Fallback an toàn nếu 'seeked' không bắn (video ngắn/cache).
+    timer = setTimeout(finish, 500);
   });
-}
-
-/** Nhường luồng cho browser render (dùng để cập nhật thanh tiến độ). */
-function nextTick() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
 }

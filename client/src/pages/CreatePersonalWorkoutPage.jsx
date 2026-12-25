@@ -714,7 +714,8 @@ export default function CreatePersonalWorkoutPage() {
                       {t("member.personal.countBy")}
                     </label>
                     {/* Cách đếm (rep / giây) thuộc về chính bài tập và được gán lúc tạo bài,
-                        nên member chỉ xem, không sửa: đây là ô hiển thị cố định. */}
+                        nên member chỉ xem, không sửa: đây là ô hiển thị cố định. Chỉnh được
+                        số hiệp, số lần/giây và thời gian nghỉ ở các ô bên dưới. */}
                     <input
                       id={`workout-countby-${idx}`}
                       readOnly

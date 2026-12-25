@@ -251,14 +251,16 @@
 }
 
 .topbar-login-btn {
-  width: 60px;
+  min-width: 60px;
   height: 30px;
+  padding: 0 10px;
   border-radius: 12px;
   background-color: var(--button-bg);
   border: 1px solid var(--button-border);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   transition: all 0.15s ease;
@@ -562,8 +564,9 @@
   }
 
   .topbar-login-btn {
-    width: 52px;
+    min-width: 52px;
     height: 28px;
+    padding: 0 8px;
   }
 
   .topbar-login-btn span {
@@ -598,7 +601,8 @@
   }
 
   .topbar-login-btn {
-    width: 48px;
+    min-width: 48px;
+    padding: 0 6px;
   }
 }
 

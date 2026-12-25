@@ -134,14 +134,16 @@ class LevelAssessmentServiceCoverageTest {
     // ----------------------------------------------------------- activatePlan
 
     @Test
-    @DisplayName("activatePlan: khong co ho so -> khong lam gi")
-    void activatePlanWithoutProfileDoesNothing() {
-        when(profiles.findByUser_Id(5L)).thenReturn(Optional.empty());
+    @DisplayName("activatePlan: chua co ho so -> tu tao ho so roi dong bo (tai khoan moi dang ky)")
+    void activatePlanCreatesProfileWhenMissing() {
+        when(profiles.findByUser_Id(3L)).thenReturn(Optional.empty());
+        lenient().when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
 
         service.activatePlan(session(), new LevelAssessment("RULES", null, null, List.of(), null, null, true, true,
                 List.of(), null, null), Map.of());
 
-        verify(profiles, never()).save(any(MemberProfile.class));
+        verify(profiles).save(any(MemberProfile.class));
+        verify(profileSync).apply(any(User.class), any(), any());
     }
 
     @Test

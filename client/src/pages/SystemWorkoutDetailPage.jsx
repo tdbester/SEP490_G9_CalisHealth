@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import UndoRoundedIcon from "@mui/icons-material/UndoRounded";
 import { getSystemWorkout } from "../api/library";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
@@ -105,13 +106,16 @@ export default function SystemWorkoutDetailPage() {
   const progressScope = libraryWorkoutScope("system", currentWorkoutId);
   const { canResume } = useSessionResume({ scope: progressScope });
 
+  const lockedMessage = () =>
+    workout?.levelLocked
+      ? t("member.catalog.workoutLevelLocked", { level: workout.level })
+      : t("member.catalog.workoutLocked", {
+          exercises: (workout.lockedExerciseNames || []).join(", "),
+        });
+
   const startWorkout = (options = {}) => {
     if (workout?.locked) {
-      setErrorMessage(
-        t("member.catalog.workoutLocked", {
-          exercises: (workout.lockedExerciseNames || []).join(", "),
-        }),
-      );
+      setErrorMessage(lockedMessage());
       return;
     }
     const started = startLibraryWorkout(navigate, workout?.exercises || [], {
@@ -187,8 +191,9 @@ export default function SystemWorkoutDetailPage() {
                 <button
                   type="button"
                   onClick={() => startWorkout({ restart: true })}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#3c3063] bg-[#1a1438] px-5 py-2.5 text-xs font-semibold text-slate-200 transition-all hover:bg-[#251d4d] hover:text-white"
+                  className="inline-flex items-center gap-2 rounded-xl border border-yellow-600 bg-[#eab308] px-5 py-2.5 text-xs font-semibold text-[#1c1917] transition-all hover:bg-[#ca8a04]"
                 >
+                  <UndoRoundedIcon sx={{ fontSize: 18 }} />
                   {t("member.session.restartWorkout")}
                 </button>
               )}
@@ -200,9 +205,7 @@ export default function SystemWorkoutDetailPage() {
                 role="alert"
                 className="rounded-xl border border-amber-800/70 bg-amber-950/30 px-4 py-3 text-xs text-amber-200"
               >
-                {t("member.catalog.workoutLocked", {
-                  exercises: (workout.lockedExerciseNames || []).join(", "),
-                })}
+                {lockedMessage()}
               </div>
             )}
           </section>

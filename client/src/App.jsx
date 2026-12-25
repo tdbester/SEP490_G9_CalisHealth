@@ -151,7 +151,18 @@ export default function App() {
           <Route path="/" element={<RoleHomeRoute />} />
           <Route path="/dashboard" element={<Navigate to="/" replace />} />
           <Route path="/day-streak" element={memberPage(<DayStreak />)} />
-          <Route path="/leaderboard" element={memberPage(<LeaderboardPage />, "MEMBER_LEADERBOARD")} />
+          {/* Leaderboard mở cho GUEST xem với giới hạn công khai (không có
+              myEntry/hạng của mình); vẫn tôn trọng khoá bảo trì MEMBER_LEADERBOARD. */}
+          <Route
+            path="/leaderboard"
+            element={(
+              <LibraryRoute>
+                <FeatureGuard featureKeys="MEMBER_LEADERBOARD">
+                  <AdminLayout><LeaderboardPage /></AdminLayout>
+                </FeatureGuard>
+              </LibraryRoute>
+            )}
+          />
           {/* Onboarding survey của member (sau khi đăng nhập); URL theo Figma: /survey/body-information … */}
           <Route
             path="/survey"

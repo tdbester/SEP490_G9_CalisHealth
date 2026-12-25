@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import client from "../api/client";
 import { avatarUrl, profileApi } from "../api/profile";
 import { getLevelLabel } from "../utils/levelLabel";
+import { isGuestSession, loginPath } from "../utils/authState";
 import { useSystemLevels } from "../useSystemLevels";
 import "./LeaderboardPage.css";
 
@@ -36,6 +37,7 @@ function MemberAvatar({ memberName, source, className }) {
 export default function LeaderboardPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const isGuest = isGuestSession();
   const [entries, setEntries] = useState([]);
   const [myEntry, setMyEntry] = useState(null);
   const [totalMembers, setTotalMembers] = useState(0);
@@ -73,6 +75,12 @@ export default function LeaderboardPage() {
 
   // Lấy level của member để đặt mặc định cho dropdown.
   useEffect(() => {
+    // GUEST: không gọi profileApi (401 sẽ bị interceptor đá về /login).
+    // Dùng level ACTIVE đầu tiên của hệ thống qua fallback bên dưới.
+    if (isGuest) {
+      setProfileLoaded(true);
+      return undefined;
+    }
     let cancelled = false;
 
     profileApi
@@ -224,6 +232,19 @@ export default function LeaderboardPage() {
           {t("member.leaderboard.updatedWeekly")}
         </div>
       </header>
+
+      {isGuest && (
+        <div className="leaderboard-guest-notice" role="note">
+          <span>{t("member.leaderboard.guestNotice")}</span>
+          <button
+            type="button"
+            className="leaderboard-guest-login"
+            onClick={() => navigate(loginPath("/leaderboard"))}
+          >
+            {t("member.dashboard.logIn")}
+          </button>
+        </div>
+      )}
 
       {entries.length > 0 && (
         <section className="leaderboard-podium" data-guide="leaderboard-podium" aria-label={t("member.leaderboard.podiumAria")}>

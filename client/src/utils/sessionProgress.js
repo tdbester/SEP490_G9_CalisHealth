@@ -137,6 +137,9 @@ export function readSessionProgress(scope, date = new Date()) {
     exerciseIndex,
     setNumber,
     completedSets,
+    mode: entry.mode || null,
+    // Video đã quét của bài này (fingerprint) — để resume vẫn cảnh báo trùng file.
+    submissions: Array.isArray(entry.submissions) ? entry.submissions : [],
     updatedAt: Number(entry.updatedAt) || 0,
   };
 }
@@ -183,6 +186,12 @@ export function writeSessionProgress(scope, patch = {}, date = new Date()) {
     exerciseIndex,
     setNumber,
     completedSets,
+    // Mode cua set cuoi cung (camera/video) de resume mo dung popup.
+    mode: patch.mode ?? previous.mode ?? null,
+    // Fingerprint các video đã quét của bài này — resume vẫn cảnh báo trùng file.
+    submissions: Array.isArray(patch.submissions)
+      ? patch.submissions
+      : (Array.isArray(previous.submissions) ? previous.submissions : []),
     updatedAt: Date.now(),
   };
   writeDayMap(entries, date);

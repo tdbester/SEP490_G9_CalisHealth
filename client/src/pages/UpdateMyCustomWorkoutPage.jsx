@@ -300,6 +300,9 @@ export default function UpdateMyCustomWorkoutPage() {
             ...exercise,
             muscles: match?.muscles ?? exercise.muscles,
             level: systemLevelName(match?.level || exercise.level),
+            // Cách đếm theo category của bài (REPS | HOLD) — ghi đè giá trị đã lưu
+            // trong workout cũ để không còn workout nào giữ cách đếm đã bị đổi trước đây.
+            countBy: match?.countBy ?? exercise.countBy,
           };
         });
         // Level đã lưu; nếu workout cũ chưa có level thì suy ra từ bài tập khó nhất.
@@ -950,23 +953,22 @@ export default function UpdateMyCustomWorkoutPage() {
                           {exercise.muscles && (
                             <p className="mt-1 truncate text-[11px] text-slate-400">{exercise.muscles}</p>
                           )}
-                          {/* Cách đếm mặc định theo bài tập nhưng member vẫn đổi được:
-                              có bài tập cùng động tác theo số lần hoặc giữ theo giây. */}
+                          {/* Cách đếm (rep / giây) thuộc về chính bài tập, đã quy định sẵn
+                              theo category của bài — member chỉ xem, không sửa được ở đây.
+                              Chỉnh được số hiệp, số lần/giây và thời gian nghỉ bên dưới. */}
                           <div className="mt-2">
                             <label className="mb-1 block text-[10px] text-slate-400" htmlFor={`workout-countby-${index}`}>
                               {t("member.personal.countBy")}
                             </label>
-                            <select
+                            <input
                               id={`workout-countby-${index}`}
-                              value={byDuration ? "sec" : "reps"}
-                              onChange={(event) =>
-                                updateExercise(index, "countBy", event.target.value)
-                              }
-                              className="w-full rounded-lg border border-[#493b79] bg-[#120d29] p-2 text-center text-xs font-semibold text-white focus:border-[#7c3aed] focus:outline-none"
-                            >
-                              <option value="reps" className="bg-[#120d29]">{t("member.personal.countByReps")}</option>
-                              <option value="sec" className="bg-[#120d29]">{t("member.personal.countBySeconds")}</option>
-                            </select>
+                              readOnly
+                              disabled
+                              value={byDuration ? t("member.personal.countBySeconds") : t("member.personal.countByReps")}
+                              aria-readonly="true"
+                              className="w-full cursor-not-allowed rounded-lg border border-[#231b46] bg-[#0d0a22] p-2 text-center text-xs text-slate-300 focus:outline-none"
+                            />
+                            <p className="mt-1 text-[10px] text-slate-500">{t("member.personal.countByFixedHint")}</p>
                           </div>
                           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                             <div>

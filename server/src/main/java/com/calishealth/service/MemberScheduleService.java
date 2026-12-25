@@ -1329,14 +1329,18 @@ public class MemberScheduleService {
             // cụ -> vừa drag buổi tập sang ngày khác là "mất bài". Nay member
             // chưa chủ động lưu lịch thì không được tự ý cắt bài; việc kiểm tra
             // dụng cụ đã có ở bước bắt đầu tập (equipment modal).
-            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), false);
+            return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), false,
+                    day.isBefore(WeeklyRhythm.today()));
         }
 
         // SYSTEM_OPTIONAL là buổi hệ thống sinh trước đó, vẫn phải lọc y hệt SYSTEM.
         boolean systemGenerated = "SYSTEM".equalsIgnoreCase(entry.getSource())
                 || isOptionalSystem(entry);
+        // Buổi ngày đã qua hoặc đã tập xong: chỉ xem, không trả gợi ý đổi độ khó.
+        boolean readOnlyDetail = day.isBefore(WeeklyRhythm.today())
+                || "COMPLETED".equalsIgnoreCase(entry.getStatus());
         return buildWorkoutDetail(day, entry.getWorkout(), user.getId(), overridesOf(entry),
-                systemGenerated);
+                systemGenerated, readOnlyDetail);
     }
 
     /**
@@ -1353,7 +1357,8 @@ public class MemberScheduleService {
             WorkoutEntry workout,
             Long memberId,
             Map<String, String> overrides,
-            boolean entrySourceIsSystem) {
+            boolean entrySourceIsSystem,
+            boolean readOnlyDetail) {
 
         List<String> owned = memberEquipment(userById(memberId));
         int minutes = displayMinutes(userById(memberId));
@@ -1378,7 +1383,8 @@ public class MemberScheduleService {
                 .toList();
 
         Map<String, List<ExerciseOptionResponse>> alternatives = new LinkedHashMap<>();
-        for (WorkoutExerciseItem item : workout.getExercises()) {
+        // Buổi đã qua/đã tập xong: chỉ xem bài đã tập, không gợi ý tăng/giảm độ khó.
+        for (WorkoutExerciseItem item : (readOnlyDetail ? List.<WorkoutExerciseItem>of() : workout.getExercises())) {
             if (item == null || item.getExercise() == null) {
                 continue;
             }
@@ -1489,6 +1495,11 @@ public class MemberScheduleService {
             // để member biết cần bấm "Lưu lịch tập" trước.
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Save your schedule before changing the exercises of this workout.");
+        }
+        // Buổi hôm nay đã tập xong cũng chỉ xem — không đổi độ khó ngược thời gian.
+        if ("COMPLETED".equalsIgnoreCase(entry.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Completed workouts are read-only: you can only view what was trained.");
         }
 
         String originalCode = request.exerciseCode().trim();

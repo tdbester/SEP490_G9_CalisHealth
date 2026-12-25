@@ -657,6 +657,12 @@ export default {
     colType: "Loại",
     colSource: "Nguồn",
     colMuscleGroup: "Nhóm cơ",
+    colAllocation: "Phân bổ",
+    filterByAllocation: "Lọc theo phân bổ",
+    allocationAll: "Tất cả phân bổ",
+    allocationLibrary: "Thư viện",
+    allocationDailyPlan: "Hàng ngày",
+    dailyPlanUsedIn: "Đang dùng trong {{count}} kế hoạch",
     colLevel: "Trình độ",
     colStatus: "Trạng thái",
     colUpdated: "Cập nhật",
@@ -1222,6 +1228,7 @@ export default {
       noVideo: "Bài tập này chưa có video demo được tải lên nên chưa thể phân tích.",
       corsBlocked:
         "Máy chủ lưu video không cho phép truy cập chéo origin nên trình duyệt không đọc được khung hình. Hãy tải video lại vào hệ thống.",
+      loadFailed: "Không tải được video demo (tệp có thể đã bị xoá hoặc đường dẫn không còn tồn tại). Hãy tải video lại vào hệ thống.",
       loadingModel: "Đang tải mô hình AI…",
       scanning: "Đang quét video… {{count}}% ({{frames}} frame)",
       scanningShort: "Đang quét video… {{count}}%",
@@ -1341,6 +1348,7 @@ export default {
     errPlanLevel: "Hãy chọn một cấp độ.",
     errAssignDays: "Hãy xếp buổi tập cho {{days}}.",
     dayNumber: "Ngày {{day}}",
+    usedInOtherPlans: "Đã dùng ở kế hoạch khác",
   },
 
   /** Trình soạn khảo sát (Content Manager). */

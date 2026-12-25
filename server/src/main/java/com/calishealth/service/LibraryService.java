@@ -126,8 +126,9 @@ public class LibraryService {
         ExerciseCounts exerciseCounts = getExerciseCounts(userEmail);
         // Workout FLEX xuất hiện ở cả tab Health và tab Skill nên số liệu
         // tổng quan cũng tính FLEX vào cả hai bên (khớp với danh sách).
-        long healthWorkouts = workoutRepository.countSystemWorkoutsByTypes(List.of("HEALTH", "FLEX"));
-        long skillWorkouts = workoutRepository.countSystemWorkoutsByTypes(List.of("SKILL", "FLEX"));
+        List<Long> scheduledWorkoutIds = dailyPlanTemplates.findScheduledWorkoutIds();
+        long healthWorkouts = workoutRepository.countSystemWorkoutsByTypesExcluding(List.of("HEALTH", "FLEX"), scheduledWorkoutIds);
+        long skillWorkouts = workoutRepository.countSystemWorkoutsByTypesExcluding(List.of("SKILL", "FLEX"), scheduledWorkoutIds);
         long customWorkouts = workoutRepository
                 .countBySourceAndTemplateStatusAndModerationStatusAndSharedWithCommunityTrue(
                         "CUSTOM", "PUBLISHED", "ACTIVE");

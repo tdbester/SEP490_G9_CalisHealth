@@ -158,7 +158,7 @@ class LibraryServiceCoverageTest {
     void getSummaryCountsFlexInBothTabs() {
         when(exercises.countAcceptedSystemExercisesByType(anyString())).thenReturn(1L);
         when(exercises.countPublishedCommunityMemberExercises()).thenReturn(0L);
-        when(workouts.countSystemWorkoutsByTypes(any())).thenReturn(5L);
+        when(workouts.countSystemWorkoutsByTypesExcluding(any(), any())).thenReturn(5L);
         when(workouts.countBySourceAndTemplateStatusAndModerationStatusAndSharedWithCommunityTrue(
                 "CUSTOM", "PUBLISHED", "ACTIVE")).thenReturn(3L);
 

@@ -138,10 +138,19 @@ public class LevelAssessmentService {
     @Transactional
     public void activatePlan(SurveySession session, LevelAssessment assessment, Map<String, JsonNode> answers) {
         User user = session.getUser();
-        MemberProfile profile = profiles.findByUser_Id(user.getId()).orElse(null);
-        if (profile == null) {
+        if (user == null) {
             return;
         }
+        // Tài khoản mới đăng ký có thể chưa có dòng member_profiles (AuthService.create
+        // đã tạo sẵn từ nay, nhưng tài khoản tạo trước khi có bản sửa này thì chưa).
+        // Trước đây gặp trường hợp này hàm thoát sớm nên bấm "Start my training plan"
+        // không lưu được gì: hồ sơ trống, /schedule trống dù survey đã COMPLETED.
+        // Tự tạo hồ sơ ở đây để nút xác nhận luôn lưu thật.
+        MemberProfile profile = profiles.findByUser_Id(user.getId()).orElseGet(() -> {
+            MemberProfile created = new MemberProfile();
+            created.setUser(user);
+            return profiles.save(created);
+        });
         if (assessment.level() != null && assessment.level().id() != null) {
             fitnessLevels.findById(assessment.level().id())
                     .ifPresent(level -> fitnessLevelsService.changeLevel(profile, level));

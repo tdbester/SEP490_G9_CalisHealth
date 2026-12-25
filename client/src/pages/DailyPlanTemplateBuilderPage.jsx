@@ -386,6 +386,11 @@ export default function DailyPlanTemplateBuilderPage() {
                         <Typography variant="caption" sx={{ color: CM.textDim }}>{workout.code} · {t("contentManager.detail.exercisesCount", { count: workout.exercises?.length || 0 })}</Typography>
                       </Box>
                       {chosenOn.length > 0 && <DarkPill tone="primary">{chosenOn.map((day) => t("contentManager.detail.dayNumber", { day })).join(", ")}</DarkPill>}
+                      {workout.usedInDailyPlan && chosenOn.length === 0 && (
+                        <DarkPill tone="warning" title={(workout.dailyPlanCodes || []).join(", ")}>
+                          {t("contentManager.detail.usedInOtherPlans")}
+                        </DarkPill>
+                      )}
                       <DarkPill tone={levelTone(workout.level)}>{workout.level}</DarkPill>
                       <Button
                         size="small"

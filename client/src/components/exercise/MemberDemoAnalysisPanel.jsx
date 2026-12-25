@@ -94,16 +94,27 @@ export default function MemberDemoAnalysisPanel({ exerciseCode, videoUrl, onSave
     // nằm ở origin khác (Cloudinary / backend :8080).
     const resolvedVideoUrl = videoUrl ? mediaUrl(videoUrl) : null;
     const [corsBlocked, setCorsBlocked] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
     useEffect(() => {
         const video = videoRef.current;
-        if (!video || !resolvedVideoUrl) return undefined;
+        if (!video || !resolvedVideoUrl) {
+            setCorsBlocked(false);
+            setLoadFailed(false);
+            return undefined;
+        }
         let cancelled = false;
         attachScannableVideo(video, resolvedVideoUrl)
             .then((result) => {
-                if (!cancelled) setCorsBlocked(Boolean(result.corsBlocked));
+                if (!cancelled) {
+                    setCorsBlocked(Boolean(result.corsBlocked));
+                    setLoadFailed(Boolean(result.loadFailed));
+                }
             })
             .catch(() => {
-                if (!cancelled) setCorsBlocked(true);
+                if (!cancelled) {
+                    setCorsBlocked(false);
+                    setLoadFailed(true);
+                }
             });
         return () => {
             cancelled = true;
@@ -186,6 +197,14 @@ export default function MemberDemoAnalysisPanel({ exerciseCode, videoUrl, onSave
             {corsBlocked && (
                 <p className="mb-3 rounded-lg border border-amber-800/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
                     {t("member.personal.demoAnalysis.corsBlocked")}
+                </p>
+            )}
+
+            {/* Video khong tai duoc (404 / file da bi xoa / loi mang) -> khong
+                phai loi CORS, can tai lai video vao he thong. */}
+            {loadFailed && (
+                <p className="mb-3 rounded-lg border border-red-800/60 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+                    {t("member.personal.demoAnalysis.loadFailed")}
                 </p>
             )}
 

@@ -109,8 +109,9 @@ export default function WorkoutListPage() {
     source: "all",
     level: "all",
     equipment: EQUIPMENT_ALL,
+    allocation: "all",
   });
-  const { search, status, source, level, equipment } = filters;
+  const { search, status, source, level, equipment, allocation } = filters;
   const { levels: levelNames, levelTone } = useLevelNames();
   const [page, setPage] = usePageParam();
   const returnTo = useReturnTo();
@@ -182,9 +183,12 @@ export default function WorkoutListPage() {
         (equipment === EQUIPMENT_NONE
           ? workoutEquipment === "BODYWEIGHT_ONLY"
           : workoutEquipment === equipment);
-      return matchesSearch && matchesStatus && matchesSource && matchesLevel && matchesEquipment;
+      const matchesAllocation =
+        allocation === "all" ||
+        (allocation === "daily_plan" ? Boolean(workout.usedInDailyPlan) : !workout.usedInDailyPlan);
+      return matchesSearch && matchesStatus && matchesSource && matchesLevel && matchesEquipment && matchesAllocation;
     });
-  }, [workouts, search, status, source, level, equipment]);
+  }, [workouts, search, status, source, level, equipment, allocation]);
 
   /**
    * SYSTEM trước, CUSTOM (kèm member-provided) sau; trong cùng nhóm giữ thứ tự
@@ -308,6 +312,18 @@ export default function WorkoutListPage() {
             <MenuItem value="system">{t("contentManager.exercises.typeSystem")}</MenuItem>
             <MenuItem value="custom">{t("contentManager.exercises.typeCustom")}</MenuItem>
           </TextField>
+          <TextField
+            select
+            size="small"
+            value={allocation}
+            onChange={(event) => setFilter("allocation", event.target.value)}
+            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.exercises.filterByAllocation") } }}
+            sx={{ minWidth: { xs: 0, sm: 150 } }}
+          >
+            <MenuItem value="all">{t("contentManager.exercises.allocationAll")}</MenuItem>
+            <MenuItem value="library">{t("contentManager.exercises.allocationLibrary")}</MenuItem>
+            <MenuItem value="daily_plan">{t("contentManager.exercises.allocationDailyPlan")}</MenuItem>
+          </TextField>
           <EquipmentFilterSelect
             value={equipment}
             onChange={(value) => setFilter("equipment", value)}
@@ -365,6 +381,7 @@ export default function WorkoutListPage() {
                   <TableRow sx={{ "& th": { bgcolor: "rgba(19,10,39,0.85)", color: CM.textMuted, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.6, whiteSpace: "nowrap", py: 1.5 } }}>
                     <TableCell sx={{ textAlign: "left !important", pl: 3 }}>{t("contentManager.exercises.colWorkout")}</TableCell>
                     <TableCell align="center">{t("contentManager.exercises.colSource")}</TableCell>
+                    <TableCell align="center">{t("contentManager.exercises.colAllocation")}</TableCell>
                     <TableCell align="center">{t("contentManager.exercises.colLevel")}</TableCell>
                     <TableCell align="center">{t("contentManager.exercises.colExercises")}</TableCell>
                     <TableCell align="center">{t("contentManager.exercises.colStatus")}</TableCell>
@@ -407,6 +424,13 @@ export default function WorkoutListPage() {
                             : String(workout.source || "Unknown").toLowerCase() === "custom"
                               ? t("contentManager.exercises.typeCustom")
                               : t("contentManager.exercises.typeUnknown")}
+                        </DarkPill>
+                      </TableCell>
+                      <TableCell align="center">
+                        <DarkPill tone={workout.usedInDailyPlan ? "primary" : "success"}>
+                          {workout.usedInDailyPlan
+                            ? t("contentManager.exercises.allocationDailyPlan")
+                            : t("contentManager.exercises.allocationLibrary")}
                         </DarkPill>
                       </TableCell>
                       <TableCell align="center">
@@ -453,7 +477,7 @@ export default function WorkoutListPage() {
                   ))}
                   {rows.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} sx={{ py: 6, textAlign: "center" }}>
+                      <TableCell colSpan={8} sx={{ py: 6, textAlign: "center" }}>
                         <Stack alignItems="center" spacing={1}>
                           <FitnessCenterRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} />
                           <Typography variant="body2" color="text.secondary">

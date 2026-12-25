@@ -1,7 +1,11 @@
+import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import LockRoundedIcon from "@mui/icons-material/LockRounded";
 import useGuide from "../../guide/useGuide";
 import useMaintenanceLocks from "../../hooks/useMaintenanceLocks";
+import { isGuestSession, loginPath } from "../../utils/authState";
+import LoginRequiredModal from "../common/LoginRequiredModal";
 import "./Sidebar.css";
 
 // SVG Icons matching Figma design
@@ -138,16 +142,18 @@ export default function Sidebar({ open = false, onNavigate }) {
   const { tourId } = useGuide();
   const role = currentRole();
   const isMember = role === "MEMBER";
-  // GUEST (chưa đăng nhập) chỉ thấy các mục mở công khai: Dashboard + Library.
-  // Các mục còn lại (Leaderboard, Favorites, Feedback, Tracking) là của MEMBER
-  // nên ẩn đi thay vì để bấm rồi bị đá về trang đăng nhập.
-  const GUEST_NAV_KEYS = new Set(["nav.dashboard", "nav.library"]);
+  const isGuest = !role && isGuestSession();
+  // GUEST thấy đủ NAV_ITEMS như member. Dashboard/Library/Leaderboard mở công
+  // khai; Favorites/Feedback/Tracking bị khoá -> bấm vào hiện hộp thoại
+  // "Cần đăng nhập để sử dụng tính năng" thay vì ẩn mục.
+  const GUEST_LOCKED_KEYS = new Set([
+    "nav.favorites",
+    "nav.feedback",
+    "nav.tracking",
+  ]);
+  const [loginPromptPath, setLoginPromptPath] = useState(null);
   const baseItems = role === "CONTENT_MANAGER" ? CONTENT_MANAGER_NAV : NAV_ITEMS;
-  // Favorites là tính năng riêng của MEMBER — các role khác không gọi được API.
-  const roleItems = isMember
-    ? baseItems
-    : baseItems.filter((item) => item.labelKey !== "nav.favorites"
-        && (role === "CONTENT_MANAGER" || GUEST_NAV_KEYS.has(item.labelKey)));
+  const roleItems = baseItems;
   const { isLocked } = useMaintenanceLocks();
   // Mục đang bị khoá bảo trì thì ẩn khỏi sidebar; vào thẳng URL vẫn bị guard chặn.
   const items = roleItems.filter((item) => !isLocked(item.featureKey));
@@ -169,23 +175,41 @@ export default function Sidebar({ open = false, onNavigate }) {
                 && pathname.startsWith(`${item.path}/`)
                 && !EXCLUSIVE_PATHS.has(pathname));
           const Icon = item.icon;
+          const guestLocked = isGuest && GUEST_LOCKED_KEYS.has(item.labelKey);
 
           return (
             <div
               key={item.path}
-              className={`sidebar-nav-item ${isActive ? "active" : ""}`}
+              className={`sidebar-nav-item ${isActive ? "active" : ""}${guestLocked ? " is-guest-locked" : ""}`}
               data-guide={item.guideId}
+              aria-disabled={guestLocked || undefined}
               onClick={() => {
+                if (guestLocked) {
+                  setLoginPromptPath(item.path);
+                  return;
+                }
                 navigate(item.path);
                 onNavigate?.();
               }}
             >
               <Icon isActive={isActive} />
               <span>{t(item.labelKey)}</span>
+              {guestLocked && (
+                <LockRoundedIcon className="sidebar-nav-lock" aria-hidden="true" />
+              )}
             </div>
           );
         })}
       </nav>
+      <LoginRequiredModal
+        open={Boolean(loginPromptPath)}
+        returnTo={loginPromptPath}
+        onClose={() => setLoginPromptPath(null)}
+        onLogin={(target) => {
+          onNavigate?.();
+          navigate(loginPath(target));
+        }}
+      />
     </aside>
   );
 }

@@ -15,11 +15,12 @@ import com.calishealth.models.Exercise;
 import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.WorkoutEntry;
 import com.calishealth.models.WorkoutPlanItem;
+import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.WorkoutRepository;
 import com.calishealth.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,13 +35,37 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class WorkoutService {
     private final WorkoutRepository workouts;
     private final ExerciseRepository exercises;
     private final UserRepository users;
     private final FitnessLevelRepository fitnessLevels;
     private final ContentNameGuardService contentNameGuard;
+    private final DailyPlanTemplateRepository dailyPlanTemplates;
+
+    @Autowired
+    public WorkoutService(WorkoutRepository workouts,
+                          ExerciseRepository exercises,
+                          UserRepository users,
+                          FitnessLevelRepository fitnessLevels,
+                          ContentNameGuardService contentNameGuard,
+                          DailyPlanTemplateRepository dailyPlanTemplates) {
+        this.workouts = workouts;
+        this.exercises = exercises;
+        this.users = users;
+        this.fitnessLevels = fitnessLevels;
+        this.contentNameGuard = contentNameGuard;
+        this.dailyPlanTemplates = dailyPlanTemplates;
+    }
+
+    /** Constructor tương thích ngược cho test cũ (chưa có DailyPlanTemplateRepository). */
+    public WorkoutService(WorkoutRepository workouts,
+                          ExerciseRepository exercises,
+                          UserRepository users,
+                          FitnessLevelRepository fitnessLevels,
+                          ContentNameGuardService contentNameGuard) {
+        this(workouts, exercises, users, fitnessLevels, contentNameGuard, null);
+    }
     private static final String REGULAR_WORKOUT = "WORKOUT";
     private static final String DAILY_TRAINING_PLAN = "DAILY_TRAINING_PLAN";
     /** Bản ghi đã bị xoá mềm — vẫn còn trong DB để giữ lịch sử tập của member. */
@@ -70,6 +95,7 @@ public class WorkoutService {
     @Transactional(readOnly = true)
     public List<WorkoutResponse> findAll(String equipmentFilter, boolean includeArchived) {
         String filter = EquipmentFilter.normalise(equipmentFilter);
+        Map<Long, List<String>> dailyPlanUsage = activeDailyPlanUsage();
         return workouts.findAll().stream()
                 .filter(workout -> includeArchived
                         || !STATUS_DELETED.equalsIgnoreCase(workout.getModerationStatus()))
@@ -79,7 +105,7 @@ public class WorkoutService {
                 .sorted(Comparator
                         .comparingInt((WorkoutEntry workout) -> workout.isSystem() ? 0 : 1)
                         .thenComparing(WorkoutEntry::getUpdatedAt, Comparator.reverseOrder()))
-                .map(this::toResponse)
+                .map(workout -> toResponse(workout, dailyPlanUsage))
                 .toList();
     }
 
@@ -515,7 +541,33 @@ public class WorkoutService {
         return normalized;
     }
 
+    /** workoutId -> mã các Daily Plan template ĐANG BẬT đang dùng workout đó (derived, không thêm cột DB). */
+    private Map<Long, List<String>> activeDailyPlanUsage() {
+        if (dailyPlanTemplates == null) {
+            return Map.of();
+        }
+        List<Object[]> rows = dailyPlanTemplates.findActiveDailyPlanUsage();
+        if (rows == null || rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, java.util.LinkedHashSet<String>> grouped = new java.util.LinkedHashMap<>();
+        for (Object[] row : rows) {
+            if (row == null || row.length < 2 || row[0] == null || row[1] == null) {
+                continue;
+            }
+            long workoutId = row[0] instanceof Number number ? number.longValue() : Long.parseLong(row[0].toString());
+            grouped.computeIfAbsent(workoutId, ignored -> new java.util.LinkedHashSet<>()).add(row[1].toString());
+        }
+        Map<Long, List<String>> usage = new java.util.LinkedHashMap<>();
+        grouped.forEach((workoutId, codes) -> usage.put(workoutId, List.copyOf(codes)));
+        return usage;
+    }
+
     private WorkoutResponse toResponse(WorkoutEntry workout) {
+        return toResponse(workout, activeDailyPlanUsage());
+    }
+
+    private WorkoutResponse toResponse(WorkoutEntry workout, Map<Long, List<String>> dailyPlanUsage) {
         List<WorkoutExerciseResponse> workoutExercises = workout.getExercises().stream()
                 .filter(java.util.Objects::nonNull)
                 .map(this::toExerciseResponse)
@@ -546,7 +598,10 @@ public class WorkoutService {
                 isLevelActive(workout.getLevel()),
                 equipmentOf(workout),
                 workout.getNameVi(),
-                workout.getDescriptionVi());
+                workout.getDescriptionVi(),
+                dailyPlanUsage != null && workout.getId() != null && dailyPlanUsage.containsKey(workout.getId()),
+                dailyPlanUsage == null || workout.getId() == null ? 0 : dailyPlanUsage.getOrDefault(workout.getId(), List.of()).size(),
+                dailyPlanUsage == null || workout.getId() == null ? List.of() : dailyPlanUsage.getOrDefault(workout.getId(), List.of()));
     }
 
     /** Chuỗi rỗng / toàn khoảng trắng -> null, để DB lưu "chưa có bản dịch" thay vì chuỗi rỗng. */

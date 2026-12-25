@@ -113,6 +113,7 @@ function validate(form, usedBytes, quotaEditable, t) {
   }
   // The guard acts without asking, so it must not run before the admins were warned.
   if (
+    form.creditGuardEnabled &&
     !errors.creditGuardThreshold &&
     !errors.criticalPercent &&
     Number(form.creditGuardThreshold) <= Number(form.criticalPercent)

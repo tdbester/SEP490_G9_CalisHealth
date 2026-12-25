@@ -20,18 +20,72 @@ import java.util.*;
 @RequiredArgsConstructor
 public class MemberTrackingRepository {
     /**
-     * Accuracy của 1 bài: điểm form AI chấm, không có thì tỉ lệ rep đúng (chỉ bài REPS; bài HOLD không có rep);
-     * không có số đo nào -> NULL. Accuracy buổi / giai đoạn = AVG biểu thức này (AVG bỏ qua NULL), nên không có
-     * số đo thì ra NULL chứ không bịa điểm. Câu SQL dùng nó phải join exercises với alias e.
+     * Accuracy của 1 bài = trung bình điểm form của TỪNG set đã tập
+     * (AVG(session_set_results.form_score) của chính bài đó). Mỗi set một phiếu
+     * như nhau, không dùng tỉ lệ rep đúng (bài toàn rep sạch sẽ ra 100%, bài
+     * không có rep sạch ra 0% — vô lý) và không dùng final_accuracy do client gửi.
+     * Bài cũ chưa có dòng set nào thì lui về ser.form_score (điểm form trung bình
+     * của bài đã lưu lúc ghi kết quả); không có số đo nào -> NULL để giao diện
+     * hiện "—" thay vì bịa điểm 0/100. Câu SQL dùng nó phải có bảng
+     * session_exercise_results với alias ser.
      */
     private static final String EXERCISE_ACCURACY_SQL = """
             COALESCE(
-                ser.accuracy,
-                CASE
-                    WHEN e.category <> 'HOLD' AND (ser.valid_reps + ser.invalid_reps) > 0
-                        THEN 100.0 * ser.valid_reps / (ser.valid_reps + ser.invalid_reps)
-                END
+                (SELECT AVG(ssr.form_score)
+                 FROM session_set_results ssr
+                 WHERE ssr.session_exercise_result_id = ser.id
+                   AND ssr.form_score IS NOT NULL),
+                ser.form_score
             )""";
+
+    /**
+     * Số hiệp THẬT của một bài trong một buổi: đếm dòng session_set_results khi
+     * buổi đã lưu per-set, chưa có thì lui về sets_completed đã lưu của bài.
+     * Dùng trong SUM(...) cho thẻ "Tổng số hiệp" và các tổng hợp khác.
+     */
+    private static final String ACTUAL_SETS_SQL = """
+            CASE WHEN EXISTS (SELECT 1 FROM session_set_results ssr
+                              WHERE ssr.session_exercise_result_id = ser.id)
+                 THEN (SELECT COUNT(*) FROM session_set_results ssr
+                       WHERE ssr.session_exercise_result_id = ser.id)
+                 ELSE COALESCE(ser.sets_completed, 0)
+            END""";
+
+    /** Tổng rep sạch THẬT của một bài: cộng từ từng set khi có per-set, không thì số đã lưu. */
+    private static final String ACTUAL_VALID_REPS_SQL = """
+            CASE WHEN EXISTS (SELECT 1 FROM session_set_results ssr
+                              WHERE ssr.session_exercise_result_id = ser.id)
+                 THEN (SELECT COALESCE(SUM(ssr.clean_reps), 0) FROM session_set_results ssr
+                       WHERE ssr.session_exercise_result_id = ser.id)
+                 ELSE COALESCE(ser.valid_reps, 0)
+            END""";
+
+    /** Tổng rep đã tập THẬT của một bài: cộng từ từng set khi có per-set, không thì số đã lưu. */
+    private static final String ACTUAL_TOTAL_REPS_SQL = """
+            CASE WHEN EXISTS (SELECT 1 FROM session_set_results ssr
+                              WHERE ssr.session_exercise_result_id = ser.id)
+                 THEN (SELECT COALESCE(SUM(ssr.total_reps), 0) FROM session_set_results ssr
+                       WHERE ssr.session_exercise_result_id = ser.id)
+                 ELSE COALESCE(ser.valid_reps + ser.invalid_reps, 0)
+            END""";
+
+    /** Tổng giây đã tập THẬT của một bài: cộng total_seconds từng set khi có per-set, không thì active_seconds đã lưu. */
+    private static final String ACTUAL_TOTAL_SECONDS_SQL = """
+            CASE WHEN EXISTS (SELECT 1 FROM session_set_results ssr
+                              WHERE ssr.session_exercise_result_id = ser.id)
+                 THEN (SELECT COALESCE(SUM(ssr.total_seconds), 0) FROM session_set_results ssr
+                       WHERE ssr.session_exercise_result_id = ser.id)
+                 ELSE COALESCE(ser.active_seconds, 0)
+            END""";
+
+    /** Tổng giây giữ đúng tư thế THẬT của một bài HOLD: cộng từ từng set khi có per-set. */
+    private static final String ACTUAL_CLEAN_SECONDS_SQL = """
+            CASE WHEN EXISTS (SELECT 1 FROM session_set_results ssr
+                              WHERE ssr.session_exercise_result_id = ser.id)
+                 THEN (SELECT COALESCE(SUM(ssr.clean_seconds), 0) FROM session_set_results ssr
+                       WHERE ssr.session_exercise_result_id = ser.id)
+                 ELSE COALESCE(ser.clean_seconds, 0)
+            END""";
 
     /** Chỉ đếm rep ở bài REPS: bài HOLD đo bằng thời gian giữ (active_seconds), rep của nó không có nghĩa. */
     private static final String REPS_EXERCISES_ONLY_SQL = """
@@ -416,17 +470,34 @@ public class MemberTrackingRepository {
         int daysInWindow = (int) trainingDays.stream().filter(d -> !d.isBefore(windowStart)).count();
         int weekStreak = countGoalWeekStreak(trainingDays, weeklyGoal, thisMonday);
 
+        // Accuracy theo điểm form của từng set trong 28 ngày (mỗi set một phiếu);
+        // bài cũ chưa có dòng set thì dùng ser.form_score của bài.
         Double avgAccuracy = jdbcTemplate.queryForObject(
                 """
-                SELECT AVG(%s)
-                FROM session_exercise_results ser
-                JOIN workout_sessions ws ON ws.id = ser.workout_session_id
-                JOIN exercises e ON e.id = ser.exercise_id
-                WHERE ws.member_profile_id = ?
-                  AND ws.status = 'COMPLETED'
-                  AND ws.session_date >= ?
-                """.formatted(EXERCISE_ACCURACY_SQL),
+                SELECT AVG(form_score) FROM (
+                    SELECT ssr.form_score AS form_score
+                    FROM session_set_results ssr
+                    JOIN session_exercise_results ser ON ser.id = ssr.session_exercise_result_id
+                    JOIN workout_sessions ws ON ws.id = ser.workout_session_id
+                    WHERE ws.member_profile_id = ?
+                      AND ws.status = 'COMPLETED'
+                      AND ws.session_date >= ?
+                      AND ssr.form_score IS NOT NULL
+                    UNION ALL
+                    SELECT ser.form_score AS form_score
+                    FROM session_exercise_results ser
+                    JOIN workout_sessions ws ON ws.id = ser.workout_session_id
+                    WHERE ws.member_profile_id = ?
+                      AND ws.status = 'COMPLETED'
+                      AND ws.session_date >= ?
+                      AND ser.form_score IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM session_set_results ssr
+                                      WHERE ssr.session_exercise_result_id = ser.id)
+                ) all_form_scores
+                """,
                 Double.class,
+                profileId,
+                Date.valueOf(windowStart),
                 profileId,
                 Date.valueOf(windowStart)
         );
@@ -564,13 +635,18 @@ public class MemberTrackingRepository {
                        ws.finished_at,
                        ws.active_seconds,
                        COUNT(ser.id) AS exercise_count,
-                       AVG(%s) AS accuracy
+                       COALESCE((SELECT AVG(ssr.form_score) FROM session_set_results ssr
+                                 JOIN session_exercise_results ser2 ON ser2.id = ssr.session_exercise_result_id
+                                 WHERE ser2.workout_session_id = ws.id AND ssr.form_score IS NOT NULL),
+                                (SELECT AVG(ser2.form_score) FROM session_exercise_results ser2
+                                 WHERE ser2.workout_session_id = ws.id AND ser2.form_score IS NOT NULL)) AS accuracy,
+                       COALESCE(SUM(%s), 0) AS session_sets
                 FROM workout_sessions ws
                 LEFT JOIN session_exercise_results ser ON ser.workout_session_id = ws.id
                 LEFT JOIN exercises e ON e.id = ser.exercise_id
                 WHERE ws.member_profile_id = ?
                   AND ws.status = 'COMPLETED'
-                """.formatted(EXERCISE_ACCURACY_SQL));
+                """.formatted(ACTUAL_SETS_SQL));
 
         List<Object> params = new ArrayList<>();
         params.add(profileId);
@@ -615,6 +691,7 @@ public class MemberTrackingRepository {
                             durationMin,
                             accuracy,
                             rs.getInt("exercise_count"),
+                            rs.getInt("session_sets"),
                             rowNum == 0 // Phép đánh dấu buổi tập gần nhất
                     );
                 },
@@ -648,31 +725,73 @@ public class MemberTrackingRepository {
         int totalMinutes = (int) Math.round(totalSeconds / 60.0);
         double totalHours = Math.round((totalMinutes / 60.0) * 10.0) / 10.0;
 
-        // Cùng công thức với Clean Rep Ratio của Analytics (rep chỉ có ở bài REPS); bài HOLD tính riêng bằng thời gian giữ
+        // Clean rep ratio + thời gian giữ lấy từ TỪNG SET thật (session_set_results)
+        // khi buổi có per-set; buổi cũ chưa có dòng set thì lui về số tổng đã lưu.
         Map<String, Object> repsHoldMap = jdbcTemplate.queryForMap(
                 """
-                SELECT COALESCE(SUM(CASE WHEN e.category <> 'HOLD' THEN ser.valid_reps ELSE 0 END), 0) AS valid_reps,
-                       COALESCE(SUM(CASE WHEN e.category <> 'HOLD'
-                                         THEN ser.valid_reps + ser.invalid_reps ELSE 0 END), 0) AS total_reps,
-                       COALESCE(SUM(CASE WHEN e.category = 'HOLD' THEN ser.active_seconds ELSE 0 END), 0) AS hold_sec
+                SELECT COALESCE(SUM(CASE WHEN e.category <> 'HOLD' THEN (%s) ELSE 0 END), 0) AS valid_reps,
+                       COALESCE(SUM(CASE WHEN e.category <> 'HOLD' THEN (%s) ELSE 0 END), 0) AS total_reps,
+                       COALESCE(SUM(CASE WHEN e.category = 'HOLD' THEN (%s) ELSE 0 END), 0) AS hold_sec
                 FROM session_exercise_results ser
                 JOIN workout_sessions ws ON ws.id = ser.workout_session_id
                 JOIN exercises e ON e.id = ser.exercise_id
                 WHERE ws.member_profile_id = ?
                   AND ws.status = 'COMPLETED'
-                """,
+                """.formatted(ACTUAL_VALID_REPS_SQL, ACTUAL_TOTAL_REPS_SQL, ACTUAL_TOTAL_SECONDS_SQL),
                 profileId
         );
         long validReps = ((Number) repsHoldMap.get("valid_reps")).longValue();
         long totalReps = ((Number) repsHoldMap.get("total_reps")).longValue();
         Integer cleanRepRatio = totalReps > 0 ? (int) Math.round(validReps * 100.0 / totalReps) : null;
 
+        // Tổng số hiệp TOÀN THỜI GIAN: đếm dòng session_set_results thật của mọi
+        // buổi COMPLETED (buổi cũ chưa có per-set thì cộng sets_completed đã lưu) —
+        // không lọc theo ngày/category đang xem ở danh sách bên dưới.
+        Integer totalSetsCount = jdbcTemplate.queryForObject(
+                """
+                SELECT COALESCE(SUM(%s), 0)
+                FROM session_exercise_results ser
+                JOIN workout_sessions ws ON ws.id = ser.workout_session_id
+                WHERE ws.member_profile_id = ?
+                  AND ws.status = 'COMPLETED'
+                """.formatted(ACTUAL_SETS_SQL),
+                Integer.class,
+                profileId
+        );
+        int totalSets = totalSetsCount == null ? 0 : totalSetsCount;
+
+        // Tỉ lệ lần đúng = trung bình accuracy của MỌI buổi COMPLETED có số đo form
+        // (toàn thời gian, không phụ thuộc ngày/category đang lọc ở danh sách).
+        Double averageAccuracyValue = jdbcTemplate.queryForObject(
+                """
+                SELECT AVG(session_acc) FROM (
+                    SELECT COALESCE(
+                        (SELECT AVG(ssr.form_score) FROM session_set_results ssr
+                         JOIN session_exercise_results s2 ON s2.id = ssr.session_exercise_result_id
+                         WHERE s2.workout_session_id = ws.id AND ssr.form_score IS NOT NULL),
+                        (SELECT AVG(s2.form_score) FROM session_exercise_results s2
+                         WHERE s2.workout_session_id = ws.id AND s2.form_score IS NOT NULL)
+                    ) AS session_acc
+                    FROM workout_sessions ws
+                    WHERE ws.member_profile_id = ?
+                      AND ws.status = 'COMPLETED'
+                ) x
+                WHERE session_acc IS NOT NULL
+                """,
+                Double.class,
+                profileId
+        );
+        Integer averageAccuracy = averageAccuracyValue != null ? (int) Math.round(averageAccuracyValue) : null;
+
         WorkoutHistorySummaryDto summary = new WorkoutHistorySummaryDto(
                 totalWorkouts,
                 totalMinutes,
                 totalHours,
                 cleanRepRatio,
-                ((Number) repsHoldMap.get("hold_sec")).intValue()
+                ((Number) repsHoldMap.get("hold_sec")).intValue(),
+                totalSets,
+                averageAccuracy,
+                (int) totalReps
         );
 
         return new WorkoutHistoryResponse(summary, workouts);
@@ -743,13 +862,20 @@ public class MemberTrackingRepository {
 
         List<ExerciseDetailDto> exercises = jdbcTemplate.query(
                 """
-                SELECT e.id AS exercise_id,
+                SELECT ser.id AS result_id,
+                       e.id AS exercise_id,
                        e.name,
                        e.type,
                        e.category = 'HOLD' AS hold,
                        ser.sets_completed,
+                       ser.valid_reps,
                        (ser.valid_reps + ser.invalid_reps) AS total_reps,
                        ser.active_seconds,
+                       ser.clean_seconds,
+                       ser.form_score,
+                       ser.planned_sets,
+                       ser.planned_accuracy,
+                       ser.final_accuracy,
                        %s AS form_accuracy
                 FROM session_exercise_results ser
                 JOIN exercises e ON e.id = ser.exercise_id
@@ -758,6 +884,10 @@ public class MemberTrackingRepository {
                 """.formatted(EXERCISE_ACCURACY_SQL),
                 (rs, rowNum) -> {
                     boolean hold = rs.getBoolean("hold");
+                    Object plannedSets = rs.getObject("planned_sets");
+                    Object plannedAcc = rs.getObject("planned_accuracy");
+                    Object finalAcc = rs.getObject("final_accuracy");
+                    Object formScore = rs.getObject("form_score");
                     return new ExerciseDetailDto(
                             rs.getLong("exercise_id"),
                             rs.getString("name"),
@@ -766,18 +896,107 @@ public class MemberTrackingRepository {
                             rs.getInt("sets_completed"),
                             hold ? 0 : rs.getInt("total_reps"),
                             rs.getInt("active_seconds"),
-                            rs.getObject("form_accuracy") != null ? rs.getDouble("form_accuracy") : null
+                            rs.getObject("form_accuracy") != null ? rs.getDouble("form_accuracy") : null,
+                            rs.getInt("valid_reps"),
+                            rs.getInt("clean_seconds"),
+                            List.of(),
+                            plannedSets != null ? rs.getInt("planned_sets") : null,
+                            plannedAcc != null ? rs.getDouble("planned_accuracy") : null,
+                            finalAcc != null ? rs.getDouble("final_accuracy") : null,
+                            formScore != null ? rs.getDouble("form_score") : null,
+                            rs.getLong("result_id")
                     );
                 },
                 sessionId
         );
 
-        // Cùng cách tính với danh sách: trung bình các bài có số đo, không bài nào có thì null
+        // Chi tiết TỪNG set thật (session_set_results) — modal lịch sử hiển thị
+        // đúng số lần/giây đã làm ở từng hiệp, không chia tổng cho số hiệp nữa.
+        // Chỉ khi buổi đã lưu per-set (V162+); buổi cũ không có dòng set nào
+        // thì setResults rỗng và modal lui về tổng của bài.
+        Map<Long, List<SetDetailDto>> setsByResultId = new LinkedHashMap<>();
+        jdbcTemplate.query(
+                """
+                SELECT ssr.session_exercise_result_id AS result_id,
+                       ssr.set_number,
+                       ssr.total_reps,
+                       ssr.clean_reps,
+                       ssr.total_seconds,
+                       ssr.clean_seconds,
+                       ssr.elapsed_seconds,
+                       ssr.rest_seconds_before,
+                       ssr.form_score
+                FROM session_set_results ssr
+                JOIN session_exercise_results ser ON ser.id = ssr.session_exercise_result_id
+                WHERE ser.workout_session_id = ?
+                ORDER BY ssr.session_exercise_result_id ASC, ssr.set_number ASC, ssr.id ASC
+                """,
+                (rs, rowNum) -> {
+                    Object elapsed = rs.getObject("elapsed_seconds");
+                    Object restBefore = rs.getObject("rest_seconds_before");
+                    Object score = rs.getObject("form_score");
+                    return new Object[]{rs.getLong("result_id"), new SetDetailDto(
+                            rs.getInt("set_number"),
+                            rs.getInt("total_reps"),
+                            rs.getInt("clean_reps"),
+                            rs.getInt("total_seconds"),
+                            rs.getInt("clean_seconds"),
+                            elapsed != null ? rs.getInt("elapsed_seconds") : null,
+                            restBefore != null ? rs.getInt("rest_seconds_before") : null,
+                            score != null ? rs.getDouble("form_score") : null)};
+                },
+                sessionId
+        ).forEach(pair -> {
+            Long rid = (Long) pair[0];
+            setsByResultId.computeIfAbsent(rid, k -> new ArrayList<>()).add((SetDetailDto) pair[1]);
+        });
+        if (!setsByResultId.isEmpty()) {
+            exercises = exercises.stream()
+                    .map(ex -> {
+                        List<SetDetailDto> setList = setsByResultId.getOrDefault(ex.resultId(), List.of());
+                        if (setList.isEmpty()) {
+                            return new ExerciseDetailDto(
+                                    ex.exerciseId(), ex.name(), ex.type(), ex.hold(), ex.sets(), ex.reps(),
+                                    ex.durationSec(), ex.formAccuracy(), ex.cleanReps(), ex.cleanSeconds(),
+                                    setList,
+                                    ex.plannedSets(), ex.plannedAccuracy(), ex.finalAccuracy(), ex.formScore(), ex.resultId());
+                        }
+                        // Số hiệp / rep / thời gian của bài lấy từ CHÍNH các set đã tập
+                        // trong buổi này (session_set_results), không dùng số tổng đã lưu
+                        // của bài (có thể lệch khi client gửi lại set cũ).
+                        int actualSets = setList.size();
+                        int actualReps = ex.hold() ? 0
+                                : setList.stream().mapToInt(SetDetailDto::totalReps).sum();
+                        int actualDuration = setList.stream()
+                                .mapToInt(s -> s.elapsedSeconds() != null ? s.elapsedSeconds() : s.totalSeconds())
+                                .sum();
+                        int actualCleanReps = setList.stream().mapToInt(SetDetailDto::cleanReps).sum();
+                        int actualCleanSeconds = setList.stream().mapToInt(SetDetailDto::cleanSeconds).sum();
+                        return new ExerciseDetailDto(
+                                ex.exerciseId(), ex.name(), ex.type(), ex.hold(), actualSets, actualReps,
+                                actualDuration, ex.formAccuracy(), actualCleanReps, actualCleanSeconds,
+                                setList,
+                                ex.plannedSets(), ex.plannedAccuracy(), ex.finalAccuracy(), ex.formScore(), ex.resultId());
+                    })
+                    .toList();
+        }
+
+        // Accuracy buổi = trung bình điểm form của TỪNG set trong buổi (mỗi set một
+        // phiếu). Buổi cũ không có per-set điểm form thì lui về trung bình formAccuracy
+        // của các bài; không bài nào có số đo thì null.
         OptionalDouble avgAcc = exercises.stream()
-                .map(ExerciseDetailDto::formAccuracy)
+                .flatMap(ex -> ex.setResults() == null ? java.util.stream.Stream.empty() : ex.setResults().stream())
+                .map(SetDetailDto::formScore)
                 .filter(Objects::nonNull)
                 .mapToDouble(Double::doubleValue)
                 .average();
+        if (avgAcc.isEmpty()) {
+            avgAcc = exercises.stream()
+                    .map(ExerciseDetailDto::formAccuracy)
+                    .filter(Objects::nonNull)
+                    .mapToDouble(Double::doubleValue)
+                    .average();
+        }
 
         return new WorkoutSessionDetailResponse(
                 baseSession.id(),
@@ -812,18 +1031,28 @@ public class MemberTrackingRepository {
             periodKey = "MONTH";
         }
 
-        // 1. Reps sạch vs tổng (Clean Rep Ratio) — nguồn sự thật cho điểm form
+        // 1. Reps sạch vs tổng cộng từ TỪNG SET thật (session_set_results) khi có
+        //    per-set; buổi cũ lui về số tổng đã lưu. formScore = trung bình điểm
+        //    form của từng set (REPS), null khi chưa set nào có điểm.
         Map<String, Object> repsMap = jdbcTemplate.queryForMap(
                 """
-                SELECT COALESCE(SUM(ser.valid_reps), 0) AS total_valid,
-                       COALESCE(SUM(ser.valid_reps + ser.invalid_reps), 0) AS total_reps
+                SELECT COALESCE(SUM(%s), 0) AS total_valid,
+                       COALESCE(SUM(%s), 0) AS total_reps,
+                       (SELECT AVG(ssr.form_score) FROM session_set_results ssr
+                        JOIN session_exercise_results ser2 ON ser2.id = ssr.session_exercise_result_id
+                        JOIN workout_sessions ws2 ON ws2.id = ser2.workout_session_id
+                        JOIN exercises e2 ON e2.id = ser2.exercise_id AND e2.category <> 'HOLD'
+                        WHERE ws2.member_profile_id = ? AND ws2.status = 'COMPLETED'
+                          AND ws2.session_date >= ? AND ssr.form_score IS NOT NULL) AS form_score_avg
                 FROM session_exercise_results ser
                 JOIN workout_sessions ws ON ws.id = ser.workout_session_id
                 %s
                 WHERE ws.member_profile_id = ?
                   AND ws.status = 'COMPLETED'
                   AND ws.session_date >= ?
-                """.formatted(REPS_EXERCISES_ONLY_SQL),
+                """.formatted(ACTUAL_VALID_REPS_SQL, ACTUAL_TOTAL_REPS_SQL, REPS_EXERCISES_ONLY_SQL),
+                profileId,
+                Date.valueOf(startDate),
                 profileId,
                 Date.valueOf(startDate)
         );
@@ -831,32 +1060,75 @@ public class MemberTrackingRepository {
         int validReps = ((Number) repsMap.get("total_valid")).intValue();
         int totalReps = ((Number) repsMap.get("total_reps")).intValue();
         int cleanRatio = totalReps == 0 ? 0 : (int) Math.round((validReps * 100.0) / totalReps);
-        RepsSummaryDto repsSummary = new RepsSummaryDto(validReps, totalReps, cleanRatio);
+        Number repsFormAvg = (Number) repsMap.get("form_score_avg");
+        Integer repsFormScore = repsFormAvg == null ? null : (int) Math.round(repsFormAvg.doubleValue());
+        RepsSummaryDto repsSummary = new RepsSummaryDto(validReps, totalReps, cleanRatio, repsFormScore);
 
-        // 3. Bài HOLD: thời gian giữ nằm ở active_seconds, không có rep
+        // 2b. Điểm form trung bình theo từng set của MỌI bài trong khoảng (cho nhận xét)
+        Double overallFormAccuracy = jdbcTemplate.queryForObject(
+                """
+                SELECT AVG(form_score) FROM (
+                    SELECT ssr.form_score AS form_score
+                    FROM session_set_results ssr
+                    JOIN session_exercise_results ser ON ser.id = ssr.session_exercise_result_id
+                    JOIN workout_sessions ws ON ws.id = ser.workout_session_id
+                    WHERE ws.member_profile_id = ? AND ws.status = 'COMPLETED'
+                      AND ws.session_date >= ? AND ssr.form_score IS NOT NULL
+                    UNION ALL
+                    SELECT ser.form_score AS form_score
+                    FROM session_exercise_results ser
+                    JOIN workout_sessions ws ON ws.id = ser.workout_session_id
+                    WHERE ws.member_profile_id = ? AND ws.status = 'COMPLETED'
+                      AND ws.session_date >= ? AND ser.form_score IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM session_set_results ssr
+                                      WHERE ssr.session_exercise_result_id = ser.id)
+                ) all_form_scores
+                """,
+                Double.class, profileId, Date.valueOf(startDate), profileId, Date.valueOf(startDate));
+        Integer overallFormAccuracyInt = overallFormAccuracy == null ? null
+                : (int) Math.round(overallFormAccuracy);
+
+        // 3. Bài HOLD: thời gian giữ cộng từ từng set thật; best set = giây giữ dài
+        //    nhất của một set (buổi cũ không có per-set thì trung bình của bài tốt nhất).
         Map<String, Object> holdMap = jdbcTemplate.queryForMap(
                 """
                 SELECT COUNT(*) AS entries,
-                       COALESCE(SUM(ser.active_seconds), 0) AS total_sec,
-                       COALESCE(MAX(ser.active_seconds / NULLIF(ser.sets_completed, 0)), 0) AS best_set_sec,
-                       AVG(ser.accuracy) AS form_score
+                       COALESCE(SUM(%s), 0) AS total_sec,
+                       COALESCE(SUM(%s), 0) AS clean_sec,
+                       COALESCE(MAX(%s), 0) AS best_set_sec,
+                       (SELECT AVG(ssr.form_score) FROM session_set_results ssr
+                        JOIN session_exercise_results ser2 ON ser2.id = ssr.session_exercise_result_id
+                        JOIN workout_sessions ws2 ON ws2.id = ser2.workout_session_id
+                        JOIN exercises e2 ON e2.id = ser2.exercise_id AND e2.category = 'HOLD'
+                        WHERE ws2.member_profile_id = ? AND ws2.status = 'COMPLETED'
+                          AND ws2.session_date >= ? AND ssr.form_score IS NOT NULL) AS form_score
                 FROM session_exercise_results ser
                 JOIN workout_sessions ws ON ws.id = ser.workout_session_id
                 JOIN exercises e ON e.id = ser.exercise_id AND e.category = 'HOLD'
                 WHERE ws.member_profile_id = ?
                   AND ws.status = 'COMPLETED'
                   AND ws.session_date >= ?
-                """,
+                """.formatted(ACTUAL_TOTAL_SECONDS_SQL, ACTUAL_CLEAN_SECONDS_SQL,
+                        "CASE WHEN EXISTS (SELECT 1 FROM session_set_results ssr WHERE ssr.session_exercise_result_id = ser.id) "
+                        + "THEN (SELECT COALESCE(MAX(ssr.total_seconds), 0) FROM session_set_results ssr WHERE ssr.session_exercise_result_id = ser.id) "
+                        + "ELSE ser.active_seconds / NULLIF(ser.sets_completed, 0) END"),
+                profileId,
+                Date.valueOf(startDate),
                 profileId,
                 Date.valueOf(startDate)
         );
         Number holdFormScore = (Number) holdMap.get("form_score");
         int totalHoldSec = ((Number) holdMap.get("total_sec")).intValue();
+        int cleanHoldSec = ((Number) holdMap.get("clean_sec")).intValue();
+        Integer holdCleanRatio = totalHoldSec > 0
+                ? (int) Math.round(cleanHoldSec * 100.0 / totalHoldSec) : null;
+        Integer holdFormScoreInt = holdFormScore == null ? null : (int) Math.round(holdFormScore.doubleValue());
         HoldSummaryDto holdSummary = new HoldSummaryDto(
                 ((Number) holdMap.get("entries")).intValue(),
                 totalHoldSec,
                 (int) Math.round(((Number) holdMap.get("best_set_sec")).doubleValue()),
-                holdFormScore == null ? null : (int) Math.round(holdFormScore.doubleValue())
+                holdFormScoreInt,
+                cleanHoldSec
         );
 
         // 4. Biểu đồ volume: mỗi cột có số rep (bài REPS) và số giây giữ (bài HOLD)
@@ -886,31 +1158,58 @@ public class MemberTrackingRepository {
             }
         }
 
-        // 5. Phân chia thời gian: tổng = finished_at - started_at (buổi thiếu mốc giờ thì coi như chỉ có active),
-        //    nghỉ = tổng - active. Không ước lượng khi thiếu dữ liệu.
+        // 5. Phân chia thời gian: nghỉ THẬT = SUM(rest_seconds_before) của từng set
+        //    khi buổi có per-set (đo ở màn nghỉ sau mỗi set), chưa có thì lui về
+        //    rest_seconds_actual của buổi; buổi cũ thì tổng = mốc giờ buổi.
         Map<String, Object> timeMap = jdbcTemplate.queryForMap(
                 """
                 SELECT COUNT(*) AS session_count,
                        COALESCE(SUM(COALESCE(active_seconds, 0)), 0) AS active_sec,
-                       COALESCE(SUM(CASE WHEN started_at IS NOT NULL AND finished_at IS NOT NULL
+                       COALESCE(SUM(COALESCE(per_set_rest, rest_seconds_actual, 0)), 0) AS rest_sec,
+                       COALESCE(SUM(CASE WHEN COALESCE(per_set_rest, rest_seconds_actual, 0) > 0
+                                              THEN COALESCE(active_seconds, 0) + COALESCE(per_set_rest, rest_seconds_actual, 0)
+                                         WHEN started_at IS NOT NULL AND finished_at IS NOT NULL
                                               AND finished_at > started_at
                                          THEN GREATEST(TIMESTAMPDIFF(SECOND, started_at, finished_at),
                                                        COALESCE(active_seconds, 0))
                                          ELSE COALESCE(active_seconds, 0) END), 0) AS total_sec
-                FROM workout_sessions
-                WHERE member_profile_id = ?
-                  AND status = 'COMPLETED'
-                  AND session_date >= ?
+                FROM (
+                    SELECT ws.*,
+                           (SELECT SUM(ssr.rest_seconds_before) FROM session_set_results ssr
+                            JOIN session_exercise_results ser2 ON ser2.id = ssr.session_exercise_result_id
+                            WHERE ser2.workout_session_id = ws.id AND ssr.rest_seconds_before IS NOT NULL) AS per_set_rest
+                    FROM workout_sessions ws
+                    WHERE ws.member_profile_id = ?
+                      AND ws.status = 'COMPLETED'
+                      AND ws.session_date >= ?
+                ) scoped_sessions
                 """,
                 profileId,
                 Date.valueOf(startDate)
         );
         int sessionCount = ((Number) timeMap.get("session_count")).intValue();
-        int activeMin = (int) Math.round(((Number) timeMap.get("active_sec")).longValue() / 60.0);
+        long activeSec = ((Number) timeMap.get("active_sec")).longValue();
+        long restSecActual = ((Number) timeMap.get("rest_sec")).longValue();
+        int activeMin = (int) Math.round(activeSec / 60.0);
         int totalMin = (int) Math.round(((Number) timeMap.get("total_sec")).longValue() / 60.0);
-        int restMin = Math.max(0, totalMin - activeMin);
+        int restMin = restSecActual > 0
+                ? (int) Math.round(restSecActual / 60.0)
+                : Math.max(0, totalMin - activeMin);
+        if (restSecActual > 0) {
+            totalMin = activeMin + restMin;
+        }
         int activePercent = totalMin == 0 ? 0 : (int) Math.round((activeMin * 100.0) / totalMin);
         int restPercent = totalMin == 0 ? 0 : 100 - activePercent;
+
+        Integer totalSetsInRange = jdbcTemplate.queryForObject(
+                """
+                SELECT COALESCE(SUM(%s), 0)
+                FROM session_exercise_results ser
+                JOIN workout_sessions ws ON ws.id = ser.workout_session_id
+                WHERE ws.member_profile_id = ? AND ws.status = 'COMPLETED' AND ws.session_date >= ?
+                """.formatted(ACTUAL_SETS_SQL),
+                Integer.class, profileId, Date.valueOf(startDate));
+        int totalSetsRange = totalSetsInRange == null ? 0 : totalSetsInRange;
 
         DurationBreakdownDto durationBreakdown = new DurationBreakdownDto(
                 totalMin,
@@ -931,7 +1230,7 @@ public class MemberTrackingRepository {
             String text = cleanRatio + "% of your reps were clean ("
                     + validReps + " of " + totalReps + " reps).";
             aiInsight = new AiInsightDto(title, text, sessionCount, totalReps, totalHoldSec,
-                    validReps, cleanRatio, periodKey);
+                    validReps, cleanRatio, periodKey, holdCleanRatio, holdFormScoreInt, totalSetsRange, restSecActual, overallFormAccuracyInt);
         }
 
         return new PerformanceAnalyticsResponse(
@@ -950,15 +1249,15 @@ public class MemberTrackingRepository {
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 """
                 SELECT COALESCE(SUM(CASE WHEN e.category <> 'HOLD'
-                                         THEN ser.valid_reps + ser.invalid_reps ELSE 0 END), 0) AS reps,
-                       COALESCE(SUM(CASE WHEN e.category = 'HOLD' THEN ser.active_seconds ELSE 0 END), 0) AS hold_sec
+                                         THEN (%s) ELSE 0 END), 0) AS reps,
+                       COALESCE(SUM(CASE WHEN e.category = 'HOLD' THEN (%s) ELSE 0 END), 0) AS hold_sec
                 FROM session_exercise_results ser
                 JOIN workout_sessions ws ON ws.id = ser.workout_session_id
                 JOIN exercises e ON e.id = ser.exercise_id
                 WHERE ws.member_profile_id = ?
                   AND ws.status = 'COMPLETED'
                   AND ws.session_date BETWEEN ? AND ?
-                """,
+                """.formatted(ACTUAL_TOTAL_REPS_SQL, ACTUAL_TOTAL_SECONDS_SQL),
                 profileId,
                 Date.valueOf(from),
                 Date.valueOf(to)

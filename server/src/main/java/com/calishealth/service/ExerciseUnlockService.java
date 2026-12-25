@@ -5,12 +5,13 @@ import com.calishealth.models.FitnessLevel;
 import com.calishealth.models.MemberProfile;
 import com.calishealth.models.MemberSkillProgress;
 import com.calishealth.models.ProgressionRule;
+import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FitnessLevelRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberSkillProgressRepository;
 import com.calishealth.repository.ProgressionRuleRepository;
 import com.calishealth.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -55,7 +56,6 @@ import java.util.Set;
  * nằm rải rác trong {@code ExerciseTreeService} nên không nơi nào khác tra cứu được.</p>
  */
 @Service
-@RequiredArgsConstructor
 public class ExerciseUnlockService {
     public static final String STATE_MASTERED = "MASTERED";
     public static final String STATE_CURRENT = "CURRENT";
@@ -71,6 +71,35 @@ public class ExerciseUnlockService {
     private final FitnessLevelRepository fitnessLevels;
     /** Trạng thái onboarding: member bỏ qua khảo sát thì mở hết thư viện. */
     private final MemberOnboardingService onboarding;
+    /** Tra cứu bài ngoài cây progression để áp cổng level (xem isLocked). */
+    private final ExerciseRepository exercises;
+
+    @Autowired
+    public ExerciseUnlockService(ProgressionRuleRepository progressionRules,
+                                 MemberSkillProgressRepository skillProgress,
+                                 MemberProfileRepository memberProfiles,
+                                 UserRepository users,
+                                 FitnessLevelRepository fitnessLevels,
+                                 MemberOnboardingService onboarding,
+                                 ExerciseRepository exercises) {
+        this.progressionRules = progressionRules;
+        this.skillProgress = skillProgress;
+        this.memberProfiles = memberProfiles;
+        this.users = users;
+        this.fitnessLevels = fitnessLevels;
+        this.onboarding = onboarding;
+        this.exercises = exercises;
+    }
+
+    /** Constructor tương thích ngược cho test cũ (chưa có ExerciseRepository). */
+    public ExerciseUnlockService(ProgressionRuleRepository progressionRules,
+                                 MemberSkillProgressRepository skillProgress,
+                                 MemberProfileRepository memberProfiles,
+                                 UserRepository users,
+                                 FitnessLevelRepository fitnessLevels,
+                                 MemberOnboardingService onboarding) {
+        this(progressionRules, skillProgress, memberProfiles, users, fitnessLevels, onboarding, null);
+    }
 
     /**
      * Trạng thái mở khoá của mọi bài trong cây, theo member.
@@ -101,6 +130,7 @@ public class ExerciseUnlockService {
         Map<Long, String> storedStates = loadSkillStates(memberId, exerciseIds);
         Map<Long, String> states = resolveStates(exercises, prerequisites, activePrerequisites, storedStates);
         applyLevelUnlocks(exercises, states, memberId);
+        applyLevelGate(exercises, states, memberId);
         return states;
     }
 
@@ -145,6 +175,72 @@ public class ExerciseUnlockService {
                 states.put(exerciseId, STATE_CURRENT);
             }
         }
+    }
+
+    /**
+     * Cổng level: bài hệ thống có độ khó VƯỢT quá trình độ member thì LOCKED,
+     * kể cả khi bài là gốc cây hoặc đã đủ tiền kiện. Bài đã MASTERED giữ nguyên.
+     * Member chưa có trình độ (rank < 0) không áp cổng này — giữ luật progression
+     * và trường hợp bỏ qua khảo sát mở hết như applyLevelUnlocks.
+     */
+    private void applyLevelGate(Map<Long, Exercise> exercises, Map<Long, String> states, Long memberId) {
+        int memberLevelRank = memberLevelRank(memberId);
+        if (memberLevelRank < 0) {
+            return;
+        }
+        List<String> ladder = levelLadder();
+        for (Map.Entry<Long, Exercise> entry : exercises.entrySet()) {
+            Long exerciseId = entry.getKey();
+            if (STATE_MASTERED.equals(states.get(exerciseId))) {
+                continue;
+            }
+            int exerciseLevelRank = levelRank(entry.getValue().getDifficultyLevel(), ladder);
+            if (exerciseLevelRank > memberLevelRank) {
+                states.put(exerciseId, STATE_LOCKED);
+            }
+        }
+    }
+
+    /** Tên level hiện tại của member (rỗng khi chưa xác định trình độ). */
+    public java.util.Optional<String> memberLevelName(Long memberId) {
+        if (memberId == null) {
+            return java.util.Optional.empty();
+        }
+        MemberProfile profile = memberProfiles.findByUserId(memberId).orElse(null);
+        if (profile == null || profile.getFitnessLevel() == null) {
+            return java.util.Optional.empty();
+        }
+        String name = profile.getFitnessLevel().getName();
+        return name == null || name.isBlank() ? java.util.Optional.empty() : java.util.Optional.of(name);
+    }
+
+    /**
+     * Level cho trước có vượt quá trình độ của member không.
+     * Chưa có trình độ hoặc level ngoài thang thì không khóa theo cổng này.
+     */
+    public boolean isLevelLockedFor(Long memberId, String levelName) {
+        if (memberId == null || levelName == null || levelName.isBlank()) {
+            return false;
+        }
+        int memberRank = memberLevelRank(memberId);
+        if (memberRank < 0) {
+            return false;
+        }
+        int rank = levelRank(levelName, levelLadder());
+        return rank >= 0 && rank > memberRank;
+    }
+
+    private boolean isMastered(Long exerciseId, Long memberId) {
+        if (exerciseId == null || memberId == null) {
+            return false;
+        }
+        MemberProfile profile = memberProfiles.findByUserId(memberId).orElse(null);
+        if (profile == null) {
+            return false;
+        }
+        return skillProgress.findByMemberProfile_IdAndExercise_Id(profile.getId(), exerciseId)
+                .map(row -> ProgressionRuleService.PROGRESS_UNLOCKED.equals(row.getStatus()))
+                .orElse(false);
     }
 
     /**
@@ -226,8 +322,19 @@ public class ExerciseUnlockService {
         }
         Map<Long, String> states = statesByExercise(memberId);
         String state = states.get(exerciseId);
-        // Không có trong cay -> khong co gi de mo khoa -> duoc tap.
-        return STATE_LOCKED.equals(state);
+        if (STATE_LOCKED.equals(state)) {
+            return true;
+        }
+        // Bài ngoài cây progression: trước đây coi như luôn tập được. Nay vẫn áp
+        // cổng level — bài hệ thống khó hơn trình độ member thì khóa, trừ khi đã
+        // MASTERED (không có trong cây thì không có dòng tiến độ để mastered).
+        if (exercises != null && !states.containsKey(exerciseId)) {
+            return exercises.findById(exerciseId)
+                    .filter(Exercise::isSystem)
+                    .map(exercise -> isLevelLockedFor(memberId, exercise.getDifficultyLevel()))
+                    .orElse(false);
+        }
+        return false;
     }
 
     /**
@@ -243,9 +350,30 @@ public class ExerciseUnlockService {
             return Set.of();
         }
         Map<Long, String> states = statesByExercise(memberId);
-        return exerciseIds.stream()
-                .filter(id -> STATE_LOCKED.equals(states.get(id)))
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        Set<Long> locked = new HashSet<>();
+        for (Long id : exerciseIds) {
+            if (STATE_LOCKED.equals(states.get(id))) {
+                locked.add(id);
+            }
+        }
+        // Bài hệ thống ngoài cây progression: áp cổng level tại đây để danh sách
+        // (list/favorites) dùng lockedExerciseIds cũng khóa đúng như isLocked.
+        if (exercises != null) {
+            List<Long> outsideTree = exerciseIds.stream()
+                    .filter(id -> !states.containsKey(id))
+                    .distinct()
+                    .toList();
+            if (!outsideTree.isEmpty()) {
+                for (Exercise exercise : exercises.findAllById(outsideTree)) {
+                    if (exercise.isSystem()
+                            && !isMastered(exercise.getId(), memberId)
+                            && isLevelLockedFor(memberId, exercise.getDifficultyLevel())) {
+                        locked.add(exercise.getId());
+                    }
+                }
+            }
+        }
+        return java.util.Collections.unmodifiableSet(locked);
     }
 
     /**
