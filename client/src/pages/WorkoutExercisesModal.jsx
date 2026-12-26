@@ -36,6 +36,9 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
    * Mã bài đang mở menu 3 chấm (menu đổi bài của bài đó).
    */
   const [menuCode, setMenuCode] = useState("");
+  // Vị trí menu 3 chấm render qua portal: menu absolute trong list overflow-y:auto
+  // bị cắt ở cuối danh sách. Tính từ getBoundingClientRect của nút bấm.
+  const [menuPos, setMenuPos] = useState(null);
   /**
    * Bài đang mở hộp thoại gợi ý.
    * { exerciseCode, rootCode, direction, name }
@@ -98,6 +101,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
   useEffect(() => {
     return () => {
       setMenuCode("");
+      setMenuPos(null);
       setSwapTarget(null);
       setPendingHarder(null);
     };
@@ -111,10 +115,16 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
       // nút 3 chấm cũng phải tính là "bên trong", nếu không menu bị đóng trước
       // rồi click mới mở lại -> nhấp nháy.
       const target = event.target;
-      if (target && target.closest && target.closest(".exercises-modal__menu-wrap")) {
+      if (
+        target &&
+        target.closest &&
+        (target.closest(".exercises-modal__menu-wrap") ||
+          target.closest(".exercises-modal__menu-portal"))
+      ) {
         return;
       }
       setMenuCode("");
+      setMenuPos(null);
     }
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
@@ -416,14 +426,38 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                         aria-label={t("member.schedule.swapMenu")}
                         aria-haspopup="menu"
                         aria-expanded={menuOpen}
-                        onClick={() => setMenuCode(menuOpen ? "" : item.rootCode)}
+                        onClick={(event) => {
+                          if (menuOpen) {
+                            setMenuCode("");
+                            setMenuPos(null);
+                            return;
+                          }
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          const width = Math.min(220, window.innerWidth - 16);
+                          const left = Math.max(
+                            8,
+                            Math.min(rect.right - width, window.innerWidth - width - 8),
+                          );
+                          const estH = item.isReplaced ? 190 : 150;
+                          const below = rect.bottom + 6;
+                          const top =
+                            below + estH > window.innerHeight
+                              ? Math.max(8, rect.top - estH - 6)
+                              : below;
+                          setMenuCode(item.rootCode);
+                          setMenuPos({ top, left, width });
+                        }}
                         disabled={busyCode === item.rootCode}
                       >
                         <MoreVertRoundedIcon sx={{ fontSize: 18 }} />
                       </button>
 
-                      {menuOpen && (
-                        <div className="exercises-modal__menu" role="menu">
+                      {menuOpen && menuPos && createPortal(
+                        <div
+                          className="exercises-modal__menu exercises-modal__menu-portal"
+                          role="menu"
+                          style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
+                        >
                           {/* Member đã đổi bài -> thêm lựa chọn quay lại bài GỐC. */}
                           {item.isReplaced && (
                             <button
@@ -432,6 +466,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                               className="exercises-modal__menu-item is-original"
                               onClick={() => {
                                 setMenuCode("");
+                                setMenuPos(null);
                                 handleRestoreOriginal(item.rootCode);
                               }}
                             >
@@ -445,6 +480,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                             className="exercises-modal__menu-item is-easier"
                             onClick={() => {
                               setMenuCode("");
+                              setMenuPos(null);
                               setSwapTarget({
                                 exerciseCode: item.rootCode,
                                 rootCode: item.rootCode,
@@ -462,6 +498,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                             className="exercises-modal__menu-item is-harder"
                             onClick={() => {
                               setMenuCode("");
+                              setMenuPos(null);
                               setSwapTarget({
                                 exerciseCode: item.rootCode,
                                 rootCode: item.rootCode,
@@ -473,7 +510,8 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
                             <TrendingUpRoundedIcon sx={{ fontSize: 16 }} />
                             {t("member.schedule.swapMenuHarder")}
                           </button>
-                        </div>
+                        </div>,
+                        document.body,
                       )}
                     </div>
                     )}

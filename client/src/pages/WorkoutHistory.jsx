@@ -188,11 +188,18 @@ export default function WorkoutHistory() {
     },
   ];
 
+  // Bộ lọc ngày dùng <input type="date"> hiển thị trực tiếp (bấm/chạm là trình
+  // duyệt tự mở picker) thay vì nút icon + input ẩn 1px: input ẩn + showPicker()
+  // không hoạt động trên iOS Safari, Cốc Cốc Android và Firefox Android.
   const openDatePicker = () => {
     const input = dateInputRef.current;
     if (!input) return;
-    if (typeof input.showPicker === "function") input.showPicker();
-    else input.click();
+    try {
+      if (typeof input.showPicker === "function") input.showPicker();
+      else input.focus();
+    } catch {
+      input.focus();
+    }
   };
 
   const renderRow = (workout) => {

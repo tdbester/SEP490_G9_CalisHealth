@@ -133,7 +133,11 @@ export default function App() {
         newestOnTop
         theme="dark"
         toastClassName="!rounded-xl !border !border-[#3c3063] !bg-[#1a1438] !text-slate-200 !shadow-2xl"
-        className="!top-0 !right-0 !z-[9999]"
+        className="!z-[9999]"
+        style={{
+          top: "calc(var(--topbar-height, 56px) + var(--safe-top, 0px) + 12px)",
+          right: "calc(12px + var(--safe-right, 0px))",
+        }}
       />
       <FavoritesProvider>
     <BrowserRouter>

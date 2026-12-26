@@ -9,6 +9,7 @@
   justify-content: center;
   padding: 20px;
   background: rgba(8, 6, 24, 0.72);
+  -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
 
@@ -223,6 +224,17 @@
   border: 1px solid rgba(150, 130, 255, 0.3);
   background: #1c1440;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+/* Menu qua portal: fixed theo toạ độ nút bấm, không bị list overflow-y:auto cắt. */
+.exercises-modal__menu-portal {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 1400;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
 }
 
 .exercises-modal__menu-item {
@@ -691,6 +703,7 @@
   justify-content: center;
   padding: 20px;
   background: rgba(8, 6, 24, 0.7);
+  -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
 

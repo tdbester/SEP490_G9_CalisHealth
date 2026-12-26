@@ -35,6 +35,7 @@ export default function ExerciseTreeHoverCard({
   onViewExercise,
   onMouseEnter,
   onMouseLeave,
+  onClose,
   t,
 }) {
   const cardRef = useRef(null);
@@ -104,7 +105,7 @@ export default function ExerciseTreeHoverCard({
       role="tooltip"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className="fixed z-[1200] w-[304px] rounded-2xl border-2 border-[#a78bfa] bg-[#150f2e] shadow-[0_0_0_1px_rgba(167,139,250,0.45),0_0_28px_-4px_rgba(124,93,250,0.55),0_22px_48px_-12px_rgba(0,0,0,0.9)] p-4 flex flex-col gap-3"
+      className="fixed z-[1200] w-[min(304px,calc(100vw-16px))] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-2xl border-2 border-[#a78bfa] bg-[#150f2e] shadow-[0_0_0_1px_rgba(167,139,250,0.45),0_0_28px_-4px_rgba(124,93,250,0.55),0_22px_48px_-12px_rgba(0,0,0,0.9)] p-4 flex flex-col gap-3"
       style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
     >
       {/* Khoang trong suot giua node va popup de chuot di chuyen qua khong
@@ -204,6 +205,16 @@ export default function ExerciseTreeHoverCard({
       )}
 
       {/* Hành động */}
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10"
+        >
+          {"\u00D7"}
+        </button>
+      )}
       <button
         type="button"
         onClick={onViewExercise}

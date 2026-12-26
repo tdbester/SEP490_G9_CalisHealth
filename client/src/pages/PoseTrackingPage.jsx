@@ -511,8 +511,14 @@ export default function PoseTrackingPage() {
         return;
       }
       try {
+        // ideal thay vì cứng 1280x720: tránh OverconstrainedError trên Android
+        // tầm thấp / Cốc Cốc / Firefox (camera chỉ có 640x480) và máy yếu.
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: 1280, height: 720 },
+          video: {
+            facingMode: "user",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
           audio: false,
         });
         if (cancelled) {

@@ -181,15 +181,43 @@
   position: relative;
 }
 
-/* Input date ẩn, chỉ dùng để mở picker của trình duyệt */
+/* Input date hiển thị trực tiếp để chạm được trên mọi browser mobile
+   (iOS Safari, Cốc Cốc/Firefox Android không mở được picker qua input ẩn). */
+.wh-date-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #2D2550;
+  background: #15102A;
+  color: #D8CEEC;
+  color-scheme: dark;
+}
+
+.wh-date-picker__icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
 .wh-date-picker input {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
+  width: 148px;
+  max-width: 42vw;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.wh-date-picker input:focus-visible {
+  outline: 2px solid #5B3CE8;
+  outline-offset: 2px;
 }
 
 .wh-icon-btn {

@@ -2,6 +2,8 @@
 
 .suggestion-page {
   min-height: 100vh;
+  min-height: 100dvh;
+  color-scheme: dark;
   padding: 24px 32px 40px;
   background: #0d0a1c;
   color: #efeaff;
@@ -304,7 +306,7 @@
   filter: brightness(1.08);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .suggestion-page {
     padding: 16px 14px 30px;
   }

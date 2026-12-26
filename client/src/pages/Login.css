@@ -3,6 +3,8 @@
 .login {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
+  color-scheme: dark;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -430,6 +432,14 @@
   }
   .login-input {
     font-size: 18px;
+    /* Dịch placeholder/chữ nhập sang phải vài px trên mobile: độ lệch trái
+       -20.5px của desktop khiến placeholder đè lên icon và tràn ra lề trái
+       khi padding hai bên đã bị thu hẹp (20px). */
+    left: -6px;
+  }
+  /* Ô có icon (màn Đăng nhập): giữ khoảng cách icon -> chữ vừa phải. */
+  .login-input-wrap:has(> .login-input-icon) .login-input {
+    left: -14px;
   }
   .login-submit {
     font-size: 18px;
@@ -486,6 +496,16 @@
 
   .login-input-wrap {
     padding: 0 14px;
+  }
+
+  /* Padding trái chỉ còn 14px: dịch placeholder phải ít hơn (ô không icon
+     cách mép trong ~10px; ô có icon giữ khe hở ~7px sau icon). */
+  .login-input {
+    left: -4px;
+  }
+
+  .login-input-wrap:has(> .login-input-icon) .login-input {
+    left: -7px;
   }
 
   .login-input-icon {

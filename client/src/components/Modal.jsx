@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import "./Modal.css";
 
@@ -53,7 +54,9 @@ export default function Modal({ title, titleIcon, onClose, width = 560, children
     };
   }, []);
 
-  return (
+  // Portal ra <body>: tránh position:fixed bị ancestor transform/filter bắt vùng
+  // (lỗi trên iOS Safari / WKWebView, Firefox Android, Android WebView).
+  return createPortal(
     <div
       className="mdl-backdrop"
       onMouseDown={(event) => {
@@ -87,6 +90,7 @@ export default function Modal({ title, titleIcon, onClose, width = 560, children
         </header>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

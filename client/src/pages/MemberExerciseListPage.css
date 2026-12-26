@@ -501,12 +501,14 @@
   position: fixed;
   inset: 0;
   background: rgba(10, 6, 20, 0.75);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 20px;
+  overflow-y: auto;
 }
 
 .modal-content {
@@ -516,9 +518,14 @@
   padding: 28px;
   max-width: 520px;
   width: 100%;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: relative;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
   animation: modalPop 0.2s ease-out;
+  color-scheme: dark;
 }
 
 .modal-form {
@@ -532,8 +539,13 @@
 
 .modal-close-btn {
   position: absolute;
-  top: 14px;
-  right: 16px;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: none;
   font-size: 24px;
@@ -618,6 +630,7 @@
 }
 
 .btn-cancel {
+  min-height: 44px;
   background: transparent;
   color: #a89bd0;
   border: 1px solid #35275e;

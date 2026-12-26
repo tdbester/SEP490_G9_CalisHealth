@@ -426,6 +426,7 @@ export default function CalisthenicsExerciseTreePage() {
           scrollbar-gutter: stable;
         }
         .exercise-tree-viewport {
+          touch-action: pan-x pan-y;
           scrollbar-width: thin;
           scrollbar-color: #806bb8 #211a3c;
           scrollbar-gutter: stable;
@@ -649,7 +650,15 @@ export default function CalisthenicsExerciseTreePage() {
                   <button
                       type="button"
                       key={node.code}
-                      onClick={() => handleNodeClick(node)}
+                      onClick={(event) => {
+                        // Touch không có hover: chạm lần 1 hiện preview, chạm lần 2 mới chọn.
+                        const touchOnly = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
+                        if (touchOnly && hovered?.node.code !== node.code) {
+                          showHover(node, event.currentTarget);
+                          return;
+                        }
+                        handleNodeClick(node);
+                      }}
                       onMouseEnter={(event) => showHover(node, event.currentTarget)}
                       onMouseLeave={() => hideHover()}
                       onFocus={(event) => showHover(node, event.currentTarget)}
@@ -865,6 +874,7 @@ export default function CalisthenicsExerciseTreePage() {
             }}
             onMouseEnter={cancelHideHover}
             onMouseLeave={() => hideHover()}
+            onClose={() => setHovered(null)}
             t={t}
           />
         )}

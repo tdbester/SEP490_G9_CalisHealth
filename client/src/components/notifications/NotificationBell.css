@@ -64,6 +64,7 @@
   z-index: 1400;
   width: min(340px, calc(100vw - 24px));
   max-height: min(460px, calc(100vh - 80px));
+  max-height: min(460px, calc(100dvh - 80px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -120,7 +121,7 @@
 @media (max-width: 480px) {
   .notification-bell-popover {
     position: fixed;
-    top: 64px;
-    right: 12px;
+    top: calc(var(--topbar-height, 44px) + var(--safe-top, 0px) + 8px);
+    right: calc(12px + var(--safe-right, 0px));
   }
 }
