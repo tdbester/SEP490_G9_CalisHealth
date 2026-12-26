@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import usePoseDetection, { POSE_CONNECTIONS, POSE_LANDMARKS } from "../hooks/usePoseDetection";
+import useCameraStream from "../hooks/useCameraStream";
 import useRepsTracker from "../hooks/useRepsTracker";
 import useHoldTracker from "../hooks/useHoldTracker";
 import useSmoothedAngle from "../hooks/useSmoothedAngle";
@@ -263,7 +264,34 @@ export default function PoseTrackingPage() {
   const shouldSkipPreparation = Boolean(
     location.state?.finishWorkout || location.state?.endWorkout,
   );
-  const [cameraState, setCameraState] = useState("loading"); // loading | on | denied | error
+  const [cameraFacing, setCameraFacing] = useState(
+    location.state?.cameraFacing || "user",
+  );
+  const [cameraDeviceId, setCameraDeviceId] = useState(
+    location.state?.cameraDeviceId || null,
+  );
+  const {
+    stream,
+    status: cameraStatus,
+    errorKind: cameraErrorKind,
+    devices: cameraDevices,
+    activeFacing,
+    activeDeviceId,
+    retry: retryCamera,
+  } = useCameraStream({
+    facingMode: cameraFacing,
+    deviceId: cameraDeviceId,
+    enabled: !shouldSkipPreparation,
+  });
+  const cameraState = shouldSkipPreparation ? "skipped" : cameraStatus;
+  const mirrored = !shouldSkipPreparation && activeFacing === "user";
+  const switchCamera = () => {
+    setCameraDeviceId(null);
+    // Nếu đang dùng thiết bị cụ thể (webcam rời / camera đã chọn), ưu tiên
+    // thử camera còn lại theo facingMode trước; nếu đã theo facingMode thì đảo.
+    const nextFacing = (activeFacing || cameraFacing) === "environment" ? "user" : "environment";
+    setCameraFacing(nextFacing);
+  };
   const [videoReady, setVideoReady] = useState(false);
   const detectionTimestampRef = useRef(null);
   const [running, setRunning] = useState(true);
@@ -329,7 +357,6 @@ export default function PoseTrackingPage() {
       .get("/member/demo-reference", { params: { exerciseCode: config.exerciseCode } })
       .then(({ data }) => {
         if (cancelled) return;
-        // Chỉ dùng khi server xác nhận bài đã được duyệt dùng demo.
         if (data?.hasReference) setDemoReference(data);
         else setDemoReference(null);
       })
@@ -491,58 +518,15 @@ export default function PoseTrackingPage() {
     };
   }, [config.exercise, config.exerciseCode]);
 
-  // ------------------------------------------------------------------ camera
+  // ------------------------------------------------------------------ camera stream -> <video>
   useEffect(() => {
-    let stream;
-    let cancelled = false;
-    setVideoReady(false);
-    setCameraState("loading");
-
-    if (shouldSkipPreparation) {
-      setCameraState("skipped");
-      return () => {
-        cancelled = true;
-      };
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = shouldSkipPreparation ? null : stream || null;
+    if (stream) {
+      video.play?.().catch(() => {});
     }
-
-    async function start() {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraState("error");
-        return;
-      }
-      try {
-        // ideal thay vì cứng 1280x720: tránh OverconstrainedError trên Android
-        // tầm thấp / Cốc Cốc / Firefox (camera chỉ có 640x480) và máy yếu.
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: "user",
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-        if (cancelled) return;
-        setVideoReady(videoRef.current?.readyState >= 2);
-        setCameraState("on");
-      } catch (err) {
-        setCameraState(err?.name === "NotAllowedError" ? "denied" : "error");
-      }
-    }
-
-    start();
-    return () => {
-      cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [shouldSkipPreparation]);
+  }, [stream, shouldSkipPreparation]);
 
   // ------------------------------------------------------------------ voice
   /**
@@ -627,8 +611,7 @@ export default function PoseTrackingPage() {
         const useLeft = (leftKnee?.visibility ?? 0) >= (rightKnee?.visibility ?? 0);
         const knee = useLeft ? leftKnee : rightKnee;
         if (knee) {
-          // Khung hình được lật ngược (scaleX(-1)) nên đảo lại toạ độ X.
-          tipEl.style.left = `${(1 - knee.x) * 100}%`;
+          tipEl.style.left = `${(mirrored ? 1 - knee.x : knee.x) * 100}%`;
           tipEl.style.top = `${knee.y * 100}%`;
         }
       }
@@ -652,7 +635,7 @@ export default function PoseTrackingPage() {
         onRepsFrame(landmarks, worldLandmarks, timestamp);
       }
     },
-    [onRepsFrame, onHoldFrame, isHold, prepRemaining, isTourActive],
+    [onRepsFrame, onHoldFrame, isHold, prepRemaining, isTourActive, mirrored],
   );
 
   const { status: modelStatus, error: modelError, fps } = usePoseDetection(
@@ -1054,6 +1037,45 @@ export default function PoseTrackingPage() {
   };
 
   /**
+   * Chuyển sang tải video khi camera lỗi / không có camera / webcam rời chưa cắm.
+   * Lưu tiến độ các set đã hoàn thành để màn /session/scan tiếp tục đúng set.
+   */
+  const goToUpload = async () => {
+    stopSpeaking();
+    setRunning(false);
+    await submitResults();
+    const finishedSets = normalizeSets(isHold ? getHoldSetResults() : getSetResults());
+    const completedSets = finishedSets.slice(0, Math.max(0, currentSetNumber - 1));
+    writeSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`, {
+      exerciseCode: config.exerciseCode,
+      exerciseIndex: config.index,
+      setNumber: currentSetNumber,
+      completedSets,
+      mode: "upload",
+    });
+    try {
+      sessionStorage.removeItem(SESSION_CONFIG_KEY);
+      sessionStorage.removeItem(FORM_ISSUES_KEY);
+      sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
+    } catch {
+      // Không quan trọng.
+    }
+    navigate("/session/scan", {
+      state: {
+        ...location.state,
+        exerciseCode: config.exerciseCode,
+        exerciseName: config.exerciseName,
+        category: config.category,
+        sets: config.sets,
+        reps: config.reps,
+        durationSeconds: config.durationSeconds,
+        resumeCompletedSets: completedSets,
+        nextSetNumber: currentSetNumber,
+      },
+    });
+  };
+
+  /**
    * Bấm logo CalisHealth -> về dashboard.
    *
    * Vẫn lưu kết quả phiên tập trước (giống nút Back) để không mất dữ liệu
@@ -1402,20 +1424,45 @@ export default function PoseTrackingPage() {
         {/* ---------------------------------------------------- camera panel */}
         <section className="pt-stage" data-guide="pose-stage">
           <div className="pt-video-wrap">
-            <video ref={videoRef} className="pt-video" muted playsInline />
-            <canvas ref={canvasRef} className="pt-canvas" />
+            <video
+              ref={videoRef}
+              className={`pt-video${mirrored ? " is-mirrored" : ""}`}
+              muted
+              playsInline
+            />
+            <canvas
+              ref={canvasRef}
+              className={`pt-canvas${mirrored ? " is-mirrored" : ""}`}
+            />
 
-            {/* Badge LIVE + số liệu tracking nằm đè trên video (Figma 549:707). */}
+            {/* Badge LIVE + thông số tracking + nút đổi camera nằm đè trên video. */}
             <div className="pt-stage-overlay-head">
               <span className="pt-live">
                 <span className="pt-live-dot" aria-hidden="true" />
                 LIVE
               </span>
-              <span className="pt-stage-meta">
-                {landmarkCount} landmarks · {fps} FPS
-              </span>
+              <div className="pt-stage-actions">
+                <span className="pt-stage-meta">
+                  {landmarkCount} landmarks · {fps} FPS
+                </span>
+                {!shouldSkipPreparation && (
+                  <button
+                    type="button"
+                    className="pt-cam-btn"
+                    onClick={switchCamera}
+                    aria-label={t("member.tracking.switchCamera")}
+                    title={t("member.tracking.switchCamera")}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M20 7h-3l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" />
+                      <path d="M15 13a3 3 0 1 1-4.2-2.75" />
+                      <path d="M15 10.5V13h-2.5" />
+                    </svg>
+                    <span>{t("member.tracking.switchCamera")}</span>
+                  </button>
+                )}
+              </div>
             </div>
-
             {/* Tooltip góc khớp bám theo khớp chính (suy ra từ video demo). */}
             {!isHold && reps.angle != null && (
               <span className="pt-joint-tip" ref={jointTipRef}>
@@ -1423,18 +1470,53 @@ export default function PoseTrackingPage() {
               </span>
             )}
 
-            {cameraState !== "on" && (
-              <div className="pt-overlay">
+            {cameraState !== "on" && shouldSkipPreparation !== true && (
+              <div className="pt-overlay" role={cameraState === "loading" ? "status" : "alert"}>
                 <p>
                   {cameraState === "loading"
                     ? t("member.tracking.startingCamera")
-                    : cameraState === "denied"
-                      ? t("member.tracking.cameraBlocked")
-                      : t("member.tracking.cameraStartError")}
+                    : t(`member.tracking.cameraError.${cameraErrorKind}`, {
+                        defaultValue: t("member.tracking.cameraStartError"),
+                      })}
                 </p>
+                {cameraState !== "loading" && (
+                  <div className="pt-overlay__actions">
+                    <button type="button" className="pt-overlay__btn" onClick={retryCamera}>
+                      {t("member.tracking.retryCamera")}
+                    </button>
+                    <button type="button" className="pt-overlay__btn" onClick={switchCamera}>
+                      {t("member.tracking.switchCamera")}
+                    </button>
+                    <button
+                      type="button"
+                      className="pt-overlay__btn pt-overlay__btn--primary"
+                      onClick={goToUpload}
+                    >
+                      {t("member.tracking.uploadInstead")}
+                    </button>
+                  </div>
+                )}
+                {cameraDevices.filter((d) => d.deviceId).length > 1 && (
+                  <label className="pt-overlay__select">
+                    <span>{t("member.tracking.chooseCamera")}</span>
+                    <select
+                      value={activeDeviceId || cameraDeviceId || ""}
+                      onChange={(e) => {
+                        setCameraFacing("user");
+                        setCameraDeviceId(e.target.value || null);
+                      }}
+                    >
+                      <option value="">{t("member.tracking.autoCamera")}</option>
+                      {cameraDevices.map((d, idx) => (
+                        <option key={d.deviceId || idx} value={d.deviceId}>
+                          {d.label || `${t("member.tracking.camera")} ${idx + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
             )}
-
             {modelStatus === "loading" && cameraState === "on" && (
               <div className="pt-overlay pt-overlay--soft">
                 <p>{t("member.tracking.modelLoading")}</p>

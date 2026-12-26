@@ -491,6 +491,19 @@ export default {
     startingCamera: "Đang khởi động camera...",
     cameraBlocked: "Quyền truy cập camera đã bị chặn. Hãy cho phép trong cài đặt trình duyệt.",
     cameraStartError: "Không thể khởi động camera.",
+    switchCamera: "Đổi camera",
+    retryCamera: "Thử lại",
+    uploadInstead: "Tải video lên thay thế",
+    chooseCamera: "Chọn camera",
+    autoCamera: "Tự động chọn",
+    camera: "Camera",
+    cameraError: {
+      denied: "Quyền truy cập camera bị chặn. Hãy cho phép trong cài đặt trình duyệt rồi bấm Thử lại, hoặc tải video lên.",
+      "not-found": "Không tìm thấy camera nào. Hãy cắm webcam rời / kiểm tra camera thiết bị, hoặc tải video có sẵn lên để tiếp tục tập.",
+      busy: "Camera đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó hoặc bấm Đổi camera / Thử lại.",
+      unsupported: "Trình duyệt hoặc kết nối hiện tại không hỗ trợ camera (cần HTTPS hoặc localhost). Bạn có thể tải video lên để tiếp tục tập.",
+      error: "Không khởi động được camera. Hãy thử Đổi camera, Thử lại hoặc tải video lên.",
+    },
     feedback: {
       stepIntoFrame: "Hãy bước vào khung hình để tôi theo dõi bạn.",
       demoRequired: "Bài tập này cần video demo thì mới đếm được số lần.",
@@ -2286,6 +2299,13 @@ export default {
     msgDenied: "Quyền truy cập camera đã bị chặn. Hãy cho phép trong cài đặt trình duyệt.",
     msgUnsupported: "Trình duyệt này không thể truy cập camera.",
     msgError: "Không khởi động được camera.",
+    msgNotFound: "Không tìm thấy camera nào. Hãy cắm webcam rời / kiểm tra camera thiết bị, hoặc tải video từ thiết bị để tiếp tục.",
+    msgBusy: "Camera đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó, bấm Đổi camera hoặc Thử lại.",
+    switchCamera: "Đổi camera trước / sau",
+    retryCamera: "Thử lại",
+    chooseCamera: "Chọn camera",
+    autoCamera: "Tự động chọn",
+    camera: "Camera",
   },
 
 };

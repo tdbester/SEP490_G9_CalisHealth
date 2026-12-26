@@ -55,6 +55,45 @@
   pointer-events: none;
 }
 
+.pt-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.pt-cam-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #3a2f70;
+  border-radius: 10px;
+  background: rgba(17, 16, 36, 0.86);
+  color: #e9e3ff;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-cam-btn:hover {
+  background: rgba(45, 36, 88, 0.95);
+}
+
+.pt-cam-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .pt-live {
   display: inline-flex;
   align-items: center;
@@ -97,12 +136,9 @@
   pointer-events: none;
 }
 
-.pt-video {
+.pt-video.is-mirrored,
+.pt-canvas.is-mirrored {
   transform: scaleX(-1); /* camera selfie: lật ngược để member thấy giống gương */
-}
-
-.pt-canvas {
-  transform: scaleX(-1);
 }
 
 /* Tooltip góc khớp bám theo đầu gối */
@@ -137,6 +173,64 @@
 
 .pt-overlay--soft {
   background: rgba(9, 7, 20, 0.55);
+}
+
+.pt-overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  z-index: 4;
+}
+
+.pt-overlay__btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #3a2f70;
+  border-radius: 10px;
+  background: rgba(36, 29, 69, 0.92);
+  color: #e9e3ff;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-overlay__btn:hover {
+  background: rgba(60, 47, 112, 0.95);
+}
+
+.pt-overlay__btn--primary {
+  background: linear-gradient(135deg, #a855f7, #7c3aed);
+  border-color: transparent;
+  color: #fff;
+}
+
+.pt-overlay__btn--primary:hover {
+  filter: brightness(1.1);
+}
+
+.pt-overlay__select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 4;
+  font-size: 0.75rem;
+  color: #b4aedb;
+}
+
+.pt-overlay__select select {
+  min-height: 44px;
+  max-width: min(320px, 100%);
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #3a2f70;
+  background: #111024;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
 }
 
 .pt-preparation {

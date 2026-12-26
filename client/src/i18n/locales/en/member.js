@@ -490,6 +490,19 @@ export default {
     startingCamera: "Starting camera…",
     cameraBlocked: "Camera access was blocked. Allow it in your browser settings.",
     cameraStartError: "Couldn't start the camera.",
+    switchCamera: "Switch camera",
+    retryCamera: "Retry",
+    uploadInstead: "Upload a video instead",
+    chooseCamera: "Choose camera",
+    autoCamera: "Auto select",
+    camera: "Camera",
+    cameraError: {
+      denied: "Camera access was blocked. Allow it in your browser settings and retry, or upload a video.",
+      "not-found": "No camera detected. Connect an external webcam / check your device camera, or upload a recorded video to keep training.",
+      busy: "The camera is in use by another app. Close that app, or switch camera / retry.",
+      unsupported: "This browser or connection can't access a camera (HTTPS or localhost required). You can upload a video instead.",
+      error: "Couldn't start the camera. Try switching camera, retrying, or uploading a video.",
+    },
     feedback: {
       stepIntoFrame: "Step into the frame so I can track you.",
       demoRequired: "This exercise needs a demo video before reps can be counted.",
@@ -2280,6 +2293,13 @@ export default {
     msgDenied: "Camera access was blocked. Allow it in your browser settings.",
     msgUnsupported: "This browser can't access a camera.",
     msgError: "Couldn't start the camera.",
+    msgNotFound: "No camera detected. Connect an external webcam / check your device camera, or upload a video from your device to keep training.",
+    msgBusy: "The camera is in use by another app. Close that app, switch camera, or retry.",
+    switchCamera: "Switch front / rear camera",
+    retryCamera: "Retry",
+    chooseCamera: "Choose camera",
+    autoCamera: "Auto select",
+    camera: "Camera",
   },
 
 };

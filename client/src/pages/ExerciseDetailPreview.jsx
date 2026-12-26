@@ -382,7 +382,7 @@ export default function ExerciseDetailPreview() {
           // `category` quyết định cách đo: HOLD (plank) tính theo giây + set,
           // REPS tính theo số lần. `nextExercises` là các bài còn lại trong
           // buổi tập — màn tracking dùng để chuyển sang bài tiếp theo.
-          onReady={() =>
+          onReady={({ facingMode, deviceId } = {}) =>
             navigate("/session/tracking", {
               state: {
                 exerciseCode: code,
@@ -403,6 +403,8 @@ export default function ExerciseDetailPreview() {
                 // Có tiến độ trong ngày -> màn tập khôi phục đúng set đang dở.
                 resumeCompletedSets: state?.resumeCompletedSets,
                 nextSetNumber: state?.nextSetNumber,
+                cameraFacing: facingMode || "user",
+                cameraDeviceId: deviceId || null,
               },
             })
           }
