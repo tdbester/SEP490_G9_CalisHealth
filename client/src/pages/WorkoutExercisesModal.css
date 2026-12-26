@@ -294,6 +294,7 @@
   position: relative;
   width: min(480px, 100%);
   max-height: min(88vh, 640px);
+  max-height: min(88dvh, 640px);
   display: flex;
   flex-direction: column;
   overflow: hidden;

@@ -589,7 +589,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .dash-plan {
     min-height: 150px;
     padding: 12px;
@@ -652,7 +652,7 @@
   }
 }
 
-@media (min-width: 721px) and (max-width: 1024px) {
+@media (min-width: 769px) and (max-width: 1024px) {
   .dash-carousel-track {
     grid-auto-columns: calc((100% - 24px) / 3);
   }

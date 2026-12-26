@@ -1268,7 +1268,7 @@
 
 /* Desktop có chuột kéo-thả được: ẩn nút fallback chạm để không chiếm chỗ
    trong ô 72px / card 82px. Chỉ hiện trên màn hẹp hoặc thiết bị không hover. */
-@media (hover: hover) and (min-width: 768px) {
+@media (hover: hover) and (min-width: 769px) {
   .workout-chipcard__pick,
   .event-chip__move {
     display: none;

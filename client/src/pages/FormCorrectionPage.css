@@ -556,8 +556,9 @@
 .fc-sheet {
   width: 100%;
   max-width: 480px;
-  max-height: 86vh;
-  overflow-y: auto;
+    max-height: 86vh;
+    max-height: 86dvh;
+    overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;

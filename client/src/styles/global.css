@@ -161,28 +161,79 @@ body {
 
 /* Màn hình chạm: nâng vùng bấm nhỏ lên >=44px (chỉ pointer: coarse, desktop giữ nguyên). */
 @media (pointer: coarse) {
-  .page-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
+  .page-btn,
+  .back-btn,
+  .mdl-close,
+  .modal-close,
+  .report-close,
+  .topbar-guide-btn,
+  .topbar-icon-btn,
+  .topbar-login-btn,
+  .topbar-menu-item,
+  .topbar-lang-option,
+  .notification-bell-trigger,
+  .ais-close,
+  .ais-chip,
+  .ais-send,
+  .ais-sessionhint-btn,
+  .sb-back,
+  .vt-icon-btn,
+  .survey-reminder-btn,
+  .usm-step-btn,
+  .streak-back,
+  .streak-nav-btn,
+  .streak-start-btn,
+  .exd-back,
+  .rs-finish-btn,
+  .rs-back-btn,
+  .fc-back,
+  .fc-help,
+  .fc-sheet-close,
+  .ht-icon-btn,
+  .dash-btn,
+  .dash-carousel-btn,
+  .schedule-back,
+  .calendar-nav__btn,
+  .calendar-nav__btn--arrow,
+  .workout-chipcard__pick,
+  .pa-tab,
+  .pa-metric-tab,
+  .suggestion-back,
+  .wh-date-chip,
+  .wh-date-picker,
+  .wh-icon-btn,
   .exercises-modal__menu-btn,
   .exercises-modal__close,
-  .exercises-modal__confirm-close {
+  .exercises-modal__confirm-close,
+  .exercises-modal__menu-item,
+  .exercises-modal__swap,
+  .exercises-modal__confirm-btn {
     min-width: 44px;
     min-height: 44px;
   }
 
-  .exercises-modal__menu-item {
+  .topbar-avatar,
+  .topbar-lang,
+  .topbar-streak,
+  .sb-guide,
+  .exm-file-remove,
+  .ais-newchat,
+  .plan-preview-day,
+  .survey-chips,
+  .survey-scale,
+  .leaderboard-guest-login,
+  .profile-form-actions,
+  .rc-adjust-btn,
+  .suggestion-retry,
+  .suggestion-primary,
+  .exercises-modal__done,
+  .login-back,
+  .topbar-logout-btn {
+    min-width: 44px;
     min-height: 44px;
   }
 
-  .exercises-modal__swap {
-    min-height: 44px;
-    padding: 10px 16px;
-  }
-
-  .modal-close {
+  .login-toggle-pw {
     min-width: 44px;
     min-height: 44px;
   }
@@ -206,6 +257,16 @@ body {
   /* Cac hang nut hanh dong xep doc de khong bi tran. */
   .MuiButton-root {
     white-space: normal;
+  }
+
+  /* Lop phu fixed cua modal/guide/toast khong bi day boi safe-area. */
+  .modal-overlay,
+  .mdl-backdrop,
+  .report-overlay {
+    padding-top: calc(12px + var(--safe-top, 0px));
+    padding-bottom: calc(12px + var(--safe-bottom, 0px));
+    padding-left: calc(12px + var(--safe-left, 0px));
+    padding-right: calc(12px + var(--safe-right, 0px));
   }
 }
 
