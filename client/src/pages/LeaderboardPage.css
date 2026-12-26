@@ -296,7 +296,7 @@
 .leaderboard-error { max-width: 640px; margin: 40px auto; }
 .leaderboard-error-actions { display: flex; gap: 12px; margin-top: 16px; }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .leaderboard-hero { align-items: flex-start; flex-direction: column; }
   .leaderboard-hero { text-align: left; }
   .leaderboard-hero-art { align-self: center; }
@@ -311,6 +311,44 @@
   .leaderboard-self-label { grid-column: 1 / -1; }
   .leaderboard-self-row .leaderboard-member { grid-column: 1 / -1; }
   .leaderboard-self-row .leaderboard-self-score { text-align: left; }
+
+  /* Bảng xếp hạng -> danh sách card trên mobile (không còn cuộn ngang). */
+  .leaderboard-table-wrap { overflow-x: visible; }
+  .leaderboard-table { min-width: 0; }
+  .leaderboard-table thead { display: none; }
+  .leaderboard-table tbody,
+  .leaderboard-table tr,
+  .leaderboard-table td { display: block; width: 100%; }
+  .leaderboard-row {
+    margin: 12px;
+    border: 1px solid #27203e;
+    border-radius: 12px;
+  }
+  .leaderboard-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    text-align: right;
+  }
+  .leaderboard-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: #9183e8;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .leaderboard-table td[data-label="Member"],
+  .leaderboard-table td[data-label="Thành viên"] { justify-content: flex-start; }
+  .leaderboard-table td[data-label="Member"]::before,
+  .leaderboard-table td[data-label="Thành viên"]::before { display: none; }
+  .leaderboard-member { min-width: 0; }
+  .leaderboard-empty { display: block !important; text-align: center !important; }
+  .leaderboard-empty::before { display: none; }
 }
 
 @media (max-width: 440px) {
@@ -374,7 +412,7 @@
   .leaderboard-select { flex-direction: column; align-items: stretch; gap: 6px; }
   .leaderboard-select select { min-width: 0; width: 100%; }
 
-  .leaderboard-table { min-width: 560px; }
+  .leaderboard-table { min-width: 0; }
   .leaderboard-table th,
   .leaderboard-table td { padding: 12px 14px; }
 

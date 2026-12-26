@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
@@ -355,10 +355,10 @@ export default function MemberSchedulePage() {
   const [picked, setPicked] = useState(null);
   // Màn hẹp (<768px): lịch hiển thị dạng danh sách ngày, hiện hết buổi trong ngày.
   const [isNarrow, setIsNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches,
   );
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
+    const mq = window.matchMedia("(max-width: 768px)");
     const onChange = (event) => setIsNarrow(event.matches);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);

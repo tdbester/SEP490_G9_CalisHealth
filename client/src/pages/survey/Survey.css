@@ -985,7 +985,7 @@
 }
 
 /* ── Màn Result: tablet ────────────────────────────────────────── */
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   .result-card {
     padding: 20px;
   }

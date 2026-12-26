@@ -1308,7 +1308,7 @@
 
 /* Màn hẹp: lịch chuyển sang danh sách từng ngày (JS: isNarrow) để tên buổi
    không bị cắt trong ô ~50px và hiện hết số buổi trong ngày. */
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .calendar-weekdays {
     display: none;
   }

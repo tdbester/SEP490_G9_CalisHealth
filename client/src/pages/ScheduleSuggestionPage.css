@@ -306,7 +306,7 @@
   filter: brightness(1.08);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .suggestion-page {
     padding: 16px 14px 30px;
   }

@@ -312,12 +312,12 @@ export default function LeaderboardPage() {
             <tbody>
               {entries.length > 0 ? entries.map((row, index) => (
                 <tr className={index < 3 ? `leaderboard-row leaderboard-row--${index + 1}` : "leaderboard-row"} key={row.memberId}>
-                  <td>
+                  <td data-label={t("member.leaderboard.colRank")}>
                     <span className={`leaderboard-rank ${index < 3 ? "leaderboard-rank--medal" : ""}`}>
                       {index < 3 ? MEDALS[index] : `#${row.rank || index + 1}`}
                     </span>
                   </td>
-                  <td>
+                  <td data-label={t("member.leaderboard.colMember")}>
                     <div className="leaderboard-member">
                       <MemberAvatar
                         memberName={row.memberName}
@@ -330,12 +330,12 @@ export default function LeaderboardPage() {
                       </span>
                     </div>
                   </td>
-                  <td><span className="leaderboard-level">{levelLabel(row.fitnessLevel)}</span></td>
-                  <td className="numeric">
+                  <td data-label={t("member.leaderboard.colLevel")}><span className="leaderboard-level">{levelLabel(row.fitnessLevel)}</span></td>
+                  <td className="numeric" data-label={t("member.leaderboard.colTotalScore")}>
                     <strong className="leaderboard-score">{formatScore(row.totalScore)}</strong>
                     <small className="leaderboard-points"> {t("member.leaderboard.points")}</small>
                   </td>
-                  <td className="numeric">
+                  <td className="numeric" data-label={t("member.leaderboard.colLastWeek")}>
                     {row.previousRank ? (
                       <span className="leaderboard-previous-rank">
                         #{row.previousRank}
