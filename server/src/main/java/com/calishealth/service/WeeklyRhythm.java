@@ -6,6 +6,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,6 +34,12 @@ public final class WeeklyRhythm {
     /** Hom nay theo gio Viet Nam. */
     public static LocalDate today() {
         return LocalDate.now(ZONE);
+    }
+
+    /** Hom nay theo dong ho da tiem (dung trong service de test co dinh duoc ngay). */
+    public static LocalDate today(Clock clock) {
+        Clock vietnam = clock == null ? Clock.system(ZONE) : clock.withZone(ZONE);
+        return LocalDate.now(vietnam);
     }
 
     /** Thoi diem hien tai theo gio Viet Nam. */

@@ -21,8 +21,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +46,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class MemberPlanBuilderServiceBranchCoverageTest {
     private static final String EMAIL = "member@example.com";
+    /** Thứ Hai cố định để test không phụ thuộc ngày chạy thật (flaky cuối tuần). */
+    private static final LocalDate MONDAY = LocalDate.of(2026, 12, 21);
+    private static final Clock FIXED_CLOCK = Clock.fixed(
+            MONDAY.atTime(12, 0).toInstant(ZoneOffset.UTC), WeeklyRhythm.ZONE);
 
     @Mock private DailyPlanTemplateRepository templates;
     @Mock private MemberScheduleRepository schedules;
@@ -60,7 +66,7 @@ class MemberPlanBuilderServiceBranchCoverageTest {
     @BeforeEach
     void setUp() {
         service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner,
-                planSettings, adapter, variantResolver);
+                planSettings, adapter, variantResolver, FIXED_CLOCK);
         member = new User();
         member.setId(7L);
         member.setEmail(EMAIL);
@@ -198,7 +204,7 @@ class MemberPlanBuilderServiceBranchCoverageTest {
         when(planner.pickTemplate("Beginner", "HEALTH", 3, 30)).thenReturn(template(day(1, workout("W1"))));
         when(planner.weekdaysFor(1, 3, null)).thenReturn(List.of(DayOfWeek.MONDAY));
 
-        LocalDate monday = WeeklyRhythm.weekStart(WeeklyRhythm.today());
+        LocalDate monday = MONDAY;
         MemberSchedule existing = scheduleWith(monday, monday.plusDays(1), monday.plusDays(2), monday.plusDays(3),
                 monday.plusDays(4), monday.plusDays(5), monday.plusDays(6));
         when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.of(existing));
@@ -246,10 +252,10 @@ class MemberPlanBuilderServiceBranchCoverageTest {
 
         assertThat(service.buildForNextWeek(profile)).isTrue();
 
-        LocalDate nextMonday = WeeklyRhythm.nextMonday(WeeklyRhythm.today());
+        // Clock co dinh o Thu Hai -> tuan can dung la tuan chua hom nay (MONDAY), khong phai tuan sau.
         ArgumentCaptor<MemberSchedule> captor = ArgumentCaptor.forClass(MemberSchedule.class);
         verify(schedules).save(captor.capture());
-        assertThat(captor.getValue().getEntries().get(0).getScheduleDate()).isEqualTo(nextMonday);
+        assertThat(captor.getValue().getEntries().get(0).getScheduleDate()).isEqualTo(MONDAY);
     }
 
     // ------------------------------------------------------------- pickTemplate
@@ -375,7 +381,7 @@ class MemberPlanBuilderServiceBranchCoverageTest {
         assertThat(entries).hasSize(3);
         assertThat(entries).extracting(MemberScheduleEntry::getScheduleDate).doesNotHaveDuplicates();
         for (MemberScheduleEntry entry : entries) {
-            assertThat(entry.getScheduleDate()).isAfterOrEqualTo(WeeklyRhythm.today());
+            assertThat(entry.getScheduleDate()).isAfterOrEqualTo(MONDAY);
         }
     }
 
@@ -402,7 +408,7 @@ class MemberPlanBuilderServiceBranchCoverageTest {
         ArgumentCaptor<MemberSchedule> captor = ArgumentCaptor.forClass(MemberSchedule.class);
         verify(schedules, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
         // Only the days still left in this week can receive a session; the rest are dropped.
-        int freeDaysLeft = 7 - (WeeklyRhythm.today().getDayOfWeek().getValue() - DayOfWeek.MONDAY.getValue() + 7) % 7;
+        int freeDaysLeft = 7 - (MONDAY.getDayOfWeek().getValue() - DayOfWeek.MONDAY.getValue() + 7) % 7;
         assertThat(captor.getAllValues()).hasSize(freeDaysLeft);
     }
 

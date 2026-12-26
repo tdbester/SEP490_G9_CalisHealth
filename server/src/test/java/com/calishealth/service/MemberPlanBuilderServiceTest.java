@@ -17,8 +17,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +40,10 @@ import static org.mockito.Mockito.when;
  */
 class MemberPlanBuilderServiceTest {
     private static final String EMAIL = "member@example.com";
+    /** Thứ Hai cố định để test không phụ thuộc ngày chạy thật (flaky cuối tuần). */
+    private static final LocalDate MONDAY = LocalDate.of(2026, 12, 21);
+    private static final Clock FIXED_CLOCK = Clock.fixed(
+            MONDAY.atTime(12, 0).toInstant(ZoneOffset.UTC), WeeklyRhythm.ZONE);
 
     private DailyPlanTemplateRepository templates;
     private MemberScheduleRepository schedules;
@@ -64,7 +70,7 @@ class MemberPlanBuilderServiceTest {
         });
         service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner, planSettings,
                 mock(com.calishealth.service.EquipmentAdapterService.class),
-                mock(WorkoutVariantResolver.class));
+                mock(WorkoutVariantResolver.class), FIXED_CLOCK);
 
         User user = new User();
         user.setId(7L);
@@ -138,7 +144,7 @@ class MemberPlanBuilderServiceTest {
         assertThat(saved.getEntries()).isNotEmpty();
         // 3 buoi trong tuan -> trai deu Mon/Wed/Fri (hoac ngay trong tuần hien tai).
         for (MemberScheduleEntry entry : saved.getEntries()) {
-            assertThat(entry.getScheduleDate()).isAfterOrEqualTo(LocalDate.now());
+            assertThat(entry.getScheduleDate()).isAfterOrEqualTo(MONDAY);
             assertThat(entry.getWorkout()).isNotNull();
         }
     }
@@ -196,7 +202,7 @@ class MemberPlanBuilderServiceTest {
         when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.empty());
         when(schedules.findByUserIdOrderByPlanMonthDesc(anyLong())).thenReturn(List.of());
 
-        LocalDate today = WeeklyRhythm.today();
+        LocalDate today = MONDAY;
         // Job chay thu 2 -> tuan can dung la tuan chua HOM NAY, khong phai tuan sau.
         LocalDate expectedStart = WeeklyRhythm.isMonday(today)
                 ? WeeklyRhythm.weekStart(today)
@@ -223,7 +229,7 @@ class MemberPlanBuilderServiceTest {
         when(templates.findAll()).thenReturn(List.of(template));
         when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.empty());
 
-        LocalDate today = WeeklyRhythm.today();
+        LocalDate today = MONDAY;
         LocalDate weekStart = WeeklyRhythm.isMonday(today)
                 ? WeeklyRhythm.weekStart(today)
                 : WeeklyRhythm.nextMonday(today);
@@ -254,7 +260,7 @@ class MemberPlanBuilderServiceTest {
         when(templates.findAll()).thenReturn(List.of(template));
         when(schedules.findByUserIdAndPlanMonth(anyLong(), any())).thenReturn(Optional.empty());
 
-        LocalDate today = WeeklyRhythm.today();
+        LocalDate today = MONDAY;
         LocalDate weekStart = WeeklyRhythm.isMonday(today)
                 ? WeeklyRhythm.weekStart(today)
                 : WeeklyRhythm.nextMonday(today);

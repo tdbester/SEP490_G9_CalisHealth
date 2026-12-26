@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -72,6 +73,12 @@ public class MemberPlanBuilderService {
     private final MemberPlanSettingsService planSettings;
     private final EquipmentAdapterService equipmentAdapter;
     private final WorkoutVariantResolver variantResolver;
+    private final Clock clock;
+
+    /** Hôm nay theo đồng hồ đã tiêm (test cố định được Thứ trong tuần, tránh fail cuối tuần). */
+    private LocalDate today() {
+        return WeeklyRhythm.today(clock);
+    }
 
     /**
      * Dựng lịch tập cho tuần hiện tại từ hồ sơ member.
@@ -112,14 +119,14 @@ public class MemberPlanBuilderService {
             return false;
         }
         List<String> owned = ownedEquipment(profile);
-        Map<LocalDate, WorkoutEntry> plan = spreadTrainingDays(template, WeeklyRhythm.today(),
+        Map<LocalDate, WorkoutEntry> plan = spreadTrainingDays(template, today(),
                 rhythmRule(profile), owned, user.getId());
         if (equipmentChanged) {
             // Doi dung cu: cac buoi he thong cu (SYSTEM va SYSTEM_OPTIONAL) chua
             // tap tu hom nay tro di khong con dung duoc nua -> xoa sach truoc khi
             // dung lai theo dung cu moi, tranh member thay bai can day khang luc
             // da bo chon van con trong lich ("nủa moi nủa cu").
-            purgePendingSystemEntries(user, WeeklyRhythm.today());
+            purgePendingSystemEntries(user, today());
         }
         if (plan.isEmpty()) {
             return false;
@@ -179,7 +186,7 @@ public class MemberPlanBuilderService {
         if (template == null) {
             return false;
         }
-        LocalDate today = WeeklyRhythm.today();
+        LocalDate today = today();
         // Thứ 2 -> tuần mới bắt đầu ngay hôm nay; các ngày khác -> dựng trước tuần sau.
         LocalDate weekStart = WeeklyRhythm.isMonday(today)
                 ? WeeklyRhythm.weekStart(today)
