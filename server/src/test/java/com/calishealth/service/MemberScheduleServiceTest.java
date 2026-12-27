@@ -232,12 +232,12 @@ class MemberScheduleServiceTest {
     void setUp() {
         planner = new WeeklySchedulePlanner(templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(ExerciseRepository.class), equipmentAdapter,
-                variantResolver);
+                variantResolver, complianceWithStrictAdapter());
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
                 equipmentAdapter,
                 mock(com.calishealth.repository.SurveySessionRepository.class),
-                variantResolver);
+                variantResolver, complianceWithStrictAdapter());
         // Chua co ban ghi cau hinh -> so buoi/tuan lay tu ho so.
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
         // Khong co variant phu hop -> dung workout goc cua template.
@@ -355,6 +355,11 @@ class MemberScheduleServiceTest {
         lenient().when(equipmentAdapter.adapt(eq(unusable), any(), eq(7L), eq(true)))
                 .thenReturn(new com.calishealth.dtos.EquipmentDtos.AdaptationResult(
                         java.util.Map.of(), java.util.Map.of(), java.util.Set.of("EX_DIP")));
+        service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
+                mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
+                equipmentAdapter,
+                mock(com.calishealth.repository.SurveySessionRepository.class),
+                variantResolver, complianceWithStrictAdapter());
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 
@@ -1790,5 +1795,48 @@ class MemberScheduleServiceTest {
         plan.setDays(List.of(day));
         when(workouts.findAll()).thenReturn(List.of(workout));
         lenient().when(templates.findAll()).thenReturn(List.of(plan));
+    }
+
+
+
+
+
+    /** Compliance service giả lập cho unit test: adapter thật nhưng bỏ qua kiểm tra dropped. */
+    private DailyPlanComplianceService complianceWithStrictAdapter() {
+        return new DailyPlanComplianceService(
+                equipmentAdapter, variantResolver, mock(ExerciseRepository.class)) {
+            @Override public java.util.List<String> allowedEquipment(java.util.Collection<String> owned) {
+                return com.calishealth.dtos.EquipmentCodes.ALL;
+            }
+            @Override public boolean isAllowed(String ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean exerciseAllowed(com.calishealth.models.Exercise ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean allExercisesAllowed(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned) { return true; }
+            @Override public boolean isSystemCompliant(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned, Long id) {
+                com.calishealth.dtos.EquipmentDtos.AdaptationResult r = adaptStrict(w, owned, id);
+                return r == null || r.dropped().isEmpty();
+            }
+            @Override public com.calishealth.dtos.EquipmentDtos.AdaptationResult adaptStrict(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned, Long id) {
+                com.calishealth.dtos.EquipmentDtos.AdaptationResult r = equipmentAdapter.adapt(w, allowedEquipment(owned), id, true);
+                return r == null ? com.calishealth.dtos.EquipmentDtos.AdaptationResult.empty() : r;
+            }
+            @Override public com.calishealth.models.WorkoutEntry resolveCompliantWorkout(
+                    com.calishealth.models.WorkoutEntry base, com.calishealth.models.WorkoutEntry variant,
+                    java.util.Collection<String> owned, Long id) { return variant != null ? variant : base; }
+            @Override public java.util.Map<String, com.calishealth.models.WorkoutEntry> resolveCompliantVariants(
+                    java.util.Collection<com.calishealth.models.WorkoutEntry> bases,
+                    com.calishealth.models.DailyPlanTemplate template,
+                    java.util.Collection<String> owned, Long id) {
+                java.util.Map<String, com.calishealth.models.WorkoutEntry> map = new java.util.LinkedHashMap<>();
+                java.util.Map<String, com.calishealth.models.WorkoutEntry> candidates = variantResolver.resolveAll(bases, template, allowedEquipment(owned));
+                if (bases == null) return map;
+                for (com.calishealth.models.WorkoutEntry base : bases) {
+                    if (base == null || base.getCode() == null) continue;
+                    com.calishealth.models.WorkoutEntry chosen = candidates == null ? null : candidates.get(base.getCode());
+                    if (chosen == null) chosen = base;
+                    if (chosen != null) map.put(base.getCode(), chosen);
+                }
+                return map;
+            }
+        };
     }
 }

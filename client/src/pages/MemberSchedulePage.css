@@ -1351,6 +1351,12 @@
     row-gap: 8px;
   }
 
+  /* Mobile chỉ xem tuần hiện tại: 7 ngày, không cần nhãn "Tuần này"
+     chồng lên tiêu đề đã ghi rõ khoảng tuần. */
+  .calendar-row__label {
+    display: none;
+  }
+
   .schedule-head__actions {
     width: 100%;
   }

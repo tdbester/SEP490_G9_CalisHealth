@@ -80,7 +80,6 @@ public class WorkoutVariantResolver {
      * Chọn variant cho workout gốc của một ngày template. Không đổi dữ liệu
      * template — chỉ mã trả về cho luồng member.
      */
-    @Transactional(readOnly = true)
     public WorkoutEntry resolve(
             WorkoutEntry base,
             DailyPlanTemplate template,
@@ -98,9 +97,27 @@ public class WorkoutVariantResolver {
                 : Integer.parseInt(parsed.group(1));
         String prefix = parsed.group(2) + "-" + parsed.group(3) + "-" + parsed.group(4) + "-";
 
+        List<String> allowed = new java.util.ArrayList<>();
+        allowed.add(EquipmentCodes.BODYWEIGHT);
+        if (ownedEquipment != null) {
+            for (String code : ownedEquipment) {
+                if (code != null && !code.isBlank()) {
+                    allowed.add(EquipmentCodes.normalise(code));
+                }
+            }
+        }
         for (String suffix : preferredSuffixes(ownedEquipment)) {
             WorkoutEntry candidate = load("WO-MIN-" + minutes + "-" + prefix + suffix, byCode);
-            if (candidate != null) {
+            if (candidate == null) {
+                continue;
+            }
+            // Variant chỉ được chọn khi MỌI bài trong nó đều hợp lệ với dụng cụ member.
+            boolean allAllowed = candidate.getExercises().stream()
+                    .filter(java.util.Objects::nonNull)
+                    .map(com.calishealth.models.WorkoutExerciseItem::getExercise)
+                    .filter(java.util.Objects::nonNull)
+                    .allMatch(ex -> EquipmentCodes.isSatisfied(ex.getEquipment(), allowed));
+            if (allAllowed) {
                 return candidate;
             }
         }

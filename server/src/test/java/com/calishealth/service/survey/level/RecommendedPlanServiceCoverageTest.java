@@ -34,7 +34,7 @@ class RecommendedPlanServiceCoverageTest {
                 templates, mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(com.calishealth.repository.ExerciseRepository.class),
                 mock(com.calishealth.service.EquipmentAdapterService.class),
-                mock(com.calishealth.service.WorkoutVariantResolver.class)));
+                mock(com.calishealth.service.WorkoutVariantResolver.class), new com.calishealth.service.DailyPlanComplianceService(mock(com.calishealth.service.EquipmentAdapterService.class), mock(com.calishealth.service.WorkoutVariantResolver.class), mock(com.calishealth.repository.ExerciseRepository.class))));
     }
 
     private static FitnessLevel level(String name) {

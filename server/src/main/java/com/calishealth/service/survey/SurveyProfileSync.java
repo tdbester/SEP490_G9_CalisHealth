@@ -246,10 +246,10 @@ public class SurveyProfileSync {
                 codes.add(item.stringValue());
             }
         });
-        if (codes.isEmpty()) {
-            return;
-        }
-        profile.setAvailableEquipment(EquipmentCodes.toJson(codes));
+        // Mảng rỗng hoặc toàn phần tử không phải chuỗi hợp lệ = member không
+        // chọn dụng cụ nào -> xoá sạch dụng cụ cũ.
+        List<String> sanitised = EquipmentCodes.sanitise(codes);
+        profile.setAvailableEquipment(sanitised.isEmpty() ? "[]" : EquipmentCodes.toJson(sanitised));
     }
 
     /**

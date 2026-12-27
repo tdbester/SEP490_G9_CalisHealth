@@ -151,10 +151,9 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
   // phát lại sự kiện languageChanged nên mọi màn đang mount tự render lại; các
   // phần đọc i18n ngoài React (utils, cấu hình ngày) nghe qua sự kiện bên dưới.
   const handleLanguage = (code) => {
-    if (code === language) return;
+    if (code === currentLanguage()) return;
     changeLanguage(code);
     setLanguage(code);
-    window.dispatchEvent(new CustomEvent("app-language-changed", { detail: code }));
   };
 
   const navigateFromPanel = (path) => {
@@ -232,7 +231,7 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
             <span>{t("common.changeLanguage")}</span>
             <select
               value={currentLanguage()}
-              onChange={(event) => changeLanguage(event.target.value)}
+              onChange={(event) => handleLanguage(event.target.value)}
               aria-label={t("common.changeLanguage")}
             >
               <option value="en">English</option>
@@ -294,30 +293,30 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
           </>
         )}
 
-        {/*
-          The language switcher sits in the top bar, so it is also there for a guest who has no
-          account menu to open.
-        */}
-        <div
-          className="topbar-lang"
-          role="group"
-          aria-label={t("common.changeLanguage")}
-        >
-          <LanguageRoundedIcon className="topbar-lang-icon" />
-          {SUPPORTED_LANGUAGES.map((item) => (
-            <button
-              key={item.code}
-              type="button"
-              className={`topbar-lang-option${language === item.code ? " is-active" : ""}`}
-              onClick={() => handleLanguage(item.code)}
-              aria-pressed={language === item.code}
-              aria-label={item.label}
-              lang={item.code}
-            >
-              {item.short}
-            </button>
-          ))}
-        </div>
+        {/* Guest có account menu; chỉ guest mới cần nút chuyển ngôn ngữ ở thanh trên.
+            Member đổi ngôn ngữ trong popover avatar (đã đồng bộ qua handleLanguage). */}
+        {!user && (
+          <div
+            className="topbar-lang"
+            role="group"
+            aria-label={t("common.changeLanguage")}
+          >
+            <LanguageRoundedIcon className="topbar-lang-icon" />
+            {SUPPORTED_LANGUAGES.map((item) => (
+              <button
+                key={item.code}
+                type="button"
+                className={`topbar-lang-option${language === item.code ? " is-active" : ""}`}
+                onClick={() => handleLanguage(item.code)}
+                aria-pressed={language === item.code}
+                aria-label={item.label}
+                lang={item.code}
+              >
+                {item.short}
+              </button>
+            ))}
+          </div>
+        )}
 
         {user ? (
           <>

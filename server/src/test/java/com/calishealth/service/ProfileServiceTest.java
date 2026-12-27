@@ -368,6 +368,72 @@ class ProfileServiceTest {
     }
 
     @Test
+    @DisplayName("update: moi tieu chi (level/goal/minutes/equipment) doi -> buildFromProfile(..., true) ngay lap tuc")
+    void updateRebuildsDailyPlanForEveryCriteriaChange() {
+        User member = user(UserRole.MEMBER);
+        MemberProfile p = profile(member);
+        FitnessLevel beginner = level("Beginner", 1, "ACTIVE");
+        p.setFitnessLevel(beginner);
+        p.setMinutesPerSession(30);
+        p.setGoals("HEALTH");
+        p.setAvailableEquipment("[\"BODYWEIGHT_ONLY\"]");
+        lenient().when(users.findByEmail(EMAIL)).thenReturn(Optional.of(member));
+        lenient().when(memberProfiles.findByUser_Id(42L)).thenReturn(Optional.of(p));
+        lenient().when(answers.findLatestAnswerValues(42L, "AGE")).thenReturn(List.of());
+        lenient().when(fitnessLevels.findAll(any(Sort.class))).thenReturn(List.of());
+        lenient().when(fitnessLevels.findByNameIgnoreCase("Intermediate"))
+                .thenReturn(Optional.of(level("Intermediate", 4, "ACTIVE")));
+        lenient().when(fitnessLevels.findByNameIgnoreCase("Beginner"))
+                .thenReturn(Optional.of(beginner));
+        lenient().when(users.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(memberProfiles.save(any(MemberProfile.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(planSettings.changeDaysPerWeek(any(), anyInt())).thenReturn(false);
+
+        // 1) Change level only.
+        service.update(EMAIL, new UpdateProfileRequest(
+                null, null, null, null, false, null, "Intermediate", null, null, null, null));
+        verify(planBuilder).buildFromProfile(EMAIL, true);
+        org.mockito.Mockito.clearInvocations(planBuilder);
+
+        // 2) Change goal only (HEALTH -> SKILLS).
+        service.update(EMAIL, new UpdateProfileRequest(
+                null, null, null, null, false, null, null, null, null, "SKILLS", null));
+        verify(planBuilder).buildFromProfile(EMAIL, true);
+        org.mockito.Mockito.clearInvocations(planBuilder);
+
+        // 3) Change minutes only (30 -> 45, then -> 15, 60).
+        for (int minutes : new int[]{45, 15, 60}) {
+            service.update(EMAIL, new UpdateProfileRequest(
+                    null, null, null, null, false, null, null, null, minutes, null, null));
+            verify(planBuilder).buildFromProfile(EMAIL, true);
+            org.mockito.Mockito.clearInvocations(planBuilder);
+        }
+
+        // 4) Equipment: add band, drop band, clear all -> each rebuilds eagerly.
+        for (List<String> equipment : java.util.List.<List<String>>of(
+                List.of("BODYWEIGHT_ONLY", "RESISTANCE_BAND"),
+                List.of("BODYWEIGHT_ONLY"),
+                List.of())) {
+            service.update(EMAIL, new UpdateProfileRequest(
+                    null, null, null, null, false, null, null, null, null, null, equipment));
+            verify(planBuilder).buildFromProfile(EMAIL, true);
+            org.mockito.Mockito.clearInvocations(planBuilder);
+        }
+
+        // 5) Simultaneous level + goal + minutes + equipment change.
+        service.update(EMAIL, new UpdateProfileRequest(
+                null, null, null, null, false, null, "Beginner", 2, 30, "HEALTH",
+                List.of("BODYWEIGHT_ONLY", "RINGS")));
+        verify(planBuilder).buildFromProfile(EMAIL, true);
+        org.mockito.Mockito.clearInvocations(planBuilder);
+
+        // 6) Unchanged criteria -> no unnecessary rebuild.
+        service.update(EMAIL, new UpdateProfileRequest(
+                "New Name", null, "Female", null, false, null, null, null, null, null, null));
+        org.mockito.Mockito.verifyNoInteractions(planBuilder);
+    }
+    @Test
     @DisplayName("update: doi level fitness -> doi level thanh vien")
     void updateChangesFitnessLevel() {
         User member = user(UserRole.MEMBER);

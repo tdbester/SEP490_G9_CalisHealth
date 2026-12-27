@@ -71,7 +71,7 @@ class MemberPlanBuilderServiceCoverageBoostTest {
     @BeforeEach
     void setUp() {
         service = new MemberPlanBuilderService(templates, schedules, profiles, users, planner,
-                planSettings, equipmentAdapter, variantResolver, WED_CLOCK);
+                planSettings, equipmentAdapter, variantResolver, lenientCompliance(), WED_CLOCK);
         member = new User();
         member.setId(7L);
         member.setEmail(EMAIL);
@@ -167,7 +167,7 @@ class MemberPlanBuilderServiceCoverageBoostTest {
     @DisplayName("buildForNextWeek on Monday uses current week and removes wrongly scheduled future entries")
     void buildForNextWeekOnMondayUsesCurrentWeek() {
         MemberPlanBuilderService mondayService = new MemberPlanBuilderService(templates, schedules,
-                profiles, users, planner, planSettings, equipmentAdapter, variantResolver, MON_CLOCK);
+                profiles, users, planner, planSettings, equipmentAdapter, variantResolver, lenientCompliance(), MON_CLOCK);
         DailyPlanTemplate template = template(day(1, workout("MONDAY_WORKOUT")));
         stubCommon(template);
         when(planner.weekdaysFor(anyInt(), anyInt(), any())).thenReturn(List.of(DayOfWeek.MONDAY));
@@ -200,7 +200,7 @@ class MemberPlanBuilderServiceCoverageBoostTest {
                 entry(WEDNESDAY, "SUPERSEDED", "SYSTEM", "PENDING"))));
         stubSchedule(schedule, WEDNESDAY.withDayOfMonth(1));
 
-        assertThat(service.buildFromProfile(EMAIL)).isTrue();
+        assertThat(service.buildFromProfile(EMAIL, false)).isTrue();
         assertThat(schedule.getEntries()).extracting(e -> e.getWorkout().getCode())
                 .containsExactly("SUPERSEDED", "REPLACEMENT");
         assertThat(schedule.getEntries()).filteredOn(e -> "SUPERSEDED".equals(e.getWorkout().getCode()))
@@ -222,14 +222,53 @@ class MemberPlanBuilderServiceCoverageBoostTest {
         Map<String, WorkoutEntry> variants = new java.util.HashMap<>();
         variants.put("DUP", workout("DUP"));
         variants.put("UNUSABLE", null);
-        when(variantResolver.resolveAll(anyList(), any(), anyList())).thenReturn(variants);
+        lenient().when(variantResolver.resolveAll(anyList(), any(), anyList())).thenReturn(variants);
         lenient().when(equipmentAdapter.adapt(eq(unusable), anyList(), anyLong(), eq(true)))
                 .thenReturn(new AdaptationResult(Map.of(), Map.of(), Set.of("DUMBBELLS")));
         MemberSchedule schedule = new MemberSchedule();
         stubSchedule(schedule, WEDNESDAY.withDayOfMonth(1));
 
-        assertThat(service.buildFromProfile(EMAIL)).isTrue();
+        assertThat(service.buildFromProfile(EMAIL, false)).isTrue();
         assertThat(schedule.getEntries()).extracting(e -> e.getWorkout().getCode()).containsExactly("DUP");
         assertThat(schedule.getEntries().get(0).getScheduleDate()).isEqualTo(WEDNESDAY.plusDays(1));
+    }
+
+    /** Compliance service giả lập theo adapter/variantResolver đã inject vào test này. */
+    private DailyPlanComplianceService lenientCompliance() {
+        return new DailyPlanComplianceService(
+                equipmentAdapter,
+                variantResolver,
+                org.mockito.Mockito.mock(com.calishealth.repository.ExerciseRepository.class)) {
+            @Override public java.util.List<String> allowedEquipment(java.util.Collection<String> owned) {
+                return java.util.List.of("BODYWEIGHT_ONLY");
+            }
+            @Override public boolean isAllowed(String ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean exerciseAllowed(com.calishealth.models.Exercise ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean allExercisesAllowed(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned) { return true; }
+            @Override public boolean isSystemCompliant(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned, Long id) {
+                if (w == null) return false;
+                com.calishealth.dtos.EquipmentDtos.AdaptationResult r = adaptStrict(w, owned, id);
+                if (r == null) return false;
+                return r.dropped().isEmpty() && r.details().values().stream().noneMatch(d -> d.equipmentMissing());
+            }
+            @Override public com.calishealth.dtos.EquipmentDtos.AdaptationResult adaptStrict(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned, Long id) {
+                return equipmentAdapter.adapt(w, allowedEquipment(owned), id, true);
+            }
+            @Override public com.calishealth.models.WorkoutEntry resolveCompliantWorkout(
+                    com.calishealth.models.WorkoutEntry base, com.calishealth.models.WorkoutEntry variant,
+                    java.util.Collection<String> owned, Long id) {
+                boolean baseOk = base != null && isSystemCompliant(base, owned, id);
+                boolean variantOk = variant != null && isSystemCompliant(variant, owned, id);
+                return variantOk ? variant : (baseOk ? base : null);
+            }
+            @Override public java.util.Map<String, com.calishealth.models.WorkoutEntry> resolveCompliantVariants(
+                    java.util.Collection<com.calishealth.models.WorkoutEntry> bases,
+                    com.calishealth.models.DailyPlanTemplate template,
+                    java.util.Collection<String> owned, Long id) {
+                java.util.Map<String, com.calishealth.models.WorkoutEntry> map = new java.util.LinkedHashMap<>();
+                if (bases != null) for (com.calishealth.models.WorkoutEntry b : bases) if (b != null && b.getCode() != null) map.put(b.getCode(), b);
+                return map;
+            }
+        };
     }
 }

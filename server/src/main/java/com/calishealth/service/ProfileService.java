@@ -251,6 +251,7 @@ public class ProfileService {
      */
     private void syncProfile(User u, UpdateProfileRequest r) {
         boolean equipmentChanged = false;
+        boolean criteriaChanged = false;
         MemberProfile profile = memberProfiles.findByUser_Id(u.getId()).orElseGet(() -> {
             MemberProfile created = new MemberProfile();
             created.setUser(u);
@@ -270,12 +271,21 @@ public class ProfileService {
                 FitnessLevel level = fitnessLevels.findByNameIgnoreCase(r.fitnessLevel().trim())
                         .filter(item -> "ACTIVE".equalsIgnoreCase(item.getStatus()))
                         .orElseThrow(() -> err(HttpStatus.BAD_REQUEST, "Choose a valid active fitness level"));
+                if (profile.getFitnessLevel() == null || !level.getName().equalsIgnoreCase(profile.getFitnessLevel().getName())) {
+                    criteriaChanged = true;
+                }
                 fitnessLevelsService.changeLevel(profile, level);
             }
             // The onboarding answer is only the starting value; once saved here it wins.
+            if (r.daysPerWeek() != null && !r.daysPerWeek().equals(profile.getDaysPerWeek())) {
+                criteriaChanged = true;
+            }
             if (r.daysPerWeek() != null) profile.setDaysPerWeek(r.daysPerWeek());
             if (r.minutesPerSession() != null) {
                 if (ALLOWED_MINUTES_PER_SESSION.contains(r.minutesPerSession())) {
+                    if (!Integer.valueOf(r.minutesPerSession()).equals(profile.getMinutesPerSession())) {
+                        criteriaChanged = true;
+                    }
                     profile.setMinutesPerSession(r.minutesPerSession());
                 } else {
                     throw err(HttpStatus.BAD_REQUEST,
@@ -283,13 +293,16 @@ public class ProfileService {
                 }
             }
             if (r.goal() != null && !r.goal().isBlank()) {
-                profile.setGoals(r.goal().trim().toUpperCase(Locale.ROOT));
+                String newGoal = r.goal().trim().toUpperCase(Locale.ROOT);
+                if (!newGoal.equals(profile.getGoals())) criteriaChanged = true;
+                profile.setGoals(newGoal);
             }
             // Dụng cụ sẵn có: null = giữ nguyên, danh sách rỗng = bỏ hết.
             if (r.availableEquipment() != null) {
                 List<String> oldEquipment = EquipmentCodes.parse(profile.getAvailableEquipment());
                 List<String> newEquipment = EquipmentCodes.sanitise(r.availableEquipment());
                 equipmentChanged = !oldEquipment.equals(newEquipment);
+                if (equipmentChanged) criteriaChanged = true;
                 profile.setAvailableEquipment(EquipmentCodes.toJson(newEquipment));
             }
             // Thời gian luyện tập mỗi buổi: cùng bộ mức cố định với khảo sát và
@@ -302,7 +315,7 @@ public class ProfileService {
                 profile.setMinutesPerSession(r.minutesPerSession());
             }
         }
-    memberProfiles.save(profile);
+        memberProfiles.save(profile);
         // Đổi số buổi/tuần: chỉ áp dụng ngay khi hôm nay là thứ 2 (tuan mới bắt đầu).
         // Nếu giữa tuần thì thay đổi chờ tuần sau, tuần này giữ theo kế hoạch cũ.
         if (u.getRole() == UserRole.MEMBER && r.daysPerWeek() != null) {
@@ -318,7 +331,9 @@ public class ProfileService {
         // số buổi cũ, chỉ đổi nội dung bài theo cấu hình mới.
         if (u.getRole() == UserRole.MEMBER) {
             try {
-                planBuilder.buildFromProfile(u.getEmail(), equipmentChanged);
+                if (criteriaChanged || equipmentChanged) {
+                    planBuilder.buildFromProfile(u.getEmail(), true);
+                }
             } catch (RuntimeException exception) {
                 // Không có template phù hợp / lỗi dữ liệu -> member vẫn dùng được hệ
                 // thống, chỉ là chưa có lịch tự động. Không chặn việc lưu hồ sơ.

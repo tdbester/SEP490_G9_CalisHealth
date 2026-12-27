@@ -61,13 +61,17 @@ class ProfileServiceCoverageBoostTest {
         member.setId(5L);
         member.setEmail(EMAIL);
         member.setRole(UserRole.MEMBER);
+        beginner = new FitnessLevel();
+        beginner.setId(99L);
+        beginner.setName("Beginner");
+        beginner.setStatus("ACTIVE");
         profile = new MemberProfile();
         profile.setId(55L);
         profile.setUser(member);
-        profile.setMinutesPerSession(30);
-        beginner = new FitnessLevel();
-        beginner.setName("Beginner");
-        beginner.setStatus("ACTIVE");
+        profile.setMinutesPerSession(45);
+        profile.setFitnessLevel(beginner);
+        profile.setGoals("HEALTH");
+        profile.setDaysPerWeek(3);
         lenient().when(users.findByEmail(EMAIL)).thenReturn(Optional.of(member));
         lenient().when(memberProfiles.findByUser_Id(5L)).thenReturn(Optional.of(profile));
         lenient().when(memberProfiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -119,12 +123,12 @@ class ProfileServiceCoverageBoostTest {
 
     @Test
     @DisplayName("update: unchanged equipment does not flag equipmentChanged")
-    void updateWithUnchangedEquipmentDoesNotFlagChange() {
+    void updateWithUnchangedCriteriaDoesNotReconcile() {
         profile.setAvailableEquipment("[\"DUMBBELLS\"]");
 
         service.update(EMAIL, updateRequest(null, null, "Beginner", 45, List.of("dumbbells")));
 
-        verify(planBuilder).buildFromProfile(EMAIL, false);
+        verify(planBuilder, org.mockito.Mockito.never()).buildFromProfile(anyString(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test

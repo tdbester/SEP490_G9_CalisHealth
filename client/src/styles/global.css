@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   /* Font dung chung toan app. Inter (nap trong main.jsx) co du dau tieng Viet. */
   --font-app: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   /* Font monospace dung cho so lieu/ma - chi dung o noi dung khong co dau tieng Viet. */
@@ -166,12 +166,7 @@ body {
   .mdl-close,
   .modal-close,
   .report-close,
-  .topbar-guide-btn,
-  .topbar-icon-btn,
-  .topbar-login-btn,
   .topbar-menu-item,
-  .topbar-lang-option,
-  .notification-bell-trigger,
   .ais-close,
   .ais-chip,
   .ais-send,
@@ -212,13 +207,12 @@ body {
     min-height: 44px;
   }
 
-  .topbar-avatar,
-  .topbar-lang,
-  .topbar-streak,
   .sb-guide,
   .exm-file-remove,
   .ais-newchat,
-  .plan-preview-day,
+  /* Chỉ nâng chiều cao vùng chạm: không ép min-width 44px vì 7 ô × 44px
+     vượt quá chiều rộng lịch tháng trên iPhone SE / iPhone 16 / Galaxy A55,
+     làm các ngày bị đè lên nhau. */
   .survey-chips,
   .survey-scale,
   .leaderboard-guest-login,
@@ -227,8 +221,7 @@ body {
   .suggestion-retry,
   .suggestion-primary,
   .exercises-modal__done,
-  .login-back,
-  .topbar-logout-btn {
+  .login-back {
     min-width: 44px;
     min-height: 44px;
   }

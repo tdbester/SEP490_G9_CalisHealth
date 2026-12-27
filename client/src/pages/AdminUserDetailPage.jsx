@@ -29,6 +29,7 @@ import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
 import { useBackTo } from "../hooks/usePageParam";
 import { useSystemLevels } from "../useSystemLevels";
 import { CM } from "../theme-content";
+import { localizeSeed } from "../utils/seedText";
 
 const PAGE_SIZE = 5;
 
@@ -552,7 +553,7 @@ function ProfileCard({ d }) {
           <Field label={t("admin.userDetail.userId")}>{d.userCode}</Field>
           <Field label={t("admin.userDetail.email")}>{d.email}</Field>
           {!staff && <Field label={t("admin.userDetail.age")}>{m?.age ?? "-"}</Field>}
-          {!staff && <Field label={t("admin.userDetail.gender")}>{m?.gender ?? "-"}</Field>}
+          {!staff && <Field label={t("admin.userDetail.gender")}>{m?.gender ? localizeSeed(m.gender) : "-"}</Field>}
           {!staff && <Field label={t("admin.userDetail.goal")}>{m?.goal ?? "-"}</Field>}
           {staff && <Field label={t("admin.userDetail.role")}>{role}</Field>}
         </Box>

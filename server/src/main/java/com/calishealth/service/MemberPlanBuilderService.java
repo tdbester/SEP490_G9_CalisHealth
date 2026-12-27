@@ -73,6 +73,7 @@ public class MemberPlanBuilderService {
     private final MemberPlanSettingsService planSettings;
     private final EquipmentAdapterService equipmentAdapter;
     private final WorkoutVariantResolver variantResolver;
+    private final DailyPlanComplianceService compliance;
     private final Clock clock;
 
     /** Hôm nay theo đồng hồ đã tiêm (test cố định được Thứ trong tuần, tránh fail cuối tuần). */
@@ -116,20 +117,25 @@ public class MemberPlanBuilderService {
         if (template == null) {
             log.info("No active daily plan template for member {} level {} goal {}",
                     user.getId(), levelName(profile), goalOf(profile));
+            // Vẫn dọn các buổi hệ thống cũ không còn hợp lệ nếu profile đã đổi.
+            if (equipmentChanged) {
+                purgePendingSystemEntries(user, today());
+            }
             return false;
         }
         List<String> owned = ownedEquipment(profile);
         Map<LocalDate, WorkoutEntry> plan = spreadTrainingDays(template, today(),
                 rhythmRule(profile), owned, user.getId());
-        if (equipmentChanged) {
-            // Doi dung cu: cac buoi he thong cu (SYSTEM va SYSTEM_OPTIONAL) chua
-            // tap tu hom nay tro di khong con dung duoc nua -> xoa sach truoc khi
-            // dung lai theo dung cu moi, tranh member thay bai can day khang luc
-            // da bo chon van con trong lich ("nủa moi nủa cu").
+        // Mọi thay đổi tiêu chí (level / minutes / goal / equipment) đều tạo lại
+        // lịch hệ thống từ hôm nay: không giữ lại bài cũ của cấu hình trước.
+        if (plan.isEmpty() && template.getDays().isEmpty()) {
+            // Template chưa có ngày nào -> không tạo lịch, nhưng vẫn dọn bài
+            // hệ thống cũ không còn phù hợp sau thay đổi profile.
             purgePendingSystemEntries(user, today());
-        }
-        if (plan.isEmpty()) {
             return false;
+        }
+        if (equipmentChanged) {
+            purgePendingSystemEntries(user, today());
         }
         applyToSchedule(user, template, plan, equipmentChanged);
         return true;
@@ -157,7 +163,7 @@ public class MemberPlanBuilderService {
             }
             stale.forEach(schedule.getEntries()::remove);
             schedules.save(schedule);
-            log.info("Removed {} stale system workout(s) after equipment change for member {}",
+            log.info("Removed {} stale system workout(s) after profile change for member {}",
                     stale.size(), user.getId());
         }
     }
@@ -290,16 +296,7 @@ public class MemberPlanBuilderService {
      * dụng — bỏ hẳn, không xếp buổi rỗng vào lịch.</p>
      */
     private boolean usableWorkout(WorkoutEntry workout, List<String> owned, Long memberId) {
-        if (workout == null) {
-            return false;
-        }
-        AdaptationResult adapted = equipmentAdapter.adapt(workout, owned, memberId, true);
-        if (adapted == null) {
-            // Adapter bị stub trong test -> giữ hành vi cũ.
-            return true;
-        }
-        int total = workout.getExercises() == null ? 0 : workout.getExercises().size();
-        return total - adapted.dropped().size() > 0;
+        return compliance.isSystemCompliant(workout, owned, memberId);
     }
 
     private Map<LocalDate, WorkoutEntry> spreadTrainingDays(
@@ -320,9 +317,9 @@ public class MemberPlanBuilderService {
         Set<LocalDate> taken = new HashSet<>();
         Set<String> usedCodes = new HashSet<>();
         Map<LocalDate, WorkoutEntry> result = new LinkedHashMap<>();
-        Map<String, WorkoutEntry> variants = variantResolver.resolveAll(
+        Map<String, WorkoutEntry> variants = compliance.resolveCompliantVariants(
                 days.stream().map(DailyPlanDay::getWorkout).filter(java.util.Objects::nonNull).toList(),
-                template, owned);
+                template, owned, memberId);
         int total = days.size();
 
         // Thứ trong tuần của mỗi buổi tập: theo rule của Content Manager, không
@@ -334,7 +331,7 @@ public class MemberPlanBuilderService {
             if (base == null || base.getCode() == null) {
                 continue;
             }
-            WorkoutEntry workout = variants.getOrDefault(base.getCode(), base);
+            WorkoutEntry workout = variants.get(base.getCode());
             if (workout == null || workout.getCode() == null) {
                 continue;
             }

@@ -10,8 +10,8 @@
 
 .notification-bell-trigger {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -37,7 +37,7 @@
 }
 
 .notification-bell-trigger svg {
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .notification-bell-badge {

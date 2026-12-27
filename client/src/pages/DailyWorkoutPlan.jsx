@@ -316,15 +316,8 @@ export default function DailyWorkoutPlan() {
     }
     verifyAndContinue(workout, () => openExercise(workout, workout.exercises[nextIndex], nextIndex, { resume: true }));
   };
-  const continueFromEquipmentModal = () => {
-    const pending = equipmentModal;
-    equipmentBusy.current = false;
-    setEquipmentModal(null);
-    pending?.continuation();
-  };
-  const header = (
-    <div className="plan-header" data-guide="plan-header">
-      {/* Nút quay lại màn lịch tập — member thường vào màn này từ lịch. */}
+  return (
+    <div className="plan-head">
       <button
         type="button"
         className="plan-back"
@@ -691,9 +684,6 @@ export default function DailyWorkoutPlan() {
             <div className="equipment-modal-actions">
               <button type="button" className="equipment-modal-back mdl-secondary" onClick={closeEquipmentModal}>
                 {t('member.plan.equipmentBack', { defaultValue: locale === 'vi-VN' ? 'Quay lại' : 'Back' })}
-              </button>
-              <button type="button" className="equipment-modal-continue mdl-primary" onClick={continueFromEquipmentModal}>
-                {t('member.plan.equipmentContinue', { defaultValue: locale === 'vi-VN' ? 'Tiếp tục' : 'Continue' })}
               </button>
             </div>
           </Modal>

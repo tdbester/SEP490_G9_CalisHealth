@@ -791,7 +791,7 @@ export default function ExerciseDetailPage() {
           background-color: #6c47ff !important;
         }
         .exercise-detail-page button.exercise-start-btn {
-          min-width: 150px !important;
+          min-width: 0 !important;
           height: 42px !important;
           justify-content: center !important;
           color: #fff !important;
@@ -805,6 +805,7 @@ export default function ExerciseDetailPage() {
           background-color: #16a34a !important;
         }
         .exercise-detail-page button.exercise-restart-btn {
+          min-width: 0 !important;
           background-color: #eab308 !important;
           color: #1c1917 !important;
           border: 1px solid #ca8a04 !important;
@@ -812,6 +813,34 @@ export default function ExerciseDetailPage() {
         .exercise-detail-page button.exercise-restart-btn:hover {
           background-color: #ca8a04 !important;
           color: #1c1917 !important;
+        }
+        /* Mobile: tách hằng tiêu đề + badge level khỏi hằng nút hành động để
+           "Start exercise" không đè lên level khi màn hình hẹp. */
+        @media (max-width: 640px) {
+          .exercise-detail-page .exercise-detail-head {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+          }
+          .exercise-detail-page .exercise-detail-head__actions {
+            width: 100%;
+            justify-content: flex-start;
+            flex: none;
+          }
+          .exercise-detail-page .exercise-detail-head__buttons {
+            width: 100%;
+            flex-wrap: wrap;
+          }
+          .exercise-detail-page .exercise-detail-head__buttons > button {
+            flex: 1 1 calc(50% - 6px);
+            min-width: 0;
+            padding-left: 10px;
+            padding-right: 10px;
+          }
+          .exercise-detail-page .exercise-detail-head__buttons > button.exercise-tree-btn,
+          .exercise-detail-page .exercise-detail-head__buttons > button.exercise-edit-btn {
+            flex: 1 1 100%;
+          }
         }
       `}</style>
 
@@ -842,8 +871,8 @@ export default function ExerciseDetailPage() {
         </div>
 
         {/* Hàng tiêu đề bài tập & Badge level đầm rõ */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+        <div className="exercise-detail-head flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
             <div className="flex items-center gap-3.5 flex-wrap">
               <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
                 {displayedExercise.name}
@@ -873,7 +902,7 @@ export default function ExerciseDetailPage() {
               </p>
             )}
           </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3 max-sm:w-full">
+          <div className="exercise-detail-head__actions flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3 max-sm:w-full">
             <FavoriteButton
               itemType={currentFavoriteType}
               itemId={exercise.id || exercise.code}
@@ -881,7 +910,7 @@ export default function ExerciseDetailPage() {
               size="lg"
             />
             {exercise.code && (
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="exercise-detail-head__buttons flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => startLibraryExercise(navigate, exercise)}
@@ -957,7 +986,7 @@ export default function ExerciseDetailPage() {
               <button
                 type="button"
                 onClick={() => navigate(`/content/exercises/${encodeURIComponent(exercise.code)}?edit=1`)}
-                className="shrink-0 flex items-center gap-2 rounded-2xl border border-[#7c5dfa] bg-transparent px-5 py-2 text-sm font-semibold text-[#c4b5fd] transition-all hover:bg-[#24194f] hover:text-white"
+                className="exercise-edit-btn shrink-0 flex items-center gap-2 rounded-2xl border border-[#7c5dfa] bg-transparent px-5 py-2 text-sm font-semibold text-[#c4b5fd] transition-all hover:bg-[#24194f] hover:text-white"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />

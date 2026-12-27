@@ -70,6 +70,9 @@ export function changeLanguage(code) {
   // dayjs giữ locale riêng, không tự theo i18n: không đồng bộ ở đây thì
   // "dddd, DD MMMM YYYY" luôn ra tiếng Anh dù app đang tiếng Việt.
   dayjs.locale(next);
+  // Báo cho các module đọc ngôn ngữ ngoài React (utils, nhãn ngày...) cập nhật
+  // dù người dùng đổi ngôn ngữ từ popover của member hoặc từ topbar staff.
+  window.dispatchEvent(new CustomEvent("app-language-changed", { detail: next }));
   return i18n.changeLanguage(next);
 }
 

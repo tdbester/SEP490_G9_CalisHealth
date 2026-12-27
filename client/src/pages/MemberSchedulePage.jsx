@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
@@ -526,6 +526,25 @@ export default function MemberSchedulePage() {
     return todayCell?.inMonth ? todayCell.weekIndex : null;
   }, [grid, todayIso]);
 
+  /** Trên mobile (isNarrow): chỉ hiển thị đúng 7 ngày của tuần hiện tại
+   *  (tuần duy nhất được phép chỉnh sửa), thay vì ~30 dòng của cả tháng.
+   *  Vẫn dùng chung nguồn `weekRows`/`planned`, không gọi API mới. */
+  const displayedRows = useMemo(() => {
+    if (!isNarrow) return weekRows;
+    const weekSet = new Set(currentWeek.dates);
+    const matched = weekRows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => row.some((cell) => weekSet.has(cell.iso)));
+    if (matched.length > 0) return matched.map(({ row }) => row);
+    return [currentWeek.dates.map((iso, dayIndex) => ({
+      iso,
+      date: new Date(`${iso}T00:00:00`),
+      dayOfMonth: Number(iso.slice(8, 10)),
+      inMonth: iso.startsWith(toIsoDate(viewMonth)),
+      weekIndex: 0,
+      weekdayIndex: dayIndex,
+    }))];
+  }, [isNarrow, weekRows, currentWeek.dates, viewMonth]);
   /**
    * Mã workout của kế hoạch HIỆN TẠI (sau khi member cập nhật hồ sơ).
    * Dùng để phân biệt buổi của kế hoạch mới với buổi còn sót của kế hoạch trước.
@@ -1160,7 +1179,7 @@ export default function MemberSchedulePage() {
             max: maxDaysPerWeek,
           })}
         </span>
-        {!isViewingCurrentMonth && (
+        {!isNarrow && !isViewingCurrentMonth && (
           <button
             type="button"
             className="schedule-week-banner__jump"
@@ -1171,7 +1190,7 @@ export default function MemberSchedulePage() {
         )}
       </div>
 
-      {!isViewingCurrentMonth && (
+      {!isNarrow && !isViewingCurrentMonth && (
         <div className="schedule-notice">
           {t("member.schedule.otherWeeksLocked")}
         </div>
@@ -1298,7 +1317,11 @@ export default function MemberSchedulePage() {
         {/* ---------------------------------------------------- calendar */}
         <section className="schedule-panel schedule-calendar">
           <div className="calendar-head">
-            <h2 className="calendar-title">{monthLabel(viewMonth)}</h2>
+            <h2 className="calendar-title">
+              {isNarrow
+                ? `${t("member.schedule.thisWeek")} · ${weekLabel(currentWeek.startIso, dateLocale(i18n.language))} - ${weekLabel(currentWeek.endIso, dateLocale(i18n.language))}`
+                : monthLabel(viewMonth)}
+            </h2>
 
             <span className="calendar-legend">
               <i className="calendar-legend__dot calendar-legend__dot--health" />
@@ -1309,31 +1332,33 @@ export default function MemberSchedulePage() {
               {t("member.schedule.categorySkill")}
             </span>
 
-            <div className="calendar-nav">
-              <button
-                type="button"
-                className="calendar-nav__btn calendar-nav__btn--today"
-                onClick={() => setViewMonth(firstOfMonth(new Date()))}
-              >
-                {t("member.schedule.today")}
-              </button>
-              <button
-                type="button"
-                className="calendar-nav__btn calendar-nav__btn--arrow"
-                aria-label={t("member.schedule.previousMonth")}
-                onClick={() => shiftMonth(-1)}
-              >
+            {!isNarrow && (
+              <div className="calendar-nav">
+                <button
+                  type="button"
+                  className="calendar-nav__btn calendar-nav__btn--today"
+                  onClick={() => setViewMonth(firstOfMonth(new Date()))}
+                >
+                  {t("member.schedule.today")}
+                </button>
+                <button
+                  type="button"
+                  className="calendar-nav__btn calendar-nav__btn--arrow"
+                  aria-label={t("member.schedule.previousMonth")}
+                  onClick={() => shiftMonth(-1)}
+                >
                 ‹
-              </button>
-              <button
-                type="button"
-                className="calendar-nav__btn calendar-nav__btn--arrow"
-                aria-label={t("member.schedule.nextMonth")}
-                onClick={() => shiftMonth(1)}
-              >
+                </button>
+                <button
+                  type="button"
+                  className="calendar-nav__btn calendar-nav__btn--arrow"
+                  aria-label={t("member.schedule.nextMonth")}
+                  onClick={() => shiftMonth(1)}
+                >
                 ›
-              </button>
-            </div>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="calendar-weekdays">
@@ -1381,11 +1406,11 @@ export default function MemberSchedulePage() {
               handleDropOnDay(event, iso);
             }}
           >
-            {weekRows.map((row, rowIndex) => {
-              const isCurrentWeekRow = currentWeekIndex === rowIndex;
+            {displayedRows.map((row, displayIndex) => {
+              const isCurrentWeekRow = isNarrow || currentWeekIndex === (row[0]?.weekIndex ?? displayIndex);
               return (
                 <div
-                  key={rowIndex}
+                  key={row[0]?.iso ?? displayIndex}
                   className={[
                     "calendar-row",
                     isCurrentWeekRow ? "is-current-week" : "",

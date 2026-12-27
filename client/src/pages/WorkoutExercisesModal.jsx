@@ -49,6 +49,11 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
    * { exerciseCode, replacementCode, name, level }
    */
   const [pendingHarder, setPendingHarder] = useState(null);
+  /**
+   * Bài đổi sang có thiếu dụng cụ đang chờ member xác nhận cảnh báo màu vàng.
+   * { exerciseCode, replacementCode, name, level, equipment, direction }
+   */
+  const [pendingMissingEquipment, setPendingMissingEquipment] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,25 +81,28 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
   // (hộp gợi ý dễ/khó hơn, cảnh báo bài khó hơn) đang mở phía trên.
   useEffect(() => {
     function onKeyDown(event) {
-      if (event.key === "Escape" && !swapTarget && !pendingHarder) onClose();
+      if (event.key === "Escape" && !swapTarget && !pendingHarder && !pendingMissingEquipment) {
+        onClose();
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, swapTarget, pendingHarder]);
+  }, [onClose, swapTarget, pendingHarder, pendingMissingEquipment]);
 
   // Escape trong hộp cảnh báo bài khó hơn: chỉ đóng hộp cảnh báo (về lại
   // danh sách bài), không đóng cả modal buổi tập.
   useEffect(() => {
-    if (!pendingHarder) return undefined;
+    if (!pendingHarder && !pendingMissingEquipment) return undefined;
     function onKeyDown(event) {
       if (event.key === "Escape") {
         event.stopPropagation();
         setPendingHarder(null);
+        setPendingMissingEquipment(null);
       }
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [pendingHarder]);
+  }, [pendingHarder, pendingMissingEquipment]);
 
   // Reset mọi trạng thái tạm khi modal đóng — nếu không, mở lại modal sẽ thấy
   // menu 3 chấm của bài trước vẫn đang mở.
@@ -104,6 +112,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
       setMenuPos(null);
       setSwapTarget(null);
       setPendingHarder(null);
+      setPendingMissingEquipment(null);
     };
   }, []);
 
@@ -155,6 +164,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
         setSwapTarget(null);
         setMenuCode("");
         setPendingHarder(null);
+        setPendingMissingEquipment(null);
         setMessage(
           confirmHarder
             ? t("member.schedule.swapHarderSucceeded")
@@ -195,6 +205,7 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
         setSwapTarget(null);
         setMenuCode("");
         setPendingHarder(null);
+        setPendingMissingEquipment(null);
         setMessage(t("member.schedule.restoreOriginalSucceeded"));
       } catch (restoreError) {
         setError(
@@ -219,6 +230,21 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
       // "pick up độ khó" -> không hiện cảnh báo quá sức, mà khôi phục bài gốc.
       if (option.isOriginal) {
         handleRestoreOriginal(exerciseCode);
+        return;
+      }
+      // Thiếu dụng cụ -> cảnh báo màu vàng trước khi đổi (kể cả bài dễ hơn
+      // hoặc bài khó hơn). Member vẫn được phép xác nhận đổi sau khi đọc cảnh báo.
+      if (option.equipmentAvailable === false) {
+        setSwapTarget(null);
+        setPendingMissingEquipment({
+          exerciseCode,
+          replacementCode: option.code,
+          name: option.name,
+          nameVi: option.nameVi,
+          level: option.level,
+          equipment: option.equipment,
+          direction: option.direction,
+        });
         return;
       }
       if (option.direction === "HARDER") {
@@ -600,6 +626,62 @@ export default function WorkoutExercisesModal({ date, workoutCode, workoutName, 
             document.body,
           )}
 
+        {/* Hộp cảnh báo thiếu dụng cụ màu vàng: đổi bài vẫn được phép nhưng
+            phải xác nhận. Render qua portal ra <body> để không bị khung modal cắt. */}
+        {pendingMissingEquipment &&
+          createPortal(
+            <div
+              className="exercises-modal__confirm is-portal is-warning"
+              role="alertdialog"
+              aria-modal="true"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) setPendingMissingEquipment(null);
+              }}
+            >
+              <div className="exercises-modal__confirm-box">
+                <h3 className="exercises-modal__confirm-title">
+                  {t("member.schedule.missingEquipmentWarningTitle")}
+                </h3>
+                <p className="exercises-modal__confirm-text">
+                  {t("member.schedule.missingEquipmentWarning", {
+                    equipment: equipmentLabel(pendingMissingEquipment.equipment, t),
+                  })}
+                </p>
+                <p className="exercises-modal__confirm-target">
+                  <strong>{contentText(pendingMissingEquipment.name, pendingMissingEquipment.nameVi)}</strong>
+                  {pendingMissingEquipment.level ? ` · ${levelLabel(pendingMissingEquipment.level)}` : ""}
+                </p>
+                <div className="exercises-modal__confirm-actions">
+                  <button
+                    type="button"
+                    className="exercises-modal__confirm-btn is-ghost"
+                    onClick={() => setPendingMissingEquipment(null)}
+                  >
+                    {t("member.schedule.missingEquipmentWarningCancel")}
+                  </button>
+                  <button
+                    type="button"
+                    className="exercises-modal__confirm-btn is-warning"
+                    onClick={() =>
+                      handleSwap(
+                        pendingMissingEquipment.exerciseCode,
+                        {
+                          code: pendingMissingEquipment.replacementCode,
+                          name: pendingMissingEquipment.name,
+                          direction: pendingMissingEquipment.direction || "EASIER",
+                        },
+                        false,
+                      )
+                    }
+                    disabled={busyCode === pendingMissingEquipment.exerciseCode}
+                  >
+                    {t("member.schedule.missingEquipmentWarningConfirm")}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )}
         <footer className="exercises-modal__foot">
           <button
             type="button"

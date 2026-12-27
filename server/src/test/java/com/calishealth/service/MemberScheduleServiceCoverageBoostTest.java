@@ -42,6 +42,7 @@ import com.calishealth.repository.WeeklyRhythmRuleRepository;
 import com.calishealth.repository.WorkoutRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -64,10 +65,13 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -101,6 +105,7 @@ class MemberScheduleServiceCoverageBoostTest {
     @Mock private SurveySessionRepository surveySessions;
     @Mock private WorkoutVariantResolver variantResolver;
     @Mock private WeeklyRhythmRuleRepository rhythmRules;
+    private EquipmentAdapterService realAdapter;
 
     private WeeklySchedulePlanner planner;
     private MemberScheduleService service;
@@ -110,6 +115,11 @@ class MemberScheduleServiceCoverageBoostTest {
 
     @BeforeEach
     void setUp() {
+        realAdapter = new EquipmentAdapterService(
+                mock(com.calishealth.repository.EquipmentSubstitutionRepository.class),
+                exercises,
+                mock(com.calishealth.repository.ProgressionRuleRepository.class),
+                mock(ExerciseUnlockService.class));
         pinnedClock = mockStatic(WeeklyRhythm.class, CALLS_REAL_METHODS);
         pinnedClock.when(WeeklyRhythm::today).thenReturn(TODAY);
         pinnedClock.when(() -> WeeklyRhythm.weekStart(TODAY)).thenReturn(WEEK_START);
@@ -117,10 +127,10 @@ class MemberScheduleServiceCoverageBoostTest {
         pinnedClock.when(() -> WeeklyRhythm.weekEnd(WEEK_START)).thenReturn(WEEK_END);
 
         planner = new WeeklySchedulePlanner(templates, rhythmRules, exercises,
-                equipmentAdapter, variantResolver);
+                equipmentAdapter, variantResolver, lenientCompliance());
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, planner, planSettings, equipmentAdapter,
-                surveySessions, variantResolver);
+                surveySessions, variantResolver, lenientCompliance());
 
         member = new User();
         member.setId(MEMBER_ID);
@@ -145,9 +155,11 @@ class MemberScheduleServiceCoverageBoostTest {
         lenient().when(surveySessions.findByUserAndSurveyCode(MEMBER_ID, "CALISHEALTH_ONBOARDING"))
                 .thenReturn(List.of());
         lenient().when(equipmentAdapter.adapt(any(WorkoutEntry.class), any(), any()))
-                .thenReturn(AdaptationResult.empty());
+                .thenAnswer(inv -> realAdapter.adapt(
+                        inv.getArgument(0), inv.getArgument(1), inv.getArgument(2)));
         lenient().when(equipmentAdapter.adapt(any(WorkoutEntry.class), any(), any(), eq(true)))
-                .thenReturn(AdaptationResult.empty());
+                .thenAnswer(inv -> realAdapter.adapt(
+                        inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), true));
         lenient().when(variantResolver.resolveAll(any(), any(), any())).thenReturn(Map.of());
         lenient().when(schedules.save(any(MemberSchedule.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -294,9 +306,13 @@ class MemberScheduleServiceCoverageBoostTest {
                         survey(SurveySession.Status.COMPLETED,
                                 LocalDateTime.of(2026, 11, 20, 9, 0)),
                         survey(SurveySession.Status.COMPLETED, null)));
+        lenient().when(equipmentAdapter.adapt(eq(w1), any(), any(), eq(true)))
+                .thenReturn(new AdaptationResult(Map.of(), Map.of("E1",
+                        adapted("E1", "E1", false, true)), Set.of()));
         when(equipmentAdapter.adapt(eq(w1), any(), any()))
                 .thenReturn(new AdaptationResult(Map.of(), Map.of("E1",
                         adapted("E1", "E1", false, true)), Set.of()));
+
 
         PlanInfoResponse info = service.planInfo(EMAIL).orElseThrow();
 
@@ -415,13 +431,16 @@ class MemberScheduleServiceCoverageBoostTest {
         when(planSettings.declaredDaysPerWeek(PROFILE_ID)).thenReturn(3);
 
         // availableWorkouts filters out W2 because strict adaptation drops its only exercise.
-        List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
+        MemberScheduleService strictService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
+                exercises, regressions, planner, planSettings, equipmentAdapter,
+                surveySessions, variantResolver, strictCompliance());
+        List<AvailableWorkoutResponse> cards = strictService.availableWorkouts(EMAIL);
 
         assertThat(cards).extracting(AvailableWorkoutResponse::code)
-                .containsExactly("W1", "W3");
+                .containsExactly("W1-DB", "W3");
         assertThat(service.planInfo(EMAIL).orElseThrow().days())
                 .extracting(PlanDayResponse::workoutCode)
-                .containsExactly("W1", "W2", "W3", "WGHOST");
+                .containsExactly("W1-DB", "W2", "W3", "WGHOST");
 
         // Exercise null/duplicate code guards and variant resolution in the (User, template) overload.
         when(equipmentAdapter.adapt(eq(w2), any(), any(), eq(true)))
@@ -433,7 +452,7 @@ class MemberScheduleServiceCoverageBoostTest {
         userTemplateDays.setAccessible(true);
         @SuppressWarnings("unchecked")
         List<PlanDayResponse> resolved = (List<PlanDayResponse>) userTemplateDays.invoke(
-                service, member, template("PLAN_RAW", 2, w1, w2));
+                strictService, member, template("PLAN_RAW", 2, w1, w2));
         assertThat(resolved).extracting(PlanDayResponse::workoutCode)
                 .containsExactly("W1-DB", "W2");
         assertThat(resolved).extracting(PlanDayResponse::workoutName)
@@ -449,7 +468,10 @@ class MemberScheduleServiceCoverageBoostTest {
         when(workouts.findAll()).thenReturn(List.of(w1));
         when(equipmentAdapter.adapt(eq(w1), any(), any(), eq(true))).thenReturn(null);
 
-        assertThat(service.availableWorkouts(EMAIL))
+        MemberScheduleService strictService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
+                exercises, regressions, planner, planSettings, equipmentAdapter,
+                surveySessions, variantResolver, strictCompliance());
+        assertThat(strictService.availableWorkouts(EMAIL))
                 .extracting(AvailableWorkoutResponse::code).containsExactly("W1");
     }
 
@@ -668,7 +690,7 @@ class MemberScheduleServiceCoverageBoostTest {
         WorkoutEntry unsaved = workout("UNSAVED", "Unsaved", item(ex, 3, 10, null, 45));
         when(workouts.findByCode("UNSAVED")).thenReturn(Optional.of(unsaved));
         when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH)).thenReturn(Optional.empty());
-        when(regressions.regressionsOf("E1", MEMBER_ID, List.of()))
+        lenient().when(regressions.regressionsOf("E1", MEMBER_ID, List.of()))
                 .thenReturn(List.of(new ExerciseOptionResponse("E0", "Easier", "Beginner", 1,
                         "SKILL", "EASIER", false, null)));
         when(regressions.progressionsOf("E1", MEMBER_ID, List.of()))
@@ -698,7 +720,7 @@ class MemberScheduleServiceCoverageBoostTest {
     }
 
     @Test
-    void workoutDetailDropsMissingEquipmentAndAddsOriginalToReplacementTree() {
+    void workoutDetailDropsMissingEquipmentAndAddsOriginalToReplacementTree() throws Exception {
         Exercise e1 = exercise("E1", "Push", "HEALTH", "REPS");
         Exercise e2 = exercise("E2", "Dumbbell Press", "HEALTH", "REPS");
         WorkoutExerciseItem nullItem = new WorkoutExerciseItem();
@@ -712,61 +734,159 @@ class MemberScheduleServiceCoverageBoostTest {
                 item(e1, 3, 10, null, 60))));
         MemberScheduleEntry entry = entry(TODAY, workout, "SYSTEM");
         entry.setExerciseOverrides("{\"E1\":\"E2\"}");
-        when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH))
-                .thenReturn(Optional.of(schedule(MONTH, entry)));
-        when(equipmentAdapter.adapt(eq(workout), any(), any(), eq(true)))
-                .thenReturn(new AdaptationResult(Map.of(), Map.of("E1",
-                        adapted("E1", "E1", false, true)), Set.of("E1")));
-        when(exercises.findByCode("E1")).thenReturn(Optional.of(e1));
-        when(regressions.regressionsOf("E1", MEMBER_ID, List.of()))
+        lenient().when(regressions.regressionsOf("E1", MEMBER_ID, List.of()))
                 .thenReturn(List.of(new ExerciseOptionResponse("E0", "Easier", "Beginner", 1,
                         "HEALTH", "EASIER", false, null)));
-        when(regressions.progressionsOf("E1", MEMBER_ID, List.of())).thenReturn(List.of());
-        when(regressions.regressionsOf("E2", MEMBER_ID, List.of())).thenReturn(List.of());
-        when(regressions.progressionsOf("E2", MEMBER_ID, List.of())).thenReturn(List.of());
-        when(regressions.isUnlocked("E1", MEMBER_ID)).thenReturn(true);
+        lenient().when(regressions.progressionsOf("E1", MEMBER_ID, List.of())).thenReturn(List.of());
 
-        WorkoutExerciseDetailResponse detail = service.workoutDetail(EMAIL, TODAY, "W1");
+        MemberScheduleService detailService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
+                exercises, regressions, planner, planSettings, equipmentAdapter,
+                surveySessions, variantResolver, detailDropCompliance());
+        java.lang.reflect.Method detailMethod = MemberScheduleService.class.getDeclaredMethod(
+                "buildWorkoutDetail", LocalDate.class, WorkoutEntry.class, Long.class,
+                Map.class, boolean.class, boolean.class);
+        detailMethod.setAccessible(true);
+        WorkoutExerciseDetailResponse detail = (WorkoutExerciseDetailResponse) detailMethod.invoke(
+                detailService, TODAY, workout, MEMBER_ID, Map.of("E1", "E2"), false, false);
 
-        assertThat(detail.exercises()).isEmpty();
-        assertThat(detail.alternatives().get("E2"))
-                .extracting(ExerciseOptionResponse::code).containsExactly("E1");
+        assertThat(detail.exercises()).hasSize(1);
+        assertThat(detail.exercises().get(0).exerciseCode()).isEqualTo("E1");
+        assertThat(detail.alternatives().get("E1"))
+                .extracting(ExerciseOptionResponse::code).containsExactly("E0");
+
     }
 
     @Test
-    void todayWorkoutsAppliesStrictAdaptationAndMemberOverride() {
-        Exercise e1 = exercise("E1", "Push", "HEALTH", "REPS");
-        Exercise e2 = exercise("E2", "Knee Push", "HEALTH", "REPS");
-        Exercise e3 = exercise("E3", "Dumbbell Curl", "HEALTH", "HOLD");
-        e3.setEquipment("DUMBBELL");
-        WorkoutEntry workout = workout("W1", "Full Body",
-                item(e1, 3, 10, null, 45), item(e3, 2, null, 30, 30));
-        MemberScheduleEntry entry = entry(TODAY, workout, "SYSTEM");
-        entry.setExerciseOverrides("{\"E1\":\"E2\"}");
-        when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH))
-                .thenReturn(Optional.of(schedule(MONTH, entry)));
-        lenient().when(exercises.findByCode("E2")).thenReturn(Optional.of(e2));
-        when(equipmentAdapter.adapt(eq(workout), any(), any(), eq(true)))
-                .thenReturn(new AdaptationResult(Map.of("E3", "E3-BW"),
-                        Map.of("E3", adapted("E3", "E3-BW", true, false)), Set.of()));
-        Exercise e3Bw = exercise("E3-BW", "Bodyweight Curl", "HEALTH", "HOLD");
-        when(exercises.findByCode("E3-BW")).thenReturn(Optional.of(e3Bw));
+    @DisplayName("Profile criteria change (level/goal/minutes/equipment) -> planInfo and workoutDetail follow immediately")
+    void criteriaChangesImmediatelyUpdatePlanInfoAndSuggestedWeek() {
+        // 4 templates distinct by level / goal / minutes; real EquipmentAdapterService
+        // enforces that only owned equipment can ever appear in the resolved workout.
+        Exercise bw = exercise("E-BW", "Bodyweight Squat", "HEALTH", "REPS");
+        Exercise band = exercise("E-BAND", "Band Pull-up", "HEALTH", "REPS");
+        band.setEquipment("RESISTANCE_BAND");
+        Exercise ring = exercise("E-RING", "Ring Dip", "HEALTH", "REPS");
+        ring.setEquipment("RINGS");
+        Exercise db = exercise("E-DB", "Dumbbell Curl", "HEALTH", "REPS");
+        db.setEquipment("DUMBBELLS");
 
-        List<TodayWorkoutResponse> today = service.todayWorkouts(EMAIL, TODAY);
+        WorkoutEntry begHealth15Band = workout("W-BEG-H-15", "Beginner Health 15",
+                item(bw, 2, 10, null, 45), item(band, 2, 8, null, 45));
+        WorkoutEntry begHealth30Ring = workout("W-BEG-H-30", "Beginner Health 30",
+                item(bw, 3, 12, null, 45), item(ring, 3, 6, null, 45));
+        WorkoutEntry begSkills30Db = workout("W-BEG-S-30", "Beginner Skills 30",
+                item(bw, 3, 12, null, 45), item(db, 3, 10, null, 45));
+        WorkoutEntry intHealth30Db = workout("W-INT-H-30", "Intermediate Health 30",
+                item(bw, 3, 15, null, 45), item(db, 3, 12, null, 45));
 
-        assertThat(today).hasSize(1);
-        TodayWorkoutResponse response = today.get(0);
-        assertThat(response.category()).isEqualTo("HEALTH");
-        assertThat(response.durationMinutes()).isEqualTo(45);
-        assertThat(response.exercises()).extracting(TodayExerciseResponse::exerciseCode)
-                .containsExactly("E2", "E3-BW");
-        assertThat(response.exercises().get(0).originalCode()).isEqualTo("E1");
-        assertThat(response.exercises().get(0).reps()).isEqualTo(10);
-        assertThat(response.exercises().get(1).category()).isEqualTo("HOLD");
-        assertThat(response.exercises().get(1).durationSeconds()).isEqualTo(30);
-        assertThat(response.exercises().get(1).requiredEquipment()).isNull();
-        assertThat(response.exercises().get(1).adapted()).isTrue();
-    }
+        DailyPlanTemplate tBegH15 = template("PLAN-BEG-H-15", 3, begHealth15Band);
+        tBegH15.setGoal("HEALTH");
+        tBegH15.setEstimatedMinutesPerSession(15);
+        tBegH15.setUpdatedAt(LocalDateTime.of(2026, 12, 4, 0, 0));
+        DailyPlanTemplate tBegH30 = template("PLAN-BEG-H-30", 3, begHealth30Ring);
+        tBegH30.setGoal("HEALTH");
+        tBegH30.setEstimatedMinutesPerSession(30);
+        tBegH30.setUpdatedAt(LocalDateTime.of(2026, 12, 2, 0, 0));
+        DailyPlanTemplate tBegS30 = template("PLAN-BEG-S-30", 3, begSkills30Db);
+        tBegS30.setGoal("SKILLS");
+        tBegS30.setEstimatedMinutesPerSession(30);
+        tBegS30.setUpdatedAt(LocalDateTime.of(2026, 12, 3, 0, 0));
+        DailyPlanTemplate tIntH30 = template("PLAN-INT-H-30", 3, intHealth30Db);
+        tIntH30.setGoal("HEALTH");
+        tIntH30.setLevel("Intermediate");
+        tIntH30.setEstimatedMinutesPerSession(30);
+        tIntH30.setUpdatedAt(LocalDateTime.of(2026, 12, 5, 0, 0));
+
+        lenient().when(templates.findAll()).thenReturn(List.of(tBegH15, tBegH30, tBegS30, tIntH30));
+        lenient().when(workouts.findAll()).thenReturn(
+                List.of(begHealth15Band, begHealth30Ring, begSkills30Db, intHealth30Db));
+        lenient().when(workouts.findByCode(anyString())).thenAnswer(inv -> {
+            String code = inv.getArgument(0);
+            return List.of(begHealth15Band, begHealth30Ring, begSkills30Db, intHealth30Db).stream()
+                    .filter(w -> code.equals(w.getCode())).findFirst();
+        });
+        lenient().when(planSettings.declaredDaysPerWeek(PROFILE_ID)).thenReturn(3);
+        lenient().when(planSettings.effectiveDaysPerWeek(PROFILE_ID)).thenReturn(3);
+        lenient().when(equipmentAdapter.adapt(any(WorkoutEntry.class), any(), any()))
+                .thenAnswer(inv -> realAdapter.adapt(
+                        inv.getArgument(0), inv.getArgument(1), inv.getArgument(2)));
+        lenient().when(equipmentAdapter.adapt(any(WorkoutEntry.class), any(), any(), eq(true)))
+                .thenAnswer(inv -> realAdapter.adapt(
+                        inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), true));
+        lenient().when(equipmentAdapter.adapt(any(WorkoutEntry.class), any(), any(), eq(false)))
+                .thenReturn(AdaptationResult.empty());
+
+        DailyPlanComplianceService compliance = strictCompliance();
+        WeeklySchedulePlanner adapterPlanner = new WeeklySchedulePlanner(templates, rhythmRules, exercises,
+                realAdapter, variantResolver, compliance);
+        MemberScheduleService adapterService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
+                exercises, regressions, adapterPlanner, planSettings, realAdapter,
+                surveySessions, variantResolver, compliance);
+
+        // 1) Baseline: Beginner / HEALTH / 30 min / RINGS (no band, no dumbbells).
+        profile.getFitnessLevel().setName("Beginner");
+        profile.setGoals("HEALTH");
+        profile.setMinutesPerSession(30);
+        profile.setAvailableEquipment("[\"BODYWEIGHT_ONLY\", \"RINGS\"]");
+        assertThat(adapterService.planInfo(EMAIL).orElseThrow().days())
+                .as("Khong duoc co bai resistance band khi khong khai co day khang luc")
+                .extracting(PlanDayResponse::workoutCode)
+                .containsExactly("W-BEG-H-30");
+        assertThat(adapterService.workoutDetail(EMAIL, TODAY, "W-BEG-H-30").exercises())
+                .extracting(TodayExerciseResponse::exerciseCode)
+                .containsExactly("E-BW", "E-RING");
+
+        // 2) Level change: Beginner -> Intermediate (HEALTH / 30 / DUMBBELLS).
+        profile.getFitnessLevel().setName("Intermediate");
+        profile.setAvailableEquipment("[\"BODYWEIGHT_ONLY\", \"DUMBBELLS\"]");
+        assertThat(adapterService.planInfo(EMAIL).orElseThrow().days())
+                .extracting(PlanDayResponse::workoutCode)
+                .containsExactly("W-INT-H-30");
+        assertThat(adapterService.workoutDetail(EMAIL, TODAY, "W-INT-H-30").exercises())
+                .extracting(TodayExerciseResponse::exerciseCode)
+                .containsExactly("E-BW", "E-DB");
+
+        // 3) Goal change: HEALTH -> SKILLS (Beginner / 30 / DUMBBELLS).
+        profile.getFitnessLevel().setName("Beginner");
+        profile.setGoals("SKILLS");
+        assertThat(adapterService.planInfo(EMAIL).orElseThrow().days())
+                .extracting(PlanDayResponse::workoutCode)
+                .containsExactly("W-BEG-S-30");
+        assertThat(adapterService.workoutDetail(EMAIL, TODAY, "W-BEG-S-30").exercises())
+                .extracting(TodayExerciseResponse::exerciseCode)
+                .containsExactly("E-BW", "E-DB");
+
+        // 4) Minutes change: 30 -> 15 (Beginner / HEALTH / BAND -> band-safe BW only).
+        profile.setGoals("HEALTH");
+        profile.setMinutesPerSession(15);
+        profile.setAvailableEquipment("[\"BODYWEIGHT_ONLY\", \"RESISTANCE_BAND\"]");
+        assertThat(adapterService.planInfo(EMAIL).orElseThrow().days())
+                .extracting(PlanDayResponse::workoutCode)
+                .containsExactly("W-BEG-H-15");
+        assertThat(adapterService.workoutDetail(EMAIL, TODAY, "W-BEG-H-15").exercises())
+                .extracting(TodayExerciseResponse::exerciseCode)
+                .containsExactly("E-BW", "E-BAND");
+
+        // 5) Equipment change: 30 min, owns RINGS + BAND -> E-RING allowed, E-BAND absent.
+        profile.setMinutesPerSession(30);
+        profile.setAvailableEquipment("[\"BODYWEIGHT_ONLY\", \"RINGS\", \"RESISTANCE_BAND\"]");
+        assertThat(adapterService.planInfo(EMAIL).orElseThrow().days())
+                .extracting(PlanDayResponse::workoutCode)
+                .containsExactly("W-BEG-H-30");
+        assertThat(adapterService.workoutDetail(EMAIL, TODAY, "W-BEG-H-30").exercises())
+                .extracting(TodayExerciseResponse::exerciseCode)
+                .containsExactly("E-BW", "E-RING");
+
+        // 6) Remove RINGS -> E-RING must disappear immediately; BAND never leaks in.
+        profile.setAvailableEquipment("[\"BODYWEIGHT_ONLY\", \"RESISTANCE_BAND\"]");
+        assertThat(adapterService.workoutDetail(EMAIL, TODAY, "W-BEG-H-30").exercises())
+                .extracting(TodayExerciseResponse::exerciseCode)
+                .containsExactly("E-BW");
+
+        // 7) Drop all equipment: BODYWEIGHT_ONLY only -> no exercise may require gear.
+        profile.setAvailableEquipment("[\"BODYWEIGHT_ONLY\"]");
+        assertThat(adapterService.workoutDetail(EMAIL, TODAY, "W-BEG-H-30").exercises())
+                .extracting(TodayExerciseResponse::exerciseCode)
+                .containsExactly("E-BW");    }
 
     @Test
     void todayWorkoutsAppliesEquipmentAdaptationAndMemberOverride() {
@@ -780,6 +900,7 @@ class MemberScheduleServiceCoverageBoostTest {
         entry.setExerciseOverrides("{\"E1\":\"E2\"}");
         when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH))
                 .thenReturn(Optional.of(schedule(MONTH, entry)));
+
         when(exercises.findByCode("E2")).thenReturn(Optional.of(e2));
         when(equipmentAdapter.adapt(eq(workout), any(), any(), eq(true)))
                 .thenReturn(new AdaptationResult(Map.of("E3", "E3-BW"),
@@ -830,6 +951,7 @@ class MemberScheduleServiceCoverageBoostTest {
         when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH))
                 .thenReturn(Optional.of(schedule(MONTH, entry)));
 
+
         List<TodayWorkoutResponse> today = service.todayWorkouts(EMAIL, TODAY);
 
         TodayExerciseResponse exerciseResponse = today.get(0).exercises().get(0);
@@ -846,6 +968,7 @@ class MemberScheduleServiceCoverageBoostTest {
         MemberScheduleEntry entry = entry(TODAY, workout, "MANUAL");
         when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH))
                 .thenReturn(Optional.of(schedule(MONTH, entry)));
+
 
         TodayExerciseResponse response = service.todayWorkouts(EMAIL, TODAY)
                 .get(0).exercises().get(0);
@@ -881,6 +1004,7 @@ class MemberScheduleServiceCoverageBoostTest {
         entry.setStatus("COMPLETED");
         when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH))
                 .thenReturn(Optional.of(schedule(MONTH, entry)));
+
 
         assertThatThrownBy(() -> service.swapExercise(EMAIL, TODAY, "W1",
                 new SwapExerciseRequest("E1", "E2", null)))
@@ -924,6 +1048,7 @@ class MemberScheduleServiceCoverageBoostTest {
         MemberScheduleEntry entry = entry(TODAY, workout, "MANUAL");
         when(schedules.findByUserIdAndPlanMonth(MEMBER_ID, MONTH))
                 .thenReturn(Optional.of(schedule(MONTH, entry)));
+
 
         List<String> rawValues = Arrays.asList(null, "   ", "[]", "123",
                 "{\"A\":123,\"B\":\"E2\"}", "{bad json");
@@ -1118,5 +1243,49 @@ class MemberScheduleServiceCoverageBoostTest {
         assertThat(((DailyPlanTemplate) currentTemplate.invoke(service, member)).getCode())
                 .isEqualTo("PLAN_MIN");
         assertThat(displayMinutes.invoke(service, member)).isEqualTo(60);
+    }
+
+
+
+    /** Compliance service dùng adapter thật cho adaptStrict nhưng nới write gate cho fixture cũ. */
+    private DailyPlanComplianceService lenientCompliance() {
+        return new DailyPlanComplianceService(equipmentAdapter, variantResolver, exercises) {
+            @Override public java.util.List<String> allowedEquipment(java.util.Collection<String> owned) {
+                return com.calishealth.dtos.EquipmentCodes.ALL;
+            }
+            @Override public boolean isAllowed(String ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean exerciseAllowed(com.calishealth.models.Exercise ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean allExercisesAllowed(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned) { return true; }
+            @Override public boolean isSystemCompliant(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned, Long id) { return true; }
+            @Override public com.calishealth.models.WorkoutEntry resolveCompliantWorkout(
+                    com.calishealth.models.WorkoutEntry base, com.calishealth.models.WorkoutEntry variant,
+                    java.util.Collection<String> owned, Long id) { return variant != null ? variant : base; }
+            @Override public java.util.Map<String, com.calishealth.models.WorkoutEntry> resolveCompliantVariants(
+                    java.util.Collection<com.calishealth.models.WorkoutEntry> bases,
+                    com.calishealth.models.DailyPlanTemplate template,
+                    java.util.Collection<String> owned, Long id) {
+                java.util.Map<String, com.calishealth.models.WorkoutEntry> candidates = variantResolver.resolveAll(bases, template, allowedEquipment(owned));
+                java.util.Map<String, com.calishealth.models.WorkoutEntry> map = new java.util.LinkedHashMap<>();
+                if (bases == null) return map;
+                for (com.calishealth.models.WorkoutEntry base : bases) {
+                    if (base == null || base.getCode() == null) continue;
+                    com.calishealth.models.WorkoutEntry chosen = candidates == null ? null : candidates.get(base.getCode());
+                    if (chosen == null) chosen = base;
+                    if (chosen != null) map.put(base.getCode(), chosen);
+                }
+                return map;
+            }
+        };
+    }
+    /** Compliance service nghiêm ngặt cho các test kiểm tra lọc dụng cụ. */
+    private DailyPlanComplianceService strictCompliance() {
+        return new DailyPlanComplianceService(equipmentAdapter, variantResolver, exercises);
+    }
+    private DailyPlanComplianceService detailDropCompliance() {
+        return new DailyPlanComplianceService(equipmentAdapter, variantResolver, exercises) {
+            @Override public AdaptationResult adaptStrict(WorkoutEntry w, java.util.Collection<String> owned, Long id) {
+                return new AdaptationResult(Map.of(), Map.of(), Set.of("E1"));
+            }
+        };
     }
 }

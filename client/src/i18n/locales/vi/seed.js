@@ -452,6 +452,8 @@ export default {
   // ── Câu hướng dẫn / nhắc nhở thường gặp ────────────────────────────────
   "Male": "Nam",
   "Female": "Nữ",
+  "Other": "Khác",
+  "Prefer not to say": "Không muốn nêu",
   "Other / prefer not to say": "Khác / không muốn tiết lộ",
   "Inhale as you lower; exhale as you press up.": "Hít vào khi hạ xuống; thở ra khi đẩy lên.",
   "Inhale as you lower toward the floor; exhale as you press back up.": "Hít vào khi hạ người xuống sàn; thở ra khi đẩy lên lại.",
