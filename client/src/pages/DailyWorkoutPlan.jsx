@@ -316,8 +316,9 @@ export default function DailyWorkoutPlan() {
     }
     verifyAndContinue(workout, () => openExercise(workout, workout.exercises[nextIndex], nextIndex, { resume: true }));
   };
-  return (
-    <div className="plan-head">
+  const header = (
+    <div className="plan-header" data-guide="plan-header">
+      {/* Nút quay lại màn lịch tập — member thường vào màn này từ lịch. */}
       <button
         type="button"
         className="plan-back"
