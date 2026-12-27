@@ -47,7 +47,7 @@
   top: 0;
   left: 0;
   right: 0;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -169,10 +169,17 @@
   font-size: 0.875rem;
   text-align: center;
   padding: 24px;
+  z-index: 2;
 }
 
 .pt-overlay--soft {
   background: rgba(9, 7, 20, 0.55);
+}
+
+/* Overlay loi camera luon nam tren cung de nut Doi camera / Thu lai khong bi che. */
+.pt-overlay--camera {
+  z-index: 6;
+  background: rgba(9, 7, 20, 0.88);
 }
 
 .pt-overlay__actions {
@@ -181,7 +188,6 @@
   justify-content: center;
   gap: 10px;
   max-width: 100%;
-  z-index: 4;
 }
 
 .pt-overlay__btn {
@@ -216,7 +222,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 4;
   font-size: 0.75rem;
   color: #b4aedb;
 }
@@ -236,7 +241,7 @@
 .pt-preparation {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;

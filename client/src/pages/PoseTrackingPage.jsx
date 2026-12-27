@@ -1471,7 +1471,7 @@ export default function PoseTrackingPage() {
             )}
 
             {cameraState !== "on" && shouldSkipPreparation !== true && (
-              <div className="pt-overlay" role={cameraState === "loading" ? "status" : "alert"}>
+              <div className="pt-overlay pt-overlay--camera" role={cameraState === "loading" ? "status" : "alert"}>
                 <p>
                   {cameraState === "loading"
                     ? t("member.tracking.startingCamera")
@@ -1547,7 +1547,7 @@ export default function PoseTrackingPage() {
               Lý do: khớp chính và biên độ ROM đều suy ra từ video demo.
               Không có demo thì không có gốc so sánh -> bộ đếm sẽ sai.
             */}
-            {!isHold && !canTrackReps && demoReference === null && (
+            {!isHold && !canTrackReps && demoReference === null && cameraState === "on" && (
               <div className="pt-overlay pt-overlay--soft">
                 <p>{t("member.tracking.demoRequiredTitle")}</p>
               </div>
