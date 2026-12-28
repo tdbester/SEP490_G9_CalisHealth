@@ -34,6 +34,7 @@ import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.MemberProfileRepository;
 import com.calishealth.repository.MemberScheduleRepository;
 import com.calishealth.repository.SurveySessionRepository;
+import com.calishealth.repository.TodayTrainingRepository;
 import com.calishealth.repository.UserRepository;
 import com.calishealth.repository.WorkoutRepository;
 import com.calishealth.service.survey.SurveyJson;
@@ -110,6 +111,8 @@ public class MemberScheduleService {
     private final WorkoutVariantResolver variantResolver;
     /** Cổng kiểm duyệt duy nhất cho quy tắc dụng cụ của Daily Training Plan. */
     private final DailyPlanComplianceService compliance;
+    /** Chứng cứ tập luyện thực tế trong workout_sessions (khoá lịch hôm nay). */
+    private final TodayTrainingRepository todayTraining;
 
     // ------------------------------------------------------------------ workouts
 
@@ -408,7 +411,27 @@ public class MemberScheduleService {
                 usedDays >= maxDays,
                 weekEntries.stream().map(entry -> toEntryResponse(entry, displayMinutes(user), owned)).toList(),
                 pendingChange(user),
-                effectiveFrom(user));
+                effectiveFrom(user),
+                todayTrainingCompleted(user, today));
+    }
+
+    /**
+     * Member đã tập xong phần của ngày {@code date} chưa?
+     *
+     * <p>Ưu tiên chứng cứ thực tế trong {@code workout_sessions} (mọi bài tập
+     * hoàn thành đều chèn dòng COMPLETED ở đây), bổ sung thêm trạng thái
+     * {@code COMPLETED} trên chính entry lịch nếu có (API đánh dấu ngày).</p>
+     */
+    private boolean todayTrainingCompleted(User user, LocalDate date) {
+        if (user == null || date == null) return false;
+        return profiles.findByUserId(user.getId())
+                .map(profile -> todayTraining.hasCompletedSessionOn(profile.getId(), date))
+                .orElse(false)
+                || schedules.findByUserIdAndPlanMonth(user.getId(), firstOfMonth(date))
+                        .map(schedule -> schedule.getEntries().stream()
+                                .anyMatch(entry -> date.equals(entry.getScheduleDate())
+                                        && "COMPLETED".equalsIgnoreCase(entry.getStatus())))
+                        .orElse(false);
     }
 
     /**
@@ -963,6 +986,8 @@ public class MemberScheduleService {
 
         // Validate TOÀN TUẦN trước (không tách theo tháng) để giới hạn ngày và
         // "mỗi workout một lần" được tính đúng cả khi tuần qua ranh giới tháng.
+        boolean todayLocked = todayTrainingCompleted(user, today);
+        LocalDate preservedFrom = todayLocked ? today.plusDays(1) : today;
         Set<String> allowedCodes = planInfo(email)
                 .map(info -> info.days().stream()
                         .map(PlanDayResponse::workoutCode)
@@ -970,14 +995,29 @@ public class MemberScheduleService {
                         .collect(Collectors.toCollection(java.util.LinkedHashSet::new)))
                 .orElseGet(java.util.LinkedHashSet::new);
         List<String> owned = memberEquipment(user);
-        validateWeekEntries(requests, weekStart, weekEnd, Math.max(maxDays, existingDays),
-                allowedCodes, owned);
+        List<ScheduleEntryRequest> editableRequests = requests.stream()
+                .filter(item -> item != null && item.date() != null && !item.date().isBefore(preservedFrom))
+                .toList();
+        validateWeekEntries(requests, weekStart, weekEnd, Math.max(maxDays, existingDays), allowedCodes, owned);
         // Ngày đã trôi qua là lịch sử: member không được thay đổi. Client gửi lên
         // cả các entry của ngày quá khứ (để giữ nguyên lịch đã tập) — ta giữ
         // chúng nguyên vẹn trong DB và chỉ xoá/thay các ngày chưa qua.
-        List<ScheduleEntryRequest> editableRequests = requests.stream()
-                .filter(item -> item != null && item.date() != null && !item.date().isBefore(today))
-                .toList();
+        // Sau khi member đã tập xong hôm nay thì hôm nay cũng trở thành lịch sử
+        // bất biến: không xoá, không add lại để tránh tập lại buổi đã hoàn thành.
+        if (todayLocked) {
+            Set<String> savedTodayCodes = weekEntries(user, today, today).stream()
+                    .filter(entry -> entry.getWorkout() != null)
+                    .map(entry -> entry.getWorkout().getCode())
+                    .collect(Collectors.toSet());
+            List<String> submittedTodayCodes = requests.stream()
+                    .filter(item -> item != null && today.equals(item.date()) && item.workoutCode() != null)
+                    .map(item -> item.workoutCode().trim())
+                    .toList();
+            if (!savedTodayCodes.equals(new LinkedHashSet<>(submittedTodayCodes))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Today's workout is locked because you have completed today's training.");
+            }
+        }
 
         // Xoá các entry của tuần này ở mọi tháng liên quan rồi flush NGAY:
         // nếu chỉ remove rồi addAll, Hibernate sẽ INSERT dòng mới trước khi
@@ -993,14 +1033,14 @@ public class MemberScheduleService {
             schedule.getEntries().stream()
                     .filter(entry -> !entry.getScheduleDate().isBefore(weekStart)
                             && !entry.getScheduleDate().isAfter(weekEnd))
-                    .filter(entry -> !entry.getScheduleDate().isBefore(today))
+                    .filter(entry -> !entry.getScheduleDate().isBefore(preservedFrom))
                     .forEach(entry -> preservedByKey.putIfAbsent(
                             entryKey(entry.getScheduleDate(), entry.getWorkout().getCode()), entry));
             List<MemberScheduleEntry> stale = schedule.getEntries().stream()
                     .filter(entry -> !entry.getScheduleDate().isBefore(weekStart)
                             && !entry.getScheduleDate().isAfter(weekEnd))
-                    // Giữ nguyên entry của ngày đã trôi qua.
-                    .filter(entry -> !entry.getScheduleDate().isBefore(today))
+                    // Giữ nguyên entry của ngày đã trôi qua (và hôm nay nếu đã tập xong).
+                    .filter(entry -> !entry.getScheduleDate().isBefore(preservedFrom))
                     .toList();
             stale.forEach(schedule.getEntries()::remove);
             schedules.saveAndFlush(schedule);
@@ -1189,7 +1229,6 @@ public class MemberScheduleService {
         }
         LocalDate month = firstOfMonth(request.month());
         User user = loadUser(email);
-
         MemberSchedule schedule = findOrCreateSchedule(user, month);
 
         if (request.templateCode() != null && !request.templateCode().isBlank()) {
@@ -1329,15 +1368,17 @@ public class MemberScheduleService {
             // Chip CHUA LUU van la workout do he thong goi y tu template ->
             // phai sach dung cu, khong duoc hien bai cam truoc khi luu lich.
             return buildWorkoutDetail(day, unsaved, user.getId(), Map.of(), true,
-                    day.isBefore(WeeklyRhythm.today()));
+                    day.isBefore(WeeklyRhythm.today())
+                            || (day.equals(WeeklyRhythm.today()) && todayTrainingCompleted(user, day)));
         }
 
         // SYSTEM_OPTIONAL là buổi hệ thống sinh trước đó, vẫn phải lọc y hệt SYSTEM.
         boolean systemGenerated = "SYSTEM".equalsIgnoreCase(entry.getSource())
                 || isOptionalSystem(entry);
-        // Buổi ngày đã qua hoặc đã tập xong: chỉ xem, không trả gợi ý đổi độ khó.
+        // Buổi ngày đã qua hoặc đã tập xong hôm nay: chỉ xem, không trả gợi ý đổi độ khó.
         boolean readOnlyDetail = day.isBefore(WeeklyRhythm.today())
-                || "COMPLETED".equalsIgnoreCase(entry.getStatus());
+                || "COMPLETED".equalsIgnoreCase(entry.getStatus())
+                || (day.equals(WeeklyRhythm.today()) && todayTrainingCompleted(user, day));
         return buildWorkoutDetail(day, entry.getWorkout(), user.getId(), overridesOf(entry),
                 systemGenerated, readOnlyDetail);
     }
@@ -1491,7 +1532,8 @@ public class MemberScheduleService {
                     "Save your schedule before changing the exercises of this workout.");
         }
         // Buổi hôm nay đã tập xong cũng chỉ xem — không đổi độ khó ngược thời gian.
-        if ("COMPLETED".equalsIgnoreCase(entry.getStatus())) {
+        if ("COMPLETED".equalsIgnoreCase(entry.getStatus())
+                || (day.equals(WeeklyRhythm.today()) && todayTrainingCompleted(user, day))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Completed workouts are read-only: you can only view what was trained.");
         }

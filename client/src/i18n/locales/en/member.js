@@ -179,6 +179,8 @@ export default {
     moveOutOfRange: "You can only move workouts within the current week.",
     moveToPastDay: "You cannot move a workout to a day that has already passed.",
     moveFromPastDay: "Workouts on a day that has already passed cannot be moved.",
+    completedTodayTag: "Done",
+    completedTodayBlocked: "You have completed today's training, so today's workout can no longer be removed or changed.",
     loadFailed: "Could not load your workouts. Check that the backend is running.",
     pickAtLeastOne: "Pick at least one workout for this week before saving.",
     saving: "Saving...",
@@ -660,6 +662,8 @@ export default {
     insightTextForm: "Your average form score is {{score}}% across the sets you trained{{setsPart}}{{restPart}}.",
     insightTextSets: " across {{sets}} sets",
     insightTextRest: ", with {{rest}} of actual rest between sets",
+    insightTextHoldForm: " Your hold form score is {{score}}%.",
+    insightTextHoldClean: " Your clean hold ratio is {{ratio}}%.",
   },
 
   rest: {
@@ -1149,6 +1153,7 @@ export default {
 
   exerciseTree: {
     title: "Calisthenics Exercise Tree",
+    shortTitle: "Exercise tree",
     subtitle: "Browse exercises and progression paths for your training.",
     easyToHard: "Easy → Hard",
     hardToEasy: "Hard → Easy",

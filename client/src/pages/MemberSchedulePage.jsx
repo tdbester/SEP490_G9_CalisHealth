@@ -14,6 +14,7 @@ import {
 } from "../api/memberSchedule";
 import WorkoutExercisesModal from "./WorkoutExercisesModal";
 import { messageFromPayload } from "../utils/apiError";
+import { isDailyPlanCompleted } from "../utils/dailyPlanProgress";
 import { contentText, levelLabel } from "../utils/exerciseLabels";
 import "./MemberSchedulePage.css";
 
@@ -651,9 +652,14 @@ export default function MemberSchedulePage() {
     return iso < todayIso;
   }
 
-  /** Ô ngày vẫn chỉnh sửa được: trong tuần hiện tại và chưa qua. */
+  /** Ô ngày vẫn chỉnh sửa được: trong tuần hiện tại, chưa qua, và hôm nay chưa tập xong. */
   function isEditableDay(iso) {
-    return isWeekCell(iso) && !isPastDay(iso);
+    return isWeekCell(iso) && !isPastDay(iso) && !(iso === todayIso && isTodayCompleted());
+  }
+
+  /** Hôm nay đã hoàn thành phần tập luyện -> ô hôm nay khoá như ngày đã qua. */
+  function isTodayCompleted() {
+    return Boolean(weekRule?.todayTrainingCompleted) || isDailyPlanCompleted();
   }
 
   /**
@@ -680,7 +686,7 @@ export default function MemberSchedulePage() {
     if (!isWeekCell(iso)) {
       return t("member.schedule.outOfRange");
     }
-    if (isPastDay(iso)) {
+    if (isPastDay(iso) || (iso === todayIso && isTodayCompleted())) {
       return t("member.schedule.pastDayBlocked");
     }
     const snapshot = plannedRef.current;
@@ -815,11 +821,11 @@ export default function MemberSchedulePage() {
       setError(t("member.schedule.moveOutOfRange"));
       return;
     }
-    if (isPastDay(toIso)) {
+    if (isPastDay(toIso) || (toIso === todayIso && isTodayCompleted())) {
       setError(t("member.schedule.moveToPastDay"));
       return;
     }
-    if (isPastDay(fromIso)) {
+    if (isPastDay(fromIso) || (fromIso === todayIso && isTodayCompleted())) {
       setError(t("member.schedule.moveFromPastDay"));
       return;
     }
@@ -913,7 +919,9 @@ export default function MemberSchedulePage() {
       setError(
         isPastDay(iso)
           ? t("member.schedule.pastDayBlocked")
-          : t("member.schedule.outOfRange"),
+          : (iso === todayIso && isTodayCompleted())
+            ? t("member.schedule.completedTodayBlocked")
+            : t("member.schedule.outOfRange"),
       );
       return;
     }
@@ -995,8 +1003,8 @@ export default function MemberSchedulePage() {
     event.preventDefault();
     const dragged = readDragged(event, "entry");
     if (dragged?.type === "entry" || dragged?.fromIso) {
-      // Không cho gỡ bài của ngày đã trôi qua (lịch quá khứ là bất biến).
-      if (!isPastDay(dragged.fromIso)) {
+      // Không cho gỡ bài của ngày đã trôi qua / hôm nay đã tập xong (lịch là bất biến).
+      if (!isPastDay(dragged.fromIso) && !(dragged.fromIso === todayIso && isTodayCompleted())) {
         removeFromDay(dragged.fromIso, dragged.key);
       }
     }
@@ -1428,8 +1436,11 @@ export default function MemberSchedulePage() {
                 : monthPlanned[cell.iso] || [];
               // Ngày đã trôi qua trong tuần hiện tại: xem lịch được nhưng không
               // thay đổi được (không kéo ra, không kéo vào, không xoá).
+              // Tương tự, sau khi member tập xong phần hôm nay thì ô hôm nay
+              // cũng khoá lại để không xoá rồi add lại để tập lại.
               const isPast = isWeekCellNow && isPastDay(cell.iso);
-              const isEditable = isWeekCellNow && !isPast;
+              const isTodayCompletedCell = isWeekCellNow && cell.iso === todayIso && isTodayCompleted();
+              const isEditable = isWeekCellNow && !isPast && !isTodayCompletedCell;
               const isOver =
                 isEditable && overDate === cell.iso && Boolean(dragging);
               // Buổi tuỳ chọn là kế hoạch CŨ bị thay sau khi member đổi hồ sơ.
@@ -1468,6 +1479,7 @@ export default function MemberSchedulePage() {
                     // Ô ngày đã qua → vẫn đọc được, chỉ không sửa được.
                     isEditable || isPast ? "" : "is-locked",
                     isPast ? "is-past" : "",
+                    isTodayCompletedCell ? "is-completed-today" : "",
                     // Ô trong tuần hiện tại mà KHÔNG có buổi tập -> ngày nghỉ,
                     // hiển thị rõ khác ngày có buổi tập.
                     isEditable && entries.length === 0 ? "is-rest-day" : "",
@@ -1484,6 +1496,7 @@ export default function MemberSchedulePage() {
                     {cell.dayOfMonth}
                     {isToday && <span className="calendar-cell__today-tag">{t("member.schedule.today")}</span>}
                     {isPast && <span className="calendar-cell__past-tag">{t("member.schedule.past")}</span>}
+                    {isTodayCompletedCell && <span className="calendar-cell__done-tag">{t("member.schedule.completedTodayTag")}</span>}
                   </span>
 
                   <div

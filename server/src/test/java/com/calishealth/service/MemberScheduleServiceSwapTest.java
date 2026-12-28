@@ -104,7 +104,7 @@ class MemberScheduleServiceSwapTest {
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), regressions, planner, planSettings,
                 mock(EquipmentAdapterService.class), mock(SurveySessionRepository.class),
-                variantResolver, lenientCompliance());
+                variantResolver, lenientCompliance(), mock(com.calishealth.repository.TodayTrainingRepository.class));
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
     }
 

@@ -130,7 +130,7 @@ class MemberScheduleServiceCoverageBoostTest {
                 equipmentAdapter, variantResolver, lenientCompliance());
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, planner, planSettings, equipmentAdapter,
-                surveySessions, variantResolver, lenientCompliance());
+                surveySessions, variantResolver, lenientCompliance(), mock(com.calishealth.repository.TodayTrainingRepository.class));
 
         member = new User();
         member.setId(MEMBER_ID);
@@ -433,7 +433,7 @@ class MemberScheduleServiceCoverageBoostTest {
         // availableWorkouts filters out W2 because strict adaptation drops its only exercise.
         MemberScheduleService strictService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, planner, planSettings, equipmentAdapter,
-                surveySessions, variantResolver, strictCompliance());
+                surveySessions, variantResolver, strictCompliance(), mock(com.calishealth.repository.TodayTrainingRepository.class));
         List<AvailableWorkoutResponse> cards = strictService.availableWorkouts(EMAIL);
 
         assertThat(cards).extracting(AvailableWorkoutResponse::code)
@@ -470,7 +470,7 @@ class MemberScheduleServiceCoverageBoostTest {
 
         MemberScheduleService strictService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, planner, planSettings, equipmentAdapter,
-                surveySessions, variantResolver, strictCompliance());
+                surveySessions, variantResolver, strictCompliance(), mock(com.calishealth.repository.TodayTrainingRepository.class));
         assertThat(strictService.availableWorkouts(EMAIL))
                 .extracting(AvailableWorkoutResponse::code).containsExactly("W1");
     }
@@ -741,7 +741,7 @@ class MemberScheduleServiceCoverageBoostTest {
 
         MemberScheduleService detailService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, planner, planSettings, equipmentAdapter,
-                surveySessions, variantResolver, detailDropCompliance());
+                surveySessions, variantResolver, detailDropCompliance(), mock(com.calishealth.repository.TodayTrainingRepository.class));
         java.lang.reflect.Method detailMethod = MemberScheduleService.class.getDeclaredMethod(
                 "buildWorkoutDetail", LocalDate.class, WorkoutEntry.class, Long.class,
                 Map.class, boolean.class, boolean.class);
@@ -820,7 +820,7 @@ class MemberScheduleServiceCoverageBoostTest {
                 realAdapter, variantResolver, compliance);
         MemberScheduleService adapterService = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 exercises, regressions, adapterPlanner, planSettings, realAdapter,
-                surveySessions, variantResolver, compliance);
+                surveySessions, variantResolver, compliance, mock(com.calishealth.repository.TodayTrainingRepository.class));
 
         // 1) Baseline: Beginner / HEALTH / 30 min / RINGS (no band, no dumbbells).
         profile.getFitnessLevel().setName("Beginner");

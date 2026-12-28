@@ -382,17 +382,54 @@
 }
 
 /* ── Responsive ──────────────────────────────────────────────── */
+/* Luôn giữ 5 thẻ trên cùng một hàng; trên màn hẹp thu gọn kích thước
+   và cho phép cuộn ngang thay vì gãy xuống 2/1 cột. */
 @media (max-width: 1100px) {
   .wh-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
   }
+
+  .wh-stat {
+    padding: 12px 8px 10px;
+  }
+
+  .wh-stat-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .wh-stat-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .wh-stat-value { font-size: 20px; }
+  .wh-stat--hold .wh-stat-value { font-size: 16px; }
+  .wh-stat-label { font-size: 11px; }
 }
 
 @media (max-width: 768px) {
   .wh-stats {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(132px, 1fr);
+    grid-template-columns: none;
+    gap: 10px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
   }
+
+  .wh-stat {
+    scroll-snap-align: start;
+    padding: 12px 8px 10px;
+  }
+
+  .wh-stat-value { font-size: 19px; }
+  .wh-stat--hold .wh-stat-value { font-size: 15px; }
+  .wh-stat-label { font-size: 10.5px; }
 
   .wh-toolbar {
     align-items: flex-start;

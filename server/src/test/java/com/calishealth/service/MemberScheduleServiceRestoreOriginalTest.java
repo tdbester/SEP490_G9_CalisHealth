@@ -75,7 +75,7 @@ class MemberScheduleServiceRestoreOriginalTest {
                 mock(MemberPlanSettingsService.class),
                 mock(com.calishealth.service.EquipmentAdapterService.class),
                 mock(com.calishealth.repository.SurveySessionRepository.class),
-                mock(WorkoutVariantResolver.class), lenientCompliance());
+                mock(WorkoutVariantResolver.class), lenientCompliance(), mock(com.calishealth.repository.TodayTrainingRepository.class));
 
         User user = new User();
         user.setId(7L);

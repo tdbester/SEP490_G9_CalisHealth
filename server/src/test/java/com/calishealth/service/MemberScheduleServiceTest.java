@@ -237,7 +237,7 @@ class MemberScheduleServiceTest {
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
                 equipmentAdapter,
                 mock(com.calishealth.repository.SurveySessionRepository.class),
-                variantResolver, complianceWithStrictAdapter());
+                variantResolver, complianceWithStrictAdapter(), mock(com.calishealth.repository.TodayTrainingRepository.class));
         // Chua co ban ghi cau hinh -> so buoi/tuan lay tu ho so.
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
         // Khong co variant phu hop -> dung workout goc cua template.
@@ -359,7 +359,7 @@ class MemberScheduleServiceTest {
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
                 equipmentAdapter,
                 mock(com.calishealth.repository.SurveySessionRepository.class),
-                variantResolver, complianceWithStrictAdapter());
+                variantResolver, complianceWithStrictAdapter(), mock(com.calishealth.repository.TodayTrainingRepository.class));
 
         List<AvailableWorkoutResponse> cards = service.availableWorkouts(EMAIL);
 

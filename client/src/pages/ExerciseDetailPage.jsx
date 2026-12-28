@@ -815,7 +815,8 @@ export default function ExerciseDetailPage() {
           color: #1c1917 !important;
         }
         /* Mobile: tách hằng tiêu đề + badge level khỏi hằng nút hành động để
-           "Start exercise" không đè lên level khi màn hình hẹp. */
+           "Start exercise" không đè lên level khi màn hình hẹp.
+           Nút Bắt đầu tập căn trái, Cây bài tập căn phải trên cùng một hàng. */
         @media (max-width: 640px) {
           .exercise-detail-page .exercise-detail-head {
             flex-direction: column;
@@ -829,17 +830,20 @@ export default function ExerciseDetailPage() {
           }
           .exercise-detail-page .exercise-detail-head__buttons {
             width: 100%;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
+            justify-content: flex-start;
+            gap: 8px;
           }
           .exercise-detail-page .exercise-detail-head__buttons > button {
-            flex: 1 1 calc(50% - 6px);
+            flex: 0 1 auto;
             min-width: 0;
             padding-left: 10px;
             padding-right: 10px;
           }
           .exercise-detail-page .exercise-detail-head__buttons > button.exercise-tree-btn,
           .exercise-detail-page .exercise-detail-head__buttons > button.exercise-edit-btn {
-            flex: 1 1 100%;
+            flex: 0 1 auto;
+            margin-left: auto !important;
           }
         }
       `}</style>
@@ -870,13 +874,13 @@ export default function ExerciseDetailPage() {
           </button>
         </div>
 
-        {/* Hàng tiêu đề bài tập & Badge level đầm rõ */}
+        {/* Hàng tiêu đề bài tập & Badge level + nút sao favourite cạnh level */}
         <div className="exercise-detail-head flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-3.5 flex-wrap">
-              <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-                {displayedExercise.name}
-              </h1>
+            <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
+              {displayedExercise.name}
+            </h1>
+            <div className="mt-2 flex items-center gap-2.5 flex-wrap">
               <span
                 className={`px-4 py-1.5 text-xs font-semibold rounded-full border capitalize ${
                   level ? getLevelBadgeStyle(level) : "bg-slate-500/10 border-slate-500/30 text-slate-400"
@@ -884,6 +888,12 @@ export default function ExerciseDetailPage() {
               >
                 {level ? getLevelLabel(level) : "—"}
               </span>
+              <FavoriteButton
+                itemType={currentFavoriteType}
+                itemId={exercise.id || exercise.code}
+                label={exercise.name}
+                size="lg"
+              />
             </div>
             {isMemberExercise && (
               <p className="mt-2 flex items-center gap-2 text-xs text-slate-400">
@@ -903,12 +913,6 @@ export default function ExerciseDetailPage() {
             )}
           </div>
           <div className="exercise-detail-head__actions flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3 max-sm:w-full">
-            <FavoriteButton
-              itemType={currentFavoriteType}
-              itemId={exercise.id || exercise.code}
-              label={exercise.name}
-              size="lg"
-            />
             {exercise.code && (
               <div className="exercise-detail-head__buttons flex flex-wrap items-center gap-3">
                 <button
@@ -978,7 +982,7 @@ export default function ExerciseDetailPage() {
                 }}
                 className="exercise-tree-btn shrink-0 flex items-center gap-2 rounded-2xl bg-[#7c5dfa] px-5 py-2 text-sm font-semibold text-white shadow-md transition-all hover:bg-[#6c47ff]"
               >
-                {t("member.exerciseTree.title")}
+                {t("member.exerciseTree.shortTitle")}
               </button>
             )}
             {/* Content Manager sửa bài ở khu /content — màn này chỉ là lối vào. */}

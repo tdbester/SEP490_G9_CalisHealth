@@ -182,7 +182,7 @@ export default function FavoritesPage() {
 
       {/* ── TABS: phân biệt rõ System / Member provided ─────────── */}
       <div
-        className="mb-5 flex flex-wrap items-center gap-2 border-b border-[#2a224b]"
+        className="mb-5 grid grid-cols-2 gap-2 border-b border-[#2a224b]"
         role="tablist"
         data-guide="favorites-tabs"
         aria-label={t("member.favorites.groupsAria")}
@@ -194,7 +194,7 @@ export default function FavoritesPage() {
             role="tab"
             aria-selected={activeTab === tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-2 rounded-t-lg border-b-2 px-3.5 py-3 text-sm transition-colors ${
+            className={`flex items-center justify-center gap-2 rounded-t-lg border-b-2 px-3.5 py-3 text-sm transition-colors ${
               activeTab === tab.key
                 ? "border-[#8b6cff] bg-[#17112f] font-semibold text-white"
                 : "border-transparent font-medium text-slate-400 hover:bg-[#120d29] hover:text-slate-200"

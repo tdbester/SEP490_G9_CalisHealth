@@ -922,12 +922,32 @@
 }
 
 /* Nhãn "Past" cho ngày đã trôi qua — bất biến, không kéo thả được. */
-.calendar-cell__past-tag {
+.calendar-cell__past-tag,
+.calendar-cell__done-tag {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #8f86b8;
+}
+
+/* Hôm nay sau khi đã tập xong: vẫn đọc được lịch nhưng khoá mọi thao tác
+   như ngày đã qua (không xoá, không kéo, không đổi bài). */
+.calendar-cell.is-completed-today {
+  cursor: default;
+  filter: grayscale(0.3);
+}
+
+.calendar-cell.is-completed-today .event-chip {
+  cursor: pointer;
+}
+
+.calendar-cell.is-completed-today .calendar-cell__date {
+  color: #8f86b8;
+}
+
+.calendar-cell__done-tag {
+  color: #86efac;
 }
 
 @media (max-width: 900px) {
