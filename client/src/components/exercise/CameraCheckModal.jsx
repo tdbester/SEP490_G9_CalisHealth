@@ -96,35 +96,38 @@ export default function CameraCheckModal({
           </div>
         </div>
 
-        <div className="exm-camera-controls">
+        {/* Thanh điều khiển nằm TRÊN khung camera: chọn camera bên trái, lật trước/sau bên phải. */}
+        <div className="exm-camera-toolbar">
+          {devices.filter((d) => d.deviceId).length > 1 && (
+            <label className="exm-camera-select">
+              <select
+                value={deviceId || ""}
+                onChange={(e) => setDeviceId(e.target.value || null)}
+                aria-label={t("member.cameraCheck.chooseCamera")}
+              >
+                <option value="">{t("member.cameraCheck.autoCamera")}</option>
+                {devices.map((d, idx) => (
+                  <option key={d.deviceId || idx} value={d.deviceId}>
+                    {d.label || `${t("member.cameraCheck.camera")} ${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {canSwitch && (
             <button type="button" className="exm-camera-ctrl" onClick={switchFacing}>
               {t("member.cameraCheck.switchCamera")}
             </button>
           )}
+        </div>
+
+        <div className="exm-camera-controls">
           {!cameraOk && status !== "loading" && (
             <button type="button" className="exm-camera-ctrl" onClick={retry}>
               {t("member.cameraCheck.retryCamera")}
             </button>
           )}
         </div>
-
-        {devices.filter((d) => d.deviceId).length > 1 && (
-          <label className="exm-camera-select">
-            <span>{t("member.cameraCheck.chooseCamera")}</span>
-            <select
-              value={deviceId || ""}
-              onChange={(e) => setDeviceId(e.target.value || null)}
-            >
-              <option value="">{t("member.cameraCheck.autoCamera")}</option>
-              {devices.map((d, idx) => (
-                <option key={d.deviceId || idx} value={d.deviceId}>
-                  {d.label || `${t("member.cameraCheck.camera")} ${idx + 1}`}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
 
         <span className="exm-badge exm-badge--info">{t("member.cameraCheck.distanceHint")}</span>
         <span

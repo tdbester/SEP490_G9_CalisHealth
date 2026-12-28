@@ -41,6 +41,47 @@
   padding: 20px 24px 8px;
 }
 
+/* Thanh điều khiển camera nằm TRÊN khung video (không đè lên khung hình). */
+.pt-camera-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #2d2550;
+  background: #140f2a;
+}
+
+.pt-camera-toolbar__select {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(60%, 200px);
+  padding: 2px 6px;
+  border: 1px solid #3a2f70;
+  border-radius: 10px;
+  background: rgba(8, 6, 20, 0.9);
+}
+
+.pt-camera-toolbar__select select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #e9e3ff;
+  font-family: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.pt-camera-toolbar .pt-cam-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Badge LIVE + FPS đè trên video */
 .pt-stage-overlay-head {
   position: absolute;

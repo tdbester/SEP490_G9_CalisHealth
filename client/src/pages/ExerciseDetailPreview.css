@@ -410,12 +410,59 @@
     padding: 1rem;
   }
 
+  /* Hàng 1: Quay lại (trái) + Bài x/y (phải); hàng 2: tên bài tập. */
   .exd-header {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "back step"
+      "title title";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 10px;
+    margin-bottom: 1.25rem;
   }
 
-  /* 3 ô chỉ số xếp dọc để chữ số không bị tràn. */
+  .exd-back {
+    grid-area: back;
+    justify-self: start;
+    height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+  }
+
+  .exd-step {
+    grid-area: step;
+    justify-self: end;
+    padding: 0.45rem 0.75rem;
+    white-space: nowrap;
+  }
+
+  .exd-title {
+    grid-area: title;
+    font-size: 1.25rem;
+  }
+
+  /* 3 ô chỉ số (hiệp / lần hoặc giữ / nghỉ) luôn nằm cùng 1 hàng. */
   .exd-stats {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .exd-stat {
+    aspect-ratio: auto;
+    min-height: 68px;
+    padding: 8px 4px;
+    gap: 2px;
+  }
+
+  .exd-stat-value {
+    font-size: 1.25rem;
+  }
+
+  .exd-stat-label {
+    font-size: 0.6875rem;
+    white-space: nowrap;
   }
 }

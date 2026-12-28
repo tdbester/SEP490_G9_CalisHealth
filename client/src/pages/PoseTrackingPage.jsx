@@ -1423,6 +1423,46 @@ export default function PoseTrackingPage() {
       <div className="pt-body">
         {/* ---------------------------------------------------- camera panel */}
         <section className="pt-stage" data-guide="pose-stage">
+          {/* Thanh điều khiển camera nằm TRÊN khung video, cùng 1 hàng:
+              chọn camera thủ công bên trái + lật trước/sau bên phải. */}
+          {!shouldSkipPreparation && (
+            <div className="pt-camera-toolbar">
+              {cameraDevices.filter((d) => d.deviceId).length > 1 && (
+                <label className="pt-camera-toolbar__select">
+                  <select
+                    value={activeDeviceId || cameraDeviceId || ""}
+                    onChange={(e) => {
+                      setCameraFacing("user");
+                      setCameraDeviceId(e.target.value || null);
+                    }}
+                    aria-label={t("member.tracking.chooseCamera")}
+                  >
+                    <option value="">{t("member.tracking.autoCamera")}</option>
+                    {cameraDevices.map((d, idx) => (
+                      <option key={d.deviceId || idx} value={d.deviceId}>
+                        {d.label || `${t("member.tracking.camera")} ${idx + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button
+                type="button"
+                className="pt-cam-btn"
+                onClick={switchCamera}
+                aria-label={t("member.tracking.switchCamera")}
+                title={t("member.tracking.switchCamera")}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 7h-3l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" />
+                  <path d="M15 13a3 3 0 1 1-4.2-2.75" />
+                  <path d="M15 10.5V13h-2.5" />
+                </svg>
+                <span>{t("member.tracking.switchCamera")}</span>
+              </button>
+            </div>
+          )}
+
           <div className="pt-video-wrap">
             <video
               ref={videoRef}
@@ -1435,7 +1475,7 @@ export default function PoseTrackingPage() {
               className={`pt-canvas${mirrored ? " is-mirrored" : ""}`}
             />
 
-            {/* Badge LIVE + thông số tracking + nút đổi camera nằm đè trên video. */}
+            {/* Badge LIVE + thông số tracking đè trên video. */}
             <div className="pt-stage-overlay-head">
               <span className="pt-live">
                 <span className="pt-live-dot" aria-hidden="true" />
@@ -1445,22 +1485,6 @@ export default function PoseTrackingPage() {
                 <span className="pt-stage-meta">
                   {landmarkCount} landmarks · {fps} FPS
                 </span>
-                {!shouldSkipPreparation && (
-                  <button
-                    type="button"
-                    className="pt-cam-btn"
-                    onClick={switchCamera}
-                    aria-label={t("member.tracking.switchCamera")}
-                    title={t("member.tracking.switchCamera")}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M20 7h-3l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" />
-                      <path d="M15 13a3 3 0 1 1-4.2-2.75" />
-                      <path d="M15 10.5V13h-2.5" />
-                    </svg>
-                    <span>{t("member.tracking.switchCamera")}</span>
-                  </button>
-                )}
               </div>
             </div>
             {/* Tooltip góc khớp bám theo khớp chính (suy ra từ video demo). */}
@@ -1495,25 +1519,6 @@ export default function PoseTrackingPage() {
                       {t("member.tracking.uploadInstead")}
                     </button>
                   </div>
-                )}
-                {cameraDevices.filter((d) => d.deviceId).length > 1 && (
-                  <label className="pt-overlay__select">
-                    <span>{t("member.tracking.chooseCamera")}</span>
-                    <select
-                      value={activeDeviceId || cameraDeviceId || ""}
-                      onChange={(e) => {
-                        setCameraFacing("user");
-                        setCameraDeviceId(e.target.value || null);
-                      }}
-                    >
-                      <option value="">{t("member.tracking.autoCamera")}</option>
-                      {cameraDevices.map((d, idx) => (
-                        <option key={d.deviceId || idx} value={d.deviceId}>
-                          {d.label || `${t("member.tracking.camera")} ${idx + 1}`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                 )}
               </div>
             )}
