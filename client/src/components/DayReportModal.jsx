@@ -8,14 +8,15 @@ import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import DirectionsWalkRoundedIcon from "@mui/icons-material/DirectionsWalkRounded";
 import HorizontalRuleRoundedIcon from "@mui/icons-material/HorizontalRuleRounded";
 import { useTranslation } from "react-i18next";
+import { contentText } from "../utils/exerciseLabels";
 import "./DayReportModal.css";
 
-function formatReportDate(dayKey) {
+function formatReportDate(dayKey, locale) {
   const [year, month, day] = dayKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-GB", {
     weekday: "long",
-    month: "short",
-    day: "2-digit",
+    day: "numeric",
+    month: "long",
     year: "numeric",
   }).format(new Date(year, month - 1, day));
 }
@@ -76,7 +77,7 @@ function ExerciseCard({ exercise, expanded, onToggle }) {
         aria-expanded={expanded}
       >
         <ExerciseIcon icon={exercise.icon} />
-        <span className="report-ex-name">{exercise.name}</span>
+        <span className="report-ex-name">{contentText(exercise.name, exercise.nameVi)}</span>
         <span className="report-ex-chevron">
           <ExpandMoreRoundedIcon />
         </span>
@@ -103,7 +104,7 @@ function ExerciseCard({ exercise, expanded, onToggle }) {
  * Đóng bằng nút "Back to Day Streak", nút X, phím Esc hoặc bấm ra ngoài.
  */
 export default function DayReportModal({ dayKey, report, loading, error, onClose }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [expandedId, setExpandedId] = useState(null);
   const dialogRef = useRef(null);
 
@@ -169,7 +170,7 @@ export default function DayReportModal({ dayKey, report, loading, error, onClose
           <h2 className="report-title" id="report-title">
             {t("member.report.dayReport")}
           </h2>
-          <p className="report-date">{formatReportDate(dayKey)}</p>
+          <p className="report-date">{formatReportDate(dayKey, i18n.resolvedLanguage)}</p>
         </div>
 
         {/* ── Completed exercises ───────────────────────────────── */}

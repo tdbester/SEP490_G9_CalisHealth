@@ -8,23 +8,35 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Bọc Google Gemini API (Generative Language API).
  *
  * Gemini free tier cho phép gọi miễn phí với rate limit hợp lý, phù hợp để
  * demo mà không cần nạp credit như OpenAI.
+ *
+ * Để tránh lỗi "503 high demand" của một model đơn lẻ làm rơi cả buổi demo
+ * xuống luật nội bộ, service thử lần lượt các model trong chuỗi dự phòng
+ * ({@code GEMINI_FALLBACK_MODELS}) với retry ngắn cho lỗi tạm thời và
+ * cooldown cho model đang quá tải.
  *
  * Endpoint: {@code POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent}
  *
@@ -37,10 +49,15 @@ public class GeminiChatService implements AiChatProvider {
 
     /** Trần ngân sách token khi thử lại sau khi bị cắt cụt. */
     private static final int MAX_RETRY_OUTPUT_TOKENS = 4096;
+    /** Số lần retry tạm thời cho MỖI model trước khi chuyển sang model kế tiếp. */
+    private static final int TEMPORARY_RETRIES = 1;
+    /** Mặc định 60 giây cooldown cho model bị 503/429/timeout. */
+    private static final long DEFAULT_COOLDOWN_SECONDS = 60;
 
     private final RestClient restClient;
     private final String apiKey;
     private final String model;
+    private final List<String> models;
     private final String baseUrl;
     /**
      * Ngân sách token cho câu trả lời.
@@ -50,8 +67,12 @@ public class GeminiChatService implements AiChatProvider {
      */
     private final int maxOutputTokens;
     private final boolean demoFallbackEnabled;
+    private final long cooldownSeconds;
     private final JsonMapper mapper = JsonMapper.builder().build();
+    /** Model nào đang bị tạm loại vì lỗi tạm thời -> tới khi nào được thử lại. */
+    private final ConcurrentHashMap<String, Instant> cooledDownUntil = new ConcurrentHashMap<>();
 
+    @Autowired
     public GeminiChatService(
             @Value("${app.gemini.api-key:}") String apiKey,
             @Value("${app.gemini.model:gemini-3.5-flash}") String model,
@@ -59,6 +80,19 @@ public class GeminiChatService implements AiChatProvider {
             @Value("${app.gemini.timeout-seconds:45}") int timeoutSeconds,
             @Value("${app.gemini.max-output-tokens:1024}") int maxOutputTokens,
             @Value("${app.gemini.demo-fallback:true}") boolean demoFallbackEnabled
+    ) {
+        this(apiKey, model, "", baseUrl, timeoutSeconds, maxOutputTokens, demoFallbackEnabled, 60);
+    }
+
+    public GeminiChatService(
+            @Value("${app.gemini.api-key:}") String apiKey,
+            @Value("${app.gemini.model:gemini-3.5-flash}") String model,
+            @Value("${app.gemini.fallback-models:}") String fallbackModels,
+            @Value("${app.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl,
+            @Value("${app.gemini.timeout-seconds:45}") int timeoutSeconds,
+            @Value("${app.gemini.max-output-tokens:1024}") int maxOutputTokens,
+            @Value("${app.gemini.demo-fallback:true}") boolean demoFallbackEnabled,
+            @Value("${app.gemini.cooldown-seconds:60}") long cooldownSeconds
     ) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.model = (model == null || model.isBlank()) ? "gemini-3.5-flash" : model.trim();
@@ -70,6 +104,23 @@ public class GeminiChatService implements AiChatProvider {
         // qua biến môi trường GEMINI_MAX_OUTPUT_TOKENS.
         this.maxOutputTokens = maxOutputTokens <= 0 ? 1024 : maxOutputTokens;
         this.demoFallbackEnabled = demoFallbackEnabled;
+        this.cooldownSeconds = cooldownSeconds <= 0 ? DEFAULT_COOLDOWN_SECONDS : cooldownSeconds;
+
+        Set<String> chain = new LinkedHashSet<>();
+        chain.add(this.model);
+        if (fallbackModels != null && !fallbackModels.isBlank()) {
+            Arrays.stream(fallbackModels.split(","))
+                    .map(String::trim)
+                    .filter(name -> !name.isEmpty())
+                    .forEach(chain::add);
+        }
+        // Mặc định dự phòng 2 model đã kiểm chứng chạy được với key hiện tại.
+        // Có thể ghi đè hoàn toàn bằng GEMINI_FALLBACK_MODELS trong .env.
+        if (chain.size() == 1 && fallbackModels == null) {
+            chain.add("gemini-3.1-flash-lite");
+            chain.add("gemini-3.5-flash-lite");
+        }
+        this.models = List.copyOf(chain);
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         Duration timeout = Duration.ofSeconds(Math.max(5, timeoutSeconds));
@@ -99,9 +150,23 @@ public class GeminiChatService implements AiChatProvider {
         return model;
     }
 
+    /** Chuỗi model sẽ thử theo thứ tự (primary trước, dự phòng sau). */
+    public List<String> models() {
+        return models;
+    }
+
     /** Base URL đang dùng (để log, không log api key). */
     public String baseUrl() {
         return baseUrl;
+    }
+
+    /**
+     * Model nào đang bị tạm loại (cooldown) — phục vụ màn trạng thái quản trị.
+     */
+    public Set<String> cooledDownModels() {
+        Instant now = Instant.now();
+        cooledDownUntil.entrySet().removeIf(entry -> entry.getValue().isBefore(now));
+        return Set.copyOf(cooledDownUntil.keySet());
     }
 
     @Override
@@ -121,26 +186,87 @@ public class GeminiChatService implements AiChatProvider {
             throw new IllegalArgumentException("At least one chat message is required");
         }
 
-        int budget = maxOutputTokens;
+        OpenAiException lastFailure = null;
+        // Thử từng model trong chuỗi. Lỗi cấu hình (400/403/404) không được
+        // retry ở model khác vô tội vạ, trừ khi đó là lỗi "model not found".
+        for (String candidate : models) {
+            if (isCoolingDown(candidate)) {
+                log.debug("Skipping Gemini model {} while in cooldown", candidate);
+                continue;
+            }
+            int budget = maxOutputTokens;
+            for (int attempt = 0; attempt <= TEMPORARY_RETRIES; attempt++) {
+                try {
+                    ChatResult result = execute(candidate, systemPrompt, messages, budget);
+                    cooledDownUntil.remove(candidate);
+                    return result;
+                } catch (OpenAiException exception) {
+                    lastFailure = exception;
+                    if ("AI_TRUNCATED".equals(exception.getCode()) && attempt == 0) {
+                        int biggerBudget = Math.min(budget * 2, MAX_RETRY_OUTPUT_TOKENS);
+                        if (biggerBudget > budget) {
+                            log.warn("Retrying Gemini model {} with larger token budget: {} -> {}",
+                                    candidate, budget, biggerBudget);
+                            budget = biggerBudget;
+                            continue;
+                        }
+                    }
+                    if (isTemporaryFailure(exception)) {
+                        markCooldown(candidate);
+                        if (attempt < TEMPORARY_RETRIES) {
+                            log.warn("Temporary Gemini failure on {} ({}), retrying once",
+                                    candidate, exception.getCode());
+                            sleepBeforeRetry();
+                            continue;
+                        }
+                        // Đã retry đủ -> thử model kế tiếp trong chuỗi.
+                        log.warn("Gemini model {} unavailable ({}), trying next fallback model",
+                                candidate, exception.getCode());
+                        break;
+                    }
+                    // Lỗi cấu hình cứng (key sai...) -> không có ích gì thử model khác.
+                    throw exception;
+                }
+            }
+        }
+        throw lastFailure != null
+                ? lastFailure
+                : new OpenAiException("AI_UPSTREAM_ERROR",
+                        "AI Support is temporarily unavailable. Please try again shortly.", null);
+    }
+
+    private boolean isCoolingDown(String candidate) {
+        Instant until = cooledDownUntil.get(candidate);
+        if (until == null) return false;
+        if (until.isBefore(Instant.now())) {
+            cooledDownUntil.remove(candidate, until);
+            return false;
+        }
+        return true;
+    }
+
+    private void markCooldown(String candidate) {
+        cooledDownUntil.put(candidate, Instant.now().plusSeconds(cooldownSeconds));
+    }
+
+    private static boolean isTemporaryFailure(OpenAiException exception) {
+        return switch (exception.getCode()) {
+            case "AI_UPSTREAM_ERROR", "AI_RATE_LIMITED", "AI_REQUEST_FAILED", "AI_EMPTY_RESPONSE" -> true;
+            default -> false;
+        };
+    }
+
+    private static void sleepBeforeRetry() {
         try {
-            return execute(systemPrompt, messages, budget);
-        } catch (OpenAiException exception) {
-            // Bị cắt cụt vì hết ngân sách token -> thử lại với ngân sách gấp đôi
-            // (một lần duy nhất) trước khi báo lỗi cho member.
-            if (!"AI_TRUNCATED".equals(exception.getCode())) {
-                throw exception;
-            }
-            int biggerBudget = Math.min(budget * 2, MAX_RETRY_OUTPUT_TOKENS);
-            if (biggerBudget <= budget) {
-                throw exception;
-            }
-            log.warn("Retrying Gemini with a larger token budget: {} -> {}", budget, biggerBudget);
-            return execute(systemPrompt, messages, biggerBudget);
+            Thread.sleep(900);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 
-    /** Gọi Gemini một lần với ngân sách token cho trước. */
-    private ChatResult execute(String systemPrompt, List<ChatMessage> messages, int outputTokens) {
+    /** Gọi Gemini một lần với model và ngân sách token cho trước. */
+    private ChatResult execute(String targetModel, String systemPrompt,
+                               List<ChatMessage> messages, int outputTokens) {
         ObjectNode payload = mapper.createObjectNode();
         ArrayNode contents = payload.putArray("contents");
 
@@ -162,9 +288,12 @@ public class GeminiChatService implements AiChatProvider {
         generationConfig.put("maxOutputTokens", outputTokens);
         generationConfig.put("responseMimeType", "application/json");
         // Gemini 3.x mặc định bật "thinking" -> thoughtsTokenCount có thể ăn hết
-        // maxOutputTokens và cắt cụt JSON trả về. Tắt thinking để câu trả lời
-        // luôn là JSON đầy đủ, parse được.
-        generationConfig.putObject("thinkingConfig").put("thinkingBudget", 0);
+        // maxOutputTokens và cắt cụt JSON trả về. Tuy nhiên các model *-lite
+        // từ chối thinkingBudget=0 với 400 INVALID_ARGUMENT, nên chỉ gửi cấu
+        // hình này cho model không phải lite.
+        if (!targetModel.toLowerCase(Locale.ROOT).contains("lite")) {
+            generationConfig.putObject("thinkingConfig").put("thinkingBudget", 0);
+        }
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             ObjectNode instruction = payload.putObject("systemInstruction");
             ArrayNode parts = instruction.putArray("parts");
@@ -184,7 +313,7 @@ public class GeminiChatService implements AiChatProvider {
         String response;
         try {
             response = restClient.post()
-                    .uri("/v1beta/models/{model}:generateContent", model)
+                    .uri("/v1beta/models/{model}:generateContent", targetModel)
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("x-goog-api-key", apiKey)
                     .accept(MediaType.APPLICATION_JSON)
@@ -192,7 +321,7 @@ public class GeminiChatService implements AiChatProvider {
                     .retrieve()
                     .body(String.class);
         } catch (RestClientException exception) {
-            throw translate(exception);
+            throw translate(targetModel, exception);
         }
 
         return parse(response);
@@ -202,16 +331,17 @@ public class GeminiChatService implements AiChatProvider {
      * Dịch lỗi HTTP của Gemini sang {@link OpenAiException} có mã rõ ràng.
      *
      * - 400 với {@code API_KEY_INVALID}: key sai -> lỗi cấu hình.
+     * - 404: model không còn được hỗ trợ -> cho phép thử model dự phòng.
      * - 429: hết hạn mức request/phân bổ -> báo member thử lại sau.
      * - 5xx: Gemini đang lỗi -> báo tạm thời không khả dụng.
      */
-    private OpenAiException translate(RestClientException exception) {
+    private OpenAiException translate(String targetModel, RestClientException exception) {
         String raw = exception.getMessage() == null ? "" : exception.getMessage();
-        log.error("Gemini request failed: {}", raw);
+        log.warn("Gemini request failed on {}: {}", targetModel, raw);
 
         int status = 0;
         String responseBody = "";
-        if (exception instanceof org.springframework.web.client.RestClientResponseException responseException) {
+        if (exception instanceof RestClientResponseException responseException) {
             status = responseException.getStatusCode().value();
             responseBody = responseException.getResponseBodyAsString();
         }

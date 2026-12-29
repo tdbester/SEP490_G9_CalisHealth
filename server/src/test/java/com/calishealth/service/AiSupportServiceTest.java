@@ -24,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,7 +44,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Kiá»ƒm tra luá»“ng AI Support: quota, gá»i API tháº­t vÃ  xá»­ lÃ½ lá»—i.
+ * KiÃ¡Â»Æ’m tra luÃ¡Â»â€œng AI Support: quota, gÃ¡Â»Âi API thÃ¡ÂºÂ­t vÃƒÂ  xÃ¡Â»Â­ lÃƒÂ½ lÃ¡Â»â€”i.
  */
 class AiSupportServiceTest {
 
@@ -63,7 +64,7 @@ class AiSupportServiceTest {
     private final AiSupportService service = new AiSupportService(
             usageRepository, messageRepository, sessionRepository,
             users, exercises, formRules, openAi, gemini, moderation,
-            physiologyService, physiologyAlerts, safetyService, "openai");
+            physiologyService, physiologyAlerts, safetyService, "openai", false);
 
     private User member;
     private Exercise exercise;
@@ -89,7 +90,7 @@ class AiSupportServiceTest {
                 .thenReturn(List.of());
     }
 
-    /** Táº¡o báº£n ghi quota hÃ´m nay vá»›i sá»‘ cÃ¢u Ä‘Ã£ dÃ¹ng cho trÆ°á»›c. */
+    /** TÃ¡ÂºÂ¡o bÃ¡ÂºÂ£n ghi quota hÃƒÂ´m nay vÃ¡Â»â€ºi sÃ¡Â»â€˜ cÃƒÂ¢u Ã„â€˜ÃƒÂ£ dÃƒÂ¹ng cho trÃ†Â°Ã¡Â»â€ºc. */
     private AiSupportUsage usage(int used) {
         AiSupportUsage usage = new AiSupportUsage();
         usage.setUser(member);
@@ -99,7 +100,7 @@ class AiSupportServiceTest {
         return usage;
     }
 
-    /** Táº¡o báº£n ghi phiÃªn chat. */
+    /** TÃ¡ÂºÂ¡o bÃ¡ÂºÂ£n ghi phiÃƒÂªn chat. */
     private AiSupportSession session(int used) {
         AiSupportSession session = new AiSupportSession();
         session.setUser(member);
@@ -193,7 +194,7 @@ class AiSupportServiceTest {
         var captor = org.mockito.ArgumentCaptor.forClass(List.class);
         verify(openAi).chat(anyString(), captor.capture());
         List<?> sent = captor.getValue();
-        // 1 lÆ°á»£t cÅ© -> 2 message (há»i + Ä‘Ã¡p) + 1 cÃ¢u há»i má»›i.
+        // 1 lÃ†Â°Ã¡Â»Â£t cÃ…Â© -> 2 message (hÃ¡Â»Âi + Ã„â€˜ÃƒÂ¡p) + 1 cÃƒÂ¢u hÃ¡Â»Âi mÃ¡Â»â€ºi.
         assertEquals(3, sent.size());
     }
 
@@ -206,10 +207,10 @@ class AiSupportServiceTest {
         when(openAi.chat(anyString(), anyList()))
                 .thenThrow(new OpenAiException("AI_RATE_LIMITED", "AI Support is busy right now.", null));
 
-        assertThrows(OpenAiException.class, () -> service.ask("member@example.com",
+        assertThrows(ResponseStatusException.class, () -> service.ask("member@example.com",
                 new AskQuestionRequest("SQUAT", "Why?", "session-1", List.of(), null)));
 
-        // KhÃ´ng lÆ°u lá»‹ch sá»­ khi AI lá»—i -> khÃ´ng máº¥t lÆ°á»£t Ä‘Ã£ há»i.
+        // KhÃƒÂ´ng lÃ†Â°u lÃ¡Â»â€¹ch sÃ¡Â»Â­ khi AI lÃ¡Â»â€”i -> khÃƒÂ´ng mÃ¡ÂºÂ¥t lÃ†Â°Ã¡Â»Â£t Ã„â€˜ÃƒÂ£ hÃ¡Â»Âi.
         verify(messageRepository, never()).save(any(AiSupportMessage.class));
     }
 
@@ -223,13 +224,14 @@ class AiSupportServiceTest {
                 .thenThrow(new OpenAiException("AI_OUT_OF_CREDITS", "Out of credits.", null));
 
         var response = service.ask("member@example.com",
-                new AskQuestionRequest("SQUAT", "Why?", "session-1", List.of(), null));
+                new AskQuestionRequest("SQUAT", "Why?", "session-1", List.of(), null,
+                        List.of(), null, List.of(), Boolean.TRUE));
 
         assertEquals("local-rules", response.provider());
         assertEquals("AI_OUT_OF_CREDITS", response.notice());
         assertEquals(0, response.totalTokens());
         assertEquals(3, response.answer().causes().size());
-        // LÆ°á»£t váº«n Ä‘Æ°á»£c tÃ­nh.
+        // LÃ†Â°Ã¡Â»Â£t vÃ¡ÂºÂ«n Ã„â€˜Ã†Â°Ã¡Â»Â£c tÃƒÂ­nh.
         assertEquals(1, response.questionCount());
     }
 
@@ -263,7 +265,7 @@ class AiSupportServiceTest {
         assertNotEquals(
                 warmUp.answer().causes().get(0).title(),
                 depth.answer().causes().get(0).title(),
-                "CÃ¢u há»i khÃ¡c nhau pháº£i cho nguyÃªn nhÃ¢n khÃ¡c nhau");
+                "CÃƒÂ¢u hÃ¡Â»Âi khÃƒÂ¡c nhau phÃ¡ÂºÂ£i cho nguyÃƒÂªn nhÃƒÂ¢n khÃƒÂ¡c nhau");
         assertTrue(warmUp.answer().causes().stream()
                 .anyMatch(cause -> cause.title().toLowerCase().contains("warm-up")));
         assertTrue(depth.answer().causes().stream()
@@ -337,14 +339,14 @@ class AiSupportServiceTest {
         AiSupportService autoService = new AiSupportService(
                 usageRepository, messageRepository, sessionRepository,
                 users, exercises, formRules, openAi, gemini, moderation,
-                physiologyService, physiologyAlerts, safetyService, "auto");
+                physiologyService, physiologyAlerts, safetyService, "auto", false);
 
         var response = autoService.ask("member@example.com",
                 new AskQuestionRequest("SQUAT", "Why do my knees cave in?", "session-1", List.of(), 70.0));
 
         assertEquals("gemini-3.5-flash", response.provider());
         assertEquals(30, response.totalTokens());
-        // OpenAI không được gọi khi đã chọn Gemini.
+        // OpenAI khÃ´ng Ä‘Æ°á»£c gá»i khi Ä‘Ã£ chá»n Gemini.
         verify(openAi, never()).chat(anyString(), anyList());
     }
 
@@ -364,7 +366,7 @@ class AiSupportServiceTest {
         AiSupportService autoService = new AiSupportService(
                 usageRepository, messageRepository, sessionRepository,
                 users, exercises, formRules, openAi, gemini, moderation,
-                physiologyService, physiologyAlerts, safetyService, "auto");
+                physiologyService, physiologyAlerts, safetyService, "auto", false);
 
         var response = autoService.ask("member@example.com",
                 new AskQuestionRequest("SQUAT", "Why is my depth low?", "session-1", List.of(), 70.0));
@@ -384,7 +386,7 @@ class AiSupportServiceTest {
         AiSupportService autoService = new AiSupportService(
                 usageRepository, messageRepository, sessionRepository,
                 users, exercises, formRules, openAi, gemini, moderation,
-                physiologyService, physiologyAlerts, safetyService, "auto");
+                physiologyService, physiologyAlerts, safetyService, "auto", false);
 
         QuotaResponse response = autoService.quota("member@example.com", "session-1");
 
@@ -392,13 +394,13 @@ class AiSupportServiceTest {
         assertEquals("gemini-3.5-flash", response.model());
     }
 
-    /** Hồ sơ sinh lý mẫu của một bài co tĩnh (plank). */
+    /** Há»“ sÆ¡ sinh lÃ½ máº«u cá»§a má»™t bÃ i co tÄ©nh (plank). */
     private ExercisePhysiologyDTO plankProfile() {
         return new ExercisePhysiologyDTO(
                 "ISOMETRIC", 4, 3, 60, 75, "RAISES", "HIGH", "NONE", 3, "SPINE",
-                "Thở đều, không nín thở quá 5 giây",
+                "Thá»Ÿ Ä‘á»u, khÃ´ng nÃ­n thá»Ÿ quÃ¡ 5 giÃ¢y",
                 List.of("hypertension"),
-                "Bài co tĩnh làm nghẽn mạch máu ngoại vi nên huyết áp tăng.",    null,    null);
+                "BÃ i co tÄ©nh lÃ m ngháº½n máº¡ch mÃ¡u ngoáº¡i vi nÃªn huyáº¿t Ã¡p tÄƒng.",    null,    null);
     }
 
     @Test
@@ -408,16 +410,17 @@ class AiSupportServiceTest {
         when(openAi.isConfigured()).thenReturn(true);
         when(openAi.model()).thenReturn("gpt-4o-mini");
 
+        String question = "Tôi bị đau ngực khi tập squat, tôi có bị gì không?";
         var response = service.ask("member@example.com", new AskQuestionRequest(
-                "SQUAT", "Tôi bị đau ngực khi tập squat, tôi có bị gì không?",
+                "SQUAT", question,
                 "session-1", List.of(), 70.0));
 
-        // Không gọi AI, không dùng token, trả lời hướng tới bác sĩ.
+        // KhÃ´ng gá»i AI, khÃ´ng dÃ¹ng token, tráº£ lá»i hÆ°á»›ng tá»›i bÃ¡c sÄ©.
         verify(openAi, never()).chat(anyString(), anyList());
         assertEquals("safety-guard", response.provider());
         assertEquals("MEDICAL_RED_FLAG", response.notice());
         assertEquals(0, response.totalTokens());
-        assertTrue(response.answer().tip().contains("bác sĩ"));
+        assertTrue(response.answer().tip().toLowerCase(Locale.ROOT).contains("bác sĩ"));
         assertEquals(1, response.answer().causes().size());
     }
 
@@ -431,9 +434,9 @@ class AiSupportServiceTest {
         when(physiologyAlerts.countStaticExercisesInLatestSession(7L)).thenReturn(0);
         when(physiologyAlerts.evaluate(any(), anyInt(), any())).thenReturn(List.of(new PhysiologyAlertDTO(
                 "R1_STATIC_ACCUMULATION",
-                "Tích lũy bài giữ tĩnh trong một buổi",
+                "TÃ­ch lÅ©y bÃ i giá»¯ tÄ©nh trong má»™t buá»•i",
                 "DANGER",
-                "Cơ co tĩnh làm nghẽn mạch máu ngoại vi nên huyết áp tăng rõ rệt.")));
+                "CÆ¡ co tÄ©nh lÃ m ngháº½n máº¡ch mÃ¡u ngoáº¡i vi nÃªn huyáº¿t Ã¡p tÄƒng rÃµ rá»‡t.")));
         when(openAi.chat(anyString(), anyList())).thenReturn(new AiChatProvider.ChatResult("{}", 42));
         when(openAi.toAnswer(anyString())).thenReturn(new com.calishealth.dtos.AiSupportDtos.AnswerResponse(
                 List.of(new com.calishealth.dtos.AiSupportDtos.LikelyCause("Core fatigue", "Hips drop.")),
@@ -441,7 +444,7 @@ class AiSupportServiceTest {
                 List.of()));
 
         var response = service.ask("member@example.com", new AskQuestionRequest(
-                "SQUAT", "Tại sao tôi không giữ được plank lâu?", "session-1", List.of(), 70.0));
+                "SQUAT", "Táº¡i sao tÃ´i khÃ´ng giá»¯ Ä‘Æ°á»£c plank lÃ¢u?", "session-1", List.of(), 70.0));
 
         var captor = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(openAi).chat(captor.capture(), anyList());
@@ -449,7 +452,7 @@ class AiSupportServiceTest {
         assertTrue(prompt.contains("contraction type: ISOMETRIC"), prompt);
         assertTrue(prompt.contains("breath-holding (Valsalva) risk: HIGH"), prompt);
         assertTrue(prompt.contains("R1_STATIC_ACCUMULATION"), prompt);
-        // Cảnh báo sinh lý được trả về cho frontend hiển thị.
+        // Cáº£nh bÃ¡o sinh lÃ½ Ä‘Æ°á»£c tráº£ vá» cho frontend hiá»ƒn thá»‹.
         assertEquals(1, response.alerts().size());
         assertEquals("DANGER", response.alerts().get(0).severity());
     }
@@ -474,5 +477,39 @@ class AiSupportServiceTest {
         String prompt = captor.getValue();
         assertTrue(prompt.contains("contraindication"), prompt);
         assertTrue(prompt.contains("cao huyết áp"), prompt);
+    }
+
+    @Test
+    void offlineFreeFormQuestionIsRejectedWithoutConsumingQuota() {
+        when(users.findByEmail("member@example.com")).thenReturn(Optional.of(member));
+        when(exercises.findByCode("SQUAT")).thenReturn(Optional.of(exercise));
+        when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
+        when(sessionRepository.findForUpdate(7L, "session-1")).thenReturn(Optional.of(session(0)));
+
+        AiSupportService strictService = new AiSupportService(
+                usageRepository, messageRepository, sessionRepository,
+                users, exercises, formRules, openAi, gemini, moderation,
+                physiologyService, physiologyAlerts, safetyService, "openai", true);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> strictService.ask("member@example.com",
+                        new AskQuestionRequest("SQUAT", "Why is my depth too low?", "session-1", List.of(), null)));
+        assertEquals(503, exception.getStatusCode().value());
+        assertTrue(exception.getReason().contains("AI_COACH_OFFLINE"));
+        verify(messageRepository, never()).save(any(AiSupportMessage.class));
+    }
+
+    @Test
+    void offlinePresetQuestionStillGetsRuleAnswer() {
+        when(users.findByEmail("member@example.com")).thenReturn(Optional.of(member));
+        when(exercises.findByCode("SQUAT")).thenReturn(Optional.of(exercise));
+        when(usageRepository.findForUpdate(7L, LocalDate.now())).thenReturn(Optional.of(usage(0)));
+        when(sessionRepository.findForUpdate(7L, "session-1")).thenReturn(Optional.of(session(0)));
+
+        var response = service.ask("member@example.com",
+                new AskQuestionRequest("SQUAT", "How do I warm up?", "session-1", List.of(), null,
+                        List.of(), null, List.of(), Boolean.TRUE));
+        assertEquals("local-rules", response.provider());
+        assertEquals("AI_NOT_CONFIGURED", response.notice());
     }
 }

@@ -140,8 +140,14 @@ app:
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.5-flash}
+    # Danh sách model dự phòng (phân cách bằng dấu phẩy), thử theo thứ tự khi
+    # model chính bị 503/429/quá tải. Mặc định: gemini-3.1-flash-lite,gemini-3.5-flash-lite.
+    fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.1-flash-lite,gemini-3.5-flash-lite}
     base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
     timeout-seconds: ${GEMINI_TIMEOUT_SECONDS:45}
+    # Thời gian tạm loại (giây) một model đang lỗi tạm thời để không mỗi câu
+    # hỏi đều phải chờ timeout trước khi chuyển sang model dự phòng.
+    cooldown-seconds: ${GEMINI_COOLDOWN_SECONDS:60}
     # Ngân sách token cho câu trả lời (JSON 3 nguyên nhân + mẹp sửa + 2 câu hỏi gợi ý).
     # Nếu prompt dài (nhiều form rule + hồ sơ sinh lý) thì tăng giá trị này.
     max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:1024}

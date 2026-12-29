@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import { useFavorites } from "../context/FavoritesContext";
-import { getLevelBadgeStyle } from "../utils/levelBadge";
+import { contentText, muscleGroupLabel } from "../utils/exerciseLabels";
 import { getLevelLabel } from "../utils/levelLabel";
 import { startLibraryExercise } from "../utils/libraryWorkout";
 
@@ -255,7 +255,7 @@ export default function FavoritesPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-semibold tracking-tight text-white">
-                    {item.title}
+                    {contentText(item.title, item.titleVi)}
                   </h3>
                   {item.level ? (
                     <span
@@ -288,7 +288,7 @@ export default function FavoritesPage() {
 
                 <p className="mt-1 text-xs text-slate-400">
                   {[
-                    item.meta,
+                    muscleGroupLabel(item.meta),
                     currentTab.kind === "workout"
                       ? t("member.catalog.totalExercises", { count: item.totalItems })
                       : null,

@@ -33,6 +33,7 @@ public final class DayStreakDtos {
     public record ExerciseReportResponse(
             Long id,
             String name,
+            String nameVi,
             String type,
             int sets,
             int reps,

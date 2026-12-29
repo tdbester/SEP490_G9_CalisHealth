@@ -122,7 +122,7 @@ function toForm(profile) {
  */
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -136,6 +136,18 @@ export default function ProfilePage() {
 
   /** Applies a fresh payload from any of the four endpoints and refreshes the cached display name. */
   const applyProfile = (data, message) => {
+    // Giữ nguyên vị trí cuộn: cập nhật state (thông báo lưu, helperText, badge)
+    // có thể làm thay đổi chiều cao phía trên và khiến trình duyệt tự nhảy lên đầu.
+    const savedScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    const preserveScroll = () => {
+      if (typeof window === "undefined") return;
+      requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - savedScrollY) > 1) {
+          window.scrollTo({ top: savedScrollY, behavior: "instant" });
+        }
+      });
+    };
+
     setProfile(data);
     setForm(toForm(data));
     if (data?.email) {
@@ -151,6 +163,7 @@ export default function ProfilePage() {
       window.dispatchEvent(new CustomEvent("profile-updated", { detail: data }));
     }
     if (message) setSuccessMessage(message);
+    preserveScroll();
   };
 
   useEffect(() => {
@@ -227,7 +240,9 @@ export default function ProfilePage() {
     if (!member?.pendingChange) return t("member.profile.daysHelper");
     const effectiveFrom = member.effectiveFrom;
     const dateText = effectiveFrom
-      ? new Date(`${effectiveFrom}T00:00:00`).toLocaleDateString("vi-VN")
+      ? new Date(`${effectiveFrom}T00:00:00`).toLocaleDateString(
+          i18n.resolvedLanguage === "vi" ? "vi-VN" : "en-GB",
+        )
       : null;
     return t("member.profile.daysPendingHelper", {
       effective: member.effectiveDaysPerWeek,
@@ -412,23 +427,6 @@ export default function ProfilePage() {
             {t("member.profile.intro")}
           </Typography>
         </Box>
-
-        {successMessage && (
-          <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccessMessage("")}>
-            {successMessage}
-            {/* Điền đủ level + số buổi/tuần + mục tiêu thì đã có kế hoạch tập
-                (không cần làm khảo sát) — mời member xem ngay. */}
-            {profile?.member?.levelName ? (
-              <Button
-                size="small"
-                onClick={() => navigate("/plan")}
-                sx={{ mt: 1, ml: 1, display: "block" }}
-              >
-                {t("member.profile.planReady")}
-              </Button>
-            ) : null}
-          </Alert>
-        )}
 
         <Stack spacing={2.5}>
           <ProfileAvatarCard profile={profile} onChanged={applyProfile} delay={40} />
@@ -745,7 +743,24 @@ export default function ProfilePage() {
                 justifyContent="flex-end"
                 alignItems={{ xs: "stretch", sm: "center" }}
                 className="profile-form-actions"
+                sx={{ flexWrap: "wrap" }}
               >
+                {successMessage && (
+                  <Alert severity="success" sx={{ mb: 0, flex: 1 }} onClose={() => setSuccessMessage("")}>
+                    {successMessage}
+                    {/* Điền đủ level + số buổi/tuần + mục tiêu thì đã có kế hoạch tập
+                        (không cần làm khảo sát) — mời member xem ngay. */}
+                    {profile?.member?.levelName ? (
+                      <Button
+                        size="small"
+                        onClick={() => navigate("/plan")}
+                        sx={{ mt: 0.5, ml: 1, display: "block" }}
+                      >
+                        {t("member.profile.planReady")}
+                      </Button>
+                    ) : null}
+                  </Alert>
+                )}
                 <Button
                   size="small"
                   onClick={handleReset}

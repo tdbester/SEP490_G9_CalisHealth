@@ -102,7 +102,7 @@ class AiSupportServiceExpertTest {
         return new AiSupportService(
                 usageRepository, messageRepository, sessionRepository,
                 users, exercises, formRules, openAi, gemini, moderation,
-                physiologyService, physiologyAlerts, safetyService, provider);
+                physiologyService, physiologyAlerts, safetyService, provider, false);
     }
 
     private AiSupportUsage usage(int used) {
@@ -316,7 +316,10 @@ class AiSupportServiceExpertTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service("openai").ask(EMAIL,
                         new AskQuestionRequest("SQUAT", "why do my knees cave in?", "s", List.of(), null)))
-                .isInstanceOf(com.calishealth.exception.OpenAiException.class);
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .satisfies(ex -> org.assertj.core.api.Assertions.assertThat(
+                        ((org.springframework.web.server.ResponseStatusException) ex).getStatusCode().value())
+                        .isEqualTo(503));
     }
 
     @Test
