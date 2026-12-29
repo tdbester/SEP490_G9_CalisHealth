@@ -22,7 +22,7 @@ import contentTheme, { CM } from "../theme-content";
 import { formatProfileDate, profileApi, toDateInputValue } from "../api/profile";
 import { fieldErrors } from "../utils/authInput";
 import { messageFromPayload } from "../utils/apiError";
-import { FIELD_GRID, ReadOnlyField, SectionCard, StatePill, enter } from "../components/ProfileSections";
+import { FIELD_GRID, PROFILE_MENU_PROPS, ReadOnlyField, SectionCard, StatePill, enter } from "../components/ProfileSections";
 import ProfileAvatarCard from "../components/ProfileAvatarCard";
 import ProfileSecurityCard from "../components/ProfileSecurityCard";
 import FitnessLevelField from "../components/FitnessLevelField";
@@ -520,6 +520,7 @@ export default function ProfilePage() {
                   InputLabelProps={{ shrink: true }}
                   SelectProps={{
                     displayEmpty: true,
+                    MenuProps: PROFILE_MENU_PROPS,
                     // Without this an account with no gender renders a blank box that looks broken.
                     renderValue: (selected) =>
                       selected ? (
@@ -559,6 +560,7 @@ export default function ProfilePage() {
                       InputLabelProps={{ shrink: true }}
                       SelectProps={{
                         displayEmpty: true,
+                        MenuProps: PROFILE_MENU_PROPS,
                         renderValue: (selected) =>
                           selected
                             ? t("member.profile.minutesPerSessionOption", { count: selected })
@@ -615,6 +617,7 @@ export default function ProfilePage() {
                       InputLabelProps={{ shrink: true }}
                       SelectProps={{
                         displayEmpty: true,
+                        MenuProps: PROFILE_MENU_PROPS,
                         renderValue: (selected) =>
                           selected ? (
                             t("member.profile.daysPerWeekValue", {
@@ -649,6 +652,7 @@ export default function ProfilePage() {
                       error={Boolean(fieldError.goal)}
                       helperText={fieldError.goal || t("member.profile.goalHelper")}
                       InputLabelProps={{ shrink: true }}
+                      SelectProps={{ MenuProps: PROFILE_MENU_PROPS }}
                     >
                       <MenuItem value="SKILLS">{t("member.profile.goalSkills")}</MenuItem>
                       <MenuItem value="HEALTH">{t("member.profile.goalHealth")}</MenuItem>
