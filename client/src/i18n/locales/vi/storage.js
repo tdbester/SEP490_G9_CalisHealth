@@ -392,6 +392,17 @@ export default {
       "{count} tệp đã khôi phục · tự động dọn dẹp bỏ qua chúng trong {days} ngày (bạn vẫn có thể chuyển vào thùng rác bằng tay).",
     msgRestored: "{count} tệp đã khôi phục · tự động dọn dẹp theo ngày dọn dẹp gốc.",
     msgExtended: "{file} được giữ tới {date}.",
+    actionReconcile: "Đồng bộ media ngay",
+    actionReconciling: "Đang đồng bộ…",
+    reconcileTitle: "Đồng bộ lại kho media?",
+    reconcileMessage:
+      "Hệ thống đối chiếu mọi tệp với Cloudinary. Tệp chỉ bị dời thư mục (ví dụ bị chuyển vào thư mục thùng rác) sẽ được dời về chỗ cũ và mọi liên kết trong bài tập được sửa lại, nên video demo đang báo mất sẽ hiện lại mà không cần tải lên lại. Tệp đã mất thật sẽ bị bỏ liên kết. Thao tác này chạy một lần và không đổi cài đặt tự động dọn dẹp hằng ngày.",
+    reconcileConfirm: "Đồng bộ ngay",
+    msgReconciled:
+      "Đã nối lại {relinked} tệp ({restored} tệp được đưa về từ thư mục thùng rác), {purged} tệp mất hẳn, {kept} tệp được giữ lại chờ kiểm tra.",
+    msgReconciledUntrusted:
+      "Không đọc được Cloudinary một cách tin cậy, nên {kept} tệp được giữ nguyên. Không có liên kết nào bị sửa hay bị xoá.",
+    errorReconcile: "Không đồng bộ được kho media.",
     errorLoad: "Không tải được danh sách media.",
     errorTrash: "Không chuyển được các tệp đã chọn vào thùng rác.",
     errorEmpty: "Không dọn sạch được thùng rác.",

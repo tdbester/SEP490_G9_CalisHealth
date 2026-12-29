@@ -106,6 +106,21 @@ class WorkoutVariantResolverTest {
     }
 
     @Test
+    @DisplayName("Legacy suffixed template day still resolves an alternative compliant variant")
+    void resolvesAlternativeVariantForSuffixedTemplateCode() {
+        WorkoutEntry suffixed = workout("WO-MIN-15-PULL-BEG-HLT-BW");
+        WorkoutEntry db = workout("WO-MIN-15-PULL-BEG-HLT-DB");
+        WorkoutEntry base = workout("WO-MIN-15-PULL-BEG-HLT");
+        Map<String, WorkoutEntry> byCode = Map.of(
+                suffixed.getCode(), suffixed, db.getCode(), db, base.getCode(), base);
+
+        WorkoutEntry resolved = resolver.resolve(suffixed, template(15),
+                List.of("DUMBBELLS", "BODYWEIGHT_ONLY"), byCode::get);
+
+        assertSame(db, resolved);
+    }
+
+    @Test
     @DisplayName("resolveAll uses one findAll and keys results by base code")
     void resolveAllUsesRepositoryBatch() {
         WorkoutEntry base = workout("WO-MIN-15-PULL-BEG-HLT");

@@ -38,6 +38,7 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import DeleteForeverOutlinedIcon from "@mui/icons-material/DeleteForeverOutlined";
 import RestoreFromTrashOutlinedIcon from "@mui/icons-material/RestoreFromTrashOutlined";
 import MoreTimeRoundedIcon from "@mui/icons-material/MoreTimeRounded";
+import SyncRoundedIcon from "@mui/icons-material/SyncRounded";
 import { useTranslation } from "react-i18next";
 import { adminStorageApi } from "../../api/adminStorage";
 import { apiErrorMessage } from "../../api/adminUsers";
@@ -247,6 +248,28 @@ function FileList({ files }) {
   );
 }
 
+function ReconcileDialog({ open, busy, onCancel, onConfirm, t }) {
+  return (
+    <Dialog open={open} onClose={busy ? undefined : onCancel} maxWidth="xs" fullWidth aria-labelledby="reconcile-media-title">
+      <DialogTitle id="reconcile-media-title" sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+        <IconBox icon={SyncRoundedIcon} tone="violet" size={40} />
+        {t("cleanup.reconcileTitle")}
+      </DialogTitle>
+      <DialogContent>
+        <Typography sx={{ fontSize: 14, color: CM.textMuted }}>{t("cleanup.reconcileMessage")}</Typography>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        <Button variant="outlined" onClick={onCancel} disabled={busy}>
+          {t("common.cancel")}
+        </Button>
+        <Button variant="contained" onClick={onConfirm} disabled={busy} sx={{ backgroundImage: "none" }}>
+          {busy ? t("cleanup.actionReconciling") : t("cleanup.reconcileConfirm")}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 function ExtendDialog({ media, busy, onCancel, onConfirm, t }) {
   const [days, setDays] = useState(EXTEND_OPTIONS[0]);
   useEffect(() => {
@@ -373,6 +396,7 @@ export default function MediaCleanupTab() {
   const [selected, setSelected] = useState(() => new Map());
   const [preview, setPreview] = useState(null);
   const [confirm, setConfirm] = useState(null); // { kind: "trash" | "purge" | "empty", files?, count?, bytes? }
+  const [reconciling, setReconciling] = useState(false);
   const [extending, setExtending] = useState(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
@@ -486,6 +510,28 @@ export default function MediaCleanupTab() {
       const res = await adminStorageApi.extendRetention(extending.id, days);
       return t("cleanup.msgExtended", { file: res.fileName, date: fmtDate(res.deletableAt) });
     }, t("cleanup.errorExtend"));
+
+  // Repairs links whose file only moved folder on Cloudinary; independent of the daily auto-cleanup.
+  const reconcileNow = async () => {
+    setBusy(true);
+    setActionError("");
+    try {
+      const res = await adminStorageApi.reconcileMedia();
+      setToast(
+        res.listingUsable
+          ? t("cleanup.msgReconciled", { relinked: res.relinked, restored: res.restoredFromTrash, purged: res.purged, kept: res.keptMissing })
+          : t("cleanup.msgReconciledUntrusted", { kept: res.keptMissing }),
+      );
+      setReconciling(false);
+      setSelected(new Map());
+      refetch();
+    } catch (err) {
+      setActionError(apiErrorMessage(err, t("cleanup.errorReconcile")));
+      setReconciling(false);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const from = data && data.totalElements > 0 ? data.page * data.size + 1 : 0;
   const to = data ? Math.min((data.page + 1) * data.size, data.totalElements) : 0;
@@ -608,6 +654,15 @@ export default function MediaCleanupTab() {
           t={t}
         />
         <Box sx={{ flex: 1 }} />
+        <Button
+          variant="outlined"
+          color="inherit"
+          startIcon={<SyncRoundedIcon />}
+          onClick={() => setReconciling(true)}
+          disabled={busy}
+        >
+          {busy && reconciling ? t("cleanup.actionReconciling") : t("cleanup.actionReconcile")}
+        </Button>
         {trashView && summary?.trashFiles > 0 && (
           <Button
             variant="outlined"
@@ -832,6 +887,7 @@ export default function MediaCleanupTab() {
         {trashView ? t("cleanup.footerTrash") : t("cleanup.footerInactive")}
       </Typography>
 
+      <ReconcileDialog open={reconciling} busy={busy} onCancel={() => setReconciling(false)} onConfirm={reconcileNow} t={t} />
       <PreviewDialog media={preview} onClose={() => setPreview(null)} t={t} />
       <ConfirmDialog request={confirm} busy={busy} trashDays={trashDays} onCancel={() => setConfirm(null)} onConfirm={confirmAction} t={t} />
       <ExtendDialog media={extending} busy={busy} onCancel={() => setExtending(null)} onConfirm={extend} t={t} />

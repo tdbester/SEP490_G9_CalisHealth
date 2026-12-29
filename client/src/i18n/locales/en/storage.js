@@ -392,6 +392,17 @@ export default {
       "{count} file(s) restored · auto-cleanup skips them for {days} day(s) (you can still move them to the trash by hand).",
     msgRestored: "{count} file(s) restored · auto-cleanup follows their original cleanup date.",
     msgExtended: "{file} is kept until {date}.",
+    actionReconcile: "Reconcile media now",
+    actionReconciling: "Reconciling…",
+    reconcileTitle: "Reconcile media storage?",
+    reconcileMessage:
+      "The app checks every file against Cloudinary. Files that only moved folder (for example into the trash folder) are moved back and every exercise link is repaired, so a demo video that shows as missing comes back without re-uploading. Files that are really gone lose their link. This runs once and does not change the daily auto-cleanup setting.",
+    reconcileConfirm: "Reconcile now",
+    msgReconciled:
+      "{relinked} file(s) relinked ({restored} restored from the trash folder), {purged} file(s) missing for good, {kept} kept back.",
+    msgReconciledUntrusted:
+      "Cloudinary could not be read reliably, so {kept} file(s) were kept untouched. Nothing was relinked or cleared.",
+    errorReconcile: "Could not reconcile the media storage.",
     errorLoad: "Could not load media.",
     errorTrash: "Could not move the selected files to the trash.",
     errorEmpty: "Could not empty the trash.",

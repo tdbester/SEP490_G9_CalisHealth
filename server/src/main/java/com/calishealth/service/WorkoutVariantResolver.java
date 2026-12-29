@@ -38,7 +38,6 @@ public class WorkoutVariantResolver {
     /** WO-MIN-15-PULL-BEG-HLT-DB -> [minutes=15, slot=PULL, level=BEG, goal=HLT, suffix=DB]. */
     private static final Pattern CODE = Pattern.compile(
             "^WO-MIN-(\\d+)-([A-Z]+)-([A-Z]+)-([A-Z]+)(?:-(BW|DB|BAR|DIP))?$");
-    private static final Pattern SLOT_RULE = Pattern.compile("^WO-MIN-(\\d+)-([A-Z]+)-([A-Z]+)-([A-Z]+)$");
 
     private static final String SUFFIX_BW = "BW";
     private static final String SUFFIX_DB = "DB";
@@ -121,7 +120,18 @@ public class WorkoutVariantResolver {
                 return candidate;
             }
         }
-        return base;
+        // Khi template vẫn lưu mã đã có hậu tố (dữ liệu cũ trước V165), thử ép
+        // resolve theo từng suffix trước; nếu vẫn không có variant sạch, trả về
+        // workout gốc để EquipmentAdapterService còn đường thay thế từng bài.
+        if (base.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(com.calishealth.models.WorkoutExerciseItem::getExercise)
+                .filter(java.util.Objects::nonNull)
+                .allMatch(ex -> EquipmentCodes.isSatisfied(ex.getEquipment(), allowed))) {
+            return base;
+        }
+        WorkoutEntry baseWorkout = load("WO-MIN-" + minutes + "-" + prefix, byCode);
+        return baseWorkout != null ? baseWorkout : base;
     }
 
     /**
@@ -151,10 +161,10 @@ public class WorkoutVariantResolver {
                         Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, java.util.LinkedHashMap::new));
     }
 
-    /** Chỉ resolve workout gốc; variant đã chọn và mã ngoài hệ thống giữ nguyên. */
+    /** Chỉ resolve workout WO-MIN; variant đã chọn và mã ngoài hệ thống giữ nguyên. */
     private boolean isBaseCode(WorkoutEntry workout) {
         return workout != null && workout.getCode() != null
-                && SLOT_RULE.matcher(workout.getCode().trim().toUpperCase(Locale.ROOT)).matches();
+                && CODE.matcher(workout.getCode().trim().toUpperCase(Locale.ROOT)).matches();
     }
 
     private WorkoutEntry load(String code, Function<String, WorkoutEntry> byCode) {

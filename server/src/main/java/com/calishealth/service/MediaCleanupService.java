@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -64,6 +66,18 @@ public class MediaCleanupService {
     public record PurgeOutcome(List<MediaFile> purged, long freedBytes, int skipped) {}
 
     public record CleanupRun(int trashed, int purged, long freedBytes) {}
+
+    /**
+     * What one reconcile pass did.
+     *
+     * @param relinked          registry rows whose dead URL was pointed at the file that only moved folder / renamed
+     * @param restoredFromTrash of the relinked files, how many sat in the Cloudinary trash folder and were moved back
+     * @param purged            rows whose file is really gone (link cleared so exercises show "no media")
+     * @param keptMissing       rows that look gone but were kept because a mass disappearance was suspected
+     * @param listingUsable     whether the Cloudinary listing could be trusted in this pass
+     */
+    public record ReconcileOutcome(int relinked, int restoredFromTrash, int purged, int keptMissing,
+                                   boolean listingUsable) {}
 
     // ---------------------------------------------------------------------------------
     // Admin actions
@@ -236,7 +250,7 @@ public class MediaCleanupService {
      * as PURGED, and recomputes ACTIVE / ORPHANED / REJECTED from the exercises that use each file.
      */
     @Transactional
-    public void reconcile() {
+    public ReconcileOutcome reconcile() {
         LocalDateTime now = LocalDateTime.now();
         Map<String, MediaFile> rows = media.findAllByCategoryIsNotNullAndStatusNot(MediaFile.PURGED).stream()
                 .collect(Collectors.toMap(MediaFile::getFileUrl, Function.identity(), (first, second) -> first));
@@ -337,6 +351,9 @@ public class MediaCleanupService {
         // list is logged as one line instead of one line per file, so a broken listing does not
         // flood the log with a hundred warnings.
         List<String> keptMissing = new ArrayList<>();
+        int relinked = 0;
+        int restoredFromTrash = 0;
+        int purged = 0;
 
         Set<String> diskUrls = onDisk.stream().map(StoredFile::url).collect(Collectors.toSet());
         for (MediaFile file : rows.values()) {
@@ -346,11 +363,16 @@ public class MediaCleanupService {
             boolean recent = file.getUploadedAt() != null && file.getUploadedAt().isAfter(now.minusMinutes(10));
             boolean missingInCloud = cloudListingUsable && cloudKey.isPresent() && !recent
                     && !cloudFiles.get().containsKey(cloudKey.get());
-            if (missingInCloud && !massMissing) {
+            if (missingInCloud) {
                 // The file may only have been moved to another folder of the account, or renamed:
                 // the public id changes with that, so the old URL is dead even though the file is
                 // still there. The file is looked up by its version and its size before it is called
                 // missing, so a rename never takes the video of a live exercise away.
+                //
+                // A file that IS found again is relinked even when massMissing stopped this run:
+                // relinking only points a link at a file Cloudinary just listed, it destroys
+                // nothing. massMissing only holds back the destructive half below (purging rows
+                // and clearing links), which is the part a broken listing could abuse.
                 String oldUrl = file.getFileUrl();
                 Optional<CloudFile> renamed = findMovedFile(file, cloudFiles.get());
                 if (renamed.isPresent()) {
@@ -362,30 +384,39 @@ public class MediaCleanupService {
                         if (back.isPresent()) {
                             log.info("Media file {} was in the trash; it is restored to {}", oldUrl, back.get());
                             newUrl = back.get();
+                            restoredFromTrash++;
                         }
                     }
                     log.info("Media file {} was moved to {}; the links are updated", oldUrl, newUrl);
                     replaceReferences(oldUrl, newUrl);
                     file.setFileUrl(newUrl);
+                    // Seed rows were registered with size 0, which is why they could not be
+                    // matched by size above. Fill the real size in now so the next run finds
+                    // this row by size like every other row.
+                    if (file.getSizeBytes() <= 0 && renamed.get().sizeBytes() > 0) {
+                        file.setSizeBytes(renamed.get().sizeBytes());
+                        file.setSizeMb(BigDecimal.valueOf(renamed.get().sizeBytes())
+                                .divide(BigDecimal.valueOf(1024L * 1024L), 2, RoundingMode.HALF_UP));
+                    }
+                    relinked++;
                     // The links of the file move with it, so the state of the file is still known.
                     List<String> movedReferences = references.remove(oldUrl);
                     if (movedReferences != null) {
                         references.computeIfAbsent(newUrl, key -> new ArrayList<>()).addAll(movedReferences);
                     }
-                } else {
+                } else if (!massMissing) {
                     file.setStatus(MediaFile.PURGED);
                     file.setReason("File missing from storage");
                     file.setPurgedAt(now);
+                    purged++;
                     // Drop the dead link so exercises show "no media" instead of a broken file.
                     // Only for Cloudinary: its listing is trusted, while a missing disk file may just be a changed storage dir.
                     clearReferences(file.getFileUrl());
+                } else {
+                    // L2: the file looks gone, but too many files look gone at once. The row keeps its
+                    // links, so nothing is lost; the next run with a good listing decides.
+                    keptMissing.add(oldUrl);
                 }
-                continue;
-            }
-            if (missingInCloud) {
-                // L2: the file looks gone, but too many files look gone at once. The row keeps its
-                // links, so nothing is lost; the next run with a good listing decides.
-                keptMissing.add(file.getFileUrl());
                 continue;
             }
             if (managedHere && !diskUrls.contains(file.getFileUrl())) {
@@ -412,6 +443,7 @@ public class MediaCleanupService {
             log.warn("{} media file(s) are not in the listing of Cloudinary and are kept until the "
                     + "listing is trustworthy again: {}", keptMissing.size(), summarise(keptMissing));
         }
+        return new ReconcileOutcome(relinked, restoredFromTrash, purged, keptMissing.size(), cloudListingUsable);
     }
 
     /** True when the URL points inside the trash folder of the Cloudinary account. */
@@ -480,15 +512,42 @@ public class MediaCleanupService {
         if (moved.isPresent()) return moved;
         Optional<CloudFile> byVersion = storage.findFileByVersion(file.getFileUrl(), file.getSizeBytes(), cloudFiles);
         if (byVersion.isPresent()) return byVersion;
-        // A row created from an exercise link has no size yet, so the size check above can never
-        // match it. The version alone is then used, and only when it names a single file.
-        if (file.getSizeBytes() > 0) return Optional.empty();
+        // Seed rows carry a wrong version and a wrong size (or none at all), so the size-based
+        // checks above can never match them. They are matched by file name + category: this
+        // app names its files with UUIDs, so a name that exists exactly once in its category
+        // on the whole account can only be the same file, and a move to the trash folder keeps
+        // the name. The category keeps a video and an image that share a name apart. Only a
+        // single match is trusted; an ambiguous name stays unmatched and keeps its link.
         String version = storage.cloudinaryVersionOf(file.getFileUrl()).orElse(null);
+        String name = baseNameOf(file.getFileUrl());
+        if (name.isEmpty()) return Optional.empty();
+        List<CloudFile> byName = cloudFiles.values().stream()
+                .filter(cloud -> name.equals(baseNameOf(cloud.url())))
+                .filter(cloud -> file.getCategory() == null || cloud.category() == null
+                        || file.getCategory().equals(cloud.category()))
+                .toList();
+        if (byName.size() == 1) return Optional.of(byName.get(0));
+        if (file.getSizeBytes() > 0) return Optional.empty();
+        List<CloudFile> byNameAndVersion = byName.stream()
+                .filter(cloud -> version == null || version.equals(cloud.version()))
+                .toList();
+        if (byNameAndVersion.size() == 1) return Optional.of(byNameAndVersion.get(0));
+        // Fall back to the version alone, only when it names a single file.
         if (version == null) return Optional.empty();
         List<CloudFile> matches = cloudFiles.values().stream()
                 .filter(cloud -> version.equals(cloud.version()))
                 .toList();
         return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+    }
+
+    /** The file name inside a media URL, without its extension; empty when there is none. */
+    private static String baseNameOf(String url) {
+        if (url == null) return "";
+        String clean = url.split("[?#]", 2)[0];
+        int slash = clean.lastIndexOf('/');
+        String name = slash < 0 ? clean : clean.substring(slash + 1);
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
     }
 
     /** How many files of the registry live on Cloudinary. */

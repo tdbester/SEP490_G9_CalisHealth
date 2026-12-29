@@ -151,7 +151,15 @@ class SurveyToScheduleTrackingIntegrationTest {
             assertThat(builder.pickTemplate(profile)).isNotNull();
             assertThat(builder.buildForNextWeek(profile)).isTrue();
 
-            var schedule = scheduleService.currentSchedule(user.getEmail()).orElseThrow();
+            // buildForNextWeek dung ke hoach cho TUAN SAU; vao cuoi thang
+            // (29/12) lich nam o thang sau nen khong the doc qua currentSchedule
+            // (thang hien tai). Doc thang chua ngay dau tien cua lich duoc tao.
+            var plans = scheduleService.allSchedules(user.getEmail());
+            assertThat(plans).isNotEmpty();
+            var schedule = plans.stream()
+                    .filter(s -> s.entries() != null && !s.entries().isEmpty())
+                    .findFirst()
+                    .orElseThrow();
             assertThat(schedule.entries()).isNotEmpty();
         });
     }
