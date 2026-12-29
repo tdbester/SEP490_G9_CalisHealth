@@ -293,6 +293,26 @@ public class AdminStorageService {
         return new DeleteResult(outcome.purged().size(), outcome.freedBytes(), outcome.skipped());
     }
 
+    /**
+     * Runs one reconcile pass right now, without the daily auto-cleanup flag: files that only moved
+     * folder (for example into the Cloudinary trash folder) are moved back and every exercise link is
+     * pointed at them again, so a demo video that shows as missing comes back without a re-upload.
+     * Files that are really gone keep the usual treatment (row purged, dead link cleared), and the
+     * mass-disappearance guard still stops the pass from clearing links when the provider listing
+     * looks wrong.
+     */
+    @Transactional
+    public ReconcileResult reconcileNow(String adminEmail) {
+        User admin = admin(adminEmail);
+        MediaCleanupService.ReconcileOutcome outcome = cleanup.reconcile();
+        log(admin, "Reconciled media storage: " + outcome.relinked() + " file(s) relinked ("
+                + outcome.restoredFromTrash() + " restored from the trash folder), "
+                + outcome.purged() + " file(s) missing for good, "
+                + outcome.keptMissing() + " kept back");
+        return new ReconcileResult(outcome.relinked(), outcome.restoredFromTrash(), outcome.purged(),
+                outcome.keptMissing(), outcome.listingUsable());
+    }
+
     @Transactional
     public DeleteResult emptyTrash(String adminEmail) {
         User admin = admin(adminEmail);

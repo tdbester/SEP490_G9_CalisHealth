@@ -201,7 +201,7 @@ export default function Login() {
 
           <div className="login-field">
             <label className="login-label" htmlFor="login-email">{t("auth.login.email")}</label>
-            <div className="login-input-wrap">
+            <div className="login-input-wrap login-input-wrap--with-icon">
               <MailIcon />
               <input
                 id="login-email"
@@ -220,7 +220,7 @@ export default function Login() {
 
           <div className="login-field">
             <label className="login-label" htmlFor="login-password">{t("auth.login.password")}</label>
-            <div className="login-input-wrap">
+            <div className="login-input-wrap login-input-wrap--with-icon">
               <LockIcon />
               <input
                 id="login-password"

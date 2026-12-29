@@ -194,22 +194,19 @@ public class EquipmentAdapterService {
         List<EquipmentSubstitution> rows =
                 substitutions.findByExerciseCodeAndStatusOrderByPriorityAsc(
                         original.getCode(), "ACTIVE");
-        for (EquipmentSubstitution row : rows) {
-            if (!EquipmentSubstitution.RELATION_EQUIPMENT_VARIANT.equals(row.getRelationType())) {
-                continue;
-            }
-            Exercise candidate = exercises.findByCode(row.getReplacementCode()).orElse(null);
-            if (candidate == null || !candidate.isActive()) {
-                continue;
-            }
-            if (usedReplacements.contains(candidate.getCode())) {
-                continue;
-            }
-            if (EquipmentCodes.isSatisfied(candidate.getEquipment(), owned)) {
-                return candidate;
-            }
-        }
-        return null;
+        // Ưu tiên bài KHÔNG DỤNG CỤ trước, sau mới đến bài cần đúng dụng cụ member có.
+        return rows.stream()
+                .filter(row -> EquipmentSubstitution.RELATION_EQUIPMENT_VARIANT.equals(row.getRelationType()))
+                .map(row -> exercises.findByCode(row.getReplacementCode()).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .filter(Exercise::isActive)
+                .filter(candidate -> !usedReplacements.contains(candidate.getCode()))
+                .filter(candidate -> EquipmentCodes.isSatisfied(candidate.getEquipment(), owned))
+                .min(Comparator
+                        .comparingInt((Exercise candidate) ->
+                                EquipmentCodes.BODYWEIGHT.equals(EquipmentCodes.normalise(candidate.getEquipment())) ? 0 : 1)
+                        .thenComparingInt(row -> rows.indexOf(row)))
+                .orElse(null);
     }
 
     /**

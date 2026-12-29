@@ -26,6 +26,7 @@ import { FIELD_GRID, ReadOnlyField, SectionCard, StatePill, enter } from "../com
 import ProfileAvatarCard from "../components/ProfileAvatarCard";
 import ProfileSecurityCard from "../components/ProfileSecurityCard";
 import FitnessLevelField from "../components/FitnessLevelField";
+import { localizeSeed } from "../utils/seedText";
 import "./ProfilePage.css";
 
 /** Where "Back" returns to, per role. */
@@ -523,7 +524,9 @@ export default function ProfilePage() {
                     displayEmpty: true,
                     // Without this an account with no gender renders a blank box that looks broken.
                     renderValue: (selected) =>
-                      selected || (
+                      selected ? (
+                        t("member.profile.genderOptions." + selected, selected)
+                      ) : (
                         <Box component="span" sx={{ color: CM.textDim }}>
                           {t("member.profile.notSpecified")}
                         </Box>
@@ -539,7 +542,7 @@ export default function ProfilePage() {
                     : ["Male", "Female", "Other", "Prefer not to say"]
                   ).map((option) => (
                     <MenuItem key={option} value={option}>
-                      {option}
+                      {t("member.profile.genderOptions." + option, option)}
                     </MenuItem>
                   ))}
                 </TextField>

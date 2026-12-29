@@ -71,12 +71,12 @@ class MemberScheduleSuggestedPlanTest {
                 mock(com.calishealth.repository.WeeklyRhythmRuleRepository.class),
                 mock(ExerciseRepository.class),
                 mock(EquipmentAdapterService.class),
-                mock(WorkoutVariantResolver.class));
+                mock(WorkoutVariantResolver.class), lenientCompliance());
         service = new MemberScheduleService(schedules, workouts, templates, profiles, users,
                 mock(ExerciseRepository.class), mock(WorkoutRegressionService.class), planner, planSettings,
                 mock(EquipmentAdapterService.class),
                 mock(com.calishealth.repository.SurveySessionRepository.class),
-                mock(WorkoutVariantResolver.class));
+                mock(WorkoutVariantResolver.class), lenientCompliance(), mock(com.calishealth.repository.TodayTrainingRepository.class));
         lenient().when(planSettings.effectiveDaysPerWeek(anyLong())).thenReturn(0);
     }
 
@@ -240,5 +240,35 @@ class MemberScheduleSuggestedPlanTest {
         int added = service.applySuggestedPlan(EMAIL);
 
         assertThat(added).isZero();
+    }
+
+    /** Compliance service giả lập: luôn coi workout/bài là hợp lệ để test các nhánh nghiệp vụ khác. */
+    private static DailyPlanComplianceService lenientCompliance() {
+        return new DailyPlanComplianceService(
+                org.mockito.Mockito.mock(EquipmentAdapterService.class),
+                org.mockito.Mockito.mock(WorkoutVariantResolver.class),
+                org.mockito.Mockito.mock(com.calishealth.repository.ExerciseRepository.class)) {
+            @Override public java.util.List<String> allowedEquipment(java.util.Collection<String> owned) {
+                return java.util.List.of("BODYWEIGHT_ONLY");
+            }
+            @Override public boolean isAllowed(String ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean exerciseAllowed(com.calishealth.models.Exercise ex, java.util.Collection<String> owned) { return true; }
+            @Override public boolean allExercisesAllowed(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned) { return true; }
+            @Override public boolean isSystemCompliant(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned, Long id) { return true; }
+            @Override public com.calishealth.dtos.EquipmentDtos.AdaptationResult adaptStrict(com.calishealth.models.WorkoutEntry w, java.util.Collection<String> owned, Long id) {
+                return com.calishealth.dtos.EquipmentDtos.AdaptationResult.empty();
+            }
+            @Override public com.calishealth.models.WorkoutEntry resolveCompliantWorkout(
+                    com.calishealth.models.WorkoutEntry base, com.calishealth.models.WorkoutEntry variant,
+                    java.util.Collection<String> owned, Long id) { return variant != null ? variant : base; }
+            @Override public java.util.Map<String, com.calishealth.models.WorkoutEntry> resolveCompliantVariants(
+                    java.util.Collection<com.calishealth.models.WorkoutEntry> bases,
+                    com.calishealth.models.DailyPlanTemplate template,
+                    java.util.Collection<String> owned, Long id) {
+                java.util.Map<String, com.calishealth.models.WorkoutEntry> map = new java.util.LinkedHashMap<>();
+                if (bases != null) for (com.calishealth.models.WorkoutEntry b : bases) if (b != null && b.getCode() != null) map.put(b.getCode(), b);
+                return map;
+            }
+        };
     }
 }

@@ -101,16 +101,23 @@ class BodyweightOnlyWorkoutAdaptationIntegrationTest {
     }
 
     @Test
-    @DisplayName("Cac bai bodyweight moi deu la BODYWEIGHT_ONLY va dang active")
+    @DisplayName("Cac bai bodyweight moi deu la BODYWEIGHT_ONLY hoac BENCH va dang active")
     void newBodyweightExercisesAreActiveAndBodyweightOnly() {
         for (String code : List.of(
                 "EX_304", "EX_305", "EX_306", "EX_307", "EX_308", "EX_309", "EX_310")) {
             Exercise exercise = exercises.findByCode(code).orElse(null);
             assertThat(exercise).as("Bai %s phai ton tai", code).isNotNull();
             assertThat(exercise.isActive()).as("Bai %s phai active", code).isTrue();
+            // V165: EX_305 "Bench Triceps Dip" YEU CAU BENCH (khong con gan
+            // BODYWEIGHT_ONLY sai), cac bai con lai deu khong can dung cu.
             assertThat(EquipmentCodes.normalise(exercise.getEquipment()))
-                    .as("Bai %s phai la BODYWEIGHT_ONLY", code)
-                    .isEqualTo(EquipmentCodes.BODYWEIGHT);
+                    .as("Bai %s phai la BODYWEIGHT_ONLY hoac BENCH (EX_305)", code)
+                    .isIn(EquipmentCodes.BODYWEIGHT, "BENCH");
+            if ("EX_305".equals(code)) {
+                assertThat(EquipmentCodes.normalise(exercise.getEquipment()))
+                        .as("EX_305 Bench Triceps Dip phai can BENCH")
+                        .isEqualTo("BENCH");
+            }
         }
     }
 

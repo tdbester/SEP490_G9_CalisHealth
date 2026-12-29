@@ -38,7 +38,6 @@ public class WorkoutVariantResolver {
     /** WO-MIN-15-PULL-BEG-HLT-DB -> [minutes=15, slot=PULL, level=BEG, goal=HLT, suffix=DB]. */
     private static final Pattern CODE = Pattern.compile(
             "^WO-MIN-(\\d+)-([A-Z]+)-([A-Z]+)-([A-Z]+)(?:-(BW|DB|BAR|DIP))?$");
-    private static final Pattern SLOT_RULE = Pattern.compile("^WO-MIN-(\\d+)-([A-Z]+)-([A-Z]+)-([A-Z]+)$");
 
     private static final String SUFFIX_BW = "BW";
     private static final String SUFFIX_DB = "DB";
@@ -80,7 +79,6 @@ public class WorkoutVariantResolver {
      * Chọn variant cho workout gốc của một ngày template. Không đổi dữ liệu
      * template — chỉ mã trả về cho luồng member.
      */
-    @Transactional(readOnly = true)
     public WorkoutEntry resolve(
             WorkoutEntry base,
             DailyPlanTemplate template,
@@ -98,13 +96,42 @@ public class WorkoutVariantResolver {
                 : Integer.parseInt(parsed.group(1));
         String prefix = parsed.group(2) + "-" + parsed.group(3) + "-" + parsed.group(4) + "-";
 
+        List<String> allowed = new java.util.ArrayList<>();
+        allowed.add(EquipmentCodes.BODYWEIGHT);
+        if (ownedEquipment != null) {
+            for (String code : ownedEquipment) {
+                if (code != null && !code.isBlank()) {
+                    allowed.add(EquipmentCodes.normalise(code));
+                }
+            }
+        }
         for (String suffix : preferredSuffixes(ownedEquipment)) {
             WorkoutEntry candidate = load("WO-MIN-" + minutes + "-" + prefix + suffix, byCode);
-            if (candidate != null) {
+            if (candidate == null) {
+                continue;
+            }
+            // Variant chỉ được chọn khi MỌI bài trong nó đều hợp lệ với dụng cụ member.
+            boolean allAllowed = candidate.getExercises().stream()
+                    .filter(java.util.Objects::nonNull)
+                    .map(com.calishealth.models.WorkoutExerciseItem::getExercise)
+                    .filter(java.util.Objects::nonNull)
+                    .allMatch(ex -> EquipmentCodes.isSatisfied(ex.getEquipment(), allowed));
+            if (allAllowed) {
                 return candidate;
             }
         }
-        return base;
+        // Khi template vẫn lưu mã đã có hậu tố (dữ liệu cũ trước V165), thử ép
+        // resolve theo từng suffix trước; nếu vẫn không có variant sạch, trả về
+        // workout gốc để EquipmentAdapterService còn đường thay thế từng bài.
+        if (base.getExercises().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(com.calishealth.models.WorkoutExerciseItem::getExercise)
+                .filter(java.util.Objects::nonNull)
+                .allMatch(ex -> EquipmentCodes.isSatisfied(ex.getEquipment(), allowed))) {
+            return base;
+        }
+        WorkoutEntry baseWorkout = load("WO-MIN-" + minutes + "-" + prefix, byCode);
+        return baseWorkout != null ? baseWorkout : base;
     }
 
     /**
@@ -134,10 +161,10 @@ public class WorkoutVariantResolver {
                         Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, java.util.LinkedHashMap::new));
     }
 
-    /** Chỉ resolve workout gốc; variant đã chọn và mã ngoài hệ thống giữ nguyên. */
+    /** Chỉ resolve workout WO-MIN; variant đã chọn và mã ngoài hệ thống giữ nguyên. */
     private boolean isBaseCode(WorkoutEntry workout) {
         return workout != null && workout.getCode() != null
-                && SLOT_RULE.matcher(workout.getCode().trim().toUpperCase(Locale.ROOT)).matches();
+                && CODE.matcher(workout.getCode().trim().toUpperCase(Locale.ROOT)).matches();
     }
 
     private WorkoutEntry load(String code, Function<String, WorkoutEntry> byCode) {

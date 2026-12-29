@@ -160,6 +160,18 @@ public class AdminStorageDtos {
 
     public record DeleteResult(int deleted, long freedBytes, int skipped) {}
 
+    /**
+     * What one manual media reconcile pass did (Admin > Storage > Cleanup > "Reconcile now").
+     *
+     * @param relinked          dead exercise links pointed back at files that only moved folder / were renamed on Cloudinary
+     * @param restoredFromTrash of the relinked files, how many were moved back from the Cloudinary trash folder
+     * @param purged            rows whose file is really gone; their links were cleared
+     * @param keptMissing       rows kept because too many files looked gone at once (the listing is not trusted)
+     * @param listingUsable     whether the Cloudinary listing could be trusted in this pass
+     */
+    public record ReconcileResult(int relinked, int restoredFromTrash, int purged, int keptMissing,
+                                  boolean listingUsable) {}
+
     // ---- Upload limits tab ----
 
     public record Settings(

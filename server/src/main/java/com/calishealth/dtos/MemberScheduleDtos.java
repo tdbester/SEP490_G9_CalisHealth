@@ -176,14 +176,25 @@ public final class MemberScheduleDtos {
              */
             boolean pendingChange,
             /** Ngày áp dụng giá trị đang chờ (thứ 2 của tuần tới); null khi không chờ. */
-            LocalDate effectiveFrom
+            LocalDate effectiveFrom,
+            /** true khi member đã hoàn thành ít nhất một buổi tập hôm nay -> khoá ô hôm nay. */
+            boolean todayTrainingCompleted
     ) {
         /** Ctor cũ — tuần không có thay đổi đang chờ. */
         public WeekRuleResponse(LocalDate weekStart, LocalDate weekEnd, int maxDaysPerWeek, int usedDays,
                                 int usedWorkouts, boolean daysLimitReached,
                                 List<ScheduleEntryResponse> entries) {
             this(weekStart, weekEnd, maxDaysPerWeek, usedDays, usedWorkouts, daysLimitReached,
-                    entries, false, null);
+                    entries, false, null, false);
+        }
+
+        /** Ctor trung gian — giữ tương thích các test/caller cũ có pendingChange. */
+        public WeekRuleResponse(LocalDate weekStart, LocalDate weekEnd, int maxDaysPerWeek, int usedDays,
+                                int usedWorkouts, boolean daysLimitReached,
+                                List<ScheduleEntryResponse> entries,
+                                boolean pendingChange, LocalDate effectiveFrom) {
+            this(weekStart, weekEnd, maxDaysPerWeek, usedDays, usedWorkouts, daysLimitReached,
+                    entries, pendingChange, effectiveFrom, false);
         }
     }
 

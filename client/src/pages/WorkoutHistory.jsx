@@ -55,9 +55,11 @@ function summarizeFallback(workouts) {
 export default function WorkoutHistory() {
   const { t, i18n } = useTranslation();
   const vietnamese = String(i18n.language || "").toLowerCase().startsWith("vi");
-  const dateInputRef = useRef(null);
-  // null = mặc định 3 ngày gần nhất; có ngày = filter theo ngày đó ở icon lịch.
-  const [date, setDate] = useState(null);
+  const fromInputRef = useRef(null);
+  const toInputRef = useRef(null);
+  // Chưa chọn khoảng = mặc định 3 ngày gần nhất; có from/to = lọc theo khoảng ngày.
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [selected, setSelected] = useState(null);
   const [allData, setAllData] = useState(null);
   const [filteredData, setFilteredData] = useState(null);
@@ -95,36 +97,35 @@ export default function WorkoutHistory() {
     };
   }, []);
 
-  // Đã chọn ngày ở icon lịch -> lấy đúng ngày đó.
+  // Khi có ít nhất một đầu của khoảng ngày -> lấy toàn bộ lịch sử rồi lọc theo khoảng
+  // (backend chỉ hỗ trợ lọc 1 ngày, nên giữ nguyên toàn bộ lịch sử để tính 5 thẻ tổng).
+  const hasRange = Boolean(fromDate || toDate);
   useEffect(() => {
-    if (!date) {
+    if (!hasRange) {
       setFilteredData(null);
-      return undefined;
+      return;
     }
-    let cancelled = false;
-    trackingApi
-      .getWorkoutHistory({ date })
-      .then((res) => {
-        if (!cancelled) {
-          setFilteredData(res);
-          setLoadError(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [date]);
+    setFilteredData(allData);
+  }, [hasRange, allData]);
 
   const sortDesc = (list) =>
     [...(list || [])].sort((a, b) => dayjs(b.completedAt).valueOf() - dayjs(a.completedAt).valueOf());
 
   const allWorkouts = useMemo(() => sortDesc(allData?.workouts), [allData]);
-  const filteredWorkouts = useMemo(() => sortDesc(filteredData?.workouts), [filteredData]);
+  const filteredWorkouts = useMemo(() => {
+    const source = sortDesc(filteredData?.workouts);
+    if (!hasRange) return source;
+    // Từ ngày fromDate đến ngày toDate (tính cả 2 đầu); nếu bỏ trống một đầu thì không giới hạn đầu đó.
+    return source.filter((w) => {
+      const day = dayjs(w.completedAt).format("YYYY-MM-DD");
+      if (fromDate && day < fromDate) return false;
+      if (toDate && day > toDate) return false;
+      return true;
+    });
+  }, [filteredData, hasRange, fromDate, toDate]);
 
-  const summaryFromApi = allData?.summary || filteredData?.summary;
+  // 5 thẻ tổng luôn tính trên toàn bộ lịch sử, không đổi theo khoảng ngày đang lọc.
+  const summaryFromApi = allData?.summary;
   const computedAvg = useMemo(() => {
     const withAccuracy = allWorkouts.filter((w) => w.accuracy != null);
     return withAccuracy.length
@@ -142,22 +143,20 @@ export default function WorkoutHistory() {
 
   const latestId = allWorkouts[0]?.id;
 
-  // Nhóm theo ngày: mặc định 3 ngày gần nhất có buổi tập; đã filter thì 1 ngày.
+  // Nhóm theo ngày: mặc định 3 ngày gần nhất có buổi tập; đã lọc khoảng thì mọi ngày trong khoảng.
   const groups = useMemo(() => {
-    if (date) {
-      return filteredWorkouts.length ? [{ date, workouts: filteredWorkouts }] : [];
-    }
     const byDay = new Map();
-    allWorkouts.forEach((w) => {
+    (hasRange ? filteredWorkouts : allWorkouts).forEach((w) => {
       const key = dayjs(w.completedAt).format("YYYY-MM-DD");
       if (!byDay.has(key)) byDay.set(key, []);
       byDay.get(key).push(w);
     });
-    const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a)).slice(0, 3);
-    return days.map((d) => ({ date: d, workouts: byDay.get(d) }));
-  }, [date, allWorkouts, filteredWorkouts]);
+    const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
+    const shown = hasRange ? days : days.slice(0, 3);
+    return shown.map((d) => ({ date: d, workouts: byDay.get(d) }));
+  }, [hasRange, allWorkouts, filteredWorkouts]);
 
-  const isFiltered = Boolean(date);
+  const isFiltered = hasRange;
 
   const stats = [
     { label: t("member.history.statWorkouts"), value: summary.totalWorkouts, icon: FitnessCenterRoundedIcon, tone: "purple" },
@@ -188,18 +187,21 @@ export default function WorkoutHistory() {
     },
   ];
 
-  // Bộ lọc ngày dùng <input type="date"> hiển thị trực tiếp (bấm/chạm là trình
-  // duyệt tự mở picker) thay vì nút icon + input ẩn 1px: input ẩn + showPicker()
-  // không hoạt động trên iOS Safari, Cốc Cốc Android và Firefox Android.
-  const openDatePicker = () => {
-    const input = dateInputRef.current;
-    if (!input) return;
-    try {
-      if (typeof input.showPicker === "function") input.showPicker();
-      else input.focus();
-    } catch {
-      input.focus();
-    }
+  // Hai ô <input type="date"> hiển thị trực tiếp (bấm/chạm là trình duyệt tự mở picker)
+  // thay vì input ẩn + showPicker(): cách ẩn không hoạt động trên iOS Safari,
+  // Cốc Cốc Android và Firefox Android. Ngày kết thúc không vượt quá hôm nay,
+  // ngày bắt đầu không vượt quá ngày kết thúc đang chọn.
+  const clearRange = () => {
+    setFromDate("");
+    setToDate("");
+  };
+  const onFromChange = (value) => {
+    setFromDate(value);
+    if (value && toDate && value > toDate) setToDate(value);
+  };
+  const onToChange = (value) => {
+    setToDate(value);
+    if (value && fromDate && fromDate > value) setFromDate(value);
   };
 
   const renderRow = (workout) => {
@@ -272,36 +274,51 @@ export default function WorkoutHistory() {
 
       <div className="wh-toolbar">
         <h2 className="wh-day-title">
-          {isFiltered ? dayTitle(date) : t("member.history.last3Days", { defaultValue: "Last 3 days" })}
+          {isFiltered
+            ? t("member.history.dateRangeTitle", {
+                from: fromDate ? formatDateShort(fromDate, vietnamese) : "…",
+                to: toDate ? formatDateShort(toDate, vietnamese) : "…",
+              })
+            : t("member.history.last3Days", { defaultValue: "Last 3 days" })}
         </h2>
 
         <div className="wh-filters">
           {isFiltered && (
             <span className="wh-date-chip">
-              {formatDateShort(date, vietnamese)}
-              <button type="button" aria-label={t("member.history.backToToday")} onClick={() => setDate(null)}>
+              {t("member.history.dateRangeChip", {
+                from: fromDate ? formatDateShort(fromDate, vietnamese) : "…",
+                to: toDate ? formatDateShort(toDate, vietnamese) : "…",
+              })}
+              <button type="button" aria-label={t("member.history.clearDateRange")} onClick={clearRange}>
                 <CloseRoundedIcon />
               </button>
             </span>
           )}
-          <div className="wh-date-picker">
-            <button
-              type="button"
-              className={`wh-icon-btn ${isFiltered ? "active" : ""}`}
-              aria-label={t("member.history.searchByDate")}
-              onClick={openDatePicker}
-            >
-              <CalendarTodayOutlinedIcon />
-            </button>
-            <input
-              ref={dateInputRef}
-              type="date"
-              tabIndex={-1}
-              aria-hidden="true"
-              max={todayStr()}
-              value={date || ""}
-              onChange={(e) => setDate(e.target.value || null)}
-            />
+          <div className="wh-date-range">
+            <CalendarTodayOutlinedIcon className="wh-date-picker__icon" />
+            <label className="wh-date-picker">
+              <span>{t("member.history.fromDate")}</span>
+              <input
+                ref={fromInputRef}
+                type="date"
+                aria-label={t("member.history.fromDate")}
+                max={toDate || todayStr()}
+                value={fromDate}
+                onChange={(e) => onFromChange(e.target.value)}
+              />
+            </label>
+            <span className="wh-date-range__dash">–</span>
+            <label className="wh-date-picker">
+              <span>{t("member.history.toDate")}</span>
+              <input
+                ref={toInputRef}
+                type="date"
+                aria-label={t("member.history.toDate")}
+                max={todayStr()}
+                value={toDate}
+                onChange={(e) => onToChange(e.target.value)}
+              />
+            </label>
           </div>
         </div>
       </div>
@@ -311,7 +328,7 @@ export default function WorkoutHistory() {
           {loadError
             ? t("member.history.loadFailed")
             : isFiltered
-              ? t("member.history.emptyDay")
+              ? t("member.history.emptyRange")
               : t("member.history.emptyHistory", { defaultValue: t("member.history.emptyToday") })}
         </p>
       ) : (

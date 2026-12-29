@@ -36,7 +36,7 @@ function placeCard(rect, placement, cardHeight) {
 
   // Màn hình hẹp hoặc vùng sáng quá cao: chỉ có thể đặt trên/dưới, và nếu cả hai
   // đều không đủ chỗ thì thu nhỏ card chứ không để nó đè lên phần đang làm sáng.
-  if (viewportWidth < 720) {
+      if (viewportWidth <= 768) {
     const width = Math.min(viewportWidth - CARD_MARGIN * 2, CARD_MAX_WIDTH);
     if (spaceBottom >= cardHeight) {
       return { left: (viewportWidth - width) / 2, top: spotBottom + SAFE_GAP, width };

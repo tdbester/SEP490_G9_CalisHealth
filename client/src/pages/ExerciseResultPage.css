@@ -41,12 +41,18 @@
 
 /* ------------------------------------------------------------------ head */
 .rs-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-areas:
+    "icon title"
+    "icon meta";
   align-items: center;
-  gap: 16px;
+  column-gap: 16px;
+  row-gap: 4px;
 }
 
 .rs-head-icon {
+  grid-area: icon;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -64,10 +70,19 @@
 }
 
 .rs-title {
+  grid-area: title;
   margin: 0;
   font-size: 26px;
   line-height: 1.2;
   font-weight: 700;
+}
+
+.rs-head-meta {
+  grid-area: meta;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
 }
 
 /* ------------------------------------------------------------------ grid */
@@ -494,6 +509,31 @@
 
 /* ------------------------------------------------------------------ responsive */
 @media (max-width: 1080px) {
+  .rs-head {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: center;
+  }
+
+  .rs-head-icon {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .rs-title {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 20px;
+  }
+
+  .rs-head-meta {
+    grid-row: 2;
+    grid-column: 2;
+    margin: 0;
+  }
+
   .rs-grid {
     grid-template-columns: minmax(0, 1fr);
   }

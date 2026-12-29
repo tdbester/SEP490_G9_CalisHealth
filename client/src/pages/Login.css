@@ -16,7 +16,7 @@
       #090518 100%
     );
   font-family: var(--font-app);
-  padding: 32px 24px;
+  padding: calc(32px + var(--safe-top, 0px)) calc(24px + var(--safe-right, 0px)) calc(32px + var(--safe-bottom, 0px)) calc(24px + var(--safe-left, 0px));
   box-sizing: border-box;
   font-feature-settings: "liga" 1, "calt" 1, "tnum" 1;
   font-variant-ligatures: common-ligatures contextual;
@@ -206,9 +206,6 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  position: relative;
-  top: -0.5px;
-  left: -20.5px;
   background: transparent;
   border: none;
   outline: none;
@@ -413,9 +410,9 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .login {
-    padding: 16px;
+    padding: calc(16px + var(--safe-top, 0px)) calc(16px + var(--safe-right, 0px)) calc(16px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px));
   }
   .login-back {
     max-width: 440px;
@@ -431,15 +428,13 @@
     padding: 0 20px;
   }
   .login-input {
-    font-size: 18px;
-    /* Dịch placeholder/chữ nhập sang phải vài px trên mobile: độ lệch trái
-       -20.5px của desktop khiến placeholder đè lên icon và tràn ra lề trái
-       khi padding hai bên đã bị thu hẹp (20px). */
-    left: -6px;
+    font-size: 16px;
   }
-  /* Ô có icon (màn Đăng nhập): giữ khoảng cách icon -> chữ vừa phải. */
-  .login-input-wrap:has(> .login-input-icon) .login-input {
-    left: -14px;
+  /* Không dùng left âm trên input: Safari iOS neo quick-fill popup theo
+     vị trí input nên làm gợi ý bị thụt sâu. Khoảng cách icon được giữ
+     bằng margin-right của .login-input-icon. */
+  .login-input-wrap--with-icon .login-input {
+    left: 0;
   }
   .login-submit {
     font-size: 18px;
@@ -454,7 +449,7 @@
    320px -> thu nho chu logo va giam khoang cach de khong tran ngang. */
 @media (max-width: 400px) {
   .login {
-    padding: 12px;
+    padding: calc(12px + var(--safe-top, 0px)) calc(12px + var(--safe-right, 0px)) calc(12px + var(--safe-bottom, 0px)) calc(12px + var(--safe-left, 0px));
   }
 
   .login-card {
@@ -498,15 +493,6 @@
     padding: 0 14px;
   }
 
-  /* Padding trái chỉ còn 14px: dịch placeholder phải ít hơn (ô không icon
-     cách mép trong ~10px; ô có icon giữ khe hở ~7px sau icon). */
-  .login-input {
-    left: -4px;
-  }
-
-  .login-input-wrap:has(> .login-input-icon) .login-input {
-    left: -7px;
-  }
 
   .login-input-icon {
     margin-right: 14px;

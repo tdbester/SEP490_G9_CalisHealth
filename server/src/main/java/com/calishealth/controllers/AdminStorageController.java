@@ -42,6 +42,15 @@ public class AdminStorageController {
         return service.restore(a.getName(), r.ids());
     }
 
+    /**
+     * Reconciles the registry with Cloudinary right now (no ids): files that only moved folder are
+     * moved back and their links repaired. Independent of the daily auto-cleanup setting.
+     */
+    @PostMapping("/media/reconcile")
+    public ReconcileResult reconcile(Authentication a) {
+        return service.reconcileNow(a.getName());
+    }
+
     @PostMapping("/media/{id}/extend")
     public MediaItem extend(Authentication a, @PathVariable Long id, @Valid @RequestBody ExtendRequest r) {
         return service.extend(a.getName(), id, r.days());

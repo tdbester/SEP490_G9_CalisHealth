@@ -29,6 +29,7 @@
 .report-modal {
   width: min(720px, 100%);
   max-height: min(94vh, 860px);
+  max-height: min(94dvh, 860px);
   display: flex;
   flex-direction: column;
   padding: 18px 22px 20px;

@@ -689,6 +689,22 @@ class AdminStorageServiceTest {
     }
 
     @Test
+    @DisplayName("Reconcile now: chạy reconcile và trả về số liệu relinked/restored/purged")
+    void reconcileNowRunsCleanupReconcile() {
+        stubAdmin();
+        when(cleanup.reconcile()).thenReturn(new MediaCleanupService.ReconcileOutcome(382, 382, 0, 0, true));
+
+        var result = service.reconcileNow(ADMIN);
+
+        verify(cleanup).reconcile();
+        assertEquals(382, result.relinked());
+        assertEquals(382, result.restoredFromTrash());
+        assertEquals(0, result.purged());
+        assertEquals(0, result.keptMissing());
+        assertTrue(result.listingUsable());
+    }
+
+    @Test
     @DisplayName("Refresh usage: chụp snapshot và trả về overview")
     void refreshUsageTakesSnapshot() {
         stubAdmin();

@@ -116,9 +116,9 @@ class SurveyProfileSyncCoverageBoostTest {
         sync.apply(user, Map.of("AVAILABLE_EQUIPMENT", text("12345")), null);
         assertThat(EquipmentCodes.parse(profile.getAvailableEquipment()))
                 .containsExactly("BODYWEIGHT_ONLY");
-        sync.apply(user, Map.of("AVAILABLE_EQUIPMENT", array("[123,456]")), null);
+        sync.apply(user, Map.of("AVAILABLE_EQUIPMENT", array("[]")), null);
         assertThat(EquipmentCodes.parse(profile.getAvailableEquipment()))
-                .containsExactly("BODYWEIGHT_ONLY");
+                .isEmpty();
     }
 
     @Test

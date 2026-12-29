@@ -308,10 +308,56 @@
 
 @media (max-width: 768px) {
   .suggestion-page {
-    padding: 16px 14px 30px;
+    padding: 16px 12px 30px;
+  }
+
+  .suggestion-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .suggestion-back {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .suggestion-title {
+    flex: 1 1 100%;
+    font-size: 18px;
   }
 
   .suggestion-calendar {
-    padding: 16px 12px;
+    padding: 16px 10px;
+  }
+
+  .suggestion-calendar .plan-preview-grid {
+    gap: 4px;
+  }
+}
+
+/* Đảm bảo 7 cột lịch tháng luôn vừa khung trên màn hẹp (iPhone SE 375px):
+   7 × 40 + 6 × 3 = 298px < 323px khung nội dung. */
+@media (max-width: 420px) {
+  .suggestion-page {
+    padding: 12px 10px 24px;
+  }
+
+  .suggestion-calendar {
+    padding: 12px 8px;
+  }
+
+  .suggestion-calendar .plan-preview-grid {
+    gap: 3px;
+  }
+
+  .suggestion-calendar .plan-preview-weekdays span {
+    font-size: 10px;
+  }
+
+  .suggestion-calendar .plan-preview-day {
+    height: 38px;
+    min-width: 0;
+    font-size: 13px;
   }
 }

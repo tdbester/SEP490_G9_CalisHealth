@@ -15,10 +15,12 @@ import com.calishealth.repository.DailyPlanTemplateRepository;
 import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.WeeklyRhythmRuleRepository;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.DayOfWeek;
@@ -46,8 +48,27 @@ class WeeklySchedulePlannerTest {
     @Mock private EquipmentAdapterService adapter;
 
     @Mock private WorkoutVariantResolver variantResolver;
-
+    private DailyPlanComplianceService compliance;
     @InjectMocks private WeeklySchedulePlanner planner;
+
+    @BeforeEach
+    void wireCompliance() {
+        compliance = org.mockito.Mockito.spy(new DailyPlanComplianceService(
+                adapter, variantResolver, exercises));
+        org.mockito.Mockito.lenient().when(compliance.resolveCompliantVariants(any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    java.util.Collection<com.calishealth.models.WorkoutEntry> bases = inv.getArgument(0);
+                    java.util.Map<String, com.calishealth.models.WorkoutEntry> result = new java.util.LinkedHashMap<>();
+                    if (bases != null) {
+                        for (com.calishealth.models.WorkoutEntry base : bases) {
+                            if (base != null && base.getCode() != null) result.put(base.getCode(), base);
+                        }
+                    }
+                    return result;
+                });
+        org.mockito.Mockito.lenient().when(compliance.exerciseAllowed(any(), any())).thenReturn(true);
+        planner = new WeeklySchedulePlanner(templates, rules, exercises, adapter, variantResolver, compliance);
+    }
 
     private static DailyPlanTemplate template(long id, String level, String goal, int days,
                                               int minutes, boolean active, LocalDateTime updatedAt) {

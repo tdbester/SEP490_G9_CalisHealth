@@ -10,6 +10,8 @@ import api from "./client";
  *   POST   /admin/storage/media/trash    body { ids }   -> { trashed, purged, freedBytes, skipped, purgeAt }
  *          soft delete: the file stays on disk until purgeAt (settings.trashRetentionDays; 0 = purge now)
  *   POST   /admin/storage/media/restore  body { ids }   -> { restored, graceDays }
+ *   POST   /admin/storage/media/reconcile               -> { relinked, restoredFromTrash, purged, keptMissing, listingUsable }
+ *          repairs exercise links whose file only moved folder on Cloudinary (no re-upload)
  *   POST   /admin/storage/media/{id}/extend body { days } -> media
  *   DELETE /admin/storage/media  body { ids }          -> { deleted, freedBytes, skipped }   (hard delete, TRASHED only)
  *   DELETE /admin/storage/trash                        -> { deleted, freedBytes, skipped }   (empty trash)
@@ -51,6 +53,7 @@ export const adminStorageApi = {
       .then((res) => res.data),
   trashMedia: (ids) => api.post("/admin/storage/media/trash", { ids }).then((res) => res.data),
   restoreMedia: (ids) => api.post("/admin/storage/media/restore", { ids }).then((res) => res.data),
+  reconcileMedia: () => api.post("/admin/storage/media/reconcile").then((res) => res.data),
   extendRetention: (id, days) => api.post(`/admin/storage/media/${id}/extend`, { days }).then((res) => res.data),
   deleteMedia: (ids) => api.delete("/admin/storage/media", { data: { ids } }).then((res) => res.data),
   emptyTrash: () => api.delete("/admin/storage/trash").then((res) => res.data),

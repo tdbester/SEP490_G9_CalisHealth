@@ -41,18 +41,98 @@
   padding: 20px 24px 8px;
 }
 
+/* Thanh điều khiển camera nằm TRÊN khung video (không đè lên khung hình). */
+.pt-camera-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #2d2550;
+  background: #140f2a;
+}
+
+.pt-camera-toolbar__select {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(60%, 200px);
+  padding: 2px 6px;
+  border: 1px solid #3a2f70;
+  border-radius: 10px;
+  background: rgba(8, 6, 20, 0.9);
+}
+
+.pt-camera-toolbar__select select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #e9e3ff;
+  font-family: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.pt-camera-toolbar .pt-cam-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Badge LIVE + FPS đè trên video */
 .pt-stage-overlay-head {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px;
   pointer-events: none;
+}
+
+.pt-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.pt-cam-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #3a2f70;
+  border-radius: 10px;
+  background: rgba(17, 16, 36, 0.86);
+  color: #e9e3ff;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-cam-btn:hover {
+  background: rgba(45, 36, 88, 0.95);
+}
+
+.pt-cam-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .pt-live {
@@ -97,12 +177,9 @@
   pointer-events: none;
 }
 
-.pt-video {
+.pt-video.is-mirrored,
+.pt-canvas.is-mirrored {
   transform: scaleX(-1); /* camera selfie: lật ngược để member thấy giống gương */
-}
-
-.pt-canvas {
-  transform: scaleX(-1);
 }
 
 /* Tooltip góc khớp bám theo đầu gối */
@@ -133,16 +210,79 @@
   font-size: 0.875rem;
   text-align: center;
   padding: 24px;
+  z-index: 2;
 }
 
 .pt-overlay--soft {
   background: rgba(9, 7, 20, 0.55);
 }
 
+/* Overlay loi camera luon nam tren cung de nut Doi camera / Thu lai khong bi che. */
+.pt-overlay--camera {
+  z-index: 6;
+  background: rgba(9, 7, 20, 0.88);
+}
+
+.pt-overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.pt-overlay__btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #3a2f70;
+  border-radius: 10px;
+  background: rgba(36, 29, 69, 0.92);
+  color: #e9e3ff;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-overlay__btn:hover {
+  background: rgba(60, 47, 112, 0.95);
+}
+
+.pt-overlay__btn--primary {
+  background: linear-gradient(135deg, #a855f7, #7c3aed);
+  border-color: transparent;
+  color: #fff;
+}
+
+.pt-overlay__btn--primary:hover {
+  filter: brightness(1.1);
+}
+
+.pt-overlay__select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #b4aedb;
+}
+
+.pt-overlay__select select {
+  min-height: 44px;
+  max-width: min(320px, 100%);
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #3a2f70;
+  background: #111024;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+}
+
 .pt-preparation {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;

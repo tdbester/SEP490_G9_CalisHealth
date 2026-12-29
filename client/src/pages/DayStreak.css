@@ -465,13 +465,13 @@
 }
 
 /* ── Responsive ───────────────────────────────────────────────── */
-@media (max-width: 850px) {
+@media (max-width: 900px) {
   .streak-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .streak-page-head {
     gap: 14px;
     margin-bottom: 16px;

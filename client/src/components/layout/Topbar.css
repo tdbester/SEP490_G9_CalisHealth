@@ -1,23 +1,20 @@
-/* Topbar.css - Match Figma JSON exactly */
+/* Topbar.css - CalisHealth member/guest topbar */
 :root {
-  /* ── Topbar ── */
   --topbar-height: 56px;
   --topbar-bg: #1A1230;
   --topbar-border: #2D2550;
-  /* ── Sidebar ── */
   --sidebar-width: 220px;
   --sidebar-bg: #1A1230;
   --sidebar-border: #2D2550;
   --nav-text: #A89BD0;
   --nav-text-active: #FFFFFF;
-  /* ── Shared ── */
   --button-bg: #1A1230;
   --button-border: #3B2A6B;
   --text-white: #FFFFFF;
   --gradient-icon: linear-gradient(135deg, #B44CFF 0%, #FF7799 100%);
 }
 
-/* ── Responsive topbar height ───────────────────────────────── */
+/* Responsive topbar height */
 @media (max-width: 768px) {
   :root { --topbar-height: 44px; }
 }
@@ -35,19 +32,18 @@
   top: 0;
   left: 0;
   width: 100%;
-  /* Cộng thêm inset tai thỏ để nội dung không bị notch che khi viewport-fit=cover. */
   height: calc(var(--topbar-height) + var(--safe-top, 0px));
-  padding-top: var(--safe-top, 0px);
-  padding-left: calc(16px + var(--safe-left, 0px));
-  padding-right: calc(16px + var(--safe-right, 0px));
-  /* Topbar needs explicit dark bg when parent is light */
   background-color: #1A1230 !important;
   border-bottom: 1px solid var(--topbar-border);
   z-index: 1300;
   display: flex;
   align-items: center;
-  padding: 0 16px;
   box-sizing: border-box;
+  /* Safe-area phải nằm SAU shorthand để không bị ghi đè. */
+  padding: 0 16px;
+  padding-top: var(--safe-top, 0px);
+  padding-left: calc(16px + var(--safe-left, 0px));
+  padding-right: calc(16px + var(--safe-right, 0px));
 }
 
 .topbar-logo {
@@ -59,6 +55,7 @@
   border: 0;
   padding: 0;
   font: inherit;
+  min-width: 0;
 }
 
 .topbar-logo-icon {
@@ -70,11 +67,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .topbar-logo-icon svg {
   font-size: 20px;
-  /* Gradient text via background-clip */
   background: var(--gradient-icon);
   -webkit-background-clip: text;
   background-clip: text;
@@ -402,10 +399,7 @@
   font: inherit;
 }
 
-/*
- * Language switcher in the top bar: a small VI / EN toggle. It is always visible, so a guest can
- * switch the language too (a guest has no account menu to open).
- */
+/* Language switcher in the top bar: small VI / EN toggle for guests only. */
 .topbar-lang {
   display: inline-flex;
   align-items: center;
@@ -537,22 +531,17 @@
   opacity: 0.65;
 }
 
+/* -------------------------------------------------------------------------
+ * Mobile topbar: một hệ kích thước thống nhất cho mọi control/icon.
+ * Mọi nút tròn (guide, notification, avatar, menu) cùng kích thước, svg 17-18px;
+ * các pill (streak, lang, login, logout) cao 30px; căn giữa theo trục dọc.
+ * ------------------------------------------------------------------------- */
 @media (max-width: 768px) {
   .topbar {
     padding: 0 12px;
-    /* Giữ safe-area sau shorthand padding ở trên (rule sau thắng rule trước). */
     padding-top: var(--safe-top, 0px);
     padding-left: calc(12px + var(--safe-left, 0px));
     padding-right: calc(12px + var(--safe-right, 0px));
-  }
-
-  .topbar-right {
-    gap: 7px;
-  }
-
-  .topbar-logo-text,
-  .gradient-text {
-    font-size: 14px;
   }
 
   .topbar-logo-icon {
@@ -560,24 +549,71 @@
     height: 30px;
   }
 
+  .topbar-logo-icon svg {
+    font-size: 18px;
+  }
+
+  .topbar-logo-text,
+  .gradient-text {
+    font-size: 13.5px;
+    line-height: 18px;
+  }
+
+  .topbar-logo-text {
+    margin-left: 7px;
+  }
+
+  .topbar-right {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .topbar-menu-btn,
+  .topbar-guide-btn,
+  .topbar-icon-btn,
+  .notification-bell-trigger,
+  .topbar-avatar {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .topbar-menu-btn svg,
+  .topbar-guide-btn svg,
+  .topbar-icon-btn svg,
+  .notification-bell-trigger svg {
+    font-size: 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .topbar-avatar {
+    font-size: 11px;
+  }
+
+  .topbar-streak,
+  .topbar-lang,
+  .topbar-login-btn {
+    height: 30px;
+  }
+
   .topbar-streak {
-    height: 28px;
     padding: 0 8px;
+  }
+
+  .topbar-streak-icon {
+    font-size: 16px !important;
   }
 
   .topbar-streak-days {
     font-size: 11px;
   }
 
-  .topbar-avatar {
-    width: 30px;
-    height: 30px;
-    font-size: 11px;
-  }
-
   .topbar-login-btn {
     min-width: 52px;
-    height: 28px;
     padding: 0 8px;
   }
 
@@ -586,7 +622,6 @@
   }
 
   .topbar-lang {
-    height: 28px;
     padding: 0 3px 0 6px;
   }
 
@@ -601,24 +636,23 @@
     font-size: 10.5px;
   }
 
+  .topbar-logout-btn {
+    min-height: 30px;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+
+  .topbar-logout-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
   .topbar-settings-popover {
     right: 12px;
   }
 }
 
-@media (max-width: 420px) {
-  .topbar-logo-text,
-  .gradient-text {
-    display: none;
-  }
-
-  .topbar-login-btn {
-    min-width: 48px;
-    padding: 0 6px;
-  }
-}
-
-/* ── Màn hình rất hẹp: thu gọn nhãn nhưng GIỮ đủ mọi nút bấm ────── */
+/* Màn hình rất hẹp: thu gọn nhãn chữ nhưng GIỮ mọi nút cùng chiều cao. */
 @media (max-width: 640px) {
   .topbar-streak {
     padding: 0 7px;
@@ -628,13 +662,22 @@
     display: none;
   }
 
-  /* Nút đăng xuất chỉ còn icon để không đẩy tràn thanh trên. */
   .topbar-logout-btn span {
     display: none;
   }
 
   .topbar-logout-btn {
-    padding: 4px 8px;
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .topbar-logout-btn svg {
+    width: 17px;
+    height: 17px;
+    margin-left: 0;
   }
 
   .topbar-lang {
@@ -644,4 +687,102 @@
   .topbar-lang-icon {
     display: none;
   }
+}/* Màn hình hẹp (iPhone SE 375 / iPhone 16 393 / Galaxy A55 384 / Z Fold 6 412):
+   vẫn giữ chữ "CalisHealth" bên cạnh logo, chỉ thu nhỏ vừa khung. */
+@media (max-width: 420px) {
+  .topbar {
+    padding: 0 10px;
+    padding-top: var(--safe-top, 0px);
+    padding-left: calc(10px + var(--safe-left, 0px));
+    padding-right: calc(10px + var(--safe-right, 0px));
+  }
+
+  .topbar-logo-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .topbar-logo-text,
+  .gradient-text {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .topbar-logo-text {
+    margin-left: 6px;
+  }
+
+  .topbar-right {
+    gap: 5px;
+  }
+
+  .topbar-menu-btn,
+  .topbar-guide-btn,
+  .topbar-icon-btn,
+  .notification-bell-trigger,
+  .topbar-avatar {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+  }
+
+  .topbar-menu-btn svg,
+  .topbar-guide-btn svg,
+  .topbar-icon-btn svg,
+  .notification-bell-trigger svg {
+    font-size: 17px !important;
+    width: 17px !important;
+    height: 17px !important;
+  }
+
+  .topbar-login-btn {
+    min-width: 48px;
+    padding: 0 6px;
+  }
+
+  .topbar-settings-popover {
+    right: 10px;
+  }
 }
+
+/* Màn hình cực hẹp (<=340px): ưu tiên nút điều khiển, bỏ chữ brand. */
+@media (max-width: 340px) {
+  .topbar-logo-text,
+  .gradient-text {
+    display: none;
+  }
+}
+
+/* Màn hình chạm: vùng bấm >=44px tạo bằng ::after phủ ra ngoài
+   thay vì đội kích thước control (tránh vỡ thanh 44px / che avatar). */
+@media (pointer: coarse) {
+  .topbar-menu-btn,
+  .topbar-guide-btn,
+  .topbar-icon-btn,
+  .notification-bell-trigger,
+  .topbar-avatar,
+  .topbar-lang-option,
+  .topbar-login-btn,
+  .topbar-logout-btn {
+    position: relative;
+  }
+
+  .topbar-menu-btn::after,
+  .topbar-guide-btn::after,
+  .topbar-icon-btn::after,
+  .notification-bell-trigger::after,
+  .topbar-avatar::after,
+  .topbar-lang-option::after,
+  .topbar-login-btn::after,
+  .topbar-logout-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+

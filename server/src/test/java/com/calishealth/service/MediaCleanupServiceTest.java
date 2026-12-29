@@ -857,12 +857,16 @@ class MediaCleanupServiceTest {
         when(storage.restoreFromTrash(inTrash.url()))
                 .thenReturn(Optional.of("https://cdn/restored/b.mp4"));
 
-        service.reconcile();
+        var outcome = service.reconcile();
 
         // The exercise points at the restored URL, not at the copy that waits in the trash.
         verify(jdbc).update("UPDATE exercises SET video_url = ? WHERE video_url = ?",
                 "https://cdn/restored/b.mp4", "https://cdn/old/a.mp4");
         assertEquals("https://cdn/restored/b.mp4", row.getFileUrl());
+        assertEquals(1, outcome.relinked());
+        assertEquals(1, outcome.restoredFromTrash());
+        assertEquals(0, outcome.purged());
+        assertTrue(outcome.listingUsable());
         verify(jdbc, never()).update("UPDATE exercises SET video_url = NULL WHERE video_url = ?",
                 "https://cdn/old/a.mp4");
     }

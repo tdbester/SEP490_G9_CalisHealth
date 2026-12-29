@@ -376,8 +376,9 @@
   }
 
   .plan-preview-day {
-    height: 34px;
-    font-size: 14px;
+    height: 36px;
+    min-width: 0;
+    font-size: 13px;
   }
 
   .plan-preview-heading {

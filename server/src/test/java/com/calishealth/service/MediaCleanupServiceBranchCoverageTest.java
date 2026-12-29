@@ -371,7 +371,7 @@ class MediaCleanupServiceBranchCoverageTest {
         stubCloudRegistration();
         CloudFile one = new CloudFile("k", "https://cdn/new/a.mp4", 2048, "mp4",
                 MediaFile.DEMO_VIDEO, LocalDateTime.now().minusDays(1), null, "v1");
-        CloudFile two = new CloudFile("k2", "https://cdn/new/b.mp4", 2048, "mp4",
+        CloudFile two = new CloudFile("k2", "https://cdn/other/a.mp4", 2048, "mp4",
                 MediaFile.DEMO_VIDEO, LocalDateTime.now().minusDays(1), null, "v1");
         when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of(row));
         when(exercises.findMediaReferences()).thenReturn(List.of());
@@ -380,7 +380,7 @@ class MediaCleanupServiceBranchCoverageTest {
         lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
         when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
         lenient().when(storage.cloudinaryKey("https://cdn/new/a.mp4")).thenReturn(Optional.of("k"));
-        lenient().when(storage.cloudinaryKey("https://cdn/new/b.mp4")).thenReturn(Optional.of("k2"));
+        lenient().when(storage.cloudinaryKey("https://cdn/other/a.mp4")).thenReturn(Optional.of("k2"));
         when(storage.findRenamedFile(anyString(), anyLong(), any())).thenReturn(Optional.empty());
         when(storage.findFileByVersion(anyString(), anyLong(), any())).thenReturn(Optional.empty());
         when(storage.cloudinaryVersionOf("https://cdn/old/a.mp4")).thenReturn(Optional.of("v1"));

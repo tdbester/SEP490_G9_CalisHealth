@@ -1,8 +1,12 @@
-/* Topbar dùng chung cho màn tracking và màn nghỉ giữa các set. */.sb-topbar {
+/* Kích thước nút điều khiển trên topbar phiên tập — dùng chung cho back, guide,
+   chuyển ngữ và voice để không nút nào to hơn nút nào (kể cả pointer: coarse). */
+.sb-topbar {
+  --sb-control-size: 36px;
   font-family: var(--font-app);
   height: 56px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: 0 16px;
   background: #1a1230;
@@ -12,12 +16,22 @@
   font-synthesis: none;
 }
 
-.sb-back {
+/* Ép 4 nút cùng ô vuông; selector .sb-topbar ... thắng min-width/min-height: 44px
+   của @media (pointer: coarse) trong global.css. */
+.sb-topbar .sb-back,
+.sb-topbar .sb-guide,
+.sb-topbar .sb-lang-switcher .lang-switcher__button,
+.sb-topbar .sb-topbar-right .vt-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: var(--sb-control-size);
+  height: var(--sb-control-size);
+  min-width: var(--sb-control-size);
+  min-height: var(--sb-control-size);
+  padding: 0;
+  gap: 0;
   border-radius: 9px;
   border: 1px solid #3b2a6b;
   background: #241a3d;
@@ -26,20 +40,35 @@
   transition: border-color 150ms ease, background 150ms ease;
 }
 
-.sb-back:hover {
+.sb-back:hover,
+.sb-guide:hover,
+.sb-topbar .sb-lang-switcher .lang-switcher__button:hover {
   border-color: #7c5dfa;
   background: #2e2250;
+  color: #ffffff;
 }
 
-.sb-back svg {
-  width: 18px;
-  height: 18px;
+/* Cỡ icon đồng bộ giữa back, guide, chuyển ngữ và voice. */
+.sb-back svg,
+.sb-guide svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.sb-topbar .sb-lang-switcher .lang-switcher__button svg,
+.sb-topbar .sb-topbar-right .vt-icon-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 
 /* Logo trên topbar: bấm để về dashboard. Reset nền/viền mặc định của button. */
 .sb-brand {
   display: flex;
   align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 10px;
   padding: 0;
   border: 0;
@@ -61,8 +90,9 @@
 }
 
 .sb-brand-icon {
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: var(--sb-control-size);
+  height: var(--sb-control-size);
   border-radius: 6px;
   background-color: #1a1230;
   border: 1px solid #3b2a6b;
@@ -77,6 +107,8 @@
   color: #fff;
   letter-spacing: -0.005em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sb-brand-text-accent {
@@ -86,52 +118,23 @@
   -webkit-text-fill-color: transparent;
 }
 
-/* Nút phát lại hướng dẫn của màn hiện tại — đồng bộ kiểu với nút back. */
-.sb-guide {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  border: 1px solid #3b2a6b;
-  background: #241a3d;
-  color: #e6e1ff;
-  cursor: pointer;
-  transition: border-color 150ms ease, background 150ms ease;
-}
-
-.sb-guide:hover {
-  border-color: #7c5dfa;
-  background: #2e2250;
-}
-
-.sb-guide svg {
-  width: 18px;
-  height: 18px;
-}
-
 .sb-topbar-right {
-  margin-left: auto;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-/* Nút đổi ngôn ngữ trong topbar phiên tập — nền tối, viền tím. */
-.sb-lang-switcher .lang-switcher__button {
-  background: #241a3d;
-  border-color: #3b2a6b;
-  color: #e6e1ff;
+/* Nút chuyển ngữ thu gọn thành biểu tượng quả địa cầu, không còn chữ VI/EN. */
+.sb-topbar .sb-lang-switcher .lang-switcher__button {
+  overflow: hidden;
 }
 
-.sb-lang-switcher .lang-switcher__button:hover {
-  background: #2e2250;
-  border-color: #7c5dfa;
-  color: #ffffff;
+.sb-topbar .sb-lang-switcher .lang-switcher__short {
+  display: none;
 }
 
-.sb-lang-switcher .lang-switcher__menu {
+.sb-topbar .sb-lang-switcher .lang-switcher__menu {
   background: #241b3a;
   border-color: #3b2a6b;
 }
@@ -140,25 +143,38 @@
   .sb-brand-text {
     font-size: 14px;
   }
-
-  .sb-brand-icon {
-    width: 30px;
-    height: 30px;
-  }
 }
 
-@media (max-width: 480px) {
+/* Màn hình hẹp (iPhone SE 375 / iPhone 16 393 / Galaxy A55 384 / Z Fold 6 412):
+   vẫn giữ chữ "CalisHealth" bên cạnh logo, đồng bộ với Topbar.css của màn chính. */
+@media (max-width: 420px) {
   .sb-topbar {
+    --sb-control-size: 30px;
     height: 52px;
-    gap: 8px;
+    gap: 6px;
     padding: 0 10px;
+    padding-top: var(--safe-top, 0px);
+    padding-left: calc(10px + var(--safe-left, 0px));
+    padding-right: calc(10px + var(--safe-right, 0px));
+  }
+
+  .sb-brand {
+    gap: 6px;
   }
 
   .sb-brand-text {
-    display: none;
+    font-size: 12px;
+    line-height: 16px;
   }
 
   .sb-topbar-right {
-    gap: 8px;
+    gap: 5px;
+  }
+}
+
+/* Màn hình cực hẹp (<=340px): ưu tiên nút điều khiển, bỏ chữ brand. */
+@media (max-width: 340px) {
+  .sb-brand-text {
+    display: none;
   }
 }

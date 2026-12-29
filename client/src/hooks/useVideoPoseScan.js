@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import i18n from "../i18n";
 import { isCrossOriginError } from "../utils/scannableVideo";
+import { createPoseLandmarker } from "../utils/poseLandmarker";
 
 /** Model heavy để đạt độ ổn định trên laptop tầm trung. */
 const MODEL_URL = "/models/pose_landmarker_heavy.task";
@@ -72,14 +73,7 @@ export default function useVideoPoseScan({ videoRef, onFrame }) {
         const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
         const fileset = await FilesetResolver.forVisionTasks(WASM_PATH);
         if (cancelled) return;
-        const landmarker = await PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        });
+        const { landmarker } = await createPoseLandmarker(PoseLandmarker, fileset, MODEL_URL);
         if (cancelled) {
           landmarker.close();
           return;

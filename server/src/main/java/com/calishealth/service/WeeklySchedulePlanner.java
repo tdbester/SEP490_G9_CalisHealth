@@ -61,6 +61,7 @@ public class WeeklySchedulePlanner {
     private final ExerciseRepository exercises;
     private final EquipmentAdapterService adapter;
     private final WorkoutVariantResolver variantResolver;
+    private final DailyPlanComplianceService compliance;
 
     /**
      * Ke hoach tuan cho mot bo (level, muc tieu, so buoi/tuan).
@@ -216,13 +217,13 @@ public class WeeklySchedulePlanner {
         if (template == null) {
             return null;
         }
-        Map<String, WorkoutEntry> variants = variantResolver.resolveAll(
+        Map<String, WorkoutEntry> variants = compliance.resolveCompliantVariants(
                 template.getDays().stream()
                         .filter(java.util.Objects::nonNull)
                         .map(DailyPlanDay::getWorkout)
                         .filter(java.util.Objects::nonNull)
                         .toList(),
-                template, memberCodes);
+                template, memberCodes, null);
         List<DailyPlanDay> days = template.getDays().stream()
                 .filter(day -> day.getWorkout() != null)
                 .sorted(Comparator.comparingInt(DailyPlanDay::getDayNumber))
@@ -241,7 +242,7 @@ public class WeeklySchedulePlanner {
         List<PlanDayItem> rhythm = new ArrayList<>();
         for (int index = 0; index < days.size(); index++) {
             WorkoutEntry base = days.get(index).getWorkout();
-            WorkoutEntry workout = variants.getOrDefault(base.getCode(), base);
+            WorkoutEntry workout = variants.get(base.getCode());
             if (workout == null) {
                 continue;
             }
@@ -340,6 +341,10 @@ public class WeeklySchedulePlanner {
                 if (replacement != null) {
                     shown = replacement;
                 }
+            }
+            // Cổng cuối: bài hiển thị sau adapt vẫn phải thỏa mãn dụng cụ member.
+            if (!compliance.exerciseAllowed(shown, memberCodes)) {
+                continue;
             }
             items.add(new PlanExerciseItem(
                     shown.getName(),

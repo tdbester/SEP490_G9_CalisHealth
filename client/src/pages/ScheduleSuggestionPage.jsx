@@ -210,7 +210,7 @@ export default function ScheduleSuggestionPage() {
                   // Hien dung so phut moi buoi (server tinh tu cac buoi that trong
                   // ke hoach). Truoc day tru 5 phut cho thanh "khoang", nen chip
                   // ghi 40-45 trong khi moi buoi chi 30 phut.
-                  duration: `${plan.minutesPerSession} min`,
+                  minutes: plan.minutesPerSession,
                 })}
               </span>
             </div>
