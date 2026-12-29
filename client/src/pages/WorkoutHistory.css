@@ -177,16 +177,26 @@
   height: 14px;
 }
 
-.wh-date-picker {
-  position: relative;
+/* Hai ô Từ ngày / Đến ngày hiển thị trực tiếp để chạm được trên mọi browser mobile
+   (iOS Safari, Cốc Cốc/Firefox Android không mở được picker qua input ẩn). */
+.wh-date-range {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #D8CEEC;
 }
 
-/* Input date hiển thị trực tiếp để chạm được trên mọi browser mobile
-   (iOS Safari, Cốc Cốc/Firefox Android không mở được picker qua input ẩn). */
+.wh-date-picker__icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
 .wh-date-picker {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 40px;
   padding: 0 10px;
   border-radius: 10px;
@@ -196,15 +206,20 @@
   color-scheme: dark;
 }
 
-.wh-date-picker__icon {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
+.wh-date-picker > span {
+  font-size: 12px;
+  color: #9A95B8;
+  white-space: nowrap;
+}
+
+.wh-date-range__dash {
+  font-size: 14px;
+  color: #9A95B8;
 }
 
 .wh-date-picker input {
-  width: 148px;
-  max-width: 42vw;
+  width: 140px;
+  max-width: 38vw;
   height: 40px;
   border: 0;
   background: transparent;
@@ -218,32 +233,6 @@
 .wh-date-picker input:focus-visible {
   outline: 2px solid #5B3CE8;
   outline-offset: 2px;
-}
-
-.wh-icon-btn {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1px solid #2D2550;
-  background: #15102A;
-  color: #D8CEEC;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.wh-icon-btn:hover,
-.wh-icon-btn.active {
-  border-color: #5B3CE8;
-  background: #2E1F68;
-  color: #FFFFFF;
-}
-
-.wh-icon-btn svg {
-  width: 18px;
-  height: 18px;
 }
 
 /* ── List ────────────────────────────────────────────────────── */
@@ -433,6 +422,33 @@
 
   .wh-toolbar {
     align-items: flex-start;
+  }
+
+  .wh-toolbar .wh-day-title {
+    font-size: 16px;
+  }
+
+  .wh-filters {
+    width: 100%;
+  }
+
+  .wh-date-range {
+    width: 100%;
+  }
+
+  .wh-date-picker {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .wh-date-picker input {
+    width: 100%;
+    max-width: none;
+    font-size: 13px;
+  }
+
+  .wh-date-range__dash {
+    display: none;
   }
 
   .wh-row {

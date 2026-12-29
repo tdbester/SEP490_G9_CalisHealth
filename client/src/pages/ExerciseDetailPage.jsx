@@ -814,9 +814,16 @@ export default function ExerciseDetailPage() {
           background-color: #ca8a04 !important;
           color: #1c1917 !important;
         }
-        /* Mobile: tách hằng tiêu đề + badge level khỏi hằng nút hành động để
-           "Start exercise" không đè lên level khi màn hình hẹp.
+        /* Mobile: levels được tách xuống dưới tên bài, sao favorite chuyển cạnh level
+           (xem markup md:hidden / hidden md:block) để "Start exercise" không đè lên level.
            Nút Bắt đầu tập căn trái, Cây bài tập căn phải trên cùng một hàng. */
+        @media (max-width: 767px) {
+          .exercise-detail-page .exercise-detail-head .min-w-0 > div:first-child {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+          }
+        }
         @media (max-width: 640px) {
           .exercise-detail-page .exercise-detail-head {
             flex-direction: column;
@@ -874,13 +881,14 @@ export default function ExerciseDetailPage() {
           </button>
         </div>
 
-        {/* Hàng tiêu đề bài tập & Badge level + nút sao favourite cạnh level */}
+        {/* Hàng tiêu đề bài tập & Badge level: PC giữ tên + level cùng dòng;
+            mobile tách level xuống dưới và đưa sao favorite cạnh level. */}
         <div className="exercise-detail-head flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              {displayedExercise.name}
-            </h1>
-            <div className="mt-2 flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-3.5 flex-wrap">
+              <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
+                {displayedExercise.name}
+              </h1>
               <span
                 className={`px-4 py-1.5 text-xs font-semibold rounded-full border capitalize ${
                   level ? getLevelBadgeStyle(level) : "bg-slate-500/10 border-slate-500/30 text-slate-400"
@@ -888,6 +896,8 @@ export default function ExerciseDetailPage() {
               >
                 {level ? getLevelLabel(level) : "—"}
               </span>
+            </div>
+            <div className="mt-2 flex items-center gap-2.5 flex-wrap md:hidden">
               <FavoriteButton
                 itemType={currentFavoriteType}
                 itemId={exercise.id || exercise.code}
@@ -913,6 +923,16 @@ export default function ExerciseDetailPage() {
             )}
           </div>
           <div className="exercise-detail-head__actions flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3 max-sm:w-full">
+            {/* PC: sao favorite nằm trong khối nút hành động như trước. Mobile: ẩn ở đây,
+                sao được hiển thị cạnh level ở phía trên (tránh đè nút Bắt đầu tập). */}
+            <div className="hidden md:block">
+              <FavoriteButton
+                itemType={currentFavoriteType}
+                itemId={exercise.id || exercise.code}
+                label={exercise.name}
+                size="lg"
+              />
+            </div>
             {exercise.code && (
               <div className="exercise-detail-head__buttons flex flex-wrap items-center gap-3">
                 <button
