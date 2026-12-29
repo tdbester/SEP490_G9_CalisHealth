@@ -113,7 +113,7 @@ class AiSupportServiceCoverageTest {
         return new AiSupportService(
                 usageRepository, messageRepository, sessionRepository,
                 users, exercises, formRules, openAi, gemini, moderation,
-                physiologyService, physiologyAlerts, safetyService, provider);
+                physiologyService, physiologyAlerts, safetyService, provider, false);
     }
 
     private AiSupportUsage usage(int used) {

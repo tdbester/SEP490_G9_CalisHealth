@@ -2241,7 +2241,9 @@ export default {
     sourceCamera: "Buổi tập bằng camera AI",
     sourceVideo: "Buổi quét video AI",
     poweredBy: "Được hỗ trợ bởi {model}",
-    offlineNotice: "Huấn luyện viên AI đang chạy ở chế độ offline — câu trả lời đến từ quy tắc tích hợp.",
+    offlineNotice: "Huấn luyện viên AI đang chạy ở chế độ offline — chỉ có thể chọn các câu hỏi được thiết lập sẵn bên dưới.",
+    offlineInputHint: "Offline: chỉ chọn câu hỏi gợi ý bên dưới, không nhập tự do",
+    offlineToast: "Huấn luyện viên AI đang offline. Vui lòng chọn một câu hỏi được thiết lập sẵn.",
     demoBadge: "Chế độ demo",
     demoTooltip:
       "Dịch vụ AI đang không khả dụng, nên câu trả lời này đến từ quy tắc tích hợp thay vì từ mô hình AI.",

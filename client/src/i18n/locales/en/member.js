@@ -2235,7 +2235,9 @@ export default {
     sourceCamera: "AI camera session",
     sourceVideo: "AI video scan session",
     poweredBy: "Powered by {model}",
-    offlineNotice: "AI coach is running in offline mode — answers come from built-in rules.",
+    offlineNotice: "AI coach is in offline mode — please choose one of the preset questions below.",
+    offlineInputHint: "Offline: choose a suggested question below, free typing is disabled",
+    offlineToast: "AI coach is offline. Please choose a preset question.",
     demoBadge: "Demo mode",
     demoTooltip:
       "The AI service is unavailable right now, so this answer comes from the built-in rules instead of the AI model.",

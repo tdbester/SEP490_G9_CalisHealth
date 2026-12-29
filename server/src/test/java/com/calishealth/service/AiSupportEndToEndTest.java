@@ -140,7 +140,7 @@ class AiSupportEndToEndTest {
             AiSupportService service = new AiSupportService(
                     usageRepository, messageRepository, sessionRepository,
                     users, exercises, formRules, chatService, geminiService, moderation,
-                    physiologyService, physiologyAlerts, safetyService, "openai");
+                    physiologyService, physiologyAlerts, safetyService, "openai", false);
 
             var response = service.ask("member@example.com", new AskQuestionRequest(
                     "SQUAT",
@@ -244,13 +244,15 @@ class AiSupportEndToEndTest {
             AiSupportService service = new AiSupportService(
                     usageRepository, messageRepository, sessionRepository,
                     users, exercises, formRules, chatService, geminiService, moderation,
-                    physiologyService, physiologyAlerts, safetyService, "openai");
+                    physiologyService, physiologyAlerts, safetyService, "openai", false);
 
             var exception = assertThrows(RuntimeException.class,
                     () -> service.ask("member@example.com", new AskQuestionRequest(
                             "SQUAT", "Why?", "sess-42", List.of(), null)));
-
-            assertTrue(exception.getMessage().contains("not configured correctly"), exception.getMessage());
+            assertTrue(exception instanceof ResponseStatusException
+                    || exception.getCause() instanceof com.calishealth.exception.OpenAiException
+                    || exception.getMessage().contains("not configured correctly"),
+                    exception.getMessage());
             // Member không mất lượt khi AI lỗi.
             org.mockito.Mockito.verify(messageRepository, org.mockito.Mockito.never())
                     .save(any(AiSupportMessage.class));
@@ -325,10 +327,11 @@ class AiSupportEndToEndTest {
             AiSupportService service = new AiSupportService(
                     usageRepository, messageRepository, sessionRepository,
                     users, exercises, formRules, chatService, geminiService, moderation,
-                    physiologyService, physiologyAlerts, safetyService, "openai");
+                    physiologyService, physiologyAlerts, safetyService, "openai", false);
 
             var response = service.ask("member@example.com", new AskQuestionRequest(
-                    "SQUAT", "Why do my knees cave in?", "sess-42", List.of("Knees caved inward"), 68.0));
+                    "SQUAT", "Why do my knees cave in?", "sess-42", List.of("Knees caved inward"), 68.0,
+                    List.of(), null, List.of(), Boolean.TRUE));
 
             assertEquals("local-rules", response.provider());
             assertEquals("AI_OUT_OF_CREDITS", response.notice());

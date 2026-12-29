@@ -70,6 +70,7 @@ public class DayStreakRepository {
                 """
                 SELECT e.id,
                        e.name,
+                       e.name_vi,
                        e.type,
                        SUM(ser.sets_completed) AS sets_completed,
                        SUM(ser.valid_reps + ser.invalid_reps) AS reps,
@@ -88,12 +89,13 @@ public class DayStreakRepository {
                   AND ws.session_date = ?
                   AND ws.status = 'COMPLETED'
                   AND ws.finished_at IS NOT NULL
-                GROUP BY e.id, e.name, e.type
+                GROUP BY e.id, e.name, e.name_vi, e.type
                 ORDER BY MIN(ser.sort_order), e.name
                 """,
                 (resultSet, rowNumber) -> new ExerciseReportResponse(
                         resultSet.getLong("id"),
                         resultSet.getString("name"),
+                        resultSet.getString("name_vi"),
                         resultSet.getString("type"),
                         resultSet.getInt("sets_completed"),
                         resultSet.getInt("reps"),

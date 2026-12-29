@@ -43,8 +43,20 @@ public class AiSupportDtos {
 
             Double formScore,
 
-            List<IssueStat> issueStats
+            List<IssueStat> issueStats,
+
+            /** True khi câu hỏi được chọn từ chip setup sẵn (chế độ offline chỉ nhận câu preset). */
+            Boolean preset
     ) {
+        /** Constructor tương thích ngược trước khi có trường preset. */
+        public AskQuestionRequest(String exerciseCode, String question, String sessionId,
+                                  List<String> formIssues, Double accuracy,
+                                  List<SetResult> sets, Double formScore,
+                                  List<IssueStat> issueStats) {
+            this(exerciseCode, question, sessionId, formIssues, accuracy,
+                    sets, formScore, issueStats, Boolean.FALSE);
+        }
+
         /**
          * Ctor cũ (5 tham số) — dùng trong test và nơi chưa có dữ liệu buổi tập:
          * không có kết quả từng hiệp, điểm tư thế hay thống kê lỗi theo khớp.
@@ -52,7 +64,7 @@ public class AiSupportDtos {
         public AskQuestionRequest(String exerciseCode, String question, String sessionId,
                                   List<String> formIssues, Double accuracy) {
             this(exerciseCode, question, sessionId, formIssues, accuracy,
-                    List.of(), null, List.of());
+                    List.of(), null, List.of(), Boolean.FALSE);
         }
     }
 

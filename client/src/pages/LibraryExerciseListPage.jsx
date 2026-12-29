@@ -8,7 +8,7 @@ import FavoriteButton from "../components/favorites/FavoriteButton";
 import BackButton from "../components/common/BackButton";
 import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
-import { contentText } from "../utils/exerciseLabels";
+import { contentText, muscleGroupLabel } from "../utils/exerciseLabels";
 import { localizeSeed } from "../utils/seedText";
 import { isGuestSession, loginPath } from "../utils/authState";
 import { useSystemLevels } from "../useSystemLevels";
@@ -175,8 +175,11 @@ function ExerciseCard({ item, onClick }) {
     return translated || EQUIPMENT_FALLBACK_LABELS[equipmentCode] || equipmentCode;
   })();
 
-  const detailText = item.details || [
-    localizeSeed(item.muscleGroup || "Full body"),
+  // Luôn dựng subtitle từ các trường rời (nhóm cơ / số hiệp / rep / dụng cụ)
+  // chứ không dùng chuỗi `details` tiếng Anh do server ghép sẵn, để nút EN/VI
+  // đổi ngôn ngữ tức thì ở mọi thẻ danh sách.
+  const detailText = [
+    muscleGroupLabel(item.muscleGroup || "Full body"),
     item.sets != null ? t("member.catalog.totalSets", { count: item.sets }) : null,
     localizeSeed(item.repsOrDuration),
     equipmentLabel,

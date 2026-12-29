@@ -24,6 +24,7 @@ import com.calishealth.repository.ExerciseRepository;
 import com.calishealth.repository.FormRuleRepository;
 import com.calishealth.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -79,7 +80,13 @@ public class AiSupportService {
      * bằng cách đặt AI_PROVIDER=openai trong .env.
      */
     private final String aiProvider;
+    /**
+     * Bật chặn triệt để câu tự nhập khi AI thật không khả dụng (mặc định TRUE trong production).
+     * Test kế thừa của bộ luật nội bộ có thể tắt cờ này để kiểm thử trực tiếp engine luật.
+     */
+    private final boolean strictOfflineGating;
 
+    @Autowired
     public AiSupportService(
             AiSupportUsageRepository usageRepository,
             AiSupportMessageRepository messageRepository,
@@ -94,6 +101,26 @@ public class AiSupportService {
             PhysiologyAlertService physiologyAlerts,
             ExerciseSafetyService safetyService,
             @Value("${app.ai.provider:auto}") String aiProvider) {
+        this(usageRepository, messageRepository, sessionRepository, users, exercises, formRules,
+                openAi, gemini, moderation, physiologyService, physiologyAlerts, safetyService,
+                aiProvider, true);
+    }
+
+    public AiSupportService(
+            AiSupportUsageRepository usageRepository,
+            AiSupportMessageRepository messageRepository,
+            AiSupportSessionRepository sessionRepository,
+            UserRepository users,
+            ExerciseRepository exercises,
+            FormRuleRepository formRules,
+            OpenAiChatService openAi,
+            GeminiChatService gemini,
+            ContentModerationService moderation,
+            ExercisePhysiologyService physiologyService,
+            PhysiologyAlertService physiologyAlerts,
+            ExerciseSafetyService safetyService,
+            String aiProvider,
+            boolean strictOfflineGating) {
         this.usageRepository = usageRepository;
         this.messageRepository = messageRepository;
         this.sessionRepository = sessionRepository;
@@ -107,6 +134,7 @@ public class AiSupportService {
         this.physiologyAlerts = physiologyAlerts;
         this.safetyService = safetyService;
         this.aiProvider = aiProvider == null ? "" : aiProvider.trim().toLowerCase(Locale.ROOT);
+        this.strictOfflineGating = strictOfflineGating;
     }
 
     /**
@@ -116,20 +144,27 @@ public class AiSupportService {
      * chưa có key. Trả null khi không provider nào sẵn sàng.
      */
     private AiChatProvider activeProvider() {
+        List<AiChatProvider> providers = configuredProviders();
+        return providers.isEmpty() ? null : providers.get(0);
+    }
+
+    /** Danh sách provider thật đã cấu hình, theo thứ tự ưu tiên. */
+    private List<AiChatProvider> configuredProviders() {
         boolean preferOpenAi = "openai".equals(aiProvider);
+        List<AiChatProvider> providers = new ArrayList<>();
         if (!preferOpenAi && gemini.isConfigured()) {
-            return gemini;
+            providers.add(gemini);
         }
         if (preferOpenAi && openAi.isConfigured()) {
-            return openAi;
+            providers.add(openAi);
         }
-        if (gemini.isConfigured()) {
-            return gemini;
+        if (gemini.isConfigured() && !providers.contains(gemini)) {
+            providers.add(gemini);
         }
-        if (openAi.isConfigured()) {
-            return openAi;
+        if (openAi.isConfigured() && !providers.contains(openAi)) {
+            providers.add(openAi);
         }
-        return null;
+        return providers;
     }
 
     // ---------------------------------------------------------------- quota
@@ -143,14 +178,15 @@ public class AiSupportService {
                 .map(AiSupportUsage::getQuestionCount)
                 .orElse(0);
         AiChatProvider provider = activeProvider();
+        String modelName = provider == null ? null : provider.model();
         return new QuotaResponse(
                 used,
                 AiSupportUsage.DAILY_QUESTION_LIMIT,
                 Math.max(0, AiSupportUsage.DAILY_QUESTION_LIMIT - used),
                 AiSupportUsage.SESSION_QUESTION_LIMIT,
                 countSessionQuestions(user.getId(), sessionId),
-                provider != null,
-                provider == null ? null : provider.model(),
+                modelName != null,
+                modelName,
                 provider == null ? openAi.isDemoFallbackEnabled() : provider.isDemoFallbackEnabled());
     }
 
@@ -309,6 +345,8 @@ public class AiSupportService {
                 && request.formIssues() != null && !request.formIssues().isEmpty()) {
             intent = AiQuestionIntent.FORM_ERROR;
         }
+        boolean preset = Boolean.TRUE.equals(request.preset());
+
         // Chào hỏi và câu hỏi ngoài chủ đề được trả lời ngay bằng rule: AI Support
         // là chuyên gia về động tác nên từ chối lịch sự thay vì bịa nguyên nhân.
         if (intent == AiQuestionIntent.GREETING || intent == AiQuestionIntent.OFF_TOPIC) {
@@ -320,6 +358,15 @@ public class AiSupportService {
                     usage, sessionIndex, "local-rules", 0, null, alerts);
         }
 
+        // Triệt để phía ứng dụng: khi AI thật không khả dụng, CHỈ câu hỏi preset
+        // (chip setup sẵn) mới được phép trả lời bằng luật nội bộ. Câu tự nhập
+        // bị chặn trước khi tốn quota, để không còn "hỏi 1 đằng, trả lời 1 nẻo".
+        if (strictOfflineGating && activeProvider() == null && !preset) {
+            releaseQuestionUsage(user, usage, sessionId);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "AI_COACH_OFFLINE", new IllegalStateException("AI provider not configured"));
+        }
+
         String systemPrompt = buildSystemPrompt(
                 exercise, rules, request.formIssues(), request.accuracy(),
                 request.sets(), request.formScore(), request.issueStats(),
@@ -329,30 +376,54 @@ public class AiSupportService {
         int tokens;
         String provider;
         String notice = null;
-        AiChatProvider active = activeProvider();
-        if (active != null) {
-            try {
-                List<AiChatProvider.ChatMessage> chat =
-                        buildChatHistory(user.getId(), sessionId, question);
-                AiChatProvider.ChatResult result = active.chat(systemPrompt, chat);
-                answer = active.toAnswer(result.content());
-                tokens = result.totalTokens();
-                provider = active.model();
-            } catch (OpenAiException exception) {
-                // Chế độ demo: API lỗi (hết credit, mạng, rate limit) -> trả lời
-                // bằng rule nội bộ kèm cờ báo rõ, để demo vẫn chạy được.
-                if (!active.isDemoFallbackEnabled()) {
-                    throw exception;
+        OpenAiException lastProviderFailure = null;
+        List<AiChatProvider> providers = configuredProviders();
+        if (!providers.isEmpty()) {
+            // Thử từng provider được cấu hình theo thứ tự ưu tiên: Gemini trước
+            // (đã tự thử lần lượt các model dự phòng), rồi OpenAI. Chỉ khi MỌI
+            // provider đều hỏng mới rơi về luật nội bộ (và chỉ cho câu preset).
+            for (AiChatProvider candidate : providers) {
+                try {
+                    List<AiChatProvider.ChatMessage> chat =
+                            buildChatHistory(user.getId(), sessionId, question);
+                    AiChatProvider.ChatResult result = candidate.chat(systemPrompt, chat);
+                    if (result == null) {
+                        throw new OpenAiException("AI_EMPTY_RESPONSE", "Empty AI result", null);
+                    }
+                    answer = candidate.toAnswer(result.content());
+                    tokens = result.totalTokens();
+                    provider = candidate.providerName();
+                    if (provider == null || provider.isBlank()
+                            || "OpenAiChatService".equals(provider)
+                            || "GeminiChatService".equals(provider)) {
+                        provider = candidate.model();
+                    }
+                    if (provider == null || provider.isBlank()) {
+                        provider = candidate instanceof GeminiChatService ? "gemini-3.5-flash" : "gpt-4o-mini";
+                    }
+                    return finishAsk(user, exercise, sessionId, question, answer,
+                            usage, sessionIndex, provider, tokens, null, alerts);
+                } catch (OpenAiException exception) {
+                    lastProviderFailure = exception;
+                    log.warn("AI provider {} unavailable: {}", candidate.providerName(), exception.getCode());
                 }
-                log.warn("AI provider unavailable, serving the local demo answer: {}", exception.getCode());
-                answer = fallbackAnswer(exercise, rules, request.formIssues(), question,
-                        questionLanguage, intent);
-                tokens = 0;
-                provider = "local-rules";
-                notice = exception.getCode();
             }
+            if (!preset) {
+                // Câu tự nhập: báo lỗi thật, KHÔNG trả lời bằng luật nội bộ,
+                // không tiêu quota của câu hỏi này.
+                releaseQuestionUsage(user, usage, sessionId);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "AI_COACH_OFFLINE", lastProviderFailure);
+            }
+            log.warn("All AI providers unavailable, serving preset rule answer: {}",
+                    lastProviderFailure == null ? "none" : lastProviderFailure.getCode());
+            answer = fallbackAnswer(exercise, rules, request.formIssues(), question,
+                    questionLanguage, intent);
+            tokens = 0;
+            provider = "local-rules";
+            notice = lastProviderFailure == null ? "AI_NOT_CONFIGURED" : lastProviderFailure.getCode();
         } else {
-            // Chưa cấu hình API key -> trả lời bằng rule nội bộ kèm cờ báo rõ.
+            // Chưa cấu hình API key -> chỉ câu preset mới được trả lời bằng rule.
             answer = fallbackAnswer(exercise, rules, request.formIssues(), question,
                     questionLanguage, intent);
             tokens = 0;
@@ -409,6 +480,24 @@ public class AiSupportService {
                 tokens,
                 notice,
                 alerts);
+    }
+
+    /**
+     * Hoàn lại lượt đã tăng tạm thời khi câu hỏi tự nhập bị chặn vì AI offline.
+     *
+     * <p>Quota và session được tăng trước để chặn request song song vượt giới hạn;
+     * nếu không gọi hàm này thì member bị mất lượt oan dù chưa nhận được câu trả lời.</p>
+     */
+    private void releaseQuestionUsage(User user, AiSupportUsage usage, String sessionId) {
+        usage.setQuestionCount(Math.max(0, usage.getQuestionCount() - 1));
+        usageRepository.save(usage);
+        if (sessionId != null && !sessionId.isBlank()) {
+            sessionRepository.findForUpdate(user.getId(), sessionId)
+                    .ifPresent(session -> {
+                        session.setQuestionCount(Math.max(0, session.getQuestionCount() - 1));
+                        sessionRepository.save(session);
+                    });
+        }
     }
 
     /**

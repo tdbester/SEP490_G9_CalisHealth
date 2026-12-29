@@ -93,6 +93,20 @@ class MediaCleanupServiceBranchCoverageTest {
         when(storage.listCloudinaryFiles()).thenReturn(Optional.empty());
     }
 
+    @Test
+    @DisplayName("reconcile: duplicate file_url rows do not crash; strongest status wins")
+    void reconcileHandlesDuplicateUrls() {
+        MediaFile orphaned = file(1L, "https://cdn/a.mp4", MediaFile.ORPHANED, MediaFile.DEMO_VIDEO);
+        MediaFile active = file(2L, "https://cdn/a.mp4", MediaFile.ACTIVE, MediaFile.DEMO_VIDEO);
+        stubReconcileStart(List.of(orphaned, active));
+
+        var outcome = service.reconcile();
+
+        assertEquals(0, outcome.relinked());
+        verify(registry).applyReferenceState(eq(active), any(), anyString(), any());
+        verify(registry, never()).applyReferenceState(eq(orphaned), any(), anyString(), any());
+    }
+
     // ------------------------------------------------------------- trash / purgeAt
 
     @Test

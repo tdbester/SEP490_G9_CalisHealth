@@ -19,7 +19,7 @@ import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined
 import { useTranslation } from "react-i18next";
 import { CM } from "../theme-content";
 import { TONE_STYLES } from "./ContentShared";
-import { FieldLabel } from "./ProfileSections";
+import { FieldLabel, PROFILE_MENU_PROPS } from "./ProfileSections";
 import { buildLevelToneMap } from "../useLevelNames";
 
 /**
@@ -145,6 +145,7 @@ export default function FitnessLevelField({ value, options = [], currentLevel, d
         anchorEl={anchor}
         open={Boolean(anchor)}
         onClose={() => setAnchor(null)}
+        {...PROFILE_MENU_PROPS}
         MenuListProps={{ "aria-label": t("fitnessLevel.systemLevelsAria"), dense: true }}
         slotProps={{ paper: { sx: { minWidth: { xs: 0, sm: 300 }, maxWidth: "calc(100vw - 32px)", mt: 0.75 } } }}
       >
@@ -202,7 +203,7 @@ export default function FitnessLevelField({ value, options = [], currentLevel, d
         })}
       </Menu>
 
-      <Dialog open={Boolean(pending)} onClose={() => setPending(null)} maxWidth="xs" fullWidth>
+      <Dialog open={Boolean(pending)} onClose={() => setPending(null)} maxWidth="xs" fullWidth {...PROFILE_MENU_PROPS}>
         <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
           <Box
             sx={{

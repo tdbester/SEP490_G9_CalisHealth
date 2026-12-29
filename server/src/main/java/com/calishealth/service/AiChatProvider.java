@@ -31,7 +31,7 @@ public interface AiChatProvider {
 
     /** Nhãn provider (vd: "gemini-2.0-flash") — hiển thị cho member. */
     default String providerName() {
-        return model();
+        return model() == null ? getClass().getSimpleName() : model();
     }
 
     /**

@@ -301,9 +301,21 @@ public class AdminStorageService {
      * mass-disappearance guard still stops the pass from clearing links when the provider listing
      * looks wrong.
      */
-    @Transactional
+    /**
+     * Not transactional: reconcile itself makes hundreds of slow Cloudinary rename calls.
+     * Wrapping them in one DB transaction would hold row locks on exercises for minutes and
+     * make a second click or a concurrent exercise update fail with a lock wait timeout.
+     */
     public ReconcileResult reconcileNow(String adminEmail) {
         User admin = admin(adminEmail);
+        // This action restores files from the shared Cloudinary account. On a machine without
+        // CLOUDINARY_* in .env the backend falls back to local disk, so there is nothing to
+        // restore; say so explicitly instead of returning a confusing 500 or a silent no-op.
+        if (!storage.cloudinaryEnabled()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Cloudinary is not configured on this server. Set CLOUDINARY_CLOUD_NAME, "
+                    + "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in .env, then restart the backend.");
+        }
         MediaCleanupService.ReconcileOutcome outcome = cleanup.reconcile();
         log(admin, "Reconciled media storage: " + outcome.relinked() + " file(s) relinked ("
                 + outcome.restoredFromTrash() + " restored from the trash folder), "

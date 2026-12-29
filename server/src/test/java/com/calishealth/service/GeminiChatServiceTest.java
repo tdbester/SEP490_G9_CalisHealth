@@ -294,4 +294,52 @@ class GeminiChatServiceTest {
         assertTrue(receivedBodies.get(0).contains("\"maxOutputTokens\":1024"), receivedBodies.get(0));
         assertTrue(receivedBodies.get(1).contains("\"maxOutputTokens\":2048"), receivedBodies.get(1));
     }
+
+    @Test
+    void fallsBackFromPrimaryModelToLiteWhenPrimaryReturns503() {
+        List<Integer> statuses = List.of(503, 503, 503, 200);
+        int[] index = {0};
+        // Handler tuỳ biến để trả lỗi 503 cho model chính rồi thành công ở model dự phòng.
+        server.removeContext("/v1beta/models/");
+        server.createContext("/v1beta/models/", exchange -> {
+            receivedPaths.add(exchange.getRequestURI().getPath());
+            receivedApiKeys.add(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
+            try (InputStream input = exchange.getRequestBody()) {
+                receivedBodies.add(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            }
+            int status = statuses.get(Math.min(index[0]++, statuses.size() - 1));
+            String payload = status == 200
+                    ? """
+                      {"candidates":[{"content":{"parts":[{"text":"{\\"causes\\":[]}"}],
+                       "role":"model"}}],"usageMetadata":{"totalTokenCount":12}}
+                      """
+                    : "{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand\",\"status\":\"UNAVAILABLE\"}}";
+            byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+
+        GeminiChatService service = new GeminiChatService(
+                "gemini-test-key", "gemini-3.5-flash",
+                "gemini-3.1-flash-lite,gemini-3.5-flash-lite", baseUrl, 10, 1024, true, 60);
+        var result = service.chat("system", "hello");
+
+        assertEquals("{\"causes\":[]}", result.content());
+        // 2 lần thử model chính (1 retry) + 2 lần thử gemini-3.1-flash-lite
+        // (retry lỗi tạm thời đầu) -> tổng 4 request.
+        assertEquals(4, receivedPaths.size());
+        assertTrue(receivedPaths.stream().anyMatch(p -> p.contains("gemini-3.1-flash-lite")));
+        // Model lite không được gửi thinkingConfig (sẽ gây 400 INVALID_ARGUMENT).
+        for (int i = 0; i < receivedBodies.size(); i++) {
+            if (receivedPaths.get(i).contains("-lite")) {
+                assertFalse(receivedBodies.get(i).contains("thinkingConfig"), receivedBodies.get(i));
+            } else {
+                assertTrue(receivedBodies.get(i).contains("thinkingConfig"));
+            }
+        }
+        // Model chính bị lỗi tạm thời -> bị đưa vào cooldown.
+        assertTrue(service.cooledDownModels().contains("gemini-3.5-flash"));
+    }
 }

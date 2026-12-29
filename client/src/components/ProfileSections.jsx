@@ -7,6 +7,25 @@ export const rise = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 
+/**
+ * MUI Popover/Menu mặc định khoá `body.style.overflow = "hidden"` khi mở và
+ * khôi phục khi đóng. Trên layout có `html, body, #root { height: 100% }`,
+ * việc tháo `overflow: hidden` làm trình duyệt reset `scrollY` về 0 — đó là
+ * lý do màn /profile nhảy lên đầu ngay khi mở dropdown đổi số phút (trước cả
+ * khi bấm Lưu). FocusTrap của Popover còn focus lại trigger sau khi đóng,
+ * tạo thêm một cú scroll-anchor.
+ *
+ * Dùng cho mọi Select/Menu/Dialog trên /profile để dropdown không đụng vào
+ * cuộn của document hay giành lại focus sau khi chọn.
+ */
+export const PROFILE_MENU_PROPS = {
+  disableScrollLock: true,
+  disableAutoFocus: true,
+  disableEnforceFocus: true,
+  disableRestoreFocus: true,
+  disableAutoFocusItem: true,
+};
+
 export const enter = (delay = 0) => ({
   animation: `${rise} .45s ease-out ${delay}ms both`,
   "@media (prefers-reduced-motion: reduce)": { animation: "none" },

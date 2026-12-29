@@ -79,7 +79,7 @@ class DayStreakServiceTest {
         String email = "member@example.com";
         LocalDate date = LocalDate.of(2026, 10, 8);
         List<ExerciseReportResponse> exercises = List.of(
-                new ExerciseReportResponse(1L, "Push-up", "HEALTH", 3, 20, 91.0)
+                new ExerciseReportResponse(1L, "Push-up", "Chống đẩy", "HEALTH", 3, 20, 91.0)
         );
         when(repository.findMemberProfileId(email)).thenReturn(Optional.of(7L));
         when(repository.findDayReport(7L, date)).thenReturn(new DayReportData(exercises, 28 * 60));

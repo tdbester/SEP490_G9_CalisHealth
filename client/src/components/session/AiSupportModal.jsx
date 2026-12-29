@@ -114,8 +114,9 @@ export default function AiSupportModal({
   const [quota, setQuota] = useState(null);
   /** Id phiên chat — sinh mỗi lần mở popup, dùng để server đếm lượt/phiên. */
   const [sessionId, setSessionId] = useState("");
-  /** Server đã cấu hình API AI thật (gpt-4o-mini) hay chưa. */
   const [aiEnabled, setAiEnabled] = useState(true);
+  /** Server đã fallback về luật nội bộ (không còn AI thật) -> chỉ cho hỏi chip preset. */
+  const [offlineFallback, setOfflineFallback] = useState(false);
   /** Model AI đang dùng — hiển thị trong header. */
   const [aiModel, setAiModel] = useState(null);
   const listRef = useRef(null);
@@ -133,6 +134,9 @@ export default function AiSupportModal({
 
   /** Đã hết lượt của phiên chat này chưa. */
   const sessionExhausted = sessionIndex >= SESSION_LIMIT;
+
+  /** Offline = chưa cấu hình AI thật HOẶC đã rơi về luật nội bộ trong phiên này. */
+  const isOffline = !aiEnabled || offlineFallback;
 
   /** Chuỗi mô tả ngữ cảnh buổi tập hiển thị trong chip. */
   const contextLabel = useMemo(() => {
@@ -164,6 +168,7 @@ export default function AiSupportModal({
         if (cancelled) return;
         setQuota(data);
         setAiEnabled(data?.aiEnabled !== false);
+        setOfflineFallback(false);
         setAiModel(data?.model ?? null);
       })
       .catch(() => {
@@ -201,15 +206,16 @@ export default function AiSupportModal({
     setSessionId(newSessionId);
     setMessages([]);
     setQuestion("");
+    setOfflineFallback(false);
     aiSupportApi.getQuota(newSessionId).then(setQuota).catch(() => {});
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
   }, []);
 
   // Reset ô nhập mỗi lần mở popup (giữ nguyên lịch sử hội thoại).
   useEffect(() => {
     if (open) {
       setQuestion("");
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
     }
   }, [open]);
 
@@ -231,9 +237,14 @@ export default function AiSupportModal({
   }, [open, onClose]);
 
   const sendQuestion = useCallback(
-    async (rawQuestion) => {
+    async (rawQuestion, options = {}) => {
+      const preset = Boolean(options.preset);
       const text = (rawQuestion ?? question).trim();
       if (!text || loading) return;
+      if (isOffline && !preset) {
+        toast.error(t("member:aiSupport.offlineToast"));
+        return;
+      }
       if (exhausted) {
         toast.error(t("member:aiSupport.toastDailyExhausted"));
         return;
@@ -256,6 +267,7 @@ export default function AiSupportModal({
           exerciseCode,
           question: text,
           sessionId,
+          preset,
           formIssues,
           accuracy,
           // Kết quả thật của buổi tập để AI bám đúng số liệu /result.
@@ -279,6 +291,10 @@ export default function AiSupportModal({
             alerts: Array.isArray(data.alerts) ? data.alerts : [],
           },
         ]);
+        // AI thật không khả dụng -> khoá nhập tự do, chỉ cho chọn chip preset.
+        if (data.provider === "local-rules") {
+          setOfflineFallback(true);
+        }
         setQuota({
           questionCount: data.questionCount,
           dailyLimit: data.dailyLimit,
@@ -300,8 +316,10 @@ export default function AiSupportModal({
         } else if (status === 400) {
           toast.error(serverMessage || t("member:aiSupport.toastRephrase"));
         } else if (status === 503) {
-          // Lỗi phía OpenAI (hết credit, rate limit, sai key) -> báo đúng lý do.
-          if (errorCode === "AI_RATE_LIMITED") {
+          if (errorCode === "AI_COACH_OFFLINE") {
+            setOfflineFallback(true);
+            toast.error(t("member:aiSupport.offlineToast"));
+          } else if (errorCode === "AI_RATE_LIMITED") {
             toast.error(t("member:aiSupport.toastRateLimited"));
           } else if (errorCode === "AI_INVALID_KEY") {
             toast.error(t("member:aiSupport.toastInvalidKey"));
@@ -331,6 +349,8 @@ export default function AiSupportModal({
       sessionExhausted,
       sessionId,
       sets,
+      isOffline,
+      preset,
     ],
   );
 
@@ -412,8 +432,8 @@ export default function AiSupportModal({
           <span className="ais-context-text">{contextLabel}</span>
         </div>
 
-        {/* Server chưa cấu hình API thật -> báo rõ cho member biết đang offline. */}
-        {!aiEnabled ? (
+        {/* Server chưa cấu hình API thật hoặc đã fallback về luật nội bộ -> báo rõ. */}
+        {isOffline ? (
           <p className="ais-offline">{t("member:aiSupport.offlineNotice")}</p>
         ) : null}
 
@@ -530,8 +550,9 @@ export default function AiSupportModal({
             </div>
           ) : null}
 
-          {/* Gợi ý câu hỏi — chỉ hiện khi chưa hỏi câu nào. */}
-          {!loading && sessionIndex === 0 && exerciseName && !sessionExhausted ? (
+          {/* Gợi ý câu hỏi setup sẵn: offline luôn hiển thị (kể cả sau khi đã hỏi),
+              online chỉ ở lượt đầu để không lấn sân ô nhập tự do. */}
+          {(isOffline || sessionIndex === 0) && exerciseName && !sessionExhausted ? (
             <div className="ais-suggestions">
               {[
                 t("member:aiSupport.suggestionWhy", { name: exerciseName }),
@@ -543,7 +564,7 @@ export default function AiSupportModal({
                   key={suggestion}
                   type="button"
                   className="ais-chip"
-                  onClick={() => sendQuestion(suggestion)}
+                  onClick={() => sendQuestion(suggestion, { preset: true })}
                 >
                   {suggestion}
                 </button>
@@ -561,7 +582,7 @@ export default function AiSupportModal({
                     key={followUp}
                     type="button"
                     className="ais-chip"
-                    onClick={() => sendQuestion(followUp)}
+                    onClick={() => sendQuestion(followUp, { preset: true })}
                   >
                     {followUp}
                   </button>
@@ -578,21 +599,23 @@ export default function AiSupportModal({
             className="ais-input"
             value={question}
             maxLength={1000}
-            disabled={loading || exhausted || sessionExhausted}
+            disabled={loading || exhausted || sessionExhausted || isOffline}
             placeholder={
-              exhausted
-                ? t("member:aiSupport.placeholderDailyLimit")
-                : sessionExhausted
-                  ? t("member:aiSupport.placeholderSessionLimit")
-                  : remaining !== null
-                    ? t("member:aiSupport.placeholderRemaining", { remaining })
-                    : t("member:aiSupport.placeholderDefault")
+              isOffline
+                ? t("member:aiSupport.offlineInputHint")
+                : exhausted
+                  ? t("member:aiSupport.placeholderDailyLimit")
+                  : sessionExhausted
+                    ? t("member:aiSupport.placeholderSessionLimit")
+                    : remaining !== null
+                      ? t("member:aiSupport.placeholderRemaining", { remaining })
+                      : t("member:aiSupport.placeholderDefault")
             }
             onChange={(event) => setQuestion(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                sendQuestion();
+                sendQuestion(question, { preset: false });
               }
             }}
           />
@@ -600,8 +623,8 @@ export default function AiSupportModal({
             type="button"
             className="ais-send"
             aria-label={t("member:aiSupport.sendQuestionAria")}
-            disabled={loading || exhausted || sessionExhausted || !question.trim()}
-            onClick={() => sendQuestion()}
+            disabled={loading || exhausted || sessionExhausted || isOffline || !question.trim()}
+            onClick={() => sendQuestion(question, { preset: false })}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
