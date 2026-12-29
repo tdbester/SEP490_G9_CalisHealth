@@ -50,6 +50,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -692,6 +693,7 @@ class AdminStorageServiceTest {
     @DisplayName("Reconcile now: chạy reconcile và trả về số liệu relinked/restored/purged")
     void reconcileNowRunsCleanupReconcile() {
         stubAdmin();
+        when(storage.cloudinaryEnabled()).thenReturn(true);
         when(cleanup.reconcile()).thenReturn(new MediaCleanupService.ReconcileOutcome(382, 382, 0, 0, true));
 
         var result = service.reconcileNow(ADMIN);
@@ -702,6 +704,16 @@ class AdminStorageServiceTest {
         assertEquals(0, result.purged());
         assertEquals(0, result.keptMissing());
         assertTrue(result.listingUsable());
+    }
+
+    @Test
+    @DisplayName("Reconcile now: thiếu Cloudinary -> 503 kèm hướng dẫn cấu hình")
+    void reconcileNowRejectsMissingCloudinaryConfig() {
+        stubAdmin();
+        when(storage.cloudinaryEnabled()).thenReturn(false);
+
+        assertThrows(ResponseStatusException.class, () -> service.reconcileNow(ADMIN));
+        verify(cleanup, never()).reconcile();
     }
 
     @Test

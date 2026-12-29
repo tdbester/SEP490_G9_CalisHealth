@@ -203,7 +203,7 @@ public class ExerciseVideoStorageService {
         }
     }
 
-    private boolean cloudinaryEnabled() {
+    public boolean cloudinaryEnabled() {
         return !cloudName.isEmpty();
     }
 

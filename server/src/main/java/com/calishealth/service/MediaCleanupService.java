@@ -202,7 +202,6 @@ public class MediaCleanupService {
     // ---------------------------------------------------------------------------------
 
     /** Runs the whole cleanup. Without auto-cleanup only the registry is reconciled; nothing is deleted. */
-    @Transactional
     public CleanupRun runDaily() {
         if (!isAutoCleanupEnabled()) {
             return new CleanupRun(0, 0, 0);
@@ -249,11 +248,28 @@ public class MediaCleanupService {
      * registers files that were stored before the registry existed, marks rows whose file disappeared
      * as PURGED, and recomputes ACTIVE / ORPHANED / REJECTED from the exercises that use each file.
      */
-    @Transactional
+    /**
+     * Not wrapped in a single @Transactional: a run can make hundreds of slow Cloudinary
+     * rename calls (minutes). Holding a MySQL transaction across all of them locks the
+     * exercises table for the whole run and causes lock wait timeouts (HTTP 500) when the
+     * admin clicks twice or another request updates an exercise. Each DB write below commits
+     * on its own instead, and our safety guards prevent destructive work on a bad listing.
+     */
     public ReconcileOutcome reconcile() {
+        log.info("Media reconcile started (Cloudinary enabled: {})", storage.cloudinaryEnabled());
         LocalDateTime now = LocalDateTime.now();
-        Map<String, MediaFile> rows = media.findAllByCategoryIsNotNullAndStatusNot(MediaFile.PURGED).stream()
-                .collect(Collectors.toMap(MediaFile::getFileUrl, Function.identity(), (first, second) -> first));
+        // The registry has no unique index on file_url, so a URL can occur more than once
+        // (for example after a link was repaired while an older ORPHANED/TRASHED row still held
+        // the same URL). Keep the row with the strongest status: ACTIVE first, then TRASHED,
+        // REJECTED, ORPHANED; never let a duplicate crash the whole reconcile.
+        Map<String, MediaFile> rows = new HashMap<>();
+        for (MediaFile candidate : media.findAllByCategoryIsNotNullAndStatusNot(MediaFile.PURGED)) {
+            if (candidate.getFileUrl() == null) continue;
+            MediaFile current = rows.get(candidate.getFileUrl());
+            if (current == null || statusRank(candidate.getStatus()) > statusRank(current.getStatus())) {
+                rows.put(candidate.getFileUrl(), candidate);
+            }
+        }
         Map<String, List<String>> references = new HashMap<>();
         Map<String, Long> creators = new HashMap<>();
         for (Object[] row : exercises.findMediaReferences()) {
@@ -443,7 +459,28 @@ public class MediaCleanupService {
             log.warn("{} media file(s) are not in the listing of Cloudinary and are kept until the "
                     + "listing is trustworthy again: {}", keptMissing.size(), summarise(keptMissing));
         }
+        // Persist the row changes (URL, size, status) without a long-lived transaction.
+        // media.save() is @Transactional on Spring Data's SimpleJpaRepository, so each row
+        // commits on its own; failures on one row do not roll back the whole repair.
+        for (MediaFile file : rows.values()) {
+            try {
+                media.save(file);
+            } catch (RuntimeException exception) {
+                log.warn("Could not save media row {}: {}", file.getFileUrl(), exception.getMessage());
+            }
+        }
         return new ReconcileOutcome(relinked, restoredFromTrash, purged, keptMissing.size(), cloudListingUsable);
+    }
+
+    /** Priority of a registry row when the same URL appears more than once. */
+    private static int statusRank(String status) {
+        return switch (status == null ? "" : status) {
+            case MediaFile.ACTIVE -> 4;
+            case MediaFile.TRASHED -> 3;
+            case MediaFile.REJECTED -> 2;
+            case MediaFile.ORPHANED -> 1;
+            default -> 0;
+        };
     }
 
     /** True when the URL points inside the trash folder of the Cloudinary account. */
@@ -623,6 +660,7 @@ public class MediaCleanupService {
 
     /** Points every row that links to a file at the new URL, after the file moved on Cloudinary. */
     private void replaceReferences(String oldUrl, String newUrl) {
+        if (oldUrl.equals(newUrl)) return;
         jdbc.update("UPDATE exercises SET video_url = ? WHERE video_url = ?", newUrl, oldUrl);
         jdbc.update("UPDATE exercises SET anatomy_image_url = ? WHERE anatomy_image_url = ?", newUrl, oldUrl);
         jdbc.update("UPDATE exercise_moderation_history SET demo_video_url = ? WHERE demo_video_url = ?", newUrl, oldUrl);
