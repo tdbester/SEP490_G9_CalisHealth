@@ -6,6 +6,7 @@ import {
   FEEDBACK_STATUS,
   getMyFeedbackDetail,
 } from "../api/feedback";
+import { getMemberFeedbackNote } from "../utils/feedbackNote";
 
 /** Nhãn hiển thị cho từng trạng thái. */
 const STATUS_LABEL = {
@@ -37,10 +38,6 @@ function formatDate(value, locale) {
     minute: "2-digit",
   });
 }
-
-/** Đơn đã đóng: member chỉ thấy ghi chú xử lý khi đơn đã resolve/reject. */
-const isClosedStatus = (status) =>
-  status === FEEDBACK_STATUS.RESOLVED || status === FEEDBACK_STATUS.REJECTED;
 
 function ArrowLeftIcon() {
   return (
@@ -128,17 +125,10 @@ export default function MemberFeedbackDetailPage() {
             {item.content}
           </p>
 
-          {isClosedStatus(item.status) ? (
-            <>
-              {/* Kết luận cuối cùng của bản server cũ — chỉ dùng khi chưa có
-                  ghi chú riêng của CM/Admin (tránh hiện lặp cùng nội dung). */}
-              {item.resolutionNote && !item.cmResolutionNote && !item.adminResolutionNote
-                ? noteBlock("member.feedback.resolutionTitle", item.resolutionNote)
-                : null}
-              {noteBlock("member.feedback.cmNoteTitle", item.cmResolutionNote)}
-              {noteBlock("member.feedback.adminNoteTitle", item.adminResolutionNote)}
-            </>
-          ) : null}
+          {(() => {
+            const note = getMemberFeedbackNote(item);
+            return note ? noteBlock(note.titleKey, note.text) : null;
+          })()}
 
           <dl className="mt-5 grid gap-2 text-xs text-slate-400">
             {item.escalatedAt ? (

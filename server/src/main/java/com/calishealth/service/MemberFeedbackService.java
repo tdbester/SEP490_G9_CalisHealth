@@ -88,7 +88,7 @@ public class MemberFeedbackService {
         List<MemberFeedback> rows = feedbacks.findAllByMemberIdOrderByCreatedAtDesc(member.getId());
         List<FeedbackResponse> items = new ArrayList<>(rows.size());
         for (MemberFeedback row : rows) {
-            items.add(toResponse(row, member));
+            items.add(toMemberResponse(row, member));
         }
         return items;
     }
@@ -105,7 +105,7 @@ public class MemberFeedbackService {
         MemberFeedback feedback = feedbacks.findById(feedbackId)
                 .filter(row -> row.getMemberId().equals(member.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Feedback not found"));
-        return toResponse(feedback, member);
+        return toMemberResponse(feedback, member);
     }
 
     // ------------------------------------------------------------------
@@ -395,6 +395,43 @@ public class MemberFeedbackService {
                 feedback.getCreatedAt(),
                 feedback.getUpdatedAt()
         );
+    }
+
+    /**
+     * Bản projection trả về cho chính Member.
+     *
+     * <p>Đơn đã được Content Manager chuyển tiếp lên Admin ({@code escalatedAt}
+     * có giá trị hoặc đang ở trạng thái {@code ESCALATED}): ghi chú Content
+     * Manager gửi nội bộ lên Admin lúc chuyển tiếp không được lộ ra màn Member —
+     * Member chỉ thấy kết luận của Admin (lưu ở {@code adminResolutionNote} và
+     * đồng bộ sang {@code resolutionNote}). Đơn do Content Manager tự giải
+     * quyết trực tiếp thì giữ ghi chú của Content Manager như trước.</p>
+     */
+    private FeedbackResponse toMemberResponse(MemberFeedback feedback, User member) {
+        FeedbackResponse full = toResponse(feedback, member);
+        boolean escalated = feedback.getEscalatedAt() != null
+                || feedback.getStatus() == MemberFeedback.Status.ESCALATED;
+        String cmNote = escalated ? null : full.cmResolutionNote();
+        String memberNote = escalated
+                ? (full.adminResolutionNote() != null ? full.adminResolutionNote() : full.resolutionNote())
+                : (full.cmResolutionNote() != null ? full.cmResolutionNote() : full.resolutionNote());
+        return new FeedbackResponse(
+                full.id(),
+                full.title(),
+                full.content(),
+                full.category(),
+                full.status(),
+                memberNote,
+                cmNote,
+                full.adminResolutionNote(),
+                full.memberId(),
+                full.memberName(),
+                full.memberEmail(),
+                full.handledBy(),
+                full.escalatedAt(),
+                full.resolvedAt(),
+                full.createdAt(),
+                full.updatedAt());
     }
 
     private User memberOf(MemberFeedback feedback) {

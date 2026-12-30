@@ -483,7 +483,17 @@ export default function CommunityExerciseListPage() {
             return (
               <div
                 key={item.id}
-                className="rounded-xl border border-[#231b46] bg-[#120d29]/90 px-4 py-2.5 flex items-center justify-between hover:border-[#3b2d75] transition-all shadow-md group"
+                role="link"
+                tabIndex={0}
+                aria-label={item.title}
+                onClick={() => handleView(item)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    handleView(item);
+                  }
+                }}
+                className="cursor-pointer rounded-xl border border-[#231b46] bg-[#120d29]/90 px-4 py-2.5 flex items-center justify-between hover:border-[#3b2d75] transition-all shadow-md group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8b6cff]"
               >
                 {/* Cụm bên trái: Icon tạ trong khung + Khối thông tin */}
                 <div className="flex items-center min-w-0 flex-1 mr-3">
@@ -540,7 +550,10 @@ export default function CommunityExerciseListPage() {
                   />
                   <button
                     type="button"
-                    onClick={() => handleView(item)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleView(item);
+                    }}
                     className="rounded-lg border border-[#8b72e8] bg-[#643bf6] hover:bg-[#7553ff] text-white text-xs font-bold px-5 py-2 transition-all active:scale-95 cursor-pointer shadow-md shadow-purple-950/40"
                   >
                     {t("member.catalog.view")}
