@@ -22,6 +22,9 @@ import MaintenanceModePage from "../../pages/MaintenanceModePage";
 import NotificationBell from "../notifications/NotificationBell";
 import StaffTopbar from "./StaffTopbar";
 import StaffSidebar from "./StaffSidebar";
+import useTourDrawer from "./useTourDrawer";
+import useCardTableLabels from "./useCardTableLabels";
+import useGuide from "../../guide/useGuide";
 import { CONTENT_PATHS } from "../ContentShared";
 import contentTheme, { CM } from "../../theme-content";
 
@@ -100,7 +103,9 @@ function useContentManagerGuard() {
 function ContentShell({ user, children }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useTourDrawer();
+  useCardTableLabels();
+  const { tourId } = useGuide();
   const location = useLocation();
   const { isLocked } = useMaintenanceLocks();
 
@@ -127,7 +132,7 @@ function ContentShell({ user, children }) {
         bell={<NotificationBell apiClient={contentApi} />}
       />
 
-      {menuOpen ? (
+      {menuOpen && !tourId ? (
         <button
           type="button"
           className="staff-scrim"

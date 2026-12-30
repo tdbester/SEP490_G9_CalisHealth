@@ -410,7 +410,7 @@ export default function AdminFeedbackPage() {
           ) : null}
         </Stack>
 
-        <TableContainer>
+        <TableContainer className="staff-card-table">
           <Table
             aria-label={t("admin.feedback.tableAria")}
             sx={{

@@ -936,3 +936,44 @@
     gap: 8px;
   }
 }
+
+/* Fallback chạm cho sắp xếp câu hỏi trên mobile (HTML5 DnD không chạy ổn). */
+.cs-touch-reorder {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.cs-reorder-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #3b2a6b;
+  border-radius: 10px;
+  background: #1a1230;
+  color: #c4b5fd;
+  cursor: pointer;
+}
+
+.cs-reorder-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .cs-handle {
+    display: none;
+  }
+
+  .cs-touch-reorder {
+    display: inline-flex;
+  }
+
+  .cs-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -1,0 +1,154 @@
+/* staff-card-table.css — Card-hoá bảng quản trị trên ≤768px (Admin & Content Manager).
+ * Desktop giữ nguyên layout bảng; trên mobile mỗi <tr> thành 1 card,
+ * nhãn cột lấy từ data-label, vùng hành động dồn xuống cuối card và có vùng bấm >=44px.
+ */
+
+.staff-card-table.MuiTableContainer-root,
+.staff-card-table-wrap {
+  overflow-x: visible !important;
+}
+
+.staff-card-table.MuiTable-root,
+table.staff-card-table {
+  min-width: 0 !important;
+  table-layout: auto !important;
+  display: block;
+}
+
+.staff-card-table colgroup,
+.staff-card-table thead {
+  display: none;
+}
+
+.staff-card-table tbody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+
+.staff-card-table tr {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 1px solid #2d2550;
+  border-radius: 12px;
+  background: #171126;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.staff-card-table td,
+.staff-card-table th {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  padding: 9px 12px !important;
+  text-align: right !important;
+  border-bottom: 1px solid rgba(45, 37, 80, 0.7) !important;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.staff-card-table td::before {
+  content: attr(data-label);
+  flex: 0 0 auto;
+  max-width: 42%;
+  color: #a89bd0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.staff-card-table td[data-label=""],
+.staff-card-table td[data-card-plain="true"]::before {
+  display: none;
+}
+
+.staff-card-table td[data-card-plain="true"] {
+  justify-content: flex-start;
+}
+
+/* Hàng tiêu đề / ô chứa tên bài tập, người dùng: bỏ nhãn, xếp trái toàn hàng. */
+.staff-card-table td[data-card-head="true"] {
+  justify-content: flex-start;
+  text-align: left !important;
+}
+
+.staff-card-table td[data-card-head="true"]::before {
+  display: none;
+}
+
+/* Ô hành động luôn nằm cuối card, căn phải, nút bấm tối thiểu 44px. */
+.staff-card-table td[data-card-actions="true"] {
+  justify-content: flex-end;
+  border-bottom: 0 !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+.staff-card-table td[data-card-actions="true"]::before {
+  display: none;
+}
+
+.staff-card-table td[data-card-actions="true"] .MuiButton-root,
+.staff-card-table td[data-card-actions="true"] .MuiIconButton-root,
+.staff-card-table td[data-card-actions="true"] button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.staff-card-table .staff-card-table-empty {
+  display: block;
+  text-align: center;
+  border-bottom: 0 !important;
+}
+
+.staff-card-table .staff-card-table-empty::before {
+  display: none;
+}
+
+/* Toolbar gọn trên mobile: ô tìm kiếm + nút mở sheet bộ lọc. */
+.staff-filter-toggle {
+  display: none;
+}
+
+.staff-filter-sheet {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .staff-filter-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    flex: 1 1 auto;
+  }
+
+  .staff-filter-toolbar-desktop {
+    display: none !important;
+  }
+
+  .staff-filter-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    border-top: 1px solid #2d2550;
+    background: #140e28;
+  }
+}
+
+/* Với màn hình chạm: mọi nút trong thẻ bảng >=44px. */
+@media (pointer: coarse) {
+  .staff-card-table .MuiCheckbox-root,
+  .staff-card-table input[type="checkbox"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -246,7 +246,7 @@ export default function WeeklyRhythmRuleListPage() {
           </Box>
         ) : (
           <>
-            <TableContainer>
+            <TableContainer className="staff-card-table" data-card-labels="colLevel,colGoal,colDaysPerWeek,colWeekdays,colDuration,colMinutes,colStatus,colAction">
               <Table size="small" sx={{
                 minWidth: 1080, tableLayout: "fixed",
                 "& th, & td": { textAlign: "center", verticalAlign: "middle", px: 1.5 },
@@ -281,9 +281,9 @@ export default function WeeklyRhythmRuleListPage() {
                           </Box>
                         </Stack>
                       </TableCell>
-                      <TableCell><DarkPill tone={item.goal === "SKILLS" ? "teal" : "sky"}>{goalLabel(item.goal, t)}</DarkPill></TableCell>
-                      <TableCell><Typography sx={{ color: "#fff", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{item.daysPerWeek}</Typography></TableCell>
-                      <TableCell>
+                      <TableCell data-cell="goal"><DarkPill tone={item.goal === "SKILLS" ? "teal" : "sky"}>{goalLabel(item.goal, t)}</DarkPill></TableCell>
+                      <TableCell data-cell="days"><Typography sx={{ color: "#fff", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{item.daysPerWeek}</Typography></TableCell>
+                      <TableCell data-cell="weekdays">
                         <Stack direction="row" spacing={0.5} justifyContent="center" flexWrap="wrap">
                           {(item.weekdays || []).map((day) => (
                             <DarkPill key={day} tone="primary">
@@ -292,9 +292,9 @@ export default function WeeklyRhythmRuleListPage() {
                           ))}
                         </Stack>
                       </TableCell>
-                      <TableCell><Typography sx={{ color: "#fff", fontSize: 14, fontWeight: 600 }}>{item.planDurationWeeks}</Typography></TableCell>
-                      <TableCell><Typography sx={{ color: "#fff", fontSize: 14, fontWeight: 600 }}>{item.minutesPerSession}</Typography></TableCell>
-                      <TableCell>
+                      <TableCell data-cell="duration"><Typography sx={{ color: "#fff", fontSize: 14, fontWeight: 600 }}>{item.planDurationWeeks}</Typography></TableCell>
+                      <TableCell data-cell="minutes"><Typography sx={{ color: "#fff", fontSize: 14, fontWeight: 600 }}>{item.minutesPerSession}</Typography></TableCell>
+                      <TableCell data-cell="status">
                         <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center">
                           <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: item.active ? CM.green : CM.pink }} />
                           <Typography variant="caption" sx={{ color: item.active ? CM.green : CM.pink, fontWeight: 600 }}>
@@ -302,7 +302,7 @@ export default function WeeklyRhythmRuleListPage() {
                           </Typography>
                         </Stack>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-cell="actions">
                         <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center">
                           <Button component={RouterLink} to={`${CONTENT_PATHS.rhythmRules}/${encodeURIComponent(item.code)}/edit`} size="small" variant="outlined" sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, borderRadius: "8px" }}>
                             {t("contentManager.rhythmRules.edit")}
@@ -316,7 +316,7 @@ export default function WeeklyRhythmRuleListPage() {
                   ))}
                   {rows.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={8} sx={{ py: 6 }}>
+                      <TableCell colSpan={8} className="staff-card-table-empty" sx={{ py: 6 }}>
                         <Stack alignItems="center" spacing={1}>
                           <CalendarMonthRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} />
                           <Typography variant="body2" color="text.secondary">

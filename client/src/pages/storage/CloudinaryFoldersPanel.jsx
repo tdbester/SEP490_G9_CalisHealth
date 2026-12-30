@@ -96,7 +96,7 @@ export default function CloudinaryFoldersPanel() {
         </Alert>
       )}
 
-      <TableContainer sx={{ maxWidth: "100%", overflowX: "auto" }}>
+      <TableContainer sx={{ maxWidth: "100%", overflowX: "auto" }} className="staff-card-table">
         <Table size="small" sx={{ minWidth: 520 }}>
         <TableHead>
           <TableRow>

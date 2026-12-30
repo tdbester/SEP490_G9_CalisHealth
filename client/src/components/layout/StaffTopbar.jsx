@@ -12,6 +12,7 @@ import { resetGuideProgress } from "../../guide/GuideProvider";
 import { tourForRoute } from "../../guide/guideRegistry";
 import useGuide from "../../guide/useGuide";
 import "./StaffLayout.css";
+import "./staff-card-table.css";
 
 /**
  * Thanh navigation dùng chung cho Admin và Content Manager.

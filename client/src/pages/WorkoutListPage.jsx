@@ -375,7 +375,7 @@ export default function WorkoutListPage() {
           </Box>
         ) : (
           <>
-            <TableContainer>
+            <TableContainer className="staff-card-table">
               <Table size="small" sx={{ minWidth: { xs: 760, md: 900 }, "& th, & td": { textAlign: "center" } }}>
                 <TableHead>
                   <TableRow sx={{ "& th": { bgcolor: "rgba(19,10,39,0.85)", color: CM.textMuted, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.6, whiteSpace: "nowrap", py: 1.5 } }}>

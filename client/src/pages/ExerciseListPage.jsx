@@ -395,7 +395,7 @@ export default function ExerciseListPage() {
           </Box>
         ) : (
           <>
-            <TableContainer>
+            <TableContainer className="staff-card-table">
               <Table size="small" sx={{ minWidth: 940, "& th, & td": { textAlign: "center" } }}>
                 <TableHead>
                   <TableRow sx={{ "& th": { bgcolor: "rgba(19,10,39,0.85)", color: CM.textMuted, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.6, whiteSpace: "nowrap" } }}>

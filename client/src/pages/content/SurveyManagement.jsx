@@ -6,6 +6,8 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
+import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
+import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
 import { contentSurveyApi } from "../../api/contentSurvey";
 import { surveyErrorMessage } from "../../api/survey";
 import UpdateStepModal from "../../components/content/UpdateStepModal";
@@ -122,6 +124,19 @@ export default function SurveyManagement() {
   };
 
   /* ── Kéo thả (HTML5) ─────────────────────────────────────────────── */
+  const moveBy = (stepId, delta) => {
+    setOrder((prev) => {
+      const from = prev.findIndex((s) => s.id === stepId);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= prev.length || prev[to].stepType === "RESULT" || prev[from].stepType === "RESULT") {
+        return prev;
+      }
+      const next = [...prev];
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      return next;
+    });
+  };
+
   const moveTo = (targetId) => {
     if (!dragId || dragId === targetId) return;
     setOrder((prev) => {
@@ -213,9 +228,11 @@ export default function SurveyManagement() {
           <p className="sm-empty">{t("contentManager.survey.mgmt.noMatch")}</p>
         ) : (
           <ol className="sm-list">
-            {order.map((step) => {
+            {order.map((step, index) => {
               const isResult = step.stepType === "RESULT";
               const draggable = canReorder && !isResult && !busy;
+              const canMoveUp = draggable && index > 0;
+              const canMoveDown = draggable && index < order.length - 2 && order[index + 1]?.stepType !== "RESULT";
               return (
                 <li
                   key={step.id}
@@ -258,6 +275,28 @@ export default function SurveyManagement() {
                     )}
                     <span className="sm-row-meta">{stepMeta(step).join(" · ")}</span>
                   </span>
+                  {draggable ? (
+                    <span className="sm-touch-reorder" aria-label={t("contentManager.survey.mgmt.dragToReorder")}>
+                      <button
+                        type="button"
+                        className="sm-reorder-btn"
+                        disabled={!canMoveUp}
+                        aria-label={t("contentManager.survey.mgmt.moveUpAria", "Di chuyển lên")}
+                        onClick={() => moveBy(step.id, -1)}
+                      >
+                        <ArrowUpwardRoundedIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className="sm-reorder-btn"
+                        disabled={!canMoveDown}
+                        aria-label={t("contentManager.survey.mgmt.moveDownAria", "Di chuyển xuống")}
+                        onClick={() => moveBy(step.id, 1)}
+                      >
+                        <ArrowDownwardRoundedIcon />
+                      </button>
+                    </span>
+                  ) : null}
                   <span className="sm-row-actions">
                     <button type="button" className="sm-action" onClick={() => setModal({ type: "preview", stepId: step.id })}>
                       <VisibilityOutlinedIcon />

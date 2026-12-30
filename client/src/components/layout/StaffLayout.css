@@ -3,9 +3,27 @@
  * Member dùng: topbar cố định full-width (logo bên trái) + sidebar cố định bên
  * trái nằm dưới topbar. Admin/Content Manager trước đây dùng Drawer của MUI
  * nên lệch hẳn — file này đồng bộ lại về cùng bộ khoảng cách/màu sắc.
- */.staff-layout {
+ */
+:root {
+  --topbar-height: 56px;
+}
+
+@media (max-width: 768px) {
+  :root { --topbar-height: 44px; }
+}
+
+@media (min-width: 769px) and (max-width: 1280px) {
+  :root { --topbar-height: 49px; }
+}
+
+@media (min-width: 1281px) {
+  :root { --topbar-height: 56px; }
+}
+
+.staff-layout {
   font-family: var(--font-app);
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: #0c0822;
   font-feature-settings: "liga" 1, "calt" 1, "tnum" 1;
   font-variant-ligatures: common-ligatures contextual;
@@ -18,14 +36,16 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 56px;
+  height: calc(var(--topbar-height, 56px) + var(--safe-top, 0px));
+  padding-top: var(--safe-top, 0px);
   background-color: #1a1230;
   border-bottom: 1px solid #2d2550;
   z-index: 1300;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 16px;
+  padding-left: calc(16px + var(--safe-left, 0px));
+  padding-right: calc(16px + var(--safe-right, 0px));
   box-sizing: border-box;
 }
 
@@ -159,16 +179,17 @@
 /* ── Sidebar ────────────────────────────────────────────────────── */
 .staff-sidebar {
   position: fixed;
-  top: 56px;
+  top: calc(var(--topbar-height, 56px) + var(--safe-top, 0px));
   left: 0;
   width: 220px;
-  min-height: calc(100vh - 56px);
+  height: calc(100dvh - var(--topbar-height, 56px) - var(--safe-top, 0px));
+  min-height: 0;
   background-color: #1a1230;
   border-right: 1px solid #2d2550;
   z-index: 1200;
   display: flex;
   flex-direction: column;
-  padding: 14px 0;
+  padding: 14px 0 calc(14px + var(--safe-bottom, 0px));
   overflow-y: auto;
 }
 
@@ -225,8 +246,11 @@
 /* ── Nội dung ───────────────────────────────────────────────────── */
 .staff-content {
   margin-left: 220px;
-  padding: 80px 32px 40px;
+  padding: calc(var(--topbar-height, 56px) + var(--safe-top, 0px) + 24px)
+    calc(32px + var(--safe-right, 0px)) calc(40px + var(--safe-bottom, 0px))
+    calc(32px + var(--safe-left, 0px));
   min-height: 100vh;
+  min-height: 100dvh;
   box-sizing: border-box;
   background-color: #0c0822;
 }
@@ -294,6 +318,8 @@
   right: 0;
   z-index: 1400;
   width: min(310px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--topbar-height, 56px) - var(--safe-top, 0px) - 24px);
+  overflow-y: auto;
   padding: 12px;
   border: 1px solid #2d2550;
   border-radius: 14px;
@@ -391,7 +417,9 @@
 
   .staff-content {
     margin-left: 0;
-    padding: 76px 16px 32px;
+    padding: calc(var(--topbar-height, 56px) + var(--safe-top, 0px) + 20px)
+      calc(16px + var(--safe-right, 0px)) calc(32px + var(--safe-bottom, 0px))
+      calc(16px + var(--safe-left, 0px));
   }
 
   .staff-role-chip.is-muted {
@@ -403,7 +431,8 @@
 @media (max-width: 640px) {
   .staff-topbar {
     gap: 8px;
-    padding: 0 10px;
+    padding-left: calc(10px + var(--safe-left, 0px));
+    padding-right: calc(10px + var(--safe-right, 0px));
   }
 
   .staff-topbar-right {
@@ -462,5 +491,22 @@
   .staff-menu-btn {
     width: 32px;
     height: 32px;
+  }
+}
+
+/* Màn hình chạm: vùng bấm >=44px (desktop giữ nguyên). */
+@media (pointer: coarse) {
+  .staff-menu-btn,
+  .staff-guide-btn,
+  .staff-avatar,
+  .staff-logout-btn,
+  .staff-nav-item,
+  .staff-menu-item {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .staff-logout-btn {
+    padding: 0 10px;
   }
 }

@@ -358,7 +358,7 @@ export default function ContentFeedbackPage() {
           />
         ) : (
           <>
-          <TableContainer>
+          <TableContainer className="staff-card-table">
             <Table
               size="small"
               sx={{

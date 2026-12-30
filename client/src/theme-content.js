@@ -191,7 +191,7 @@ const contentTheme = createTheme({
     MuiTabs: {
       styleOverrides: {
         indicator: { background: CM.gradient, height: 2, borderRadius: 2 },
-        root: { minHeight: 38 },
+        root: { minHeight: 38, "@media (max-width:640px)": { minHeight: 44 } },
       },
     },
     MuiTab: {
@@ -202,6 +202,7 @@ const contentTheme = createTheme({
           fontWeight: 600,
           textTransform: "none",
           color: CM.textMuted,
+          "@media (max-width:640px)": { minHeight: 44, minWidth: 96, fontSize: 14 },
           "&.Mui-selected": { color: CM.text },
         },
       },
@@ -274,9 +275,30 @@ const contentTheme = createTheme({
       },
     },
     MuiStepConnector: { styleOverrides: { line: { borderColor: CM.border } } },
+    MuiTextField: {
+      defaultProps: { size: "small" },
+      styleOverrides: {
+        root: {
+          "@media (max-width:640px)": {
+            "& input, & .MuiSelect-select": { fontSize: 16 },
+          },
+        },
+      },
+    },
     MuiDialog: {
       styleOverrides: {
-        paper: { backgroundColor: CM.surfaceAlt, border: `1px solid ${CM.border}`, borderRadius: 16, backgroundImage: "none" },
+        paper: {
+          backgroundColor: CM.surfaceAlt,
+          border: `1px solid ${CM.border}`,
+          borderRadius: 16,
+          backgroundImage: "none",
+          "@media (max-width:640px)": {
+            width: "calc(100vw - 20px)",
+            maxWidth: "calc(100vw - 20px)",
+            maxHeight: "calc(100dvh - 28px)",
+            margin: 14,
+          },
+        },
       },
     },
     MuiDialogTitle: { styleOverrides: { root: { fontSize: 16, fontWeight: 700, color: "#fff" } } },

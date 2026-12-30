@@ -316,7 +316,7 @@ export default function ProgressionRulesPage() {
           </Button>
         )}
       </Stack>
-      <TableContainer>
+      <TableContainer className="staff-card-table">
         <Table size="small" sx={{ minWidth: 980 }}>
           <TableHead><TableRow>
             <TableCell><Box sx={{ width: { xs: 120, sm: 220 }, mx: "auto", textAlign: "left" }}>{t("contentManager.progressionRules.colPrerequisite")}</Box></TableCell><TableCell><Box sx={{ width: { xs: 120, sm: 220 }, mx: "auto", textAlign: "left" }}>{t("contentManager.progressionRules.colUnlocks")}</Box></TableCell>
@@ -384,7 +384,7 @@ function RuleTable({ title, caption, rules }) {
     <Box sx={{ p: 2, borderBottom: `1px solid ${CM.border}` }}>
       <SectionTitle icon={AccountTreeRoundedIcon} title={title} caption={caption} />
     </Box>
-    <TableContainer>
+    <TableContainer className="staff-card-table">
       <Table size="small" sx={{ minWidth: 640 }}>
         <TableHead><TableRow><TableCell>{t("contentManager.progressionRules.colPrerequisite")}</TableCell><TableCell>{t("contentManager.progressionRules.colUnlocks")}</TableCell><TableCell>{t("contentManager.progressionRules.colRequirementShort")}</TableCell><TableCell>{t("contentManager.progressionRules.colMinClean")}</TableCell><TableCell>{t("contentManager.progressionRules.colStatus")}</TableCell><TableCell align="center">{t("contentManager.progressionRules.colAction")}</TableCell></TableRow></TableHead>
         <TableBody>{rules.map((rule) => <TableRow hover key={rule.id}>

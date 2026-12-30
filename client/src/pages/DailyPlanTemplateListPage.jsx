@@ -225,7 +225,7 @@ export default function DailyPlanTemplateListPage() {
           </Box>
         ) : (
           <>
-            <TableContainer>
+            <TableContainer className="staff-card-table">
               <Table size="small" sx={{
                 minWidth: 960, tableLayout: "fixed",
                 "& th, & td": { textAlign: "center", verticalAlign: "middle", px: 1.5 },

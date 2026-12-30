@@ -25,6 +25,7 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import PersonOffOutlinedIcon from "@mui/icons-material/PersonOffOutlined";
 import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
+import FilterListRoundedIcon from "@mui/icons-material/FilterListRounded";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { adminUsersApi, apiErrorMessage } from "../api/adminUsers";
@@ -110,6 +111,7 @@ function StatCard({ label, value, tone }) {
 
 const fieldSx = {
   "& .MuiOutlinedInput-root": { bgcolor: CM.surfaceSoft, borderRadius: "10px" },
+  "& input": { fontSize: { xs: 16, sm: 13.5 } },
 };
 
 const headCellSx = {
@@ -149,6 +151,7 @@ export default function AdminUsersPage() {
   const location = useLocation();
   // The create page navigates back here with a success message in the router state.
   const [toast, setToast] = useState(location.state?.toast ?? "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -269,7 +272,7 @@ export default function AdminUsersPage() {
         <StatCard label={t("admin.users.inactive")} value={summary?.inactive} tone={CM.pink} />
       </Box>
 
-      <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mb: 2 }}>
+      <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mb: 2, alignItems: "center" }}>
         <TextField
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
@@ -282,7 +285,7 @@ export default function AdminUsersPage() {
               </InputAdornment>
             ),
           }}
-          sx={{ ...fieldSx, flex: "1 1 280px", maxWidth: 392 }}
+          sx={{ ...fieldSx, flex: "1 1 200px", maxWidth: 392 }}
         />
         <TextField
           select
@@ -303,7 +306,19 @@ export default function AdminUsersPage() {
             </MenuItem>
           ))}
         </TextField>
-        <TextField
+        <Button
+          className="staff-filter-toggle"
+          variant="outlined"
+          size="small"
+          startIcon={<FilterListRoundedIcon />}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((v) => !v)}
+          sx={{ borderColor: CM.borderStrong, color: "#fff", flex: "0 0 auto" }}
+        >
+          {t("common.ui.filter", "Bộ lọc")}
+        </Button>
+        <Box className="staff-filter-toolbar-desktop" sx={{ display: "contents" }}>
+          <TextField
           select
           value={status}
           onChange={(e) => setFilter("status", e.target.value)}
@@ -361,7 +376,70 @@ export default function AdminUsersPage() {
             </MenuItem>
           ))}
         </TextField>
+        </Box>
       </Box>
+      {filtersOpen ? (
+        <Box className="staff-filter-sheet">
+          <TextField
+          select
+          value={status}
+          onChange={(e) => setFilter("status", e.target.value)}
+          inputProps={{ "aria-label": t("admin.users.filterByStatus") }}
+          SelectProps={{
+            displayEmpty: true,
+            renderValue: (v) =>
+              v ? t("admin.users.statusPrefix", { status: t(STATUS_KEY[v]) }) : t("admin.users.statusAll"),
+          }}
+          sx={{ ...fieldSx, width: { xs: "100%", sm: 190 } }}
+        >
+          <MenuItem value="">{t("admin.users.statusAll")}</MenuItem>
+          {Object.keys(STATUS_KEY).map((s) => (
+            <MenuItem key={s} value={s}>
+              {t(STATUS_KEY[s])}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          type="date"
+          label={t("admin.users.joinedDate")}
+          value={joinedOn}
+          onChange={(e) => setFilter("joinedOn", e.target.value)}
+          InputLabelProps={{ shrink: true }}
+          inputProps={{ "aria-label": t("admin.users.filterByJoinedDate") }}
+          sx={{
+            ...fieldSx,
+            width: { xs: "100%", sm: 190 },
+            // The native calendar icon is dark by default; invert it so it shows white on the dark theme.
+            "& input::-webkit-calendar-picker-indicator": { filter: "invert(1)", cursor: "pointer" },
+          }}
+        />
+        {(status || joinedOn) && (
+          <Button
+            color="inherit"
+            onClick={() => {
+              setFilter("status", "");
+              setFilter("joinedOn", "");
+            }}
+            sx={{ borderRadius: "10px" }}
+          >
+            {t("admin.users.clearFilters")}
+          </Button>
+        )}
+        <TextField
+          select
+          value={sort}
+          onChange={(e) => setFilter("sort", e.target.value)}
+          inputProps={{ "aria-label": t("admin.users.sortUsers") }}
+          sx={{ ...fieldSx, width: { xs: "100%", sm: 230 } }}
+        >
+          {Object.keys(SORT_KEYS).map((s) => (
+            <MenuItem key={s} value={s}>
+              {t(SORT_KEYS[s])}
+            </MenuItem>
+          ))}
+        </TextField>
+        </Box>
+      ) : null}
 
       {selected.size > 0 && (
         <Box
@@ -378,6 +456,12 @@ export default function AdminUsersPage() {
             borderRadius: "12px",
             bgcolor: "rgba(139,92,246,0.14)",
             border: `1px solid ${CM.borderStrong}`,
+            "@media (max-width:768px)": {
+              position: "sticky",
+              bottom: "calc(8px + var(--safe-bottom, 0px))",
+              zIndex: 20,
+              boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
+            },
           }}
         >
           <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
@@ -422,7 +506,7 @@ export default function AdminUsersPage() {
         </Alert>
       )}
 
-      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }} data-guide="admin-users-list">
+      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }} data-guide="admin-users-list" className="staff-card-table">
         {/* tableLayout fixed: độ rộng cột lấy từ hàng header, không co giãn theo nội
             dung từng trang -> trang 2 trở đi thẳng hàng với trang 1. */}
         <Table aria-label={t("admin.users.tableAria")} sx={{ minWidth: 860, tableLayout: "fixed" }}>
