@@ -1006,17 +1006,5 @@
   }
 }
 
-@media (pointer: coarse) and (min-width: 769px) and (max-width: 1024px) {
-  .cs-handle {
-    display: none;
-  }
-
-  .cs-touch-reorder {
-    display: inline-flex;
-    flex-shrink: 0;
-  }
-
-  .cs-question-info {
-    min-width: 0;
-  }
-}
+/* Trên 768px (kể cả tablet/desktop cảm ứng): không hiện nút reorder,
+ * người dùng kéo-thả bằng .cs-handle như cũ. */

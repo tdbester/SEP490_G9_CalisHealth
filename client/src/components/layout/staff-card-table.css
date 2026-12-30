@@ -122,14 +122,18 @@
     min-width: 44px;
   }
 
-  .staff-card-table .staff-card-table-empty {
-    display: block;
-    text-align: center;
+  .staff-card-table .staff-card-table-empty,
+  .staff-card-table td.staff-card-table-empty {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center;
+    text-align: center !important;
+    width: 100% !important;
     border-bottom: 0 !important;
   }
 
   .staff-card-table .staff-card-table-empty::before {
-    display: none;
+    display: none !important;
   }
 
   .staff-filter-toggle {

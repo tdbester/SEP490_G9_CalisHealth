@@ -332,26 +332,30 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
                             {!q.questionCode && <span className="cs-new-tag">{t("contentManager.survey.newTag")}</span>}
                           </span>
                         </span>
-                        <span className="cs-touch-reorder">
-                          <button
-                            type="button"
-                            className="cs-reorder-btn"
-                            disabled={index === 0}
-                            aria-label={t("contentManager.survey.moveUpAria", "Di chuyển lên")}
-                            onClick={() => moveQuestionBy(q.key, -1)}
-                          >
-                            <ArrowUpwardRoundedIcon />
-                          </button>
-                          <button
-                            type="button"
-                            className="cs-reorder-btn"
-                            disabled={index === form.questions.length - 1}
-                            aria-label={t("contentManager.survey.moveDownAria", "Di chuyển xuống")}
-                            onClick={() => moveQuestionBy(q.key, 1)}
-                          >
-                            <ArrowDownwardRoundedIcon />
-                          </button>
-                        </span>
+                        {/* Create step: không render nút reorder (chỉ cần thêm câu hỏi).
+                            Update step: chỉ hiện trên mobile qua CSS, desktop dùng kéo-thả. */}
+                        {!isCreate && (
+                          <span className="cs-touch-reorder">
+                            <button
+                              type="button"
+                              className="cs-reorder-btn"
+                              disabled={index === 0}
+                              aria-label={t("contentManager.survey.moveUpAria", "Di chuyển lên")}
+                              onClick={() => moveQuestionBy(q.key, -1)}
+                            >
+                              <ArrowUpwardRoundedIcon />
+                            </button>
+                            <button
+                              type="button"
+                              className="cs-reorder-btn"
+                              disabled={index === form.questions.length - 1}
+                              aria-label={t("contentManager.survey.moveDownAria", "Di chuyển xuống")}
+                              onClick={() => moveQuestionBy(q.key, 1)}
+                            >
+                              <ArrowDownwardRoundedIcon />
+                            </button>
+                          </span>
+                        )}
                         <label className="cs-switch">
                           <input
                             type="checkbox"

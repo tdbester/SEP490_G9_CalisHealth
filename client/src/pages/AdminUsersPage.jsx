@@ -506,6 +506,39 @@ export default function AdminUsersPage() {
         </Alert>
       )}
 
+      {/* Mobile: thead (chứa checkbox chọn tất cả) bị ẩn khi card-hoá nên có thanh riêng. */}
+      {items.length > 0 && (
+        <Box
+          sx={{
+            display: { xs: "flex", md: "none" },
+            alignItems: "center",
+            gap: 0.5,
+            mb: 1.5,
+            px: 1,
+            py: 0.5,
+            borderRadius: "12px",
+            bgcolor: CM.surface,
+            border: `1px solid ${CM.border}`,
+          }}
+        >
+          <Checkbox
+            checked={allOnPageSelected}
+            indeterminate={selectedOnPage > 0 && !allOnPageSelected}
+            onChange={toggleAllOnPage}
+            inputProps={{ "aria-label": t("admin.users.selectAll") }}
+            sx={{ minWidth: 44, minHeight: 44 }}
+          />
+          <Typography sx={{ fontSize: 13.5, fontWeight: 600, flex: 1, minWidth: 0 }}>
+            {t("admin.users.selectAll")}
+          </Typography>
+          {selected.size > 0 && (
+            <Typography sx={{ fontSize: 12.5, color: CM.textMuted, flexShrink: 0 }}>
+              {t("admin.users.selectedCount", { count: selected.size })}
+            </Typography>
+          )}
+        </Box>
+      )}
+
       <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }} data-guide="admin-users-list" className="staff-card-table">
         {/* tableLayout fixed: độ rộng cột lấy từ hàng header, không co giãn theo nội
             dung từng trang -> trang 2 trở đi thẳng hàng với trang 1. */}

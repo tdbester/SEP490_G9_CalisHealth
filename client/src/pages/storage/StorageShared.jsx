@@ -115,11 +115,11 @@ export function Panel({ title, action, children, sx }) {
 export function StatTile({ label, value, caption, tone }) {
   return (
     <Box
-      sx={{ flex: 1, minWidth: { xs: 0, sm: 180 }, p: 2, borderRadius: "12px", bgcolor: CM.surfaceSoft, border: `1px solid ${CM.border}` }}
+      sx={{ flex: { xs: "1 1 100%", sm: 1 }, minWidth: 0, maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", p: { xs: 1.5, sm: 2 }, borderRadius: "12px", bgcolor: CM.surfaceSoft, border: `1px solid ${CM.border}` }}
     >
-      <Typography sx={{ fontSize: 12.5, color: CM.textMuted }}>{label}</Typography>
-      <Typography sx={{ mt: 0.25, fontSize: 24, fontWeight: 700, color: tone || CM.text }}>{value}</Typography>
-      {caption && <Typography sx={{ fontSize: 12, color: CM.textDim }}>{caption}</Typography>}
+      <Typography sx={{ fontSize: 12.5, color: CM.textMuted, overflowWrap: "break-word", whiteSpace: "normal" }}>{label}</Typography>
+      <Typography sx={{ mt: 0.25, fontSize: { xs: 20, sm: 24 }, lineHeight: 1.25, fontWeight: 700, color: tone || CM.text, overflowWrap: "anywhere", whiteSpace: "normal" }}>{value}</Typography>
+      {caption && <Typography sx={{ fontSize: 12, color: CM.textDim, overflowWrap: "break-word", whiteSpace: "normal" }}>{caption}</Typography>}
     </Box>
   );
 }

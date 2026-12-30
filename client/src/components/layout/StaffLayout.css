@@ -84,8 +84,12 @@
 }
 
 .staff-topbar-gradient {
-  font-size: 16.8px;
-  font-weight: 800;
+  /* Thừa hưởng từ .staff-topbar-logo-text để Calis/Health luôn cùng cỡ
+     ở mọi breakpoint — trước đây Health kẹt 16.8px trong khi Calis bị thu nhỏ. */
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
   display: inline-block;
   background: linear-gradient(to right, #9d4edd, #ff007f);
   -webkit-background-clip: text;
@@ -433,29 +437,47 @@
   }
 }
 
-/* ── Màn hình nhỏ: gọn topbar, giữ nguyên toàn bộ nút bấm ─────── */
-@media (max-width: 640px) {
+/* ── Topbar mobile: dùng đúng hệ kích thước của Member (Topbar.css) ──
+ * ≤768px: logo 30px, chữ CalisHealth 13.5px/18px, nút tròn 32px, pill 30px.
+ * ≤640px: nút logout chỉ còn icon 30×30.
+ * ≤420px: logo 28px, chữ 12px/16px, nút tròn 30px.
+ * ≤340px: ẩn chữ brand (màn cực hẹp, giống Member).
+ * Calis/Health cùng thừa hưởng font-size từ .staff-topbar-logo-text. */
+@media (max-width: 768px) {
   .staff-topbar {
-    gap: 8px;
-    padding-left: calc(10px + var(--safe-left, 0px));
-    padding-right: calc(10px + var(--safe-right, 0px));
-  }
-
-  .staff-topbar-right {
+    padding-left: calc(12px + var(--safe-left, 0px));
+    padding-right: calc(12px + var(--safe-right, 0px));
     gap: 8px;
   }
 
   .staff-topbar-logo {
-    gap: 6px;
+    gap: 0;
+    min-width: 0;
   }
 
   .staff-topbar-logo-icon {
     width: 30px;
     height: 30px;
+    flex-shrink: 0;
+  }
+
+  .staff-topbar-logo-icon svg {
+    width: 10px;
+    height: 15px;
   }
 
   .staff-topbar-logo-text {
-    font-size: 14px;
+    display: block;
+    font-size: 13.5px;
+    line-height: 18px;
+    margin-left: 7px;
+    min-width: 0;
+  }
+
+  .staff-topbar-right {
+    gap: 6px;
+    min-width: 0;
+    flex-shrink: 0;
   }
 
   .staff-role-chip {
@@ -464,14 +486,28 @@
     font-size: 10px;
   }
 
-  /* Nút vuông đồng nhất 36px trên mobile — tránh nút to/nhỏ lệch hàng. */
   .staff-menu-btn,
   .staff-guide-btn,
   .staff-avatar,
   .notification-bell-trigger {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
     flex-shrink: 0;
+  }
+
+  .staff-menu-btn svg,
+  .staff-guide-btn svg,
+  .notification-bell-trigger svg {
+    font-size: 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .staff-avatar {
+    font-size: 11px;
   }
 
   .staff-avatar-wrap {
@@ -480,14 +516,17 @@
     align-items: center;
   }
 
-  .staff-topbar-right {
-    gap: 6px;
-    min-width: 0;
-    overflow: hidden;
+  .staff-logout-btn {
+    min-height: 30px;
+    height: 30px;
+    padding: 2px 8px;
+    font-size: 12px;
+    flex-shrink: 0;
   }
 
-  .staff-logout-btn {
-    padding: 4px 8px;
+  .staff-logout-btn svg {
+    width: 15px;
+    height: 15px;
   }
 
   .staff-popover {
@@ -495,53 +534,109 @@
   }
 }
 
-@media (max-width: 460px) {
-  /* Ẩn CHỮ (không xóa nút) để mọi nút vẫn nằm gọn trong 1 hàng. */
-  .staff-topbar-logo-text {
-    display: none;
-  }
-
+@media (max-width: 640px) {
   .staff-logout-btn span {
     display: none;
   }
 
-  .staff-role-chip {
-    max-width: 92px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .staff-avatar {
-    width: 36px;
-    height: 36px;
-  }
-
-  .staff-menu-btn {
-    width: 36px;
-    height: 36px;
-  }
-
   .staff-logout-btn {
-    width: 36px;
-    height: 36px;
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
     padding: 0;
+    justify-content: center;
+  }
+
+  .staff-logout-btn svg {
+    width: 17px;
+    height: 17px;
+    margin-left: 0;
   }
 }
 
-/* Màn hình chạm: vùng bấm >=44px (desktop giữ nguyên). */
+@media (max-width: 420px) {
+  .staff-topbar {
+    padding-left: calc(10px + var(--safe-left, 0px));
+    padding-right: calc(10px + var(--safe-right, 0px));
+  }
+
+  .staff-topbar-logo-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .staff-topbar-logo-icon svg {
+    width: 9px;
+    height: 14px;
+  }
+
+  .staff-topbar-logo-text {
+    font-size: 12px;
+    line-height: 16px;
+    margin-left: 6px;
+  }
+
+  .staff-topbar-right {
+    gap: 5px;
+  }
+
+  .staff-role-chip {
+    display: none;
+  }
+
+  .staff-menu-btn,
+  .staff-guide-btn,
+  .staff-avatar,
+  .notification-bell-trigger {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+  }
+
+  .staff-menu-btn svg,
+  .staff-guide-btn svg,
+  .notification-bell-trigger svg {
+    font-size: 17px !important;
+    width: 17px !important;
+    height: 17px !important;
+  }
+}
+
+@media (max-width: 340px) {
+  .staff-topbar-logo-text {
+    display: none;
+  }
+}
+
+/* Màn hình chạm: vùng bấm 44px bằng ::after phủ ra ngoài (giống Member),
+ * không đội kích thước nút — giữ nguyên khung 30/32px đã chuẩn hoá ở trên.
+ * Nav/menu trong sidebar/popover vẫn dùng min-height 44px như cũ. */
 @media (pointer: coarse) {
   .staff-menu-btn,
   .staff-guide-btn,
   .staff-avatar,
-  .staff-logout-btn,
   .notification-bell-trigger,
-  .staff-nav-item,
-  .staff-menu-item {
-    min-width: 44px;
-    min-height: 44px;
+  .staff-logout-btn {
+    position: relative;
   }
 
-  .staff-logout-btn {
-    padding: 0 10px;
+  .staff-menu-btn::after,
+  .staff-guide-btn::after,
+  .staff-avatar::after,
+  .notification-bell-trigger::after,
+  .staff-logout-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  .staff-nav-item,
+  .staff-menu-item {
+    min-height: 44px;
   }
 }
