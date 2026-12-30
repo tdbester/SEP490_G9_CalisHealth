@@ -664,8 +664,8 @@ export default function StorageCapacityTab() {
           </Typography>
         }
       >
-        <Box sx={{ overflowX: "auto" }} className="staff-card-table-wrap">
-          <Table aria-label={t("members.title")} sx={{ minWidth: 640 }} className="staff-card-table">
+        <Box sx={{ overflowX: { xs: "visible", sm: "auto" }, maxWidth: "100%" }} className="staff-card-table-wrap">
+          <Table aria-label={t("members.title")} sx={{ minWidth: { xs: 0, sm: 640 } }} className="staff-card-table">
             <TableHead>
               <TableRow>
                 <TableCell sx={{ ...headCellSx, width: 40 }}>#</TableCell>

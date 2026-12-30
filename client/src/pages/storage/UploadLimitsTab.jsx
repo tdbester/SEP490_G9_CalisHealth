@@ -154,15 +154,15 @@ function SettingRow({ icon, tone, label, desc, tag, control, children, last }) {
       }}
     >
       <IconBox icon={icon} tone={tone} size={40} />
-      <Box sx={{ flex: 1, minWidth: { xs: 0, sm: 220 } }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{label}</Typography>
+      <Box sx={{ flex: "1 1 180px", minWidth: 0 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", minWidth: 0 }}>
+          <Typography sx={{ fontSize: 15, fontWeight: 600, flex: "1 1 auto", minWidth: 0, overflowWrap: "break-word", wordBreak: "normal", whiteSpace: "normal" }}>{label}</Typography>
           {tag && <Pill tone={tone}>{tag}</Pill>}
         </Box>
-        <Typography sx={{ mt: 0.5, fontSize: 13, color: CM.textMuted }}>{desc}</Typography>
+        <Typography sx={{ mt: 0.5, fontSize: 13, color: CM.textMuted, overflowWrap: "break-word", whiteSpace: "normal" }}>{desc}</Typography>
         {children}
       </Box>
-      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>{control}</Box>
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: { xs: "flex-start", sm: "flex-end" }, flexShrink: 0, minWidth: 0 }}>{control}</Box>
     </Box>
   );
 }

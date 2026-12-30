@@ -104,7 +104,7 @@ function FilterSelect({ label, value, onChange, options, allLabel, width = 190, 
         displayEmpty: true,
         renderValue: (v) => `${label}: ${v ? options[v] : allLabel}`,
       }}
-      sx={{ width }}
+      sx={{ width: { xs: "100%", sm: width }, minWidth: 0 }}
     >
       <MenuItem value="">{allLabel}</MenuItem>
       {Object.entries(options).map(([key, text]) => (
@@ -788,8 +788,8 @@ export default function MediaCleanupTab() {
         </Alert>
       )}
 
-      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }} className="staff-card-table">
-        <Table aria-label={trashView ? t("cleanup.tabTrash") : t("cleanup.tabInactive")} sx={{ minWidth: 960 }}>
+      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}`, maxWidth: "100%", overflowX: { xs: "visible", sm: "auto" } }} className="staff-card-table-wrap">
+        <Table aria-label={trashView ? t("cleanup.tabTrash") : t("cleanup.tabInactive")} sx={{ minWidth: { xs: 0, sm: 960 } }} className="staff-card-table">
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox" sx={headCellSx}>

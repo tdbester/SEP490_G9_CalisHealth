@@ -6,7 +6,7 @@ import { AD } from "../../theme-admin";
 // Geometry follows the Figma chart area (742 x 221 plot), in a 820 x 262 viewBox.
 const VB_W = 820;
 const VB_H = 262;
-const PLOT = { left: 59, right: 801, top: 13, bottom: 234 };
+const PLOT = { left: 86, right: 801, top: 13, bottom: 234 };
 const TICK_COUNT = 6; // 7 horizontal grid lines, like the design
 const TOOLTIP = { w: 140, h: 46, gap: 15 };
 
@@ -110,7 +110,7 @@ export default function ActivityTrendChart({ points }) {
 
   return (
     <Box sx={{ overflowX: "auto", maxWidth: "100%" }}>
-      <Box sx={{ minWidth: { xs: 0, sm: 560 }, maxWidth: "100%" }}>
+      <Box sx={{ minWidth: { xs: 520, sm: 560 }, maxWidth: "100%" }}>
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
           width="100%"

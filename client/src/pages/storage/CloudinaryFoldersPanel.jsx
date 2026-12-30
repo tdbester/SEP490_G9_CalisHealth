@@ -96,8 +96,8 @@ export default function CloudinaryFoldersPanel() {
         </Alert>
       )}
 
-      <TableContainer sx={{ maxWidth: "100%", overflowX: "auto" }} className="staff-card-table">
-        <Table size="small" sx={{ minWidth: 520 }}>
+      <TableContainer sx={{ maxWidth: "100%", overflowX: { xs: "visible", sm: "auto" } }} className="staff-card-table-wrap">
+        <Table size="small" sx={{ minWidth: { xs: 0, sm: 520 } }} className="staff-card-table">
         <TableHead>
           <TableRow>
             <TableCell sx={headCellSx}>{t("folders.columnFolder")}</TableCell>

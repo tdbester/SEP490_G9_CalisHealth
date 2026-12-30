@@ -942,6 +942,7 @@
   display: none;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
 }
 
 .cs-reorder-btn {
@@ -963,17 +964,59 @@
   cursor: not-allowed;
 }
 
-@media (max-width: 768px), (pointer: coarse) {
+/* Chỉ mobile/tablet hẹp mới thay drag handle bằng nút lên/xuống.
+ * Desktop PC cảm ứng (pointer: coarse nhưng rộng) vẫn dùng kéo-thả,
+ * tránh 2 nút 44px chèn vào tiêu đề câu hỏi. */
+@media (max-width: 768px) {
+  .cs-handle {
+    display: none;
+  }
+
+  .cs-question-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .cs-question-info {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .cs-question-info strong {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .cs-touch-reorder {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    margin-left: auto;
+  }
+
+  .cs-reorder-btn {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  .cs-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 769px) and (max-width: 1024px) {
   .cs-handle {
     display: none;
   }
 
   .cs-touch-reorder {
     display: inline-flex;
+    flex-shrink: 0;
   }
 
-  .cs-icon-btn {
-    min-width: 44px;
-    min-height: 44px;
+  .cs-question-info {
+    min-width: 0;
   }
 }

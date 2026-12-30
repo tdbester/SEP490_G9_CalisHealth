@@ -50,6 +50,7 @@
 }
 
 .staff-topbar-logo {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -94,12 +95,15 @@
 
 .staff-topbar-spacer {
   flex: 1;
+  min-width: 8px;
 }
 
 .staff-topbar-right {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 /* Nút mở menu trên mobile. */
@@ -123,6 +127,7 @@
 
 /* Chip ngày / nhãn vai trò. */
 .staff-role-chip {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -152,6 +157,7 @@
 
 /* Nút "?" xem lại hướng dẫn của màn đang mở. */
 .staff-guide-btn {
+  flex-shrink: 0;
   width: 30px;
   height: 30px;
   display: flex;
@@ -458,6 +464,28 @@
     font-size: 10px;
   }
 
+  /* Nút vuông đồng nhất 36px trên mobile — tránh nút to/nhỏ lệch hàng. */
+  .staff-menu-btn,
+  .staff-guide-btn,
+  .staff-avatar,
+  .notification-bell-trigger {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .staff-avatar-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .staff-topbar-right {
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
   .staff-logout-btn {
     padding: 4px 8px;
   }
@@ -484,13 +512,19 @@
   }
 
   .staff-avatar {
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
   }
 
   .staff-menu-btn {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .staff-logout-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
   }
 }
 
@@ -500,6 +534,7 @@
   .staff-guide-btn,
   .staff-avatar,
   .staff-logout-btn,
+  .notification-bell-trigger,
   .staff-nav-item,
   .staff-menu-item {
     min-width: 44px;

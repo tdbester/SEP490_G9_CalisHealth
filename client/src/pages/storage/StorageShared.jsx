@@ -93,14 +93,14 @@ export function Panel({ title, action, children, sx }) {
   return (
     <Box
       component="section"
-      sx={{ p: 2.5, borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}`, ...sx }}
+      sx={{ p: { xs: 1.75, sm: 2.5 }, borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}`, maxWidth: "100%", minWidth: 0, boxSizing: "border-box", overflowX: "hidden", ...sx }}
     >
       {(title || action) && (
         <Box
-          sx={{ mb: 2, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5 }}
+          sx={{ mb: 2, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5, minWidth: 0 }}
         >
           {title && (
-            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700 }}>
+            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700, minWidth: 0, overflowWrap: "break-word" }}>
               {title}
             </Typography>
           )}

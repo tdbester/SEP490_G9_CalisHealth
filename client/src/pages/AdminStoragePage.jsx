@@ -18,7 +18,7 @@ export default function AdminStoragePage() {
     ?? STORAGE_PATHS.capacity;
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3.5 } }} data-guide="admin-storage-header">
+    <Box sx={{ p: { xs: 2, md: 3.5 }, maxWidth: "100%", minWidth: 0, overflowX: "hidden", boxSizing: "border-box" }} data-guide="admin-storage-header">
       <Typography sx={{ fontSize: 13, color: CM.textMuted }}>{t("breadcrumb")}</Typography>
       <Typography component="h1" sx={{ mt: 1, fontSize: { xs: 24, md: 34 }, fontWeight: 700, lineHeight: 1.2 }}>
         {t("title")}
@@ -33,10 +33,10 @@ export default function AdminStoragePage() {
         data-guide="admin-storage-tabs"
         variant="scrollable"
         scrollButtons={false}
-        sx={{ mt: 2.5, mb: 3, borderBottom: `1px solid ${CM.border}` }}
+        sx={{ mt: 2.5, mb: 3, borderBottom: `1px solid ${CM.border}`, maxWidth: "100%", minWidth: 0 }}
       >
         {TABS.map((tab) => (
-          <Tab key={tab.value} value={tab.value} label={t(tab.labelKey)} component={RouterLink} to={tab.value} />
+          <Tab key={tab.value} value={tab.value} label={t(tab.labelKey)} component={RouterLink} to={tab.value} sx={{ minWidth: 0, px: { xs: 1.25, sm: 2 } }} />
         ))}
       </Tabs>
 
