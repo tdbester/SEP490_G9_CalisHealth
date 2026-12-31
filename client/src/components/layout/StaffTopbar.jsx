@@ -12,6 +12,7 @@ import { resetGuideProgress } from "../../guide/GuideProvider";
 import { tourForRoute } from "../../guide/guideRegistry";
 import useGuide from "../../guide/useGuide";
 import "./StaffLayout.css";
+import "./staff-card-table.css";
 
 /**
  * Thanh navigation dùng chung cho Admin và Content Manager.
@@ -24,6 +25,7 @@ import "./StaffLayout.css";
  */
 export default function StaffTopbar({
   roleLabel,
+  roleTitle = null,
   roleIcon = null,
   user,
   onOpenMenu,
@@ -140,7 +142,7 @@ export default function StaffTopbar({
       <div className="staff-topbar-right">
         {showDate ? (
           <span className="staff-role-chip is-muted">
-            {new Date().toLocaleDateString("en-US", {
+            {new Date().toLocaleDateString(language === "vi" ? "vi-VN" : "en-US", {
               weekday: "short",
               month: "short",
               day: "numeric",
@@ -149,7 +151,7 @@ export default function StaffTopbar({
         ) : null}
 
         {roleLabel ? (
-          <span className="staff-role-chip">
+          <span className="staff-role-chip" title={roleTitle || roleLabel}>
             {roleIcon}
             {roleLabel}
           </span>

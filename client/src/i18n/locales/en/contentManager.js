@@ -39,6 +39,14 @@ export default {
     previewFullBodyA: "Full Body A",
     previewFullBodyB: "Full Body B",
     previewFullBodyC: "Full Body C",
+    previewPushUp: "Push-up",
+    previewPullUp: "Pull-up",
+    previewStrength: "Strength",
+    previewEndurance: "Endurance",
+    previewMobility: "Mobility",
+    previewRepetitions: "Repetitions",
+    previewDuration: "Duration",
+    previewRange: "Range",
   },
 
   /** Feedback & complaints screen: content manager receives and resolves member tickets. */
@@ -514,6 +522,7 @@ export default {
     removeLevelTitle: "Remove level",
     removeLevelHint: "Keep at least one level",
     labelLevelName: "Level name",
+    labelLevelNameVi: "Level name (Vietnamese)",
     labelMinScore: "Minimum score",
     labelMaxScore: "Maximum score",
     labelStatus: "Status",

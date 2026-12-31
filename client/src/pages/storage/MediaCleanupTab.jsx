@@ -28,6 +28,7 @@ import {
   Typography,
 } from "@mui/material";
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
+import FilterListRoundedIcon from "@mui/icons-material/FilterListRounded";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -103,7 +104,7 @@ function FilterSelect({ label, value, onChange, options, allLabel, width = 190, 
         displayEmpty: true,
         renderValue: (v) => `${label}: ${v ? options[v] : allLabel}`,
       }}
-      sx={{ width }}
+      sx={{ width: { xs: "100%", sm: width }, minWidth: 0 }}
     >
       <MenuItem value="">{allLabel}</MenuItem>
       {Object.entries(options).map(([key, text]) => (
@@ -391,6 +392,7 @@ export default function MediaCleanupTab() {
   const [source, setSource] = useState("");
   const [type, setType] = useState("");
   const [sort, setSort] = useState(SORTS[view][0].value);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(0);
   // id -> media, so the confirm dialog can list files selected on other pages
   const [selected, setSelected] = useState(() => new Map());
@@ -628,6 +630,7 @@ export default function MediaCleanupTab() {
       </Tabs>
 
       <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+        <Box className="staff-filter-toolbar-desktop" sx={{ display: "contents" }}>
         <FilterSelect
           label={trashView ? t("cleanup.filterWas") : t("cleanup.filterStatus")}
           value={status}
@@ -660,6 +663,7 @@ export default function MediaCleanupTab() {
           startIcon={<SyncRoundedIcon />}
           onClick={() => setReconciling(true)}
           disabled={busy}
+          sx={{ minHeight: { xs: 44, sm: "auto" } }}
         >
           {busy && reconciling ? t("cleanup.actionReconciling") : t("cleanup.actionReconcile")}
         </Button>
@@ -680,7 +684,55 @@ export default function MediaCleanupTab() {
             </MenuItem>
           ))}
         </TextField>
+        </Box>
+        <Button
+          className="staff-filter-toggle"
+          variant="outlined"
+          size="small"
+          startIcon={<FilterListRoundedIcon />}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((v) => !v)}
+          sx={{ borderColor: CM.borderStrong, color: "#fff" }}
+        >
+          {t("common.ui.filter", "Bộ lọc")}
+        </Button>
       </Box>
+      {filtersOpen ? (
+        <Box className="staff-filter-sheet">
+          <FilterSelect
+            label={trashView ? t("cleanup.filterWas") : t("cleanup.filterStatus")}
+            value={status}
+            onChange={changeFilter(setStatus)}
+            allLabel={t("cleanup.filterAll")}
+            options={{ ORPHANED: t("cleanup.statusOrphaned"), REJECTED: t("cleanup.statusRejected") }}
+            t={t}
+          />
+          <FilterSelect
+            label={t("cleanup.filterSource")}
+            value={source}
+            onChange={changeFilter(setSource)}
+            allLabel={t("cleanup.filterAllSources")}
+            options={{ MEMBER: t("cleanup.sourceMember"), SYSTEM: t("cleanup.sourceSystem") }}
+            width={230}
+            t={t}
+          />
+          <FilterSelect
+            label={t("cleanup.filterType")}
+            value={type}
+            onChange={changeFilter(setType)}
+            allLabel={t("cleanup.filterAllTypes")}
+            options={{ VIDEO: t("cleanup.typeVideo"), IMAGE: t("cleanup.typeImage") }}
+            t={t}
+          />
+          <TextField select value={sort} onChange={(e) => changeFilter(setSort)(e.target.value)} inputProps={{ "aria-label": t("cleanup.sortAria") }} fullWidth>
+            {sortOptions.map((s) => (
+              <MenuItem key={s.value} value={s.value}>
+                {t(`cleanup.${s.key}`)}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Box>
+      ) : null}
 
       {selected.size > 0 && (
         <Box
@@ -736,8 +788,8 @@ export default function MediaCleanupTab() {
         </Alert>
       )}
 
-      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}` }}>
-        <Table aria-label={trashView ? t("cleanup.tabTrash") : t("cleanup.tabInactive")} sx={{ minWidth: 960 }}>
+      <TableContainer sx={{ borderRadius: "16px", bgcolor: CM.surface, border: `1px solid ${CM.border}`, maxWidth: "100%", overflowX: { xs: "visible", sm: "auto" } }} className="staff-card-table-wrap">
+        <Table aria-label={trashView ? t("cleanup.tabTrash") : t("cleanup.tabInactive")} sx={{ minWidth: { xs: 0, sm: 960 } }} className="staff-card-table">
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox" sx={headCellSx}>

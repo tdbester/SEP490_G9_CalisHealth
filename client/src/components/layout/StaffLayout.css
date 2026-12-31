@@ -3,9 +3,27 @@
  * Member dùng: topbar cố định full-width (logo bên trái) + sidebar cố định bên
  * trái nằm dưới topbar. Admin/Content Manager trước đây dùng Drawer của MUI
  * nên lệch hẳn — file này đồng bộ lại về cùng bộ khoảng cách/màu sắc.
- */.staff-layout {
+ */
+:root {
+  --topbar-height: 56px;
+}
+
+@media (max-width: 768px) {
+  :root { --topbar-height: 44px; }
+}
+
+@media (min-width: 769px) and (max-width: 1280px) {
+  :root { --topbar-height: 49px; }
+}
+
+@media (min-width: 1281px) {
+  :root { --topbar-height: 56px; }
+}
+
+.staff-layout {
   font-family: var(--font-app);
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: #0c0822;
   font-feature-settings: "liga" 1, "calt" 1, "tnum" 1;
   font-variant-ligatures: common-ligatures contextual;
@@ -18,18 +36,21 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 56px;
+  height: calc(var(--topbar-height, 56px) + var(--safe-top, 0px));
+  padding-top: var(--safe-top, 0px);
   background-color: #1a1230;
   border-bottom: 1px solid #2d2550;
   z-index: 1300;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 16px;
+  padding-left: calc(16px + var(--safe-left, 0px));
+  padding-right: calc(16px + var(--safe-right, 0px));
   box-sizing: border-box;
 }
 
 .staff-topbar-logo {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -63,8 +84,12 @@
 }
 
 .staff-topbar-gradient {
-  font-size: 16.8px;
-  font-weight: 800;
+  /* Thừa hưởng từ .staff-topbar-logo-text để Calis/Health luôn cùng cỡ
+     ở mọi breakpoint — trước đây Health kẹt 16.8px trong khi Calis bị thu nhỏ. */
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
   display: inline-block;
   background: linear-gradient(to right, #9d4edd, #ff007f);
   -webkit-background-clip: text;
@@ -74,12 +99,15 @@
 
 .staff-topbar-spacer {
   flex: 1;
+  min-width: 8px;
 }
 
 .staff-topbar-right {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 /* Nút mở menu trên mobile. */
@@ -103,6 +131,7 @@
 
 /* Chip ngày / nhãn vai trò. */
 .staff-role-chip {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -132,6 +161,7 @@
 
 /* Nút "?" xem lại hướng dẫn của màn đang mở. */
 .staff-guide-btn {
+  flex-shrink: 0;
   width: 30px;
   height: 30px;
   display: flex;
@@ -159,16 +189,17 @@
 /* ── Sidebar ────────────────────────────────────────────────────── */
 .staff-sidebar {
   position: fixed;
-  top: 56px;
+  top: calc(var(--topbar-height, 56px) + var(--safe-top, 0px));
   left: 0;
   width: 220px;
-  min-height: calc(100vh - 56px);
+  height: calc(100dvh - var(--topbar-height, 56px) - var(--safe-top, 0px));
+  min-height: 0;
   background-color: #1a1230;
   border-right: 1px solid #2d2550;
   z-index: 1200;
   display: flex;
   flex-direction: column;
-  padding: 14px 0;
+  padding: 14px 0 calc(14px + var(--safe-bottom, 0px));
   overflow-y: auto;
 }
 
@@ -225,8 +256,11 @@
 /* ── Nội dung ───────────────────────────────────────────────────── */
 .staff-content {
   margin-left: 220px;
-  padding: 80px 32px 40px;
+  padding: calc(var(--topbar-height, 56px) + var(--safe-top, 0px) + 24px)
+    calc(32px + var(--safe-right, 0px)) calc(40px + var(--safe-bottom, 0px))
+    calc(32px + var(--safe-left, 0px));
   min-height: 100vh;
+  min-height: 100dvh;
   box-sizing: border-box;
   background-color: #0c0822;
 }
@@ -294,6 +328,8 @@
   right: 0;
   z-index: 1400;
   width: min(310px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--topbar-height, 56px) - var(--safe-top, 0px) - 24px);
+  overflow-y: auto;
   padding: 12px;
   border: 1px solid #2d2550;
   border-radius: 14px;
@@ -391,7 +427,9 @@
 
   .staff-content {
     margin-left: 0;
-    padding: 76px 16px 32px;
+    padding: calc(var(--topbar-height, 56px) + var(--safe-top, 0px) + 20px)
+      calc(16px + var(--safe-right, 0px)) calc(32px + var(--safe-bottom, 0px))
+      calc(16px + var(--safe-left, 0px));
   }
 
   .staff-role-chip.is-muted {
@@ -399,28 +437,47 @@
   }
 }
 
-/* ── Màn hình nhỏ: gọn topbar, giữ nguyên toàn bộ nút bấm ─────── */
-@media (max-width: 640px) {
+/* ── Topbar mobile: dùng đúng hệ kích thước của Member (Topbar.css) ──
+ * ≤768px: logo 30px, chữ CalisHealth 13.5px/18px, nút tròn 32px, pill 30px.
+ * ≤640px: nút logout chỉ còn icon 30×30.
+ * ≤420px: logo 28px, chữ 12px/16px, nút tròn 30px.
+ * ≤340px: ẩn chữ brand (màn cực hẹp, giống Member).
+ * Calis/Health cùng thừa hưởng font-size từ .staff-topbar-logo-text. */
+@media (max-width: 768px) {
   .staff-topbar {
-    gap: 8px;
-    padding: 0 10px;
-  }
-
-  .staff-topbar-right {
+    padding-left: calc(12px + var(--safe-left, 0px));
+    padding-right: calc(12px + var(--safe-right, 0px));
     gap: 8px;
   }
 
   .staff-topbar-logo {
-    gap: 6px;
+    gap: 0;
+    min-width: 0;
   }
 
   .staff-topbar-logo-icon {
     width: 30px;
     height: 30px;
+    flex-shrink: 0;
+  }
+
+  .staff-topbar-logo-icon svg {
+    width: 10px;
+    height: 15px;
   }
 
   .staff-topbar-logo-text {
-    font-size: 14px;
+    display: block;
+    font-size: 13.5px;
+    line-height: 18px;
+    margin-left: 7px;
+    min-width: 0;
+  }
+
+  .staff-topbar-right {
+    gap: 6px;
+    min-width: 0;
+    flex-shrink: 0;
   }
 
   .staff-role-chip {
@@ -429,8 +486,47 @@
     font-size: 10px;
   }
 
+  .staff-menu-btn,
+  .staff-guide-btn,
+  .staff-avatar,
+  .notification-bell-trigger {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .staff-menu-btn svg,
+  .staff-guide-btn svg,
+  .notification-bell-trigger svg {
+    font-size: 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .staff-avatar {
+    font-size: 11px;
+  }
+
+  .staff-avatar-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+
   .staff-logout-btn {
-    padding: 4px 8px;
+    min-height: 30px;
+    height: 30px;
+    padding: 2px 8px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .staff-logout-btn svg {
+    width: 15px;
+    height: 15px;
   }
 
   .staff-popover {
@@ -438,29 +534,115 @@
   }
 }
 
-@media (max-width: 460px) {
-  /* Ẩn CHỮ (không xóa nút) để mọi nút vẫn nằm gọn trong 1 hàng. */
-  .staff-topbar-logo-text {
-    display: none;
-  }
-
+@media (max-width: 640px) {
   .staff-logout-btn span {
     display: none;
   }
 
-  .staff-role-chip {
-    max-width: 92px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .staff-avatar {
+  .staff-logout-btn {
     width: 30px;
     height: 30px;
+    min-height: 30px;
+    padding: 0;
+    justify-content: center;
   }
 
-  .staff-menu-btn {
-    width: 32px;
-    height: 32px;
+  .staff-logout-btn svg {
+    width: 17px;
+    height: 17px;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .staff-topbar {
+    padding-left: calc(10px + var(--safe-left, 0px));
+    padding-right: calc(10px + var(--safe-right, 0px));
+  }
+
+  .staff-topbar-logo-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .staff-topbar-logo-icon svg {
+    width: 9px;
+    height: 14px;
+  }
+
+  .staff-topbar-logo-text {
+    font-size: 12px;
+    line-height: 16px;
+    margin-left: 6px;
+  }
+
+  .staff-topbar-right {
+    gap: 5px;
+  }
+
+  /* Chip vai trò đã rút gọn ("CM" / "QUẢN LÝ") nên vẫn vừa topbar hẹp —
+     giữ lại thay vì ẩn hẳn, các nút tròn bên cạnh không bị đẩy mất. */
+  .staff-role-chip {
+    display: inline-flex;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 9px;
+    min-width: 0;
+  }
+
+  .staff-menu-btn,
+  .staff-guide-btn,
+  .staff-avatar,
+  .notification-bell-trigger {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+  }
+
+  .staff-menu-btn svg,
+  .staff-guide-btn svg,
+  .notification-bell-trigger svg {
+    font-size: 17px !important;
+    width: 17px !important;
+    height: 17px !important;
+  }
+}
+
+@media (max-width: 340px) {
+  .staff-topbar-logo-text {
+    display: none;
+  }
+}
+
+/* Màn hình chạm: vùng bấm 44px bằng ::after phủ ra ngoài (giống Member),
+ * không đội kích thước nút — giữ nguyên khung 30/32px đã chuẩn hoá ở trên.
+ * Nav/menu trong sidebar/popover vẫn dùng min-height 44px như cũ. */
+@media (pointer: coarse) {
+  .staff-menu-btn,
+  .staff-guide-btn,
+  .staff-avatar,
+  .notification-bell-trigger,
+  .staff-logout-btn {
+    position: relative;
+  }
+
+  .staff-menu-btn::after,
+  .staff-guide-btn::after,
+  .staff-avatar::after,
+  .notification-bell-trigger::after,
+  .staff-logout-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  .staff-nav-item,
+  .staff-menu-item {
+    min-height: 44px;
   }
 }

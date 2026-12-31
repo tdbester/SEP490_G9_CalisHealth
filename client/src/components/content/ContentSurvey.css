@@ -936,3 +936,75 @@
     gap: 8px;
   }
 }
+
+/* Fallback chạm cho sắp xếp câu hỏi trên mobile (HTML5 DnD không chạy ổn). */
+.cs-touch-reorder {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cs-reorder-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #3b2a6b;
+  border-radius: 10px;
+  background: #1a1230;
+  color: #c4b5fd;
+  cursor: pointer;
+}
+
+.cs-reorder-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Chỉ mobile/tablet hẹp mới thay drag handle bằng nút lên/xuống.
+ * Desktop PC cảm ứng (pointer: coarse nhưng rộng) vẫn dùng kéo-thả,
+ * tránh 2 nút 44px chèn vào tiêu đề câu hỏi. */
+@media (max-width: 768px) {
+  .cs-handle {
+    display: none;
+  }
+
+  .cs-question-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .cs-question-info {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .cs-question-info strong {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .cs-touch-reorder {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    margin-left: auto;
+  }
+
+  .cs-reorder-btn {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  .cs-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Trên 768px (kể cả tablet/desktop cảm ứng): không hiện nút reorder,
+ * người dùng kéo-thả bằng .cs-handle như cũ. */

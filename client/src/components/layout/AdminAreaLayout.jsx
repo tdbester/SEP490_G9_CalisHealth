@@ -22,6 +22,9 @@ import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";im
 import NotificationBell from "../notifications/NotificationBell";
 import StaffTopbar from "./StaffTopbar";
 import StaffSidebar from "./StaffSidebar";
+import useTourDrawer from "./useTourDrawer";
+import useCardTableLabels from "./useCardTableLabels";
+import useGuide from "../../guide/useGuide";
 import contentTheme, { CM } from "../../theme-content";
 import MaintenanceModePage from "../../pages/MaintenanceModePage";
 import "../../styles/notification.css";
@@ -106,7 +109,9 @@ function useAdminGuard() {
 function AdminShell({ user, children }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useTourDrawer();
+  useCardTableLabels();
+  const { tourId } = useGuide();
   const [adminMaintenanceActive, setAdminMaintenanceActive] = useState(false);
   const location = useLocation();
 
@@ -151,7 +156,7 @@ function AdminShell({ user, children }) {
         }
       />
 
-      {menuOpen ? (
+      {menuOpen && !tourId ? (
         <button
           type="button"
           className="staff-scrim"

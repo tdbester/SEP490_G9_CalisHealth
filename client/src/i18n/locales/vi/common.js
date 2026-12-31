@@ -376,6 +376,7 @@ export default {
     contentManagerMenu: "Menu quản lý nội dung",
     openContentManagerMenu: "Mở menu quản lý nội dung",
     contentManagerLabel: "QUẢN LÝ NỘI DUNG",
+    contentManagerChip: "QUẢN LÝ",
     changeLanguage: "Đổi ngôn ngữ",
     language: "Ngôn ngữ",
     notifications: "Thông báo",

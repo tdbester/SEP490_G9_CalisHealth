@@ -265,7 +265,7 @@ function DataTable({ label, columns, rows, renderRow, table, emptyText, noun, fi
           {error}
         </Alert>
       )}
-      <TableContainer sx={{ borderRadius: "12px", border: `1px solid ${CM.border}` }}>
+      <TableContainer sx={{ borderRadius: "12px", border: `1px solid ${CM.border}` }} className="staff-card-table">
         <Table aria-label={label} sx={{ minWidth: 720 }}>
           <TableHead>
             <TableRow>

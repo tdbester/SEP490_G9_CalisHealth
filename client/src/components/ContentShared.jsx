@@ -101,17 +101,18 @@ export function SummaryCard({ label, count, detail, tone = "primary" }) {
       sx={{
         position: "relative",
         overflow: "hidden",
+        height: "100%",
         border: `1px solid ${CM.border}`,
         borderRadius: "14px",
         bgcolor: CM.surface,
-        px: 2,
-        py: 1.75,
+        px: { xs: 0.75, sm: 2 },
+        py: { xs: 1.25, sm: 1.75 },
         transition: "border-color .16s ease, transform .16s ease",
         "&:hover": { borderColor: CM.borderStrong, transform: "translateY(-1px)" },
       }}
     >
-      <Stack spacing={0.25} alignItems="center" sx={{ textAlign: "center" }}>
-        <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center">
+      <Stack spacing={0.25} alignItems="center" sx={{ textAlign: "center", height: "100%", justifyContent: "center" }}>
+        <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center" sx={{ minWidth: 0, maxWidth: "100%" }}>
           <Box
             sx={{
               width: 8,
@@ -119,19 +120,28 @@ export function SummaryCard({ label, count, detail, tone = "primary" }) {
               borderRadius: "50%",
               bgcolor: colors.dot,
               flexShrink: 0,
+              display: { xs: "none", sm: "block" },
             }}
           />
           <Typography
             variant="caption"
-            sx={{ color: CM.textDim, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, fontSize: 10.5 }}
+            sx={{
+              color: CM.textDim,
+              textTransform: "uppercase",
+              letterSpacing: { xs: "0.02em", sm: "0.08em" },
+              fontWeight: 700,
+              fontSize: { xs: 9, sm: 10.5 },
+              lineHeight: 1.25,
+              overflowWrap: "break-word",
+            }}
           >
             {label}
           </Typography>
         </Stack>
-        <Typography sx={{ color: "#fff", fontSize: { xs: 24, md: 36 }, fontWeight: 800, lineHeight: 1.15 }}>
+        <Typography sx={{ color: "#fff", fontSize: { xs: 20, md: 36 }, fontWeight: 800, lineHeight: 1.15, overflowWrap: "break-word" }}>
           {count}
         </Typography>
-        <Typography variant="caption" sx={{ color: CM.textMuted }}>
+        <Typography variant="caption" sx={{ color: CM.textMuted, fontSize: { xs: 9, sm: 12 }, lineHeight: 1.3, overflowWrap: "break-word" }}>
           {detail}
         </Typography>
       </Stack>

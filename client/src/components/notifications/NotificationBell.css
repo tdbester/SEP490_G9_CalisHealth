@@ -123,5 +123,13 @@
     position: fixed;
     top: calc(var(--topbar-height, 44px) + var(--safe-top, 0px) + 8px);
     right: calc(12px + var(--safe-right, 0px));
+    max-height: calc(100dvh - var(--topbar-height, 44px) - var(--safe-top, 0px) - 24px);
+  }
+}
+
+@media (pointer: coarse) {
+  .notification-bell-trigger {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

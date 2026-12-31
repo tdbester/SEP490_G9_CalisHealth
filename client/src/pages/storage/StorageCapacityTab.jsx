@@ -65,11 +65,13 @@ function UsageBar({ percent, warning, critical, t }) {
     { at: critical, label: t("capacity.markerCritical", { percent: critical }), color: CM.pink },
   ];
   return (
-    <Box sx={{ position: "relative", pt: 2.75 }}>
+    <Box sx={{ position: "relative", pt: { xs: 0.5, sm: 2.75 } }}>
+      {/* sm+: nhãn tuyệt đối cạnh vạch (ngưỡng xa nhau). Mobile: nhãn nằm ở legend
+          2 đầu hàng để hai ngưỡng gần nhau (vd 80/90%) không đè chữ lên nhau. */}
       {markers.map((m) => (
         <Typography
           key={m.label}
-          sx={{ position: "absolute", top: 0, left: `${m.at}%`, transform: "translateX(-50%)", fontSize: 11, fontWeight: 600, color: m.color, whiteSpace: "nowrap" }}
+          sx={{ display: { xs: "none", sm: "block" }, position: "absolute", top: 0, left: `${m.at}%`, transform: "translateX(-50%)", fontSize: 11, fontWeight: 600, color: m.color, whiteSpace: "nowrap" }}
         >
           {m.label}
         </Typography>
@@ -87,6 +89,24 @@ function UsageBar({ percent, warning, critical, t }) {
           <Box key={m.at} sx={{ position: "absolute", top: -4, left: `${m.at}%`, width: 2, height: 20, bgcolor: m.color }} />
         ))}
       </Box>
+      {/* Mobile legend: hai nhãn ở hai đầu hàng, không chồng lên nhau dù ngưỡng gần nhau. */}
+      <Box sx={{ display: { xs: "flex", sm: "none" }, justifyContent: "space-between", gap: 1, mt: 0.75, minWidth: 0 }}>
+        {markers.map((m) => (
+          <Typography key={m.label} sx={{ fontSize: 11, fontWeight: 600, color: m.color, overflowWrap: "break-word", minWidth: 0 }}>
+            {m.label}
+          </Typography>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+/** Bọc biểu đồ storage giống ActivityTrendChart ở dashboard: giữ kích thước chữ
+ *  trên mobile bằng cách cho cuộn ngang trong khung thay vì nén SVG xuống. */
+function ChartScroll({ children }) {
+  return (
+    <Box sx={{ overflowX: "auto", maxWidth: "100%" }}>
+      <Box sx={{ minWidth: { xs: 680, sm: 0 }, maxWidth: "100%" }}>{children}</Box>
     </Box>
   );
 }
@@ -142,6 +162,7 @@ function GrowthChart({ history, quotaBytes, warningPercent, t }) {
   const last = pts[pts.length - 1];
 
   return (
+    <ChartScroll>
     <Box
       component="svg"
       viewBox={`0 0 ${VB_W} ${VB_H}`}
@@ -187,6 +208,7 @@ function GrowthChart({ history, quotaBytes, warningPercent, t }) {
         {formatBytes(last.usedBytes)}
       </text>
     </Box>
+    </ChartScroll>
   );
 }
 
@@ -215,6 +237,7 @@ function DailyChart({ daily, quotaBytes, quotaLimited, t }) {
   const hasAppSeries = daily.some((d) => (d.appBytes ?? 0) > 0) && daily.some((d) => d.appBytes < d.usedBytes);
 
   return (
+    <ChartScroll>
     <Box
       component="svg"
       viewBox={`0 0 ${VB_W} ${VB_H}`}
@@ -276,6 +299,7 @@ function DailyChart({ daily, quotaBytes, quotaLimited, t }) {
         {formatBytes(last.usedBytes)}
       </text>
     </Box>
+    </ChartScroll>
   );
 }
 
@@ -664,8 +688,8 @@ export default function StorageCapacityTab() {
           </Typography>
         }
       >
-        <Box sx={{ overflowX: "auto" }}>
-          <Table aria-label={t("members.title")} sx={{ minWidth: 640 }}>
+        <Box sx={{ overflowX: { xs: "visible", sm: "auto" }, maxWidth: "100%" }} className="staff-card-table-wrap">
+          <Table aria-label={t("members.title")} sx={{ minWidth: { xs: 0, sm: 640 } }} className="staff-card-table">
             <TableHead>
               <TableRow>
                 <TableCell sx={{ ...headCellSx, width: 40 }}>#</TableCell>

@@ -4,6 +4,8 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
+import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
 import ModalShell from "../common/ModalShell";
 import QuestionEditor from "./QuestionEditor";
 import { contentSurveyApi } from "../../api/contentSurvey";
@@ -91,6 +93,17 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
     const row = blankRow();
     setQuestions((qs) => [...qs, row]);
     setExpandedKey(row.key);
+  };
+
+  const moveQuestionBy = (key, delta) => {
+    setQuestions((qs) => {
+      const from = qs.findIndex((q) => q.key === key);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= qs.length) return qs;
+      const next = [...qs];
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      return next;
+    });
   };
 
   const moveQuestion = (targetKey) => {
@@ -311,19 +324,38 @@ export default function UpdateStepModal({ open, stepId, totalSteps, onClose, onS
                         <span className="cs-handle" title={t("contentManager.survey.dragToReorder")}>
                           <DragIndicatorRoundedIcon />
                         </span>
-                        <button
-                          type="button"
-                          className="cs-question-info"
-                          aria-expanded={expanded}
-                          onClick={() => setExpandedKey(expanded ? null : q.key)}
-                        >
+                        <span className="cs-question-info">
                           <strong>{q.title.trim() || t("contentManager.survey.untitledQuestion")}</strong>
                           <span>
                             <span className="cs-type-tag">{typeLabel(q.questionType)}</span>
                             {summary}
                             {!q.questionCode && <span className="cs-new-tag">{t("contentManager.survey.newTag")}</span>}
                           </span>
-                        </button>
+                        </span>
+                        {/* Create step: không render nút reorder (chỉ cần thêm câu hỏi).
+                            Update step: chỉ hiện trên mobile qua CSS, desktop dùng kéo-thả. */}
+                        {!isCreate && (
+                          <span className="cs-touch-reorder">
+                            <button
+                              type="button"
+                              className="cs-reorder-btn"
+                              disabled={index === 0}
+                              aria-label={t("contentManager.survey.moveUpAria", "Di chuyển lên")}
+                              onClick={() => moveQuestionBy(q.key, -1)}
+                            >
+                              <ArrowUpwardRoundedIcon />
+                            </button>
+                            <button
+                              type="button"
+                              className="cs-reorder-btn"
+                              disabled={index === form.questions.length - 1}
+                              aria-label={t("contentManager.survey.moveDownAria", "Di chuyển xuống")}
+                              onClick={() => moveQuestionBy(q.key, 1)}
+                            >
+                              <ArrowDownwardRoundedIcon />
+                            </button>
+                          </span>
+                        )}
                         <label className="cs-switch">
                           <input
                             type="checkbox"

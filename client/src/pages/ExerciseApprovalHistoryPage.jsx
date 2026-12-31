@@ -170,7 +170,7 @@ export default function ExerciseApprovalHistoryPage() {
         <ContentDataCard query={query} title={t("admin.approvalHistory.title")}>
           {filteredRows.length === 0 ? <EmptyState message={rows.length ? t("admin.approvalHistory.noMatch") : t("admin.approvalHistory.empty")} /> : (
             <>
-              <TableContainer>
+              <TableContainer className="staff-card-table">
                 <Table size="small" sx={{ minWidth: 980 }}>
                   <TableHead><TableRow sx={HEAD_ROW_SX}>
                     <TableCell sx={{ textAlign: "left !important", pl: 3 }}>{t("admin.approvalHistory.colExercise")}</TableCell><TableCell>{t("admin.approvalHistory.colUploadedBy")}</TableCell><TableCell>{t("admin.approvalHistory.colMuscleGroup")}</TableCell><TableCell>{t("admin.approvalHistory.colLevel")}</TableCell><TableCell>{t("admin.approvalHistory.colDecision")}</TableCell><TableCell>{t("admin.approvalHistory.colReviewed")}</TableCell><TableCell align="center">{t("admin.approvalHistory.colAction")}</TableCell>

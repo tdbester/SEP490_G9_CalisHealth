@@ -27,7 +27,7 @@ import { useTranslation } from "react-i18next";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
 import usePageParam, { useListFilters, useReturnTo } from "../hooks/usePageParam";
-import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
+import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDateTime } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { EmptyState, HEAD_ROW_SX } from "../components/ContentDataCard";
 import { CM } from "../theme-content";
@@ -114,16 +114,6 @@ const dateFilterSx = {
     cursor: "pointer",
   },
 };
-
-function formatDateTime(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
 
 /**
  * Màn "Góp ý & Khiếu nại" của Content Manager.
@@ -358,7 +348,7 @@ export default function ContentFeedbackPage() {
           />
         ) : (
           <>
-          <TableContainer>
+          <TableContainer className="staff-card-table">
             <Table
               size="small"
               sx={{

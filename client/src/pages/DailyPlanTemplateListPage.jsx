@@ -20,6 +20,7 @@ import { useLevelNames } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard } from "../components/ContentShared";
 import ListPagination from "../components/ListPagination";
 import { CM } from "../theme-content";
+import { getLevelLabel } from "../utils/levelLabel";
 import "./WorkoutListPage.css";
 
 const rise = keyframes`
@@ -174,7 +175,7 @@ export default function DailyPlanTemplateListPage() {
           </TextField>
           <TextField select size="small" value={level} onChange={resetPage("level")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.templates.filterByLevel") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
             <MenuItem value="all">{t("contentManager.templates.allLevels")}</MenuItem>
-            {levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{name}</MenuItem>)}
+            {levelNames.map((name) => <MenuItem key={name} value={name.toLowerCase()}>{getLevelLabel(name)}</MenuItem>)}
           </TextField>
           <TextField select size="small" value={goal} onChange={resetPage("goal")} SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.templates.filterByGoal") } }} sx={{ minWidth: { xs: 0, sm: 125 } }}>
             <MenuItem value="all">{t("contentManager.templates.allGoals")}</MenuItem>
@@ -225,7 +226,7 @@ export default function DailyPlanTemplateListPage() {
           </Box>
         ) : (
           <>
-            <TableContainer>
+            <TableContainer className="staff-card-table">
               <Table size="small" sx={{
                 minWidth: 960, tableLayout: "fixed",
                 "& th, & td": { textAlign: "center", verticalAlign: "middle", px: 1.5 },
@@ -260,7 +261,7 @@ export default function DailyPlanTemplateListPage() {
                           </Box>
                         </Stack>
                       </TableCell>
-                      <TableCell><DarkPill tone={levelTone(item.level)}>{item.level || "—"}</DarkPill></TableCell>
+                      <TableCell><DarkPill tone={levelTone(item.level)}>{getLevelLabel(item.level) || "—"}</DarkPill></TableCell>
                       <TableCell><DarkPill tone={item.goal === "SKILLS" ? "teal" : "sky"}>{goalLabel(item.goal, t)}</DarkPill></TableCell>
                       <TableCell><DarkPill tone="primary">{planType(item.days, t)}</DarkPill></TableCell>
                       <TableCell><Typography sx={{ color: "#fff", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{item.daysPerWeek}</Typography></TableCell>

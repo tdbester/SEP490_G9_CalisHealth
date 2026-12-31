@@ -27,7 +27,7 @@ import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiMutation, useApiQuery } from "../hooks";
-import { CONTENT_PATHS, ContentPageHeader, DarkPill } from "../components/ContentShared";
+import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime } from "../components/ContentShared";
 import { CM } from "../theme-content";
 
 const rise = keyframes`
@@ -72,16 +72,6 @@ const CATEGORY_LABEL = {
   TECHNICAL: "contentManager.feedback.categoryTechnical",
   OTHER: "contentManager.feedback.categoryOther",
 };
-
-function formatDateTime(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
 
 function DetailField({ label, value, full = false }) {
   return (

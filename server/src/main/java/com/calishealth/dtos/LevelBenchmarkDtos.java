@@ -83,8 +83,14 @@ public final class LevelBenchmarkDtos {
             String name,
             int scoreMin,
             int scoreMax,
-            String status
-    ) {}
+            String status,
+            /** Bản tiếng Việt của tên level; null/trống = chưa dịch. */
+            String nameVi
+    ) {
+        public LevelUpdate(Long id, String name, int scoreMin, int scoreMax, String status) {
+            this(id, name, scoreMin, scoreMax, status, null);
+        }
+    }
 
     public record UpdateBenchmarkConfiguration(
             List<BenchmarkExerciseUpdate> exercises,
@@ -93,8 +99,14 @@ public final class LevelBenchmarkDtos {
 
     public record CreateLevelRequest(
             String name,
-            String status
-    ) {}
+            String status,
+            /** Bản tiếng Việt của tên level; null/trống = chưa dịch. */
+            String nameVi
+    ) {
+        public CreateLevelRequest(String name, String status) {
+            this(name, status, null);
+        }
+    }
 
     // ---- Chấm điểm level test theo bảng level criteria -------------------------------------------
 

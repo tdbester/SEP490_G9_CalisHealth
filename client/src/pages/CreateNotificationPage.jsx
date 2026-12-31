@@ -143,13 +143,14 @@ export default function CreateNotificationPage() {
   return (
     <section className="notification-module mx-auto w-full max-w-[1080px] text-slate-100">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-5">
-        <div>
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
           <h1 className="text-[18px] font-bold tracking-tight text-white sm:text-[22px]">{t("admin.notifications.create")}</h1>
           <p className="mt-1.5 text-sm text-[#a89bd0]">
             {t("admin.notifications.createHeaderDescription")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Mobile: nhóm nút (Back + Publish) căn phải full hàng; sm+ giữ nguyên như desktop. */}
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:justify-start">
           <button
             type="button"
             onClick={() => requestLeave()}

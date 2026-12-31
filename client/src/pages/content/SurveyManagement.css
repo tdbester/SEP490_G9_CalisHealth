@@ -483,3 +483,44 @@
     justify-content: flex-end;
   }
 }
+
+/* Fallback chạm cho kéo-thả HTML5 (iOS Safari / Android Chrome / Firefox mobile). */
+.sm-touch-reorder {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.sm-reorder-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #3b2a6b;
+  border-radius: 10px;
+  background: #1a1230;
+  color: #c4b5fd;
+  cursor: pointer;
+}
+
+.sm-reorder-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .sm-handle {
+    display: none;
+  }
+
+  .sm-touch-reorder {
+    display: inline-flex;
+  }
+
+  .sm-action,
+  .sm-kebab {
+    min-height: 44px;
+  }
+}

@@ -38,6 +38,14 @@ export default {
     previewFullBodyA: "Toàn thân A",
     previewFullBodyB: "Toàn thân B",
     previewFullBodyC: "Toàn thân C",
+    previewPushUp: "Hít đất",
+    previewPullUp: "Hít xà",
+    previewStrength: "Sức mạnh",
+    previewEndurance: "Sức bền",
+    previewMobility: "Linh hoạt",
+    previewRepetitions: "Số lần lặp",
+    previewDuration: "Thời lượng",
+    previewRange: "Phạm vi",
   },
 
   /** Màn Góp ý: content manager tiếp nhận và xử lý đơn của member. */
@@ -513,6 +521,7 @@ export default {
     removeLevelTitle: "Xóa cấp độ",
     removeLevelHint: "Giữ ít nhất một cấp độ",
     labelLevelName: "Tên cấp độ",
+    labelLevelNameVi: "Tên cấp độ (tiếng Việt)",
     labelMinScore: "Điểm tối thiểu",
     labelMaxScore: "Điểm tối đa",
     labelStatus: "Trạng thái",

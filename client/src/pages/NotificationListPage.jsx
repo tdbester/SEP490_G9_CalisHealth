@@ -287,8 +287,8 @@ export default function NotificationListPage() {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-[#35275e] bg-[#21183c]" data-guide="admin-notifications-list">
-        <table className="w-full min-w-[1020px] border-collapse text-left">
+      <div className="staff-card-table-wrap overflow-x-auto rounded-xl border border-[#35275e] bg-[#21183c]" data-guide="admin-notifications-list">
+        <table className="staff-card-table w-full min-w-[1020px] border-collapse text-left">
           <thead className="bg-[#1a1430] text-xs font-semibold uppercase tracking-wider text-[#a89bd0]">
             <tr>
               <th className="w-11 px-4 py-3">

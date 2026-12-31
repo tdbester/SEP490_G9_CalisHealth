@@ -245,7 +245,7 @@ export default function PendingModerationPage() {
           <EmptyState message={rows.length ? t("admin.moderation.noMatch") : t("admin.moderation.empty")} />
         ) : (
           <>
-            <TableContainer>
+            <TableContainer className="staff-card-table">
               <Table size="small" sx={{ minWidth: 900 }}>
                 <TableHead><TableRow sx={HEAD_ROW_SX}>
                   <TableCell sx={{ textAlign: "left !important", pl: 3 }}>{t("admin.moderation.colExercise")}</TableCell><TableCell>{t("admin.moderation.colUploadedBy")}</TableCell><TableCell>{t("admin.moderation.colLevel")}</TableCell><TableCell>{t("admin.moderation.colMediaPipe")}</TableCell><TableCell>{t("admin.moderation.colSubmitted")}</TableCell><TableCell align="center">{t("admin.moderation.colAction")}</TableCell>

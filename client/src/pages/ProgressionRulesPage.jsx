@@ -133,8 +133,8 @@ function ExerciseChip({ exercise, accent, align = "center" }) {
   return <Stack direction="row" spacing={1.25} alignItems="center" justifyContent={align === "start" ? "flex-start" : "center"}>
     <IconBadge icon={exercise.category === "HOLD" ? TimerRoundedIcon : RepeatRoundedIcon} accent={accent} />
     <Stack spacing={0.4} alignItems="flex-start" sx={{ minWidth: 0, textAlign: "left" }}>
-      <Typography sx={{ color: "#fff", fontWeight: 600, lineHeight: 1.25 }}>{localizeSeed(exercise.name)}</Typography>
-      <Stack direction="row" spacing={0.5}>
+      <Typography sx={{ color: "#fff", fontWeight: 600, lineHeight: 1.3, overflowWrap: "break-word" }}>{localizeSeed(exercise.name)}</Typography>
+      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
         <DarkPill tone={exercise.type === "SKILL" ? "primary" : "teal"}>{exercise.type === "SKILL" ? t("contentManager.progressionRules.typeSkill") : t("contentManager.progressionRules.typeHealth")}</DarkPill>
         <DarkPill tone="neutral">{exercise.category === "HOLD" ? t("contentManager.progressionRules.categoryHold") : t("contentManager.progressionRules.categoryReps")}</DarkPill>
       </Stack>
@@ -153,7 +153,7 @@ function AccuracyMeter({ value }) {
   const { t } = useTranslation();
   const pct = Math.max(0, Math.min(100, Number(value ?? 0)));
   const color = pct >= 90 ? CM.pink : pct >= 75 ? CM.amber : CM.green;
-  return <Box sx={{ minWidth: { xs: 0, sm: 92 }, mx: "auto" }}>
+  return <Box sx={{ minWidth: 0, width: "100%" }}>
     <Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 22, lineHeight: 1.15 }}>{percent(pct)}</Typography>
     <Box sx={{ position: "relative", mt: 0.5, height: 6, borderRadius: 3, bgcolor: "rgba(139,92,246,0.12)", overflow: "hidden" }}>
       <Box sx={{
@@ -316,38 +316,68 @@ export default function ProgressionRulesPage() {
           </Button>
         )}
       </Stack>
-      <TableContainer>
-        <Table size="small" sx={{ minWidth: 980 }}>
-          <TableHead><TableRow>
-            <TableCell><Box sx={{ width: { xs: 120, sm: 220 }, mx: "auto", textAlign: "left" }}>{t("contentManager.progressionRules.colPrerequisite")}</Box></TableCell><TableCell><Box sx={{ width: { xs: 120, sm: 220 }, mx: "auto", textAlign: "left" }}>{t("contentManager.progressionRules.colUnlocks")}</Box></TableCell>
-            <TableCell>{t("contentManager.progressionRules.colMinClean")}</TableCell><TableCell>{t("contentManager.progressionRules.colStatus")}</TableCell><TableCell>{t("contentManager.progressionRules.colUpdated")}</TableCell><TableCell align="center">{t("contentManager.progressionRules.colAction")}</TableCell>
-          </TableRow></TableHead>
-          <TableBody>
-            {visible.map((rule, idx) => <TableRow hover key={rule.id} sx={{
-              opacity: isActive(rule) ? 1 : 0.55,
-              transition: "all .2s ease",
-              "&:hover": { opacity: 1, bgcolor: "rgba(139,92,246,0.06)" },
-              ...enter(260 + idx * 40),
+      <Box sx={{ p: { xs: 1.5, sm: 2 }, display: "grid", gap: 1.5 }}>
+        {visible.map((rule, idx) => (
+          <Box key={rule.id} sx={{
+            p: { xs: 1.5, sm: 2 },
+            border: `1px solid ${CM.border}`,
+            borderRadius: "16px",
+            bgcolor: CM.surface,
+            opacity: isActive(rule) ? 1 : 0.62,
+            transition: "border-color .2s ease, opacity .2s ease",
+            "&:hover": { opacity: 1, borderColor: CM.borderStrong },
+            ...enter(260 + idx * 40),
+          }}>
+            <Box sx={{
+              display: "grid", gap: { xs: 1.25, md: 1.5 }, alignItems: "center",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) auto minmax(0, 1fr) auto" },
             }}>
-              <TableCell><Box sx={{ width: { xs: 120, sm: 220 }, mx: "auto" }}><ExerciseChip exercise={rule.prerequisite} align="start" /></Box></TableCell>
-              <TableCell><Box sx={{ width: { xs: 120, sm: 220 }, mx: "auto" }}><ExerciseChip exercise={rule.exercise} accent align="start" /></Box></TableCell>
-              <TableCell><AccuracyMeter value={rule.minAccuracy} /></TableCell>
-              <TableCell><StatusPill rule={rule} /></TableCell>
-              <TableCell><Typography variant="caption" sx={{ color: CM.textMuted }}>{formatDate(rule.updatedAt)}</Typography></TableCell>
-              <TableCell align="center"><Stack direction="row" justifyContent="center" alignItems="center" spacing={0.5} flexWrap="wrap">
-                <Button component={RouterLink} to={`${CONTENT_PATHS.progressionRules}/${rule.id}`} size="small" variant="outlined">{t("contentManager.progressionRules.view")}</Button>
-                <IconButton size="small" aria-label={t("contentManager.progressionRules.actionsFor", { name: rule.exercise.name })} onClick={(e) => setMenu({ anchor: e.currentTarget, entry: rule })}><MoreVertRoundedIcon fontSize="small" /></IconButton>
-              </Stack></TableCell>
-            </TableRow>)}
-            {!visible.length && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6 }}>
-              <Stack alignItems="center" spacing={1}>
-                <AccountTreeRoundedIcon sx={{ fontSize: { xs: 26, md: 48 }, color: CM.textDim, opacity: 0.4 }} />
-                <Typography sx={{ color: CM.textMuted }}>{rules.length ? t("contentManager.progressionRules.noMatch") : t("contentManager.progressionRules.empty")}</Typography>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontSize: 10.5, display: "block", mb: 0.75 }}>
+                  {t("contentManager.progressionRules.colPrerequisite")}
+                </Typography>
+                <ExerciseChip exercise={rule.prerequisite} align="start" />
+              </Box>
+              <Box aria-hidden sx={{ display: "grid", placeItems: "center", justifySelf: "center", width: 36, height: 36, borderRadius: "50%", border: `1px solid ${CM.borderStrong}`, bgcolor: CM.surfaceAlt, transform: { xs: "rotate(90deg)", md: "none" } }}>
+                <ArrowForwardRoundedIcon sx={{ color: CM.violetBright, fontSize: 19 }} />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="caption" sx={{ color: CM.violetBright, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontSize: 10.5, display: "block", mb: 0.75 }}>
+                  {t("contentManager.progressionRules.colUnlocks")}
+                </Typography>
+                <ExerciseChip exercise={rule.exercise} accent align="start" />
+              </Box>
+              <Stack direction="row" spacing={0.5} alignItems="center" justifyContent={{ xs: "flex-end", md: "center" }} sx={{ flexShrink: 0 }}>
+                <Button component={RouterLink} to={`${CONTENT_PATHS.progressionRules}/${rule.id}`} size="small" variant="outlined" sx={{ whiteSpace: "nowrap", borderRadius: "10px" }}>{t("contentManager.progressionRules.view")}</Button>
+                <IconButton size="small" aria-label={t("contentManager.progressionRules.actionsFor", { name: rule.exercise.name })} onClick={(e) => setMenu({ anchor: e.currentTarget, entry: rule })} sx={{ border: `1px solid ${CM.border}`, borderRadius: "10px" }}><MoreVertRoundedIcon fontSize="small" /></IconButton>
               </Stack>
-            </TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </Box>
+            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="flex-start" sx={{ mt: 1.75, pt: 1.75, borderTop: `1px solid ${CM.border}` }}>
+              <Box sx={{ flex: "1 1 150px", minWidth: 0, maxWidth: { xs: "none", sm: 210 } }}>
+                <AccuracyMeter value={rule.minAccuracy} />
+              </Box>
+              <Box sx={{ flex: "1 1 130px", minWidth: 0 }}>
+                <Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontSize: 10.5, display: "block", mb: 0.75 }}>{t("contentManager.progressionRules.colStatus")}</Typography>
+                <StatusPill rule={rule} />
+              </Box>
+              <Box sx={{ flex: "1 1 150px", minWidth: 0 }}>
+                <Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontSize: 10.5, display: "block", mb: 0.75 }}>{t("contentManager.progressionRules.colRequirementShort")}</Typography>
+                <Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 16, lineHeight: 1.3 }}>{requirementText(rule, t)}</Typography>
+              </Box>
+              <Box sx={{ flex: "1 1 120px", minWidth: 0 }}>
+                <Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontSize: 10.5, display: "block", mb: 0.75 }}>{t("contentManager.progressionRules.colUpdated")}</Typography>
+                <Typography variant="body2" sx={{ color: CM.textMuted, fontWeight: 600 }}>{formatDate(rule.updatedAt)}</Typography>
+              </Box>
+            </Stack>
+          </Box>
+        ))}
+        {!visible.length && (
+          <Stack alignItems="center" spacing={1} sx={{ py: 6 }}>
+            <AccountTreeRoundedIcon sx={{ fontSize: { xs: 26, md: 48 }, color: CM.textDim, opacity: 0.4 }} />
+            <Typography sx={{ color: CM.textMuted }}>{rules.length ? t("contentManager.progressionRules.noMatch") : t("contentManager.progressionRules.empty")}</Typography>
+          </Stack>
+        )}
+      </Box>
       <ListPagination
         page={currentPage}
         pageSize={PAGE_SIZE}
@@ -384,7 +414,7 @@ function RuleTable({ title, caption, rules }) {
     <Box sx={{ p: 2, borderBottom: `1px solid ${CM.border}` }}>
       <SectionTitle icon={AccountTreeRoundedIcon} title={title} caption={caption} />
     </Box>
-    <TableContainer>
+    <TableContainer className="staff-card-table">
       <Table size="small" sx={{ minWidth: 640 }}>
         <TableHead><TableRow><TableCell>{t("contentManager.progressionRules.colPrerequisite")}</TableCell><TableCell>{t("contentManager.progressionRules.colUnlocks")}</TableCell><TableCell>{t("contentManager.progressionRules.colRequirementShort")}</TableCell><TableCell>{t("contentManager.progressionRules.colMinClean")}</TableCell><TableCell>{t("contentManager.progressionRules.colStatus")}</TableCell><TableCell align="center">{t("contentManager.progressionRules.colAction")}</TableCell></TableRow></TableHead>
         <TableBody>{rules.map((rule) => <TableRow hover key={rule.id}>

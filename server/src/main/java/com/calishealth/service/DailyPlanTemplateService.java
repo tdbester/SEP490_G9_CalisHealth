@@ -290,7 +290,8 @@ public class DailyPlanTemplateService {
                         day.getWorkout().getExercises().size(),
                         day.getWorkout().isActive(),
                         workoutTypes(day.getWorkout()),
-                        targetMuscles(day.getWorkout())))
+                        targetMuscles(day.getWorkout()),
+                        day.getWorkout().getNameVi()))
                 .toList();
         return new DailyPlanTemplateResponse(
                 template.getId(), template.getCode(), template.getName(), template.getDescription(),

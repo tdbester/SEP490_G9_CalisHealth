@@ -6,6 +6,7 @@ import {
 } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import FilterListRoundedIcon from "@mui/icons-material/FilterListRounded";
 import FitnessCenterRoundedIcon from "@mui/icons-material/FitnessCenterRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -51,6 +52,7 @@ export default function EquipmentSubstitutionListPage() {
   });
   const [page, setPage] = usePageParam();
   const [formError, setFormError] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Bộ lọc bảng nằm trong URL để quay lại không bị mất lựa chọn.
   const { filters, setFilter } = useListFilters({
@@ -339,9 +341,9 @@ export default function EquipmentSubstitutionListPage() {
       <Card sx={{ mt: 2.5, overflow: "hidden" }} data-guide="cm-equipment-list">
         {/* Thanh tìm kiếm + lọc: tìm theo TÊN bài, lọc theo dụng cụ, loại quan hệ, ưu tiên. */}
         <Stack
-          direction={{ xs: "column", md: "row" }}
+          direction="row"
           spacing={1.5}
-          alignItems={{ xs: "stretch", md: "center" }}
+          alignItems="center"
           sx={{ p: 1.5, borderBottom: `1px solid ${CM.border}` }}
         >
           <TextField
@@ -358,46 +360,61 @@ export default function EquipmentSubstitutionListPage() {
                 </InputAdornment>
               ),
             }}
-            sx={{ flex: 1, minWidth: { xs: 0, sm: 220 } }}
+            sx={{ flex: 1, minWidth: { xs: 0, sm: 220 }, "& input": { fontSize: { xs: 16, sm: 13.5 } } }}
           />
-          <TextField
-            select size="small" value={equipmentFilter}
-            onChange={(event) => { setFilter("equipment", event.target.value); setPage(0); }}
-            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByEquipment") } }}
-            sx={{ minWidth: { xs: 0, sm: 160 } }}
+          <Button
+            className="staff-filter-toggle"
+            variant="outlined"
+            size="small"
+            startIcon={<FilterListRoundedIcon />}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((current) => !current)}
+            sx={{ borderColor: CM.borderStrong, color: "#fff", flex: "0 0 auto" }}
           >
-            <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allEquipment")}</MenuItem>
-            {equipmentOptions.map((code) => (
-              <MenuItem key={code} value={code}>{equipmentLabel(code)}</MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select size="small" value={relationFilter}
-            onChange={(event) => { setFilter("relation", event.target.value); setPage(0); }}
-            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByRelation") } }}
-            sx={{ minWidth: { xs: 0, sm: 180 } }}
-          >
-            <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allRelations")}</MenuItem>
-            {relationOptions.map((type) => (
-              <MenuItem key={type} value={type}>
-                {type === "EQUIPMENT_VARIANT"
-                  ? t("contentManager.equipmentSubstitutions.relationVariant")
-                  : t("contentManager.equipmentSubstitutions.relationOnly")}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select size="small" value={priorityFilter}
-            onChange={(event) => { setFilter("priority", event.target.value); setPage(0); }}
-            SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByPriority") } }}
-            sx={{ minWidth: { xs: 0, sm: 140 } }}
-          >
-            <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allPriorities")}</MenuItem>
-            {priorityOptions.map((priority) => (
-              <MenuItem key={priority} value={String(priority)}>{priority}</MenuItem>
-            ))}
-          </TextField>
+            {t("common.ui.filter", "Bộ lọc")}
+          </Button>
         </Stack>
+        {filtersOpen ? (
+          <Stack className="staff-filter-sheet" direction={{ xs: "column", md: "row" }}>
+            <TextField
+              select size="small" value={equipmentFilter}
+              onChange={(event) => { setFilter("equipment", event.target.value); setPage(0); }}
+              SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByEquipment") } }}
+              sx={{ minWidth: { xs: 0, sm: 160 } }}
+            >
+              <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allEquipment")}</MenuItem>
+              {equipmentOptions.map((code) => (
+                <MenuItem key={code} value={code}>{equipmentLabel(code)}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select size="small" value={relationFilter}
+              onChange={(event) => { setFilter("relation", event.target.value); setPage(0); }}
+              SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByRelation") } }}
+              sx={{ minWidth: { xs: 0, sm: 180 } }}
+            >
+              <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allRelations")}</MenuItem>
+              {relationOptions.map((type) => (
+                <MenuItem key={type} value={type}>
+                  {type === "EQUIPMENT_VARIANT"
+                    ? t("contentManager.equipmentSubstitutions.relationVariant")
+                    : t("contentManager.equipmentSubstitutions.relationOnly")}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select size="small" value={priorityFilter}
+              onChange={(event) => { setFilter("priority", event.target.value); setPage(0); }}
+              SelectProps={{ SelectDisplayProps: { "aria-label": t("contentManager.equipmentSubstitutions.filterByPriority") } }}
+              sx={{ minWidth: { xs: 0, sm: 140 } }}
+            >
+              <MenuItem value="all">{t("contentManager.equipmentSubstitutions.allPriorities")}</MenuItem>
+              {priorityOptions.map((priority) => (
+                <MenuItem key={priority} value={String(priority)}>{priority}</MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+        ) : null}
         {isLoading ? (
           <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
             <CircularProgress size={24} />
@@ -410,7 +427,7 @@ export default function EquipmentSubstitutionListPage() {
           </Box>
         ) : (
           <>
-          <TableContainer>
+          <TableContainer className="staff-card-table">
             <Table size="small" sx={{
               minWidth: 900, tableLayout: "fixed",
               "& th, & td": { textAlign: "center", verticalAlign: "middle", px: 1.5 },
@@ -439,7 +456,7 @@ export default function EquipmentSubstitutionListPage() {
               <TableBody>
                 {pageRows.map((item) => (
                   <TableRow key={item.id} hover sx={{ "& td": { borderColor: CM.border, py: 1.5 } }}>
-                    <TableCell sx={{ textAlign: "left !important" }}>
+                    <TableCell data-label={t("contentManager.equipmentSubstitutions.colReplacement")} sx={{ textAlign: "left !important" }}>
                       {/*
                         Theme `MuiTableCell` ép mọi Stack con về căn giữa
                         (`& > .MuiStack-root { justifyContent: center }`), độ ưu tiên
@@ -465,24 +482,24 @@ export default function EquipmentSubstitutionListPage() {
                         </Box>
                       </Stack>
                     </TableCell>
-                    <TableCell sx={{ textAlign: "left !important" }}>
+                    <TableCell data-label={t("contentManager.equipmentSubstitutions.colReplacement")} sx={{ textAlign: "left !important" }}>
                       <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600, textAlign: "left" }}>{nameOf(item.replacementCode)}</Typography>
                       <Typography variant="caption" sx={{ color: CM.textDim, display: "block", textAlign: "left" }}>{item.replacementCode}</Typography>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("contentManager.equipmentSubstitutions.colRequired")}>
                       <DarkPill tone="sky">{equipmentLabel(item.requiredEquipment)}</DarkPill>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("contentManager.equipmentSubstitutions.colRelation")}>
                       <DarkPill tone={item.relationType === "EQUIPMENT_VARIANT" ? "teal" : "primary"}>
                         {item.relationType === "EQUIPMENT_VARIANT"
                           ? t("contentManager.equipmentSubstitutions.relationVariant")
                           : t("contentManager.equipmentSubstitutions.relationOnly")}
                       </DarkPill>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("contentManager.equipmentSubstitutions.colPriority")}>
                       <Typography variant="body2" sx={{ color: "#fff", fontWeight: 600 }}>{item.priority}</Typography>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-card-actions="true">
                       <Button
                         size="small" color="error" startIcon={<DeleteOutlineRoundedIcon />}
                         disabled={deleteMutation.isPending}
@@ -500,7 +517,7 @@ export default function EquipmentSubstitutionListPage() {
                 ))}
                 {pageRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} sx={{ py: 6 }}>
+                    <TableCell colSpan={6} className="staff-card-table-empty" sx={{ py: 6 }}>
                       <Stack alignItems="center" spacing={1}>
                         <FitnessCenterRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} />
                         <Typography variant="body2" color="text.secondary">

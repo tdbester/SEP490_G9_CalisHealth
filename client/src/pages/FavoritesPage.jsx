@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { FAVORITE_ITEM_TYPES } from "../api/favorites";
 import FavoriteButton from "../components/favorites/FavoriteButton";
 import { useFavorites } from "../context/FavoritesContext";
-import { contentText, muscleGroupLabel } from "../utils/exerciseLabels";
+import { contentText, muscleGroupLabel, splitGroups } from "../utils/exerciseLabels";
+import { getLevelBadgeStyle } from "../utils/levelBadge";
 import { getLevelLabel } from "../utils/levelLabel";
 import { startLibraryExercise } from "../utils/libraryWorkout";
 
@@ -246,26 +247,29 @@ export default function FavoritesPage() {
           {currentTab.items.map((item) => (
             <article
               key={`${item.itemType}-${item.itemId}`}
-              className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#33285f] bg-[#15102e] p-5 transition-all hover:border-[#6046a6]"
+              className="flex flex-wrap items-start gap-3 rounded-2xl border border-[#33285f] bg-[#15102e] p-4 transition-all hover:border-[#6046a6] sm:gap-4 sm:p-5"
             >
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#5b4696] bg-[#2a2057]">
                 <DumbbellIcon className="h-7 w-7 text-[#c4b5fd]" />
               </div>
 
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-semibold tracking-tight text-white">
+              {/* Khối thông tin giữ chiều rộng tối thiểu (basis 260px): khi card hẹp
+                  nó xuống hàng riêng full-width thay vì bị cụm nút bóp xuống
+                  vài chục px khiến tên bài/mô tả bị xuống dòng từng chữ. */}
+              <div className="min-w-0 flex-[1_1_260px]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <h3 className="min-w-0 text-base font-semibold leading-snug tracking-tight text-white [overflow-wrap:anywhere]">
                     {contentText(item.title, item.titleVi)}
                   </h3>
                   {item.level ? (
                     <span
-                      className={`rounded-full px-3 py-0.5 text-[11px] font-semibold capitalize ${getLevelBadgeStyle(item.level)}`}
+                      className={`shrink-0 whitespace-nowrap rounded-full px-3 py-0.5 text-[11px] font-semibold capitalize ${getLevelBadgeStyle(item.level)}`}
                     >
                       {getLevelLabel(item.level)}
                     </span>
                   ) : null}
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                       item.source === "SYSTEM"
                         ? "border-sky-500/40 bg-sky-500/10 text-sky-300"
                         : "border-violet-500/40 bg-violet-500/10 text-violet-300"
@@ -279,32 +283,54 @@ export default function FavoritesPage() {
                   {item.locked && (
                     <span
                       title={item.levelLocked ? t("member.favorites.exerciseLevelLocked") : t("member.favorites.exerciseLocked")}
-                      className="rounded-full border border-amber-700/70 bg-amber-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300"
+                      className="shrink-0 whitespace-nowrap rounded-full border border-amber-700/70 bg-amber-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300"
                     >
                       {t("member.favorites.exerciseLockedBadge")}
                     </span>
                   )}
                 </div>
 
-                <p className="mt-1 text-xs text-slate-400">
-                  {[
-                    muscleGroupLabel(item.meta),
-                    currentTab.kind === "workout"
-                      ? t("member.catalog.totalExercises", { count: item.totalItems })
-                      : null,
-                    currentTab.kind === "workout" && item.estimatedDuration
-                      ? t("member.favorites.minutes", { count: item.estimatedDuration })
-                      : null,
-                    item.authorName
-                      ? t("member.favorites.byAuthor", { name: item.authorName })
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" • ")}
-                </p>
+                {(() => {
+                  // Nhóm cơ lấy từ `meta` có thể chứa cả list dài (workout):
+                  // tách từng nhóm thành chip riêng, không join thành 1 câu dài
+                  // bị ép xuống dòng dọc khi flex thu hẹp.
+                  const groups = splitGroups(item.meta);
+                  const details = [
+                    ...(currentTab.kind === "workout" && item.totalItems
+                      ? [t("member.catalog.totalExercises", { count: item.totalItems })]
+                      : []),
+                    ...(currentTab.kind === "workout" && item.estimatedDuration
+                      ? [t("member.favorites.minutes", { count: item.estimatedDuration })]
+                      : []),
+                    ...(item.authorName
+                      ? [t("member.favorites.byAuthor", { name: item.authorName })]
+                      : []),
+                  ];
+                  if (groups.length === 0 && details.length === 0) return null;
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {groups.map((group, idx) => (
+                        <span
+                          key={`${group}-${idx}`}
+                          className="inline-flex max-w-full items-center whitespace-nowrap rounded-md border border-[#33285f] bg-[#1c1638] px-2 py-0.5 text-[11px] leading-5 text-slate-300"
+                        >
+                          <span className="truncate">{muscleGroupLabel(group)}</span>
+                        </span>
+                      ))}
+                      {details.map((detail) => (
+                        <span
+                          key={detail}
+                          className="inline-flex max-w-full items-center whitespace-nowrap px-1 py-0.5 text-[11px] leading-5 text-slate-400"
+                        >
+                          <span className="truncate">{detail}</span>
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto sm:flex-nowrap sm:justify-end lg:ml-auto">
                 <FavoriteButton
                   itemType={item.itemType}
                   itemId={item.itemId}
@@ -316,7 +342,7 @@ export default function FavoritesPage() {
                     <button
                       type="button"
                       onClick={() => openExerciseDetail(item)}
-                      className="rounded-xl border border-[#59477f] bg-[#201a3b] px-4 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-purple-500/50"
+                      className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-xl border border-[#59477f] bg-[#201a3b] px-4 text-xs font-semibold text-slate-100 transition-colors hover:border-purple-500/50"
                     >
                       {t("member.favorites.viewDetails")}
                     </button>
@@ -326,13 +352,13 @@ export default function FavoritesPage() {
                       disabled={item.locked}
                       aria-disabled={item.locked}
                       title={item.locked ? (item.levelLocked ? t("member.favorites.exerciseLevelLocked") : t("member.favorites.exerciseLocked")) : undefined}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold text-white transition-colors ${
+                      className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-4 text-xs font-semibold text-white transition-colors ${
                         item.locked
                           ? "cursor-not-allowed border-slate-600/60 bg-slate-700/60 opacity-70"
                           : "border-emerald-600/80 bg-emerald-700 hover:bg-emerald-600"
                       }`}
                     >
-                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="M8 5v14l11-7z" />
                       </svg>
                       {item.locked
@@ -347,13 +373,13 @@ export default function FavoritesPage() {
                     disabled={item.locked}
                     aria-disabled={item.locked}
                     title={item.locked ? (item.levelLocked ? t("member.favorites.exerciseLevelLocked") : t("member.favorites.exerciseLocked")) : undefined}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold text-white transition-colors ${
+                    className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-4 text-xs font-semibold text-white transition-colors ${
                       item.locked
                         ? "cursor-not-allowed border-slate-600/60 bg-slate-700/60 opacity-70"
                         : "border-emerald-600/80 bg-emerald-700 hover:bg-emerald-600"
                     }`}
                   >
-                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M8 5v14l11-7z" />
                     </svg>
                     {item.locked

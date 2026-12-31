@@ -156,6 +156,60 @@ class MemberFeedbackServiceTest {
         assertThrows(ResourceNotFoundException.class, () -> service.listMine(MEMBER));
     }
 
+    @Test
+    @DisplayName("List mine: đơn đã escalate ẩn note nội bộ của CM, chỉ giữ note của Admin")
+    void listMineHidesCmNoteAfterEscalation() {
+        MemberFeedback row = feedback(1L, MemberFeedback.Status.RESOLVED, MemberFeedback.Category.GENERAL,
+                "Escalated", LocalDateTime.now());
+        row.setEscalatedAt(LocalDateTime.now().minusHours(1));
+        row.setCmResolutionNote("Internal reason for admin");
+        row.setAdminResolutionNote("Admin fix");
+        row.setResolutionNote("Admin fix");
+        when(users.findByEmail(MEMBER)).thenReturn(Optional.of(user(1L, MEMBER, "Member")));
+        when(feedbacks.findAllByMemberIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(row));
+
+        FeedbackResponse response = service.listMine(MEMBER).get(0);
+
+        assertNull(response.cmResolutionNote());
+        assertEquals("Admin fix", response.adminResolutionNote());
+        assertEquals("Admin fix", response.resolutionNote());
+    }
+
+    @Test
+    @DisplayName("Detail member: CM xử lý trực tiếp thì vẫn thấy note của CM")
+    void detailForMemberKeepsCmNoteWhenDirect() {
+        MemberFeedback row = feedback(1L, MemberFeedback.Status.RESOLVED, MemberFeedback.Category.GENERAL,
+                "Direct", LocalDateTime.now());
+        row.setCmResolutionNote("Fixed by CM");
+        row.setResolutionNote("Fixed by CM");
+        when(users.findByEmail(MEMBER)).thenReturn(Optional.of(user(1L, MEMBER, "Member")));
+        when(feedbacks.findById(1L)).thenReturn(Optional.of(row));
+
+        FeedbackResponse response = service.detailForMember(MEMBER, 1L);
+
+        assertEquals("Fixed by CM", response.cmResolutionNote());
+        assertEquals("Fixed by CM", response.resolutionNote());
+        assertNull(response.adminResolutionNote());
+    }
+
+    @Test
+    @DisplayName("Detail member: đơn đã escalate ẩn note nội bộ của CM")
+    void detailForMemberHidesCmNoteAfterEscalation() {
+        MemberFeedback row = feedback(1L, MemberFeedback.Status.RESOLVED, MemberFeedback.Category.GENERAL,
+                "Escalated", LocalDateTime.now());
+        row.setEscalatedAt(LocalDateTime.now().minusHours(1));
+        row.setCmResolutionNote("Internal reason for admin");
+        row.setAdminResolutionNote("Admin fix");
+        row.setResolutionNote("Admin fix");
+        when(users.findByEmail(MEMBER)).thenReturn(Optional.of(user(1L, MEMBER, "Member")));
+        when(feedbacks.findById(1L)).thenReturn(Optional.of(row));
+
+        FeedbackResponse response = service.detailForMember(MEMBER, 1L);
+
+        assertNull(response.cmResolutionNote());
+        assertEquals("Admin fix", response.resolutionNote());
+    }
+
     // ------------------------------------------------------- listForContentManager
 
     @Test

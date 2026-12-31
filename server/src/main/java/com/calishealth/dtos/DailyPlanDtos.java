@@ -14,8 +14,17 @@ public final class DailyPlanDtos {
             int exerciseCount,
             boolean workoutActive,
             List<String> workoutTypes,
-            List<String> targetMuscles
-    ) {}
+            List<String> targetMuscles,
+            /** Bản tiếng Việt của tên buổi tập; null khi chưa nhập. */
+            String workoutNameVi
+    ) {
+        public DailyPlanDayResponse(int dayNumber, String workoutCode, String workoutName, String workoutLevel,
+                                    int exerciseCount, boolean workoutActive,
+                                    List<String> workoutTypes, List<String> targetMuscles) {
+            this(dayNumber, workoutCode, workoutName, workoutLevel, exerciseCount, workoutActive,
+                    workoutTypes, targetMuscles, null);
+        }
+    }
 
     public record DailyPlanTemplateResponse(
             Long id,

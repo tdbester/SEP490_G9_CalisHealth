@@ -18,6 +18,8 @@ import { useBackTo } from "../hooks/usePageParam";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, formatDateTime } from "../components/ContentShared";
 import { StatusDot } from "./DailyPlanTemplateListPage";
 import { CM } from "../theme-content";
+import { getLevelLabel } from "../utils/levelLabel";
+import { contentText, muscleGroupLabel } from "../utils/exerciseLabels";
 
 /** Thứ trong tuần theo thứ tự tự nhiên — bit 0..6 trong weekdayMask. */
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -233,7 +235,7 @@ export default function DailyPlanTemplateDetailPage() {
             }}
           >
             <InfoCard icon={SignalCellularAltRoundedIcon} label={t("contentManager.templates.infoLevel")}>
-              <DarkPill tone={levelTone(plan.level)}>{plan.level}</DarkPill>
+              <DarkPill tone={levelTone(plan.level)}>{getLevelLabel(plan.level)}</DarkPill>
             </InfoCard>
             <InfoCard icon={FlagRoundedIcon} label={t("contentManager.templates.infoGoal")}>
               <DarkPill tone={String(plan.goal || "HEALTH").toUpperCase() === "SKILLS" ? "teal" : "sky"}>
@@ -259,7 +261,7 @@ export default function DailyPlanTemplateDetailPage() {
               icon={CalendarMonthRoundedIcon}
               title={t("contentManager.rhythmRules.inPlanTitle")}
               caption={t("contentManager.rhythmRules.inPlanCaption", {
-                level: plan.level || "-",
+                level: getLevelLabel(plan.level) || "-",
                 goal,
                 days: plan.daysPerWeek,
               })}
@@ -299,7 +301,7 @@ export default function DailyPlanTemplateDetailPage() {
             ) : (
               <Typography variant="body2" sx={{ mt: 2, color: CM.textMuted }}>
                 {t("contentManager.rhythmRules.noRuleForPlan", {
-                  level: plan.level || "-",
+                  level: getLevelLabel(plan.level) || "-",
                   days: plan.daysPerWeek,
                 })}
               </Typography>
@@ -354,8 +356,8 @@ export default function DailyPlanTemplateDetailPage() {
                     {t("contentManager.templates.dayLabel", { count: day.dayNumber })}
                   </Typography>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="body2" sx={{ overflowWrap: "anywhere", color: "#fff", fontWeight: 600 }}>
-                      {day.workoutName}
+                    <Typography variant="body2" sx={{ overflowWrap: "break-word", color: "#fff", fontWeight: 600 }}>
+                      {contentText(day.workoutName, day.workoutNameVi)}
                     </Typography>
                     <Typography variant="caption" sx={{ color: CM.textDim }}>
                       {day.workoutCode} · {t("contentManager.templates.exercisesCount", { count: day.exerciseCount })}
@@ -384,73 +386,74 @@ export default function DailyPlanTemplateDetailPage() {
           <SectionTitle
             icon={FitnessCenterRoundedIcon}
             title={t("contentManager.detail.systemWorkoutsForDayTitle")}
-            caption={t("contentManager.detail.systemWorkoutsCaption", { level: plan.level || t("contentManager.detail.level") })}
+            caption={t("contentManager.detail.systemWorkoutsCaption", { level: getLevelLabel(plan.level) || t("contentManager.detail.level") })}
           />
           <Stack spacing={1} sx={{ mt: 2 }}>
             {days.map((day) => (
               <Box
                 key={day.dayNumber}
                 sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 1.25,
                   px: 1.5,
-                  py: 1,
+                  py: 1.25,
                   borderRadius: "12px",
                   border: `1px solid ${CM.border}`,
                   bgcolor: CM.surface,
                 }}
               >
-                <Box
-                  className="workout-row-mark"
-                  aria-hidden="true"
-                  sx={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: "9px",
-                    display: "grid",
-                    placeItems: "center",
-                    flexShrink: 0,
-                    color: "#c4b5fd",
-                    bgcolor: "rgba(139,92,246,0.2)",
-                    border: "1px solid rgba(167,139,250,0.3)",
-                  }}
-                >
-                  <FitnessCenterRoundedIcon sx={{ fontSize: 16 }} />
+                {/* Hàng 1: icon + tên buổi tập + nút View — tên có toàn bộ chiều rộng còn lại,
+                    không bị cụm chip nhóm cơ chen ép thành từng chữ. */}
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
+                  <Box
+                    className="workout-row-mark"
+                    aria-hidden="true"
+                    sx={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: "9px",
+                      display: "grid",
+                      placeItems: "center",
+                      flexShrink: 0,
+                      color: "#c4b5fd",
+                      bgcolor: "rgba(139,92,246,0.2)",
+                      border: "1px solid rgba(167,139,250,0.3)",
+                    }}
+                  >
+                    <FitnessCenterRoundedIcon sx={{ fontSize: 16 }} />
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ overflowWrap: "break-word", color: "#fff", fontWeight: 600, lineHeight: 1.4 }}>
+                      {contentText(day.workoutName, day.workoutNameVi)}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: CM.textDim }}>
+                      {t("contentManager.templates.dayLabel", { count: day.dayNumber })} · {day.workoutCode}
+                    </Typography>
+                  </Box>
+                  <Button
+                    component={RouterLink}
+                    to={`${CONTENT_PATHS.workouts}/${encodeURIComponent(day.workoutCode)}`}
+                    state={{
+                      returnTo: `${CONTENT_PATHS.templates}/${encodeURIComponent(plan.code)}`,
+                      returnLabel: t("contentManager.templates.backToDetailsLabel"),
+                    }}
+                    size="small"
+                    variant="outlined"
+                    sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, borderRadius: "8px", flexShrink: 0, whiteSpace: "nowrap" }}
+                  >
+                    {t("contentManager.templates.view")}
+                  </Button>
                 </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ overflowWrap: "anywhere", color: "#fff", fontWeight: 600 }}>
-                    {day.workoutName}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: CM.textDim }}>
-                    {t("contentManager.templates.dayLabel", { count: day.dayNumber })} · {day.workoutCode}
-                  </Typography>
-                </Box>
+                {/* Hàng 2: nhóm cơ — xuống dòng tự nhiên dưới tên buổi tập. */}
                 <Stack
                   direction="row"
                   spacing={0.5}
                   flexWrap="wrap"
                   useFlexGap
-                  justifyContent="flex-end"
-                  sx={{ maxWidth: { xs: "100%", sm: 220 } }}
+                  sx={{ mt: 1, pl: { xs: 0, sm: 5.5 } }}
                 >
                   {(day.targetMuscles || []).length
-                    ? day.targetMuscles.map((muscle) => <DarkPill key={muscle} tone="primary">{muscle}</DarkPill>)
+                    ? day.targetMuscles.map((muscle) => <DarkPill key={muscle} tone="primary">{muscleGroupLabel(muscle)}</DarkPill>)
                     : <Typography variant="caption" sx={{ color: CM.textDim }}>{t("contentManager.templates.noTargetMuscle")}</Typography>}
                 </Stack>
-                <Button
-                  component={RouterLink}
-                  to={`${CONTENT_PATHS.workouts}/${encodeURIComponent(day.workoutCode)}`}
-                  state={{
-                    returnTo: `${CONTENT_PATHS.templates}/${encodeURIComponent(plan.code)}`,
-                    returnLabel: t("contentManager.templates.backToDetailsLabel"),
-                  }}
-                  size="small"
-                  variant="outlined"
-                  sx={{ py: 0.25, px: 1.25, fontSize: 11.5, minWidth: 0, borderRadius: "8px", flexShrink: 0 }}
-                >
-                  {t("contentManager.templates.view")}
-                </Button>
               </Box>
             ))}
             {days.length === 0 && (
