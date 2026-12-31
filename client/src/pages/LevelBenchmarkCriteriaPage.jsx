@@ -30,6 +30,7 @@ import { buildLevelToneMap } from "../useLevelNames";
 import { CONTENT_PATHS, ContentPageHeader, DarkPill, SummaryCard, formatDate } from "../components/ContentShared";
 import { CM } from "../theme-content";
 import { contentText } from "../utils/exerciseLabels";
+import { getLevelLabel } from "../utils/levelLabel";
 import usePageParam, { useListFilters } from "../hooks/usePageParam";
 
 const rise = keyframes`
@@ -107,7 +108,7 @@ const addLevelRow = (levels, rowKey, floor, ceiling) => {
   let widest = 0;
   widths.forEach((width, index) => { if (width >= widths[widest]) widest = index; });
   widths[widest] -= 1;
-  return layoutLevels([...levels, { id: rowKey, name: "", status: "ACTIVE", isNew: true }], [...widths, 1], floor, ceiling);
+  return layoutLevels([...levels, { id: rowKey, name: "", nameVi: "", status: "ACTIVE", isNew: true }], [...widths, 1], floor, ceiling);
 };
 // Removes a level; its points go to the level before it (or the next one when it was first).
 const removeLevelRow = (levels, id, floor, ceiling) => {
@@ -247,7 +248,7 @@ export default function LevelBenchmarkCriteriaPage() {
   const levelTone = (name) => toneMap.get(String(name || "").trim().toLowerCase()) ?? "neutral";
   const filtered = useMemo(() => levels.filter((row) => {
     const term = search.trim().toLowerCase();
-    return (!term || row.name?.toLowerCase().includes(term) || row.level?.toLowerCase().includes(term))
+    return (!term || row.name?.toLowerCase().includes(term) || row.level?.toLowerCase().includes(term) || row.nameVi?.toLowerCase().includes(term) || row.levelVi?.toLowerCase().includes(term))
       && (status === "all" || row.status.toLowerCase() === status);
   }), [levels, search, status]);
   const pages = Math.ceil(filtered.length / PAGE_SIZE);
@@ -298,7 +299,7 @@ export default function LevelBenchmarkCriteriaPage() {
           </Stack>
         </Stack>
       </Stack>
-      <TableContainer className="staff-card-table"><Table size="small" sx={{ minWidth: 900 }}><TableHead><TableRow><TableCell>{t("contentManager.levelBenchmark.colLevel")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colScoreRange")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colFormula")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colStatus")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colUpdated")}</TableCell><TableCell align="center">{t("contentManager.levelBenchmark.colAction")}</TableCell></TableRow></TableHead><TableBody>{visible.map((row, index) => <TableRow hover key={row.id} sx={{ transition: "all .2s ease", "&:hover": { bgcolor: "rgba(139,92,246,0.06)" }, ...enter(260 + index * 40) }}><TableCell><Stack spacing={0.5} alignItems="center"><DarkPill tone={levelTone(row.name || row.level)}>{row.name || row.level}</DarkPill><Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700 }}>{t("contentManager.levelBenchmark.tier", { count: currentPage * PAGE_SIZE + index + 1 })}</Typography></Stack></TableCell><TableCell><Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 20, lineHeight: 1.2 }}>{scoreRange(row, t)}</Typography><Typography variant="caption" sx={{ color: CM.textDim }}>{t("contentManager.levelBenchmark.totalScore")}</Typography></TableCell><TableCell><Typography variant="body2" sx={{ color: "#fff" }}>{t("contentManager.levelBenchmark.formulaSum")}</Typography><Typography variant="caption" sx={{ color: CM.textMuted }}>{rules.length ? rules.map((rule) => rule.name).join(" + ") : t("contentManager.levelBenchmark.noExerciseConfigured")}</Typography></TableCell><TableCell><DarkPill tone={statusTone(row.status)}>{statusText(row.status, t)}</DarkPill></TableCell><TableCell><Typography variant="caption" display="block" sx={{ color: CM.textMuted }}>{formatDate(row.updatedAt)}</Typography><Typography variant="caption" sx={{ color: CM.textDim }}>{t("contentManager.levelBenchmark.by", { name: row.updatedBy || t("contentManager.levelBenchmark.system") })}</Typography></TableCell><TableCell align="center"><Stack direction="row" justifyContent="center" alignItems="center" spacing={0.5} flexWrap="wrap"><Button component={RouterLink} to={`${CONTENT_PATHS.levelCriteria}/${row.id}`} size="small" variant="outlined">{t("contentManager.levelBenchmark.view")}</Button><IconButton size="small" onClick={(e) => setMenu({ anchor: e.currentTarget, entry: row })}><MoreVertRoundedIcon fontSize="small" /></IconButton></Stack></TableCell></TableRow>)}{!visible.length && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6 }}><Stack alignItems="center" spacing={1}><RuleRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} /><Typography sx={{ color: CM.textMuted }}>{t("contentManager.levelBenchmark.noMatch")}</Typography></Stack></TableCell></TableRow>}</TableBody></Table></TableContainer>
+      <TableContainer className="staff-card-table"><Table size="small" sx={{ minWidth: 900 }}><TableHead><TableRow><TableCell>{t("contentManager.levelBenchmark.colLevel")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colScoreRange")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colFormula")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colStatus")}</TableCell><TableCell>{t("contentManager.levelBenchmark.colUpdated")}</TableCell><TableCell align="center">{t("contentManager.levelBenchmark.colAction")}</TableCell></TableRow></TableHead><TableBody>{visible.map((row, index) => <TableRow hover key={row.id} sx={{ transition: "all .2s ease", "&:hover": { bgcolor: "rgba(139,92,246,0.06)" }, ...enter(260 + index * 40) }}><TableCell><Stack spacing={0.5} alignItems="center"><DarkPill tone={levelTone(row.name || row.level)}>{getLevelLabel(row.name || row.level)}</DarkPill><Typography variant="caption" sx={{ color: CM.textDim, fontWeight: 700 }}>{t("contentManager.levelBenchmark.tier", { count: currentPage * PAGE_SIZE + index + 1 })}</Typography></Stack></TableCell><TableCell><Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 20, lineHeight: 1.2 }}>{scoreRange(row, t)}</Typography><Typography variant="caption" sx={{ color: CM.textDim }}>{t("contentManager.levelBenchmark.totalScore")}</Typography></TableCell><TableCell><Typography variant="body2" sx={{ color: "#fff" }}>{t("contentManager.levelBenchmark.formulaSum")}</Typography><Typography variant="caption" sx={{ color: CM.textMuted }}>{rules.length ? rules.map((rule) => rule.name).join(" + ") : t("contentManager.levelBenchmark.noExerciseConfigured")}</Typography></TableCell><TableCell><DarkPill tone={statusTone(row.status)}>{statusText(row.status, t)}</DarkPill></TableCell><TableCell><Typography variant="caption" display="block" sx={{ color: CM.textMuted }}>{formatDate(row.updatedAt)}</Typography><Typography variant="caption" sx={{ color: CM.textDim }}>{t("contentManager.levelBenchmark.by", { name: row.updatedBy || t("contentManager.levelBenchmark.system") })}</Typography></TableCell><TableCell align="center"><Stack direction="row" justifyContent="center" alignItems="center" spacing={0.5} flexWrap="wrap"><Button component={RouterLink} to={`${CONTENT_PATHS.levelCriteria}/${row.id}`} size="small" variant="outlined">{t("contentManager.levelBenchmark.view")}</Button><IconButton size="small" onClick={(e) => setMenu({ anchor: e.currentTarget, entry: row })}><MoreVertRoundedIcon fontSize="small" /></IconButton></Stack></TableCell></TableRow>)}{!visible.length && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6 }}><Stack alignItems="center" spacing={1}><RuleRoundedIcon sx={{ fontSize: { xs: 24, md: 44 }, color: CM.textDim, opacity: 0.4 }} /><Typography sx={{ color: CM.textMuted }}>{t("contentManager.levelBenchmark.noMatch")}</Typography></Stack></TableCell></TableRow>}</TableBody></Table></TableContainer>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 1.5, borderTop: `1px solid ${CM.border}` }} flexWrap="wrap"><Typography variant="caption" sx={{ color: CM.textMuted }}>{t("contentManager.levelBenchmark.showingRows", { from: filtered.length ? currentPage * PAGE_SIZE + 1 : 0, to: Math.min((currentPage + 1) * PAGE_SIZE, filtered.length), count: filtered.length })}</Typography><Stack direction="row" spacing={0.5} flexWrap="wrap"><IconButton disabled={currentPage === 0} onClick={() => setPage((x) => x - 1)}><ChevronLeftRoundedIcon /></IconButton><IconButton disabled={!pages || currentPage >= pages - 1} onClick={() => setPage((x) => x + 1)}><ChevronRightRoundedIcon /></IconButton></Stack></Stack>
     </Card>
     <Card sx={{ mt: 2.25, overflow: "hidden", ...enter(300) }}>
@@ -339,6 +340,7 @@ export function LevelBenchmarkDetailPage() {
   const sorted = [...(query.data?.levels || [])].sort((a, b) => a.scoreMin - b.scoreMin);
   const tier = sorted.findIndex((x) => String(x.id) === String(id)) + 1;
   const name = row.name || row.level;
+  const displayName = getLevelLabel(name);
   const minTotal = rules.length;
   const maxTotal = rules.length * 3;
   const totals = Array.from({ length: Math.max(0, maxTotal - minTotal + 1) }, (_, i) => minTotal + i);
@@ -350,7 +352,7 @@ export function LevelBenchmarkDetailPage() {
     <Button component={RouterLink} to={`${CONTENT_PATHS.levelCriteria}/edit`} variant="contained">{t("contentManager.levelBenchmark.update")}</Button>
   </Stack>;
   return <Box sx={{ maxWidth: 1100, mx: "auto", px: 3, py: 2.5 }}>
-    <Heading breadcrumb={[...BREADCRUMB.slice(0, -1), { labelKey: "nav.levelBenchmarkCriteria", to: CONTENT_PATHS.levelCriteria }, { label: name }]} title={name} description={t("contentManager.levelBenchmark.detailDescription")} action={actions} />
+    <Heading breadcrumb={[...BREADCRUMB.slice(0, -1), { labelKey: "nav.levelBenchmarkCriteria", to: CONTENT_PATHS.levelCriteria }, { label: displayName }]} title={displayName} description={t("contentManager.levelBenchmark.detailDescription")} action={actions} />
     <Box sx={{ mt: 2.5, display: "grid", gap: 1.25, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "repeat(4, minmax(0, 1fr))" } }}>
       <Box sx={enter(0)}><Detail icon={LayersRoundedIcon} label={t("contentManager.levelBenchmark.labelTier")} value={t("contentManager.levelBenchmark.tierOf", { tier, total: sorted.length })} /></Box>
       <Box sx={enter(70)}><Detail icon={StarRoundedIcon} label={t("contentManager.levelBenchmark.labelScoreRange")} value={scoreRange(row, t)} /></Box>
@@ -359,16 +361,16 @@ export function LevelBenchmarkDetailPage() {
     </Box>
     <Card sx={{ mt: 2.25, overflow: "hidden", ...enter(260) }}>
       <Box sx={{ p: 2.5, borderBottom: `1px solid ${CM.border}`, }}>
-        <Typography sx={{ color: "#fff", fontWeight: 700 }}>{t("contentManager.levelBenchmark.howToReach", { name })}</Typography>
+        <Typography sx={{ color: "#fff", fontWeight: 700 }}>{t("contentManager.levelBenchmark.howToReach", { name: displayName })}</Typography>
         {rules.length ? <>
           <Stack direction="row" spacing={1.25} alignItems="baseline" flexWrap="wrap" useFlexGap sx={{ mt: 1.25 }}>
             <Typography sx={{ color: CM.violetBright, fontSize: { xs: 22, md: 32 }, fontWeight: 800, lineHeight: 1 }}>{row.scoreMin} – {row.scoreMax} {t("contentManager.levelBenchmark.unitPoints")}</Typography>
             <Typography variant="body2" sx={{ color: CM.textMuted }}>{t("contentManager.levelBenchmark.totalScoreOutOf", { max: maxTotal })}</Typography>
           </Stack>
           <Typography variant="body2" sx={{ color: CM.textMuted, mt: 0.75 }}>
-            {t("contentManager.levelBenchmark.reachExplanation", { count: rules.length, min: row.scoreMin, max: row.scoreMax, name })}
+            {t("contentManager.levelBenchmark.reachExplanation", { count: rules.length, min: row.scoreMin, max: row.scoreMax, name: displayName })}
           </Typography>
-          <Box sx={{ mt: 2, display: "flex", gap: 0.6, flexWrap: "wrap" }} role="img" aria-label={t("contentManager.levelBenchmark.totalsAria", { min: minTotal, max: maxTotal, name, from: row.scoreMin, to: row.scoreMax })}>
+          <Box sx={{ mt: 2, display: "flex", gap: 0.6, flexWrap: "wrap" }} role="img" aria-label={t("contentManager.levelBenchmark.totalsAria", { min: minTotal, max: maxTotal, name: displayName, from: row.scoreMin, to: row.scoreMax })}>
             {totals.map((total) => {
               const inLevel = total >= row.scoreMin && total <= row.scoreMax;
               return <Box key={total} sx={{
@@ -399,7 +401,7 @@ function LevelEditor({ levels, floor, ceiling, canRemove, removeHint, onChange, 
       onDragOver={(e) => { if (dragIndex === null) return; e.preventDefault(); setOverIndex(index); }}
       onDrop={(e) => { e.preventDefault(); if (dragIndex !== null) onMove(dragIndex, index); endDrag(); }}
       sx={{
-        display: "grid", gap: 1, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "auto 1.4fr minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto" },
+        display: "grid", gap: 1, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "auto 1.2fr 1.2fr minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto" },
         p: 1.5, border: `1px solid ${overIndex === index && dragIndex !== null && dragIndex !== index ? CM.violetBright : CM.border}`,
         borderRadius: "12px", bgcolor: CM.surfaceSoft, opacity: dragIndex === index ? 0.5 : 1,
         transition: "all .2s ease", "&:hover": { borderColor: CM.borderStrong },
@@ -420,6 +422,7 @@ function LevelEditor({ levels, floor, ceiling, canRemove, removeHint, onChange, 
         </Stack>
       </Stack>
       <TextField size="small" label={t("contentManager.levelBenchmark.labelLevelName")} value={level.name} helperText=" " onChange={(e) => onChange(level.id, "name", e.target.value)} />
+      <TextField size="small" label={t("contentManager.levelBenchmark.labelLevelNameVi")} value={level.nameVi || level.levelVi || ""} helperText=" " onChange={(e) => onChange(level.id, "nameVi", e.target.value)} />
       <TextField size="small" disabled type="number" label={t("contentManager.levelBenchmark.labelMinScore")} value={level.scoreMin} helperText={index === 0 ? t("contentManager.levelBenchmark.alwaysStartsAt", { value: floor }) : t("contentManager.levelBenchmark.previousMaxPlusOne")} />
       <TextField size="small" disabled={isLast} type="number" label={t("contentManager.levelBenchmark.labelMaxScore")} value={level.scoreMax} onChange={(e) => onChange(level.id, "scoreMax", e.target.value)} helperText={isLast ? t("contentManager.levelBenchmark.alwaysEndsAt", { value: ceiling }) : " "} inputProps={{ min: level.scoreMin, max: ceiling }} />
       <TextField size="small" select label={t("contentManager.levelBenchmark.labelStatus")} value={level.status} onChange={(e) => onChange(level.id, "status", e.target.value)}><MenuItem value="ACTIVE">{t("contentManager.levelBenchmark.active")}</MenuItem><MenuItem value="INACTIVE">{t("contentManager.levelBenchmark.inactive")}</MenuItem></TextField>
@@ -633,7 +636,7 @@ export function LevelBenchmarkFormPage() {
   const currentRules = rules || data.exercises.map((x) => ({ ...x, rowKey: x.code }));
   const floor = scoreFloor(currentRules.length);
   const ceiling = scoreCeiling(currentRules.length);
-  const currentLevels = levels || normalizeLevels([...data.levels].sort((a, b) => a.scoreMin - b.scoreMin).map((x) => ({ ...x, name: x.name || x.level })), floor, ceiling);
+  const currentLevels = levels || normalizeLevels([...data.levels].sort((a, b) => a.scoreMin - b.scoreMin).map((x) => ({ ...x, name: x.name || x.level, nameVi: x.nameVi || x.levelVi || "" })), floor, ceiling);
   const exerciseOptions = data.availableExercises || [];
   const setLevel = (idValue, field, value) => setLevels(normalizeLevels(currentLevels.map((x) => x.id === idValue ? { ...x, [field]: value } : x), floor, ceiling));
   const reorderLevel = (from, to) => setLevels(normalizeLevels(moveLevel(currentLevels, from, to, floor), floor, ceiling));
@@ -705,7 +708,7 @@ export function LevelBenchmarkFormPage() {
     if (validationErrors.length) return;
     save.mutate({
       exercises: currentRules.map((x) => ({ code: x.code, category: x.category, beginnerMax: Number(x.beginnerMax), intermediateMax: Number(x.intermediateMax) })),
-      levels: currentLevels.map((x) => ({ id: x.isNew ? null : x.id, name: x.name, scoreMin: Number(x.scoreMin), scoreMax: Number(x.scoreMax), status: x.status })),
+      levels: currentLevels.map((x) => ({ id: x.isNew ? null : x.id, name: x.name, nameVi: x.nameVi || null, scoreMin: Number(x.scoreMin), scoreMax: Number(x.scoreMax), status: x.status })),
     });
   };
   return <Box sx={{ maxWidth: 1120, mx: "auto", px: 3, py: 2.5 }}>

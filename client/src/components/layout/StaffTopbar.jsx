@@ -25,6 +25,7 @@ import "./staff-card-table.css";
  */
 export default function StaffTopbar({
   roleLabel,
+  roleTitle = null,
   roleIcon = null,
   user,
   onOpenMenu,
@@ -141,7 +142,7 @@ export default function StaffTopbar({
       <div className="staff-topbar-right">
         {showDate ? (
           <span className="staff-role-chip is-muted">
-            {new Date().toLocaleDateString("en-US", {
+            {new Date().toLocaleDateString(language === "vi" ? "vi-VN" : "en-US", {
               weekday: "short",
               month: "short",
               day: "numeric",
@@ -150,7 +151,7 @@ export default function StaffTopbar({
         ) : null}
 
         {roleLabel ? (
-          <span className="staff-role-chip">
+          <span className="staff-role-chip" title={roleTitle || roleLabel}>
             {roleIcon}
             {roleLabel}
           </span>

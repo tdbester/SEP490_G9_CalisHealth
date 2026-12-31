@@ -580,8 +580,14 @@
     gap: 5px;
   }
 
+  /* Chip vai trò đã rút gọn ("CM" / "QUẢN LÝ") nên vẫn vừa topbar hẹp —
+     giữ lại thay vì ẩn hẳn, các nút tròn bên cạnh không bị đẩy mất. */
   .staff-role-chip {
-    display: none;
+    display: inline-flex;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 9px;
+    min-width: 0;
   }
 
   .staff-menu-btn,

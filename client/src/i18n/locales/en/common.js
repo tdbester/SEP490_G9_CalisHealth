@@ -376,6 +376,7 @@ export default {
     contentManagerMenu: "Content manager menu",
     openContentManagerMenu: "Open Content Manager menu",
     contentManagerLabel: "CONTENT MANAGER",
+    contentManagerChip: "CM",
     changeLanguage: "Change language",
     language: "Language",
     notifications: "Notifications",

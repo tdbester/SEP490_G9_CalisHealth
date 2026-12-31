@@ -264,8 +264,8 @@ export default function ExerciseListPage() {
         sx={{
           mt: 2.5,
           display: "grid",
-          gap: 1.5,
-          gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(3, minmax(0, 1fr))" },
+          gap: { xs: 1, sm: 1.5 },
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
         }}
       >
         <Box sx={enter(0)}><SummaryCard label={t("contentManager.exercises.allExercises")} count={entries.length} detail={t("contentManager.exercises.exercisesUnit")} /></Box>

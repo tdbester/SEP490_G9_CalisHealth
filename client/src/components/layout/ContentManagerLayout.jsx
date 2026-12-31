@@ -124,7 +124,8 @@ function ContentShell({ user, children }) {
   return (
     <div className="staff-layout">
       <StaffTopbar
-        roleLabel={t("common.ui.contentManagerLabel")}
+        roleLabel={t("common.ui.contentManagerChip")}
+        roleTitle={t("common.ui.contentManagerLabel")}
         roleIcon={<ShieldRoundedIcon sx={{ fontSize: "15px !important" }} />}
         user={user}
         onOpenMenu={() => setMenuOpen(true)}

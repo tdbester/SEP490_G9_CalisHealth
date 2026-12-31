@@ -13,6 +13,7 @@ import { useLevelNames } from "../useLevelNames";
 import { CM } from "../theme-content";
 import { contentManagerApi } from "../api/contentManager";
 import { useApiQuery } from "../hooks";
+import { getLevelLabel } from "../utils/levelLabel";
 
 const rise = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -170,8 +171,8 @@ export default function ContentManagerDashboard() {
   // Preview của card "Level & Benchmark Criteria" lấy từ level đang cấu hình thật
   // (Content Manager có thể thêm/đổi tên level) thay vì hard-code Beginner/Intermediate/Advanced.
   const levelPreviewItems = systemLevels.slice(0, 3).map((levelName) => ({
-    label: levelName,
-    detail: t("contentManager.dashboard.previewLevel", { level: levelName }),
+    label: getLevelLabel(levelName),
+    detail: t("contentManager.dashboard.previewLevel", { level: getLevelLabel(levelName) }),
   }));
 
   return (
@@ -201,7 +202,7 @@ export default function ContentManagerDashboard() {
             to={CONTENT_PATHS.exercises}
             action={t("contentManager.dashboard.manageExercises")}
             icon={SelfImprovementRoundedIcon}
-            preview={<PreviewList items={[{ label: "Push-up", detail: t("contentManager.dashboard.previewExercise") }, { label: "Pull-up", detail: t("contentManager.dashboard.previewExercise") }, { label: t("contentManager.dashboard.previewUpperBodyA"), detail: t("contentManager.dashboard.previewWorkout") }]} tone={CARD_TONES[0]} />}
+            preview={<PreviewList items={[{ label: t("contentManager.dashboard.previewPushUp"), detail: t("contentManager.dashboard.previewExercise") }, { label: t("contentManager.dashboard.previewPullUp"), detail: t("contentManager.dashboard.previewExercise") }, { label: t("contentManager.dashboard.previewUpperBodyA"), detail: t("contentManager.dashboard.previewWorkout") }]} tone={CARD_TONES[0]} />}
             tone={CARD_TONES[0]}
           />
         </Box>
@@ -223,7 +224,7 @@ export default function ContentManagerDashboard() {
             to={CONTENT_PATHS.progressionRules}
             action={t("contentManager.dashboard.manageRules")}
             icon={FitnessCenterRoundedIcon}
-            preview={<PreviewList items={[{ label: "Strength", detail: "Repetitions" }, { label: "Endurance", detail: "Duration" }, { label: "Mobility", detail: "Range" }]} tone={CARD_TONES[2]} />}
+            preview={<PreviewList items={[{ label: t("contentManager.dashboard.previewStrength"), detail: t("contentManager.dashboard.previewRepetitions") }, { label: t("contentManager.dashboard.previewEndurance"), detail: t("contentManager.dashboard.previewDuration") }, { label: t("contentManager.dashboard.previewMobility"), detail: t("contentManager.dashboard.previewRange") }]} tone={CARD_TONES[2]} />}
             tone={CARD_TONES[2]}
           />
         </Box>
@@ -274,7 +275,7 @@ export default function ContentManagerDashboard() {
                 levels: memberLevels
                   .map(
                     (item) =>
-                      `${item.level} ${totalMembers ? Math.round((Number(item.memberCount || 0) / totalMembers) * 100) : 0}%`,
+                      `${getLevelLabel(item.level)} ${totalMembers ? Math.round((Number(item.memberCount || 0) / totalMembers) * 100) : 0}%`,
                   )
                   .join(", "),
               })}
@@ -295,7 +296,7 @@ export default function ContentManagerDashboard() {
                   <Box
                     key={item.level}
                     title={t("contentManager.dashboard.levelSegmentTitle", {
-                      level: item.level,
+                      level: getLevelLabel(item.level),
                       percent: percent.toFixed(1),
                       count: count.toLocaleString(),
                     })}
@@ -322,7 +323,7 @@ export default function ContentManagerDashboard() {
                     spacing={0.75}
                     alignItems="center"
                     title={t("contentManager.dashboard.levelSegmentTitleShort", {
-                      level: item.level,
+                      level: getLevelLabel(item.level),
                       count: count.toLocaleString(),
                       percent,
                     })}
@@ -338,7 +339,7 @@ export default function ContentManagerDashboard() {
                     }}
                   >
                     <Box sx={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, bgcolor: color }} />
-                    <Typography variant="caption" sx={{ color: CM.textMuted, flex: 1, minWidth: 0, fontWeight: 600, overflowWrap: "anywhere" }}>{item.level}</Typography>
+                    <Typography variant="caption" sx={{ color: CM.textMuted, flex: 1, minWidth: 0, fontWeight: 600, overflowWrap: "break-word" }}>{getLevelLabel(item.level)}</Typography>
                     <Typography variant="caption" fontWeight={700} sx={{ color: "#fff", whiteSpace: "nowrap" }}>{percent}%</Typography>
                     <Typography variant="caption" sx={{ color: CM.textDim, whiteSpace: "nowrap" }}>· {count.toLocaleString()}</Typography>
                   </Stack>

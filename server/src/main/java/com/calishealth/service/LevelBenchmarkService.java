@@ -176,6 +176,7 @@ public class LevelBenchmarkService {
 
     private void applyLevel(FitnessLevel level, LevelUpdate update, User actor) {
         level.setName(update.name().trim());
+        level.setNameVi(update.nameVi() == null || update.nameVi().isBlank() ? null : update.nameVi().trim());
         level.setScoreMin(update.scoreMin());
         level.setScoreMax(update.scoreMax());
         level.setStatus(update.status().toUpperCase());
@@ -392,6 +393,7 @@ public class LevelBenchmarkService {
         }
         FitnessLevel level = new FitnessLevel();
         level.setName(request.name().trim());
+        level.setNameVi(request.nameVi() == null || request.nameVi().isBlank() ? null : request.nameVi().trim());
         level.setScoreMin(cursor);
         level.setScoreMax(cursor + sizes[existing.size()] - 1);
         level.setStatus(request.status().toUpperCase());
