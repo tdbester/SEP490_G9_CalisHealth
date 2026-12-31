@@ -24,7 +24,12 @@ public interface MediaFileRepository extends JpaRepository<MediaFile, Long>, Jpa
 
     List<MediaFile> findAllByCategoryIsNotNullAndStatusNot(String status);
 
+    List<MediaFile> findAllByCategoryIsNotNullAndStatus(String status);
+
     List<MediaFile> findAllByStatus(String status);
+
+    /** Every registry row pointing at one URL (the table has no unique index on file_url). */
+    List<MediaFile> findAllByFileUrl(String fileUrl);
 
     List<MediaFile> findAllByStatusIn(Collection<String> statuses);
 

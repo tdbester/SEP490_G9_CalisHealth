@@ -532,12 +532,18 @@ public class ExerciseVideoStorageService {
         if (asset.isEmpty()) return Optional.empty();
         String name = fileNameOf(asset.get().publicId());
         if (name.isEmpty()) return Optional.empty();
-        List<CloudFile> matches = files.values().stream()
+        List<CloudFile> byName = files.values().stream()
                 .filter(file -> name.equals(fileNameOf(file.key())))
-                .filter(file -> file.sizeBytes() == sizeBytes)
+                .toList();
+        List<CloudFile> exactSize = byName.stream()
+                .filter(file -> sizeBytes <= 0 || file.sizeBytes() == sizeBytes)
                 .toList();
         // Only a single match is a safe answer: two files of the same size and name are not a match.
-        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+        if (exactSize.size() == 1) return Optional.of(exactSize.get(0));
+        if (exactSize.size() > 1) return Optional.empty();
+        // Dung lượng lệch (seed ghi sai/0, file bị Cloudinary tối ưu lại) không được bác bỏ
+        // khớp duy nhất theo tên: tên file do app sinh là UUID nên khớp một-ở-một là đủ tin.
+        return byName.size() == 1 ? Optional.of(byName.get(0)) : Optional.empty();
     }
 
     /**
@@ -561,8 +567,8 @@ public class ExerciseVideoStorageService {
      * trash folder and back, or that was renamed by an admin, is found again this way, so a live
      * exercise never loses its video because of a rename.
      *
-     * <p>The size has to match as well: the version alone is not enough, because a file that was
-     * replaced by a new upload keeps the version of the old file in the URL of the row.
+     * <p>Size is preferred but not required: seed rows carry a wrong size and Cloudinary may
+     * re-encode a file, so a unique version match is trusted even when the size differs.
      *
      * @param mediaUrl the URL of the file, whose public id no longer exists
      * @param sizeBytes the size the registry knows for the file
@@ -575,12 +581,16 @@ public class ExerciseVideoStorageService {
         if (asset.isEmpty()) return Optional.empty();
         Optional<String> version = cloudinaryVersion(mediaUrl);
         if (version.isEmpty()) return Optional.empty();
-        List<CloudFile> matches = files.values().stream()
+        List<CloudFile> byVersion = files.values().stream()
                 .filter(file -> version.get().equals(file.version()))
-                .filter(file -> file.sizeBytes() == sizeBytes)
+                .toList();
+        List<CloudFile> exactSize = byVersion.stream()
+                .filter(file -> sizeBytes <= 0 || file.sizeBytes() == sizeBytes)
                 .toList();
         // Only a single match is a safe answer: two files of the same version are not a match.
-        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+        if (exactSize.size() == 1) return Optional.of(exactSize.get(0));
+        if (exactSize.size() > 1) return Optional.empty();
+        return byVersion.size() == 1 ? Optional.of(byVersion.get(0)) : Optional.empty();
     }
 
     /**
