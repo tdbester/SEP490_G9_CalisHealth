@@ -20,10 +20,12 @@
   overscroll-behavior: contain;
   box-sizing: border-box;
   padding: 22px 20px 18px;
-  border-radius: 22px;
-  background: #fff8ea;
-  color: #1a1230;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  border-radius: 16px;
+  /* Tông dark violet của hệ thống (Topbar popover / CM.surface). */
+  background: #171126;
+  border: 1px solid rgba(150, 124, 255, 0.16);
+  color: #ffffff;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   animation: install-hint-in 0.18s ease-out;
 }
 
@@ -44,13 +46,13 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #6b6285;
+  color: #a89bd0;
   cursor: pointer;
 }
 
 .install-hint-close:hover {
-  background: rgba(26, 18, 48, 0.08);
-  color: #1a1230;
+  background: #251a40;
+  color: #ffffff;
 }
 
 .install-hint-close svg {
@@ -71,9 +73,10 @@
   display: grid;
   place-items: center;
   border-radius: 14px;
-  background: #b8e62e;
-  color: #1a1230;
-  box-shadow: 0 6px 16px rgba(139, 180, 20, 0.4);
+  /* CM.buttonGradient trong theme-content.js */
+  background: linear-gradient(135deg, #8b5cf6 0%, #c026d3 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.4);
 }
 
 .install-hint-badge svg {
@@ -92,7 +95,7 @@
   margin: 4px 0 0;
   font-size: 13.5px;
   line-height: 1.45;
-  color: #5c5478;
+  color: #a89bd0;
 }
 
 .install-hint-steps {
@@ -109,7 +112,8 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: 16px;
-  background: #fbf0d8;
+  /* CM.surface (#1E1240) */
+  background: #1e1240;
 }
 
 .install-hint-step-num {
@@ -119,8 +123,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #1a1230;
-  color: #fff;
+  background: rgba(139, 92, 246, 0.24);
+  color: #a78bfa;
   font-size: 13px;
   font-weight: 800;
 }
@@ -132,9 +136,9 @@
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: #fff;
-  color: #1a1230;
-  box-shadow: 0 2px 8px rgba(26, 18, 48, 0.1);
+  background: #1a1230;
+  color: #a78bfa;
+  box-shadow: inset 0 0 0 1px rgba(150, 124, 255, 0.16);
 }
 
 .install-hint-step-icon svg {
@@ -148,6 +152,7 @@
 }
 
 .install-hint-step-text strong {
+  color: #ffffff;
   font-weight: 800;
 }
 
@@ -157,17 +162,18 @@
   margin-top: 18px;
   border: 0;
   border-radius: 14px;
-  background: #b8e62e;
-  color: #1a1230;
+  /* CM.buttonGradient */
+  background: linear-gradient(135deg, #8b5cf6 0%, #c026d3 100%);
+  color: #ffffff;
   font: inherit;
   font-size: 16px;
   font-weight: 800;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: filter 0.15s ease, transform 0.1s ease;
 }
 
 .install-hint-cta:hover {
-  background: #a3d41e;
+  filter: brightness(1.12);
 }
 
 .install-hint-cta:active {
@@ -181,7 +187,7 @@
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: #5c5478;
+  color: #a89bd0;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -189,14 +195,14 @@
 }
 
 .install-hint-later:hover {
-  color: #1a1230;
-  background: rgba(26, 18, 48, 0.06);
+  color: #ffffff;
+  background: #251a40;
 }
 
 .install-hint-cta:focus-visible,
 .install-hint-later:focus-visible,
 .install-hint-close:focus-visible {
-  outline: 2px solid #1a1230;
+  outline: 2px solid #a78bfa;
   outline-offset: 2px;
 }
 

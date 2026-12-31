@@ -7,6 +7,7 @@ import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import LanguageRoundedIcon from "@mui/icons-material/LanguageRounded";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
+import InstallMobileRoundedIcon from "@mui/icons-material/InstallMobileRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import api from "../../api/client";
 import NotificationBell from "../notifications/NotificationBell";
@@ -17,7 +18,7 @@ import { notifyAuthSessionChanged } from "../../utils/authSession";
 import { resetAllGuides, resetGuideProgress } from "../../guide/GuideProvider";
 import { tourForRoute } from "../../guide/guideRegistry";
 import useGuide from "../../guide/useGuide";
-import AddToHomeScreenHint, { shouldShowInstallHint } from "../AddToHomeScreenHint";
+import AddToHomeScreenHint, { hasInstalledPwa } from "../AddToHomeScreenHint";
 import "./Topbar.css";
 
 function Logo() {
@@ -35,9 +36,22 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
   const [user, setUser] = useState(null);
   const [currentStreak, setCurrentStreak] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
-  // Popup hướng dẫn tạo lối tắt ra màn hình chính — chỉ member trên mobile,
-  // hiện ở lần bấm avatar đầu tiên (xem AddToHomeScreenHint).
+  // Popup hướng dẫn tạo lối tắt — mở chủ đích từ mục "Tạo lối tắt" trong
+  // dropdown avatar (member, mobile, chưa cài), xem lại được bất cứ lúc nào.
   const [showInstallHint, setShowInstallHint] = useState(false);
+  // Ẩn mục "Tạo lối tắt" khi đã cài PWA trên thiết bị này / đang chạy standalone.
+  const [pwaInstalled, setPwaInstalled] = useState(() => hasInstalledPwa());
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches,
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 768px)");
+    const sync = () => setIsMobileViewport(query.matches);
+    sync();
+    query.addEventListener?.("change", sync);
+    return () => query.removeEventListener?.("change", sync);
+  }, []);
   // The language is read from the storage on every render, so a change made in the account menu
   // (or in another tab) is reflected here too.
   const [language, setLanguage] = useState(() => currentLanguage());
@@ -244,15 +258,33 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
           </label>
           {/* Hướng dẫn chỉ có nội dung cho member — vai trò khác không thấy mục này. */}
           {user?.role === "MEMBER" && (
-            <button
-              type="button"
-              className="topbar-menu-item"
-              role="menuitem"
-              onClick={handleReplayGuide}
-            >
-              <HelpOutlineRoundedIcon />
-              <span>{t("common.ui.replayGuide")}</span>
-            </button>
+            <>
+              {/* Mobile-only: đã cài PWA/đang standalone thì ẩn. Bấm vào đóng
+                  dropdown rồi mở popup hướng dẫn (xem lại nhiều lần được). */}
+              {isMobileViewport && !pwaInstalled && (
+                <button
+                  type="button"
+                  className="topbar-menu-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenPanel(null);
+                    setShowInstallHint(true);
+                  }}
+                >
+                  <InstallMobileRoundedIcon />
+                  <span>{t("common.ui.installHintMenuItem")}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="topbar-menu-item"
+                role="menuitem"
+                onClick={handleReplayGuide}
+              >
+                <HelpOutlineRoundedIcon />
+                <span>{t("common.ui.replayGuide")}</span>
+              </button>
+            </>
           )}
         </div>
       )}
@@ -332,9 +364,6 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
               aria-label={t("common.ui.openAccountMenu")}
               aria-expanded={openPanel === "settings"}
               onClick={() => {
-                if (openPanel !== "settings" && shouldShowInstallHint(user)) {
-                  setShowInstallHint(true);
-                }
                 setOpenPanel(openPanel === "settings" ? null : "settings");
                 profileApi.get().then((profile) => {
                   setUser((current) => ({ ...current, ...profile }));
@@ -373,8 +402,8 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
       </div>
       <AddToHomeScreenHint
         open={showInstallHint}
-        email={user?.email}
         onClose={() => setShowInstallHint(false)}
+        onInstalled={() => setPwaInstalled(true)}
       />
     </header>
   );

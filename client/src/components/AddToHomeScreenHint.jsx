@@ -23,10 +23,8 @@ import "./AddToHomeScreenHint.css";
  * WebKit) không có sự kiện này nên vẫn dùng hướng dẫn tay theo nền tảng.
  */
 
-/** Key localStorage đánh dấu member đã xem (hoặc đã đóng) popup này một lần. */
-export function installHintStorageKey(email) {
-  return `calis.installHintSeen:${email ?? ""}`;
-}
+/** Cờ thiết bị: đã cài PWA/lối tắt thành công thì ẩn mục "Tạo lối tắt". */
+export const PWA_INSTALLED_KEY = "calis.pwaInstalled";
 
 /** Đang chạy như app đã cài (lối tắt/pwa) thì không hỏi lại nữa. */
 export function isStandaloneDisplay() {
@@ -45,25 +43,25 @@ export function detectMobilePlatform(userAgent = "", platform = "", maxTouchPoin
 }
 
 /**
- * Điều kiện hiện popup: member, màn hình mobile (khớp breakpoint 768px của
- * Topbar), chưa chạy dạng standalone và chưa từng xem/đóng trước đó.
+ * Đã cài thành công trên thiết bị này chưa. Người dùng vẫn có thể mở lại
+ * hướng dẫn bất cứ lúc nào từ dropdown avatar; cờ này chỉ dùng để ẩn mục
+ * "Tạo lối tắt" sau khi cài xong.
  */
-export function shouldShowInstallHint(user = null) {
-  if (typeof window === "undefined" || !user || user.role !== "MEMBER") return false;
-  if (!window.matchMedia("(max-width: 768px)").matches) return false;
-  if (isStandaloneDisplay()) return false;
+export function hasInstalledPwa() {
+  if (typeof window === "undefined") return false;
+  if (isStandaloneDisplay()) return true;
   try {
-    return !window.localStorage.getItem(installHintStorageKey(user.email));
+    return window.localStorage.getItem(PWA_INSTALLED_KEY) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 
-function markInstallHintSeen(email) {
+function markPwaInstalled() {
   try {
-    window.localStorage.setItem(installHintStorageKey(email), "1");
+    window.localStorage.setItem(PWA_INSTALLED_KEY, "1");
   } catch {
-    // Lưu trữ bị chặn (private mode...) thì bỏ qua: popup có thể hiện lại lần sau.
+    // Lưu trữ bị chặn thì bỏ qua: mục vẫn hiện, không ảnh hưởng trải nghiệm.
   }
 }
 
@@ -72,18 +70,18 @@ const STEP_KEYS = {
   android: ["installHintStep1Android", "installHintStep2Android", "installHintStep3Android"],
 };
 
-export default function AddToHomeScreenHint({ open, email = "", onClose = () => {} }) {
+export default function AddToHomeScreenHint({ open, onClose = () => {}, onInstalled = () => {} }) {
   const { t } = useTranslation();
   const gotItRef = useRef(null);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const emailRef = useRef(email);
   const onCloseRef = useRef(onClose);
-  emailRef.current = email;
+  const onInstalledRef = useRef(onInstalled);
   onCloseRef.current = onClose;
+  onInstalledRef.current = onInstalled;
   const canInstall = Boolean(deferredPrompt);
 
   // Bắt `beforeinstallprompt` ngay khi component mount (Topbar luôn mount
-  // component này) để không lỡ sự kiện trước lúc người dùng bấm avatar.
+  // component này) để không lỡ sự kiện trước lúc người dùng mở dropdown.
   useEffect(() => {
     const handleBeforeInstall = (event) => {
       event.preventDefault();
@@ -91,7 +89,8 @@ export default function AddToHomeScreenHint({ open, email = "", onClose = () => 
     };
     const handleInstalled = () => {
       setDeferredPrompt(null);
-      markInstallHintSeen(emailRef.current);
+      markPwaInstalled();
+      onInstalledRef.current?.();
       onCloseRef.current?.();
     };
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
@@ -124,12 +123,13 @@ export default function AddToHomeScreenHint({ open, email = "", onClose = () => 
       unlockBodyScroll();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, email]);
+  }, [open]);
 
   if (!open) return null;
 
+  // Đóng popup KHÔNG ghi cờ đã xem: member bấm lại "Tạo lối tắt" trong
+  // dropdown avatar bất cứ lúc nào để xem lại hướng dẫn.
   const handleClose = () => {
-    markInstallHintSeen(email);
     onClose();
   };
 
@@ -141,7 +141,8 @@ export default function AddToHomeScreenHint({ open, email = "", onClose = () => 
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
       if (choice?.outcome === "accepted") {
-        markInstallHintSeen(email);
+        markPwaInstalled();
+        onInstalled?.();
         onClose();
       }
     } catch {
