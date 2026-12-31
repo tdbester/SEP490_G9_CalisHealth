@@ -241,43 +241,113 @@ function FilterSidebar({
   getMuscleCount,
 }) {
   const { t } = useTranslation();
+  // Mobile (<=768px): sidebar dạng cột đứng chiếm nhiều chiều cao, nên thu
+  // thành dropdown đóng/mở; desktop giữ nguyên sidebar. Logic lọc, số đếm
+  // và URL ?muscle= dùng chung cho cả hai.
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setMobileOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown, { passive: true });
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
+
+  const selectedLabel = isAllActive
+    ? t("member.catalog.all")
+    : selectedMuscles.length === 1
+      ? localizeSeed(selectedMuscles[0])
+      : `${selectedMuscles.length}`;
+
+  const renderOptions = () => ["All", ...muscleGroups].map((mg) => {
+    const active = mg === "All" ? isAllActive : !isAllActive && selectedMuscles.includes(mg);
+    const count = getMuscleCount(mg);
+
+    return (
+      <button
+        key={mg}
+        type="button"
+        onClick={() => onToggleMuscle(mg)}
+        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+          active
+            ? "bg-[#3b2d68] text-white font-medium border border-[#6351a4]"
+            : "bg-transparent text-slate-400 hover:bg-[#1f1a3a] hover:text-white"
+        }`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          <RadioIcon checked={active} />
+          <span className="text-xs truncate">{mg === "All" ? t("member.catalog.all") : localizeSeed(mg)}</span>
+        </span>
+
+        <span
+          className={`text-[11px] ml-2 flex-shrink-0 opacity-60 ${active ? "font-semibold" : ""}`}
+        >
+          {count}
+        </span>
+      </button>
+    );
+  });
+
   return (
-    <aside className="w-full md:w-48 flex-shrink-0 rounded-2xl border border-[#22184c] bg-[#130d2e] p-3">
-      <h2 className="text-[10.5px] font-bold tracking-wider text-[#8a82af] uppercase mb-2 px-1">
-        {t("member.catalog.muscleGroup")}
-      </h2>
-
-      <div className="flex flex-col gap-1">
-        {["All", ...muscleGroups].map((mg) => {
-          const active = mg === "All" ? isAllActive : !isAllActive && selectedMuscles.includes(mg);
-          const count = getMuscleCount(mg);
-
-          return (
-            <button
-              key={mg}
-              type="button"
-              onClick={() => onToggleMuscle(mg)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                active
-                  ? "bg-[#3b2d68] text-white font-medium border border-[#6351a4]"
-                  : "bg-transparent text-slate-400 hover:bg-[#1f1a3a] hover:text-white"
-              }`}
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <RadioIcon checked={active} />
-                <span className="text-xs truncate">{mg === "All" ? t("member.catalog.all") : localizeSeed(mg)}</span>
-              </span>
-
-              <span
-                className={`text-[11px] ml-2 flex-shrink-0 opacity-60 ${active ? "font-semibold" : ""}`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
+    <>
+      {/* Mobile: nút dropdown "Nhóm cơ", bấm mới mở panel lựa chọn. */}
+      <div ref={dropdownRef} className="relative w-full md:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileOpen((open) => !open)}
+          aria-expanded={mobileOpen}
+          aria-haspopup="true"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#22184c] bg-[#130d2e] px-4 py-3 text-left"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="text-xs font-bold tracking-wider text-[#8a82af] uppercase">
+              {t("member.catalog.muscleGroup")}
+            </span>
+            <span className="truncate rounded-full bg-[#3b2d68] px-2 py-0.5 text-xs font-medium text-white">
+              {selectedLabel}
+            </span>
+          </span>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            className={`shrink-0 text-[#8a82af] transition-transform ${mobileOpen ? "rotate-180" : ""}`}
+          >
+            <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        {mobileOpen && (
+          <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-[#22184c] bg-[#130d2e] p-2 shadow-2xl">
+            <div className="flex flex-col gap-1">{renderOptions()}</div>
+          </div>
+        )}
       </div>
-    </aside>
+
+      {/* Desktop: giữ nguyên sidebar. */}
+      <aside className="hidden md:block w-48 flex-shrink-0 rounded-2xl border border-[#22184c] bg-[#130d2e] p-3">
+        <h2 className="text-[10.5px] font-bold tracking-wider text-[#8a82af] uppercase mb-2 px-1">
+          {t("member.catalog.muscleGroup")}
+        </h2>
+
+        <div className="flex flex-col gap-1">{renderOptions()}</div>
+      </aside>
+    </>
   );
 }
 

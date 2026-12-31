@@ -900,4 +900,81 @@ class MediaCleanupServiceTest {
         verify(registry, never()).activate(any());
         assertFalse(false);
     }
+
+    @Test
+    @DisplayName("reconcile: link da bi xoa ve NULL nhung file van con -> khoi phuc tu lich su duyet")
+    void reconcileRestoresClearedLinkFromHistoryWhenFileStillExists() {
+        // A previous cleanup (or a seed migration) set exercises.video_url = NULL, so
+        // findMediaReferences() no longer sees the exercise. The last moderation-history row
+        // still knows the URL, and the file is still on Cloudinary: one click must restore it
+        // and un-purge its registry row.
+        MediaFile purgedRow = file(1L, "https://cdn/old/a.mp4", MediaFile.PURGED, MediaFile.DEMO_VIDEO);
+        purgedRow.setUploadedAt(LocalDateTime.now().minusDays(2));
+        purgedRow.setPurgedAt(LocalDateTime.now().minusDays(1));
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of());
+        lenient().when(media.findAllByCategoryIsNotNullAndStatus(anyString())).thenReturn(List.of(purgedRow));
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        CloudFile stillThere = new CloudFile("key1", "https://cdn/old/a.mp4", 2048, "mp4",
+                MediaFile.DEMO_VIDEO, LocalDateTime.now().minusDays(3), null);
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of("key1", stillThere)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        when(storage.cloudinaryKey("https://cdn/old/a.mp4")).thenReturn(Optional.of("key1"));
+        java.util.Map<String, Object> historyRow = new java.util.HashMap<>();
+        historyRow.put("exercise_id", 7L);
+        historyRow.put("moderation_status", "ACTIVE");
+        historyRow.put("current_video_url", null);
+        historyRow.put("current_anatomy_url", "https://cdn/anatomy.png");
+        historyRow.put("history_video_url", "https://cdn/old/a.mp4");
+        historyRow.put("history_anatomy_url", "https://cdn/anatomy.png");
+        when(jdbc.queryForList(anyString())).thenReturn(List.of(historyRow));
+
+        var outcome = service.reconcile();
+
+        verify(jdbc).update("UPDATE exercises SET video_url = ? WHERE id = ? AND video_url IS NULL",
+                "https://cdn/old/a.mp4", 7L);
+        assertEquals(1, outcome.relinked());
+        assertNull(purgedRow.getPurgedAt());
+        verify(registry).activate(purgedRow);
+    }
+
+    @Test
+    @DisplayName("reconcile: link da bi xoa ve NULL, file nam trong thung rac -> khoi phuc ra ngoai va gan lai")
+    void reconcileRestoresClearedLinkFromTrashFolder() {
+        // Member anatomy/demo file sits in calishealth/trash/... under a new name. The cleared
+        // exercise must get the restored (non-trash) URL, not the trash copy.
+        when(media.findAllByCategoryIsNotNullAndStatusNot(anyString())).thenReturn(List.of());
+        lenient().when(media.findAllByCategoryIsNotNullAndStatus(anyString())).thenReturn(List.of());
+        when(exercises.findMediaReferences()).thenReturn(List.of());
+        when(storage.listStoredFiles()).thenReturn(List.of());
+        CloudFile inTrash = new CloudFile("video/calishealth/trash/exercise-demos/b.mp4",
+                "https://res.cloudinary.com/calishealth/video/upload/v1795962827/calishealth/trash/exercise-demos/b.mp4",
+                2048, "mp4", MediaFile.DEMO_VIDEO, LocalDateTime.now().minusDays(1), null, "1795962827");
+        when(storage.listCloudinaryFiles()).thenReturn(Optional.of(Map.of(inTrash.key(), inTrash)));
+        lenient().when(storage.resolve(anyString())).thenReturn(Optional.empty());
+        lenient().when(storage.cloudinaryKey(anyString())).thenReturn(Optional.of(inTrash.key()));
+        lenient().when(storage.findRenamedFile(eq("https://cdn/old/a.mp4"), anyLong(), any())).thenReturn(Optional.empty());
+        lenient().when(storage.findFileByVersion(eq("https://cdn/old/a.mp4"), anyLong(), any())).thenReturn(Optional.of(inTrash));
+        when(storage.folderOf(inTrash.url())).thenReturn(Optional.of("calishealth/trash/exercise-demos"));
+        when(storage.trashFolderForCategory(MediaFile.DEMO_VIDEO)).thenReturn("calishealth/trash/exercise-demos");
+        when(storage.restoreFromTrash(inTrash.url()))
+                .thenReturn(Optional.of("https://cdn/restored/b.mp4"));
+        when(registry.register(anyString(), any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(file(2L, inTrash.url(), MediaFile.ORPHANED, MediaFile.DEMO_VIDEO));
+        java.util.Map<String, Object> historyRow = new java.util.HashMap<>();
+        historyRow.put("exercise_id", 9L);
+        historyRow.put("moderation_status", "ACTIVE");
+        historyRow.put("current_video_url", null);
+        historyRow.put("current_anatomy_url", "https://cdn/anatomy.png");
+        historyRow.put("history_video_url", "https://cdn/old/a.mp4");
+        historyRow.put("history_anatomy_url", "https://cdn/anatomy.png");
+        when(jdbc.queryForList(anyString())).thenReturn(List.of(historyRow));
+
+        var outcome = service.reconcile();
+
+        verify(jdbc).update("UPDATE exercises SET video_url = ? WHERE id = ? AND video_url IS NULL",
+                "https://cdn/restored/b.mp4", 9L);
+        assertEquals(1, outcome.restoredFromTrash());
+        assertEquals(1, outcome.relinked());
+    }
 }

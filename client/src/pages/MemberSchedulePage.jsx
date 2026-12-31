@@ -101,10 +101,59 @@ export function plannedFromSuggestion(days, workouts) {
 }
 
 /** Card workout kéo được ở sidebar trái. */
-function WorkoutCard({ workout, dragging, used, picked, onDragStart, onDragEnd, onOpen, onPick, t }) {
+function WorkoutCard({ workout, dragging, used, picked, onDragStart, onDragEnd, onOpen, onPick, t, onTouchDragStart, onTouchDragMove, onTouchDragEnd, onTouchDragCancel }) {
   // Phân biệt "bấm để xem bài tập" với "kéo để xếp lịch": chỉ coi là click khi
   // chuột không di chuyển quá vài pixel.
   const pointerRef = useRef({ x: 0, y: 0, moved: false });
+  const longPressTimerRef = useRef(null);
+  const touchStartRef = useRef(null);
+  const touchActiveRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+  const handleTouchPointerDown = (event) => {
+    if (used || (event.pointerType !== "touch" && event.pointerType !== "pen")) return;
+    if (event.target.closest?.("button")) return;
+    touchStartRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    touchActiveRef.current = false;
+    clearLongPress();
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      touchActiveRef.current = true;
+      suppressClickRef.current = true;
+      try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* chạy không có capture vẫn được */ }
+      onTouchDragStart?.(
+        { type: "library", code: workout.code, name: contentText(workout.name, workout.nameVi) },
+        event.clientX,
+        event.clientY,
+      );
+    }, 280);
+  };
+  const handleTouchPointerMove = (event) => {
+    const start = touchStartRef.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (!touchActiveRef.current) {
+      // Lướt ngang để cuộn danh sách trước khi long-press -> hủy kéo.
+      if (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10) clearLongPress();
+      return;
+    }
+    event.preventDefault();
+    onTouchDragMove?.(event.clientX, event.clientY);
+  };
+  const finishTouchPointer = (event, shouldEnd) => {
+    const wasActive = touchActiveRef.current;
+    clearLongPress();
+    touchActiveRef.current = false;
+    touchStartRef.current = null;
+    if (!wasActive) return;
+    if (shouldEnd) onTouchDragEnd?.(event.clientX, event.clientY);
+    else onTouchDragCancel?.();
+    window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+  };
   return (
     <div
       className={`workout-chipcard${dragging ? " is-dragging" : ""}${
@@ -126,7 +175,12 @@ function WorkoutCard({ workout, dragging, used, picked, onDragStart, onDragEnd, 
           pointerRef.current = { ...pointer, moved: true };
         }
       }}
+      onPointerDown={handleTouchPointerDown}
+      onPointerMove={handleTouchPointerMove}
+      onPointerUp={(event) => finishTouchPointer(event, true)}
+      onPointerCancel={(event) => finishTouchPointer(event, false)}
       onClick={() => {
+        if (suppressClickRef.current) return;
         // Click sau khi kéo = thao tác xếp lịch, không phải xem bài tập.
         if (pointerRef.current?.moved) return;
         onOpen?.();
@@ -202,11 +256,59 @@ function WorkoutCard({ workout, dragging, used, picked, onDragStart, onDragEnd, 
 }
 
 /** Chip workout đã xếp trong một ô ngày. */
-function EventChip({ entry, dragging, locked, picked, onDragStart, onDragEnd, onRemove, onOpen, onPick, t }) {
+function EventChip({ entry, dragging, locked, picked, onDragStart, onDragEnd, onRemove, onOpen, onPick, t, onTouchDragStart, onTouchDragMove, onTouchDragEnd, onTouchDragCancel }) {
   // Phân biệt "bấm để xem bài tập" với "kéo để di chuyển": một kéo-chuột có
   // thể kết thúc bằng một click, nên ta chỉ coi là click khi chuột không di
   // chuyển quá vài pixel và thời gian giữ ngắn.
   const pointerRef = useRef({ x: 0, y: 0, moved: false });
+  const longPressTimerRef = useRef(null);
+  const touchStartRef = useRef(null);
+  const touchActiveRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+  const handleTouchPointerDown = (event) => {
+    if (locked || (event.pointerType !== "touch" && event.pointerType !== "pen")) return;
+    if (event.target.closest?.("button")) return;
+    touchStartRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    touchActiveRef.current = false;
+    clearLongPress();
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      touchActiveRef.current = true;
+      suppressClickRef.current = true;
+      try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* chạy không có capture vẫn được */ }
+      onTouchDragStart?.(
+        { type: "entry", key: entry.key, fromIso: entry.iso, code: entry.workoutCode, name: entry.workoutName },
+        event.clientX,
+        event.clientY,
+      );
+    }, 280);
+  };
+  const handleTouchPointerMove = (event) => {
+    const start = touchStartRef.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (!touchActiveRef.current) {
+      if (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10) clearLongPress();
+      return;
+    }
+    event.preventDefault();
+    onTouchDragMove?.(event.clientX, event.clientY);
+  };
+  const finishTouchPointer = (event, shouldEnd) => {
+    const wasActive = touchActiveRef.current;
+    clearLongPress();
+    touchActiveRef.current = false;
+    touchStartRef.current = null;
+    if (!wasActive) return;
+    if (shouldEnd) onTouchDragEnd?.(event.clientX, event.clientY);
+    else onTouchDragCancel?.();
+    window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+  };
   /** Trạng thái buổi tập: PENDING | COMPLETED | SKIPPED (no mark khi chưa lưu). */
   const status = entry.status ? String(entry.status).toUpperCase() : "";
   const statusLabel =
@@ -246,7 +348,12 @@ function EventChip({ entry, dragging, locked, picked, onDragStart, onDragEnd, on
           pointerRef.current = { ...pointer, moved: true };
         }
       }}
+      onPointerDown={handleTouchPointerDown}
+      onPointerMove={handleTouchPointerMove}
+      onPointerUp={(event) => finishTouchPointer(event, true)}
+      onPointerCancel={(event) => finishTouchPointer(event, false)}
       onClick={(event) => {
+        if (suppressClickRef.current) return;
         // Click sau khi kéo = thao tác di chuyển, không phải xem bài tập.
         if (pointerRef.current?.moved) return;
         event.stopPropagation();
@@ -354,6 +461,7 @@ export default function MemberSchedulePage() {
   // Fallback chạm (mobile / Firefox không có HTML5 DnD): chạm để "cầm" workout,
   // rồi chạm ngày đích. { type:"library", code } | { type:"entry", key, fromIso, code, name }
   const [picked, setPicked] = useState(null);
+  const [touchDrag, setTouchDrag] = useState(null); // { payload, x, y }
   // Màn hẹp (<768px): lịch hiển thị dạng danh sách ngày, hiện hết buổi trong ngày.
   const [isNarrow, setIsNarrow] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches,
@@ -699,6 +807,12 @@ export default function MemberSchedulePage() {
       return t("member.schedule.alreadyPlanned", { name: workout.name });
     }
 
+    // Quy tắc 1 ngày = tối đa 1 buổi (trừ hoán đổi): ngày đã có buổi thì
+    // không xếp thêm từ thư viện, kể cả khi chưa đủ hạn mức tuần.
+    if ((snapshot[iso] || []).length > 0) {
+      return t("member.schedule.dayOccupied");
+    }
+
     // Ngày đích đã có workout chưa → nếu rỗng thì đây là ngày tập mới.
     const targetIsEmpty = !(snapshot[iso] || []).length;
     if (targetIsEmpty && countUsedDays(snapshot) >= maxDaysPerWeek) {
@@ -961,6 +1075,78 @@ export default function MemberSchedulePage() {
     setDragging(null);
     setOverDate(null);
     setOverLibrary(false);
+    setTouchDrag(null);
+  }
+
+  function touchDropTarget(x, y) {
+    if (typeof document === "undefined") return null;
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const cell = el.closest?.("[data-iso]");
+    const library = el.closest?.(".schedule-library");
+    return {
+      iso: cell?.getAttribute("data-iso") ?? null,
+      overLibrary: Boolean(library) && !cell,
+    };
+  }
+
+  function handleTouchDragStart(payload, x, y) {
+    setError(null);
+    beginDrag(payload);
+    setTouchDrag({ payload, x, y });
+  }
+
+  function handleTouchDragMove(x, y) {
+    setTouchDrag((previous) => (previous ? { ...previous, x, y } : previous));
+    const target = touchDropTarget(x, y);
+    if (!target) return;
+    setOverLibrary(Boolean(target.overLibrary && dragSession.current?.type === "entry"));
+    setOverDate(target.iso && isEditableDay(target.iso) ? target.iso : null);
+  }
+
+  function handleTouchDragCancel() {
+    resetDrag();
+  }
+
+  function handleTouchDragEnd(x, y) {
+    const payload = dragSession.current;
+    const target = payload ? touchDropTarget(x, y) : null;
+    if (!payload || !target) {
+      resetDrag();
+      return;
+    }
+    if (payload.type === "entry" && target.overLibrary) {
+      if (!isPastDay(payload.fromIso) && !(payload.fromIso === todayIso && isTodayCompleted())) {
+        removeFromDay(payload.fromIso, payload.key);
+      }
+      resetDrag();
+      return;
+    }
+    if (!target.iso) {
+      resetDrag();
+      return;
+    }
+    if (!isEditableDay(target.iso)) {
+      setError(
+        isPastDay(target.iso)
+          ? t("member.schedule.pastDayBlocked")
+          : target.iso === todayIso && isTodayCompleted()
+            ? t("member.schedule.completedTodayBlocked")
+            : t("member.schedule.outOfRange"),
+      );
+      resetDrag();
+      return;
+    }
+    if (payload.type === "entry") {
+      if (payload.fromIso !== target.iso) moveEntry(payload.fromIso, payload.key, target.iso);
+    } else {
+      const workout = workouts.find((item) => item.code === payload.code);
+      if (workout) {
+        const blocked = addToDay(target.iso, workout);
+        if (blocked) setError(blocked);
+      }
+    }
+    resetDrag();
   }
 
   /** Đọc nguồn kéo: ưu tiên dataTransfer, rồi ref đồng bộ, cuối cùng là state. */
@@ -1061,7 +1247,7 @@ export default function MemberSchedulePage() {
   }
 
   return (
-    <div className="schedule-page">
+    <div className={`schedule-page${touchDrag ? " is-touch-dragging" : ""}`}>
       <header className="schedule-head">
         <div className="schedule-head__left">
           <button type="button" className="schedule-back" onClick={() => navigate("/")}>
@@ -1309,6 +1495,10 @@ export default function MemberSchedulePage() {
                     beginDrag({ type: "library", code: workout.code })
                   }
                   onDragEnd={resetDrag}
+                  onTouchDragStart={handleTouchDragStart}
+                  onTouchDragMove={handleTouchDragMove}
+                  onTouchDragEnd={handleTouchDragEnd}
+                  onTouchDragCancel={handleTouchDragCancel}
                   onOpen={() =>
                     setExerciseModal({
                       iso: todayIso,
@@ -1521,6 +1711,10 @@ export default function MemberSchedulePage() {
                           })
                         }
                         onDragEnd={resetDrag}
+                        onTouchDragStart={handleTouchDragStart}
+                        onTouchDragMove={handleTouchDragMove}
+                        onTouchDragEnd={handleTouchDragEnd}
+                        onTouchDragCancel={handleTouchDragCancel}
                         onRemove={() => removeFromDay(cell.iso, entry.key)}
                         picked={picked?.type === "entry" && picked.key === entry.key}
                         onPick={() => togglePickedEntry(entry, cell.iso)}
@@ -1570,6 +1764,10 @@ export default function MemberSchedulePage() {
                               })
                             }
                             onDragEnd={resetDrag}
+                            onTouchDragStart={handleTouchDragStart}
+                            onTouchDragMove={handleTouchDragMove}
+                            onTouchDragEnd={handleTouchDragEnd}
+                            onTouchDragCancel={handleTouchDragCancel}
                             onRemove={() => removeFromDay(cell.iso, entry.key)}
                         picked={picked?.type === "entry" && picked.key === entry.key}
                         onPick={() => togglePickedEntry(entry, cell.iso)}
@@ -1616,6 +1814,16 @@ export default function MemberSchedulePage() {
           })}
         </p>
       </footer>
+
+      {touchDrag && (
+        <div
+          className="schedule-touch-ghost"
+          aria-hidden="true"
+          style={{ left: touchDrag.x, top: touchDrag.y }}
+        >
+          <span>{touchDrag.payload?.name || touchDrag.payload?.code}</span>
+        </div>
+      )}
 
       {/* Pop-up danh sách bài tập của buổi tập được bấm (khác với kéo-thả).
           Member có thể hạ bài xuống độ khó thấp hơn theo cây progression. */}

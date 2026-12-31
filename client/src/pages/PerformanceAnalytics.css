@@ -500,9 +500,19 @@
 }
 
 @media (max-width: 600px) {
-  /* 3 tab khoảng thời gian xếp dọc trên màn hẹp để nhãn không bị cắt. */
+  /* 3 tab 1T / 3T / 1N nằm trên 1 hàng: mỗi tab chia đều 1/3, nhãn ngắn
+     nên thu nhỏ font + padding để không cắt chữ ở 320px. */
   .pa-tabs {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .pa-tab {
+    height: 36px;
+    padding: 0 4px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 
   .pa-grid .pa-card,

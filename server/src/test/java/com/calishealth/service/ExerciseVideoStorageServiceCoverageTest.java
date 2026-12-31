@@ -641,15 +641,17 @@ class ExerciseVideoStorageServiceCoverageTest {
     }
 
     @Test
-    @DisplayName("findFileByVersion: bytes khac -> khong tim thay")
-    void findFileByVersionRejectsDifferentSize() {
+    @DisplayName("findFileByVersion: bytes khac nhung version khop duy nhat -> van tim thay file")
+    void findFileByVersionAcceptsDifferentSizeWhenUnique() {
+        // Dung lượng lệch (seed ghi sai, Cloudinary tối ưu lại file) không được bác bỏ khớp
+        // duy nhất theo version: version là dấu vết mạnh của đúng file đó.
         String oldUrl = "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/exercise-demos/old.mp4";
         ExerciseVideoStorageService.CloudFile moved = new ExerciseVideoStorageService.CloudFile(
                 "video/calishealth/trash/exercise-demos/new.mp4",
                 "https://res.cloudinary.com/" + CLOUD + "/video/upload/v1795962827/calishealth/trash/exercise-demos/new.mp4",
                 9999, "mp4", MediaFile.DEMO_VIDEO, java.time.LocalDateTime.now().minusDays(1), null, "1795962827");
 
-        assertThat(service.findFileByVersion(oldUrl, 2048, Map.of(moved.key(), moved))).isEmpty();
+        assertThat(service.findFileByVersion(oldUrl, 2048, Map.of(moved.key(), moved))).contains(moved);
     }
 
     @Test

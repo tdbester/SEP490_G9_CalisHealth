@@ -83,6 +83,84 @@ export function normalizeSets(sets) {
 }
 
 /**
+ * Chuẩn hoá danh sách set cho TIẾN ĐỘ tập (khác `normalizeSets`).
+ *
+ * <p>`normalizeSets` loại set rỗng vì server từ chối dữ liệu trống, nhưng
+ * tiến độ qua màn nghỉ phải GIỮ placeholder của set đã "kết thúc" kể cả khi
+ * hệ thống không đếm được rep/giây nào. Nếu loại set rỗng, độ dài mảng bị
+ * thiếu so với số set đã qua và màn nghỉ khôi phục lại ĐÚNG set đó -> vòng
+ * lặp không bao giờ đếm tiếp hiệp dù member bấm Tiếp tục/Skip.</p>
+ *
+ * <p>Hàm này chỉ khử trùng theo số set (giữ lần ghi cuối), sắp xếp tăng dần
+ * và KHÔNG lọc set rỗng. Khi gửi server vẫn dùng `normalizeSets`.</p>
+ *
+ * @param {Array} sets
+ * @returns {SetResult[]}
+ */
+export function normalizeSetsForProgress(sets) {
+  if (!Array.isArray(sets)) return [];
+  const byNumber = new Map();
+  sets.forEach((set, index) => {
+    const normalized = normalizeSet(set, index + 1);
+    byNumber.set(normalized.setNumber, normalized);
+  });
+  return [...byNumber.values()].sort((a, b) => a.setNumber - b.setNumber);
+}
+
+/**
+ * Giải quyết số set đang tập từ dữ liệu truyền qua màn nghỉ / resume.
+ *
+ * <p>Một nguồn chân lý duy nhất cho tracking, rest và resume để các màn
+ * không lệch nhau: số set đã xong được suy từ cả độ dài danh sách, số set
+ * lớn nhất đã lưu và `requestedNextSetNumber`, rồi chặn ở tổng số set.
+ * Cách cũ ở màn nghỉ chỉ lấy `completedSets.length` nên dữ liệu cũ (thiếu
+ * set rỗng) làm số hiệp đứng yên.</p>
+ *
+ * @param {object} params
+ * @param {Array} [params.completedSets]
+ * @param {number} [params.requestedNextSetNumber] - set caller muốn tập tiếp
+ * @param {number} [params.totalSets]
+ * @param {number|null} [params.redoSetNumber] - set đang làm lại, nếu có
+ * @returns {{completedSets: SetResult[], doneSetNumber: number, activeSetNumber: number, isLastSet: boolean}}
+ */
+export function resolveSessionSetState({
+  completedSets = [],
+  requestedNextSetNumber = null,
+  totalSets = 1,
+  redoSetNumber = null,
+} = {}) {
+  const total = Math.max(1, Math.round(Number(totalSets) || 1));
+  let sets = normalizeSetsForProgress(completedSets);
+  const redo = redoSetNumber != null && Number.isFinite(Number(redoSetNumber))
+    ? Math.max(1, Math.round(Number(redoSetNumber)))
+    : null;
+  if (redo != null) {
+    sets = sets.filter((set) => set.setNumber !== redo);
+  }
+  const maxSavedSet = sets.reduce((max, set) => Math.max(max, set.setNumber), 0);
+  const requested = requestedNextSetNumber != null && Number.isFinite(Number(requestedNextSetNumber))
+    ? Math.round(Number(requestedNextSetNumber))
+    : null;
+  let done = Math.max(sets.length, maxSavedSet, requested != null ? requested - 1 : 0);
+  done = Math.min(total, Math.max(0, done));
+  let active;
+  if (redo != null) {
+    active = Math.min(total, redo);
+    done = Math.min(done, active - 1);
+  } else if (done >= total) {
+    active = total;
+  } else {
+    active = Math.min(total, Math.max(done + 1, requested ?? done + 1));
+  }
+  return {
+    completedSets: sets,
+    doneSetNumber: done,
+    activeSetNumber: active,
+    isLastSet: done >= total,
+  };
+}
+
+/**
  * Gỡ bỏ một set khỏi danh sách (dùng khi member chọn "làm lại set").
  *
  * @param {Array} sets

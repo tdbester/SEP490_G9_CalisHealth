@@ -5,7 +5,7 @@ import SessionTopbar from "../components/session/SessionTopbar";
 import VideoResultReview from "../components/session/VideoResultReview";
 import { ensureWorkoutStorageOwner } from "../utils/workoutStorage";
 import VoiceToggleButton from "../components/session/VoiceToggleButton";
-import { removeSet } from "../utils/setResults";
+import { removeSet, resolveSessionSetState } from "../utils/setResults";
 import { buildRestSummary } from "../utils/restSummary";
 import { useVoiceMuted } from "../utils/voiceCoach";
 import { currentSpeechLang, speakText, stopSpeaking } from "../utils/voiceSpeech";
@@ -88,10 +88,15 @@ function CameraRestCountdownPage() {
    * Các set đã hoàn thành — trả lại màn tracking để bắt đầu đúng set tiếp theo.
    * Đây là NGUỒN SỰ THẬT duy nhất cho số set đã xong.
    */
-  const completedSets = useMemo(
-    () => (Array.isArray(state?.completedSets) ? state.completedSets : []),
-    [state?.completedSets],
-  );
+  const completedSetsInput = useMemo(() => {
+    if (Array.isArray(state?.completedSets)) return state.completedSets;
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(COMPLETED_SETS_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  }, [state?.completedSets]);
   /**
    * Số thứ tự set tiếp theo (raw) — màn tracking gửi `currentSetNumber + 1`.
    * Member có thể bấm Continue nhiều lần kể cả khi hệ thống không nhận được
@@ -99,19 +104,28 @@ function CameraRestCountdownPage() {
    */
   const rawNextSetNumber = state?.nextSetNumber ?? 1;
   /**
-   * Số set vừa xong.
-   *
-   * Ưu tiên độ dài `completedSets`: trước đây lấy `nextSetNumber - 1` nên khi
-   * màn tracking đã cộng sẵn set vừa làm (hoặc state cũ còn sót) màn nghỉ hiện
-   * dư 1 set (quét 1 video mà báo 2 set).
+   * Số set vừa xong + set tiếp theo theo MỘT công thức dùng chung với màn
+   * tracking (`resolveSessionSetState`). Công thức cũ chỉ lấy
+   * `completedSets.length` nên khi set vừa xong cốm dữ liệu (0 rep/0s) và bị
+   * `normalizeSets` lọc mất, màn nghỉ quay lại ĐÚNG set đó -> vòng lặp không
+   * đếm tiếp hiệp dù member bấm Tiếp tục/Skip. Helper mới suy số set đã xong
+   * từ cả độ dài, số set lớn nhất đã lưu và `nextSetNumber`, đồng thời giữ
+   * placeholder của set rỗng.
    */
-  const doneSetNumber = completedSets.length > 0
-    ? Math.min(completedSets.length, totalSets)
-    : Math.min(Math.max(rawNextSetNumber - 1, 0), totalSets);
+  const sessionSetState = useMemo(
+    () => resolveSessionSetState({
+      completedSets: completedSetsInput,
+      requestedNextSetNumber: rawNextSetNumber,
+      totalSets,
+    }),
+    [completedSetsInput, rawNextSetNumber, totalSets],
+  );
+  const completedSets = sessionSetState.completedSets;
+  const doneSetNumber = sessionSetState.doneSetNumber;
   /** Set tiếp theo màn tracking sẽ khôi phục — chặn ở set cuối cùng. */
-  const nextSetNumber = Math.min(doneSetNumber + 1, totalSets);
+  const nextSetNumber = sessionSetState.activeSetNumber;
   /** Hết set cuối thì không còn set kế tiếp — nút chính chuyển sang bài kế tiếp. */
-  const isLastSet = doneSetNumber >= totalSets;
+  const isLastSet = sessionSetState.isLastSet;
   /** Các bài còn lại trong buổi tập — dùng cho nút "Finish". */
   const nextExercises = useMemo(
     () => (Array.isArray(state?.nextExercises) ? state.nextExercises : []),

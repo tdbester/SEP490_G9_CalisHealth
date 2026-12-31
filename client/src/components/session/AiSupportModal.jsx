@@ -350,7 +350,9 @@ export default function AiSupportModal({
       sessionId,
       sets,
       isOffline,
-      preset,
+      // Không đưa `preset` vào deps: biến này chỉ tồn tại bên trong callback
+      // (đọc từ `options`), không phải state/prop ngoài scope — đưa vào đây
+      // ném ReferenceError ngay khi render và sập cả màn /session/result.
     ],
   );
 

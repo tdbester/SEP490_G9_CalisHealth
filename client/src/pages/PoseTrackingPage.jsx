@@ -13,8 +13,8 @@ import VoiceToggleButton from "../components/session/VoiceToggleButton";
 import VideoDemoModal from "../components/exercise/VideoDemoModal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { addWorkoutResult, readWorkoutOrigin, readWorkoutSessionScope } from "../utils/workoutResults";
-import { clearSessionProgress, writeSessionProgress } from "../utils/sessionProgress";
-import { normalizeSets } from "../utils/setResults";
+import { clearSessionProgress, readSessionProgress, writeSessionProgress } from "../utils/sessionProgress";
+import { normalizeSets, normalizeSetsForProgress, resolveSessionSetState } from "../utils/setResults";
 import { buildExerciseDetailState } from "../utils/retrySession";
 import useGuide from "../guide/useGuide";
 import { tourSteps } from "../guide/guideRegistry";
@@ -255,8 +255,18 @@ export default function PoseTrackingPage() {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const landmarksRef = useRef([]);
-  /** Cờ đánh dấu "vừa quay lại từ màn nghỉ" — dùng bởi effect khôi phục set. */
-  const restReturnRef = useRef(Boolean(location.state?.fromRest));
+  /**
+   * Khóa xử lý điều hướng vào màn tập theo `location.key`.
+   *
+   * Trước đây có 2 cờ rời (`restReturnRef` + `resumeRestoreRef`) cộng với
+   * deps đổi mỗi render khiến khôi phục set / submit có thể chạy lại sau khi
+   * quay từ màn nghỉ. Nay mọi đường vào (fromRest / resume) đi qua đúng MỘT
+   * effect và chỉ xử lý một lần cho mỗi lần điều hướng.
+   */
+  const entryHandledRef = useRef("");
+  /** Chặn submit + navigate trùng khi bấm Finish/Continue liên tục hoặc effect chạy lại. */
+  const finishInFlightRef = useRef(false);
+  const navigationLockRef = useRef(false);
   // Thời gian nghỉ thực tế tích lũy qua các màn nghỉ của bài này (giây):
   // màn nghỉ gửi `restSecondsActual` mỗi lần quay lại tracking.
   const accumulatedRestRef = useRef(0);
@@ -785,6 +795,9 @@ export default function PoseTrackingPage() {
    * (bài chưa có dữ liệu) — buổi tập vẫn tiếp tục được.
    */
   const finishExercise = async () => {
+    // Chặn bấm Finish liên tục / auto-rest gọi trùng -> submit + navigate 2 lần.
+    if (finishInFlightRef.current) return;
+    finishInFlightRef.current = true;
     stopSpeaking();
     setRunning(false);
     await goToResult();
@@ -1016,12 +1029,12 @@ export default function PoseTrackingPage() {
      * route state) còn tiến độ thì ghi lại, kèm NGÀY nên sang ngày mới tự hết
      * hiệu lực (xem `sessionProgress.js`).</p>
      */
-    const finishedSets = normalizeSets(isHold ? getHoldSetResults() : getSetResults());
+    const finishedSets = normalizeSetsForProgress(isHold ? getHoldSetResults() : getSetResults());
     writeSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`, {
       exerciseCode: config.exerciseCode,
       exerciseIndex: config.index,
       setNumber: currentSetNumber,
-      completedSets: finishedSets.slice(0, Math.max(0, currentSetNumber - 1)),
+      completedSets: finishedSets.filter((set) => set.setNumber < currentSetNumber),
       mode: "camera",
     });
 
@@ -1044,8 +1057,8 @@ export default function PoseTrackingPage() {
     stopSpeaking();
     setRunning(false);
     await submitResults();
-    const finishedSets = normalizeSets(isHold ? getHoldSetResults() : getSetResults());
-    const completedSets = finishedSets.slice(0, Math.max(0, currentSetNumber - 1));
+    const finishedSets = normalizeSetsForProgress(isHold ? getHoldSetResults() : getSetResults());
+    const completedSets = finishedSets.filter((set) => set.setNumber < currentSetNumber);
     writeSessionProgress(readWorkoutSessionScope() || `exercise:${config.exerciseCode}`, {
       exerciseCode: config.exerciseCode,
       exerciseIndex: config.index,
@@ -1097,9 +1110,15 @@ export default function PoseTrackingPage() {
    * set cuối cùng.
    */
   const startRest = () => {
+    if (navigationLockRef.current) return;
+    navigationLockRef.current = true;
     // Giữ cả set đang tập dở: bấm "Continue" nghĩa là kết thúc set hiện tại
     // và sang set kế tiếp, nên số set phải tăng đúng 1.
-    const finishedSets = normalizeSets(isHold ? getHoldSetResults() : getSetResults());
+    // Dùng normalizeSetsForProgress (KHÔNG lọc set rỗng): nếu set vừa xong
+    // không đếm được rep/giây nào mà bị lọc mất, màn nghỉ sẽ khôi phục lại
+    // đúng set đó -> vòng lặp không đếm tiếp hiệp. Placeholder set rỗng vẫn
+    // được giữ trong tiến độ; khi gửi server mới lọc bằng normalizeSets.
+    const finishedSets = normalizeSetsForProgress(isHold ? getHoldSetResults() : getSetResults());
 
     // Số liệu set vừa xong để màn nghỉ hiển thị "Last set summary".
     const lastSet = isHold
@@ -1235,121 +1254,107 @@ export default function PoseTrackingPage() {
   }, [setReachedTarget, running, currentSetNumber, config.sets, speak, t, isTourActive]);
 
   /**
-   * Quay lại từ màn nghỉ ngơi -> khôi phục các set đã hoàn thành rồi bắt đầu
-   * set tiếp theo.
+   * CỔNG VÀO DUY NHẤT khi quay lại màn tập (từ màn nghỉ HOẶC resume).
    *
-   * `nextSetNumber` do màn nghỉ truyền xuống (đã clamp theo tổng số set).
-   * Nếu đã hết set cuối (`finishWorkout`) thì lưu kết quả rồi chuyển sang
-   * bài tiếp theo hoặc kết thúc buổi tập.
+   * Trước đây có 2 effect rời nhau (`restReturnRef` + `resumeRestoreRef`)
+   * cùng restore tracker với deps thay đổi theo render -> có thể restore 2
+   * lần, restore sai nguồn, hoặc submit/navigate trùng. Nay:
+   *  - Mọi đường vào đi qua đúng effect này, khóa theo `location.key` nên
+   *    mỗi lần điều hướng chỉ xử lý một lần (idempotent).
+   *  - Số set dùng chung `resolveSessionSetState` (nguồn chân lý duy nhất
+   *    với màn nghỉ), giữ placeholder set rỗng và tôn trọng redo.
+   *  - `finishWorkout`/`endWorkout` submit đúng MỘT lần rồi mới navigate.
    */
   useEffect(() => {
-    if (!restReturnRef.current) return;
-    restReturnRef.current = false;
+    const entryKey = location.key || "";
+    if (entryHandledRef.current === entryKey) return;
 
-    let saved = location.state?.completedSets;
+    const state = location.state || {};
+    const fromRest = Boolean(state.fromRest);
+    const hasResumeSets = Array.isArray(state.resumeCompletedSets)
+      || (Array.isArray(state.completedSets) && !fromRest);
+    if (!fromRest && !hasResumeSets) return;
+    entryHandledRef.current = entryKey;
+    navigationLockRef.current = false;
+    autoRestRef.current = false;
+    finishInFlightRef.current = false;
+
+    let saved = fromRest
+      ? state.completedSets
+      : (state.resumeCompletedSets || state.completedSets);
     if (!Array.isArray(saved)) {
-      try {
-        const raw = JSON.parse(sessionStorage.getItem(COMPLETED_SETS_KEY) || "[]");
-        saved = Array.isArray(raw) ? raw : [];
-      } catch {
-        saved = [];
+      if (fromRest) {
+        try {
+          const raw = JSON.parse(sessionStorage.getItem(COMPLETED_SETS_KEY) || "[]");
+          saved = Array.isArray(raw) ? raw : [];
+        } catch {
+          saved = [];
+        }
+      } else {
+        saved = readSessionProgress(readWorkoutSessionScope())?.completedSets || [];
       }
     }
 
     // Nghỉ thực tế vừa trải qua ở màn nghỉ -> cộng vào tổng tích lũy và gắn
     // vào set vừa xong (hiệp kế tiếp ghi `restSecondsBefore` khi submit).
-    const restActualJustNow = Math.max(0, Math.round(Number(location.state?.restSecondsActual) || 0));
-    if (restActualJustNow > 0 && Array.isArray(saved) && saved.length > 0) {
+    const restActualJustNow = Math.max(0, Math.round(Number(state.restSecondsActual) || 0));
+    if (fromRest && restActualJustNow > 0 && Array.isArray(saved) && saved.length > 0) {
       accumulatedRestRef.current += restActualJustNow;
-      const lastIdx = saved.length - 1;
-      saved = saved.map((s, i) => (i === lastIdx ? { ...s, restSecondsBefore: restActualJustNow } : s));
+      const normalized = normalizeSetsForProgress(saved);
+      const lastIdx = normalized.length - 1;
+      saved = normalized.map((s, i) => (i === lastIdx ? { ...s, restSecondsBefore: restActualJustNow } : s));
     }
 
-    const nextSetNumber = location.state?.nextSetNumber ?? config.sets;
-    /**
-     * Số thứ tự set đang được TẬP LẠI (nếu member bấm "Làm lại set" ở màn
-     * nghỉ). Tracker dùng để xoá lỗi form của lần tập cũ ở set đó.
-     */
-    const redoSetNumber = location.state?.redoSetNumber ?? null;
+    const redoSetNumber = state.redoSetNumber ?? null;
+    const resolved = resolveSessionSetState({
+      completedSets: saved,
+      requestedNextSetNumber: state.nextSetNumber ?? null,
+      totalSets: config.sets,
+      redoSetNumber,
+    });
+    const activeSetNumber = resolved.activeSetNumber;
 
-    /**
-     * Snapshot lỗi form của các set đã tập (lưu lúc sang màn nghỉ).
-     *
-     * Màn tracking bị unmount khi sang màn nghỉ -> quay lại là instance mới
-     * với `ref` rỗng -> nạp snapshot để khôi phục lỗi (kèm số liệu đo) của
-     * các set trước. Không có bước này thì màn "Sửa tư thế" không thấy lỗi
-     * dù màn kết quả đã báo.
-     */
+    // Snapshot lỗi form của các set đã tập (lưu lúc sang màn nghỉ) — nạp lại
+    // vì tracker vừa remount với ref rỗng. Không có bước này thì màn "Sửa
+    // tư thế" không thấy lỗi dù màn kết quả đã báo.
     const issueSnapshot = readIssueSnapshot();
 
     if (isHold) {
-      restoreHold(saved, nextSetNumber, redoSetNumber, issueSnapshot);
+      restoreHold(resolved.completedSets, activeSetNumber, redoSetNumber, issueSnapshot);
     } else {
-      restore(saved, config.reps, nextSetNumber, redoSetNumber, issueSnapshot);
+      restore(resolved.completedSets, config.reps, activeSetNumber, redoSetNumber, issueSnapshot);
     }
 
-    if (location.state?.endWorkout) {
-      // Member bấm "End workout" -> lưu kết quả rồi mở màn kết quả tổng hợp.
-      submitResults(saved).finally(() => {
-        try {
-          sessionStorage.removeItem(SESSION_CONFIG_KEY);
-          sessionStorage.removeItem(COMPLETED_SETS_KEY);
-          sessionStorage.removeItem(LAST_SET_KEY);
-          sessionStorage.removeItem(FORM_ISSUES_KEY);
-      sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
-        } catch {
-          // Không quan trọng.
+    if (state.endWorkout || state.finishWorkout) {
+      if (finishInFlightRef.current) return;
+      finishInFlightRef.current = true;
+      submitResults(resolved.completedSets).finally(() => {
+        if (state.endWorkout) {
+          try {
+            sessionStorage.removeItem(SESSION_CONFIG_KEY);
+            sessionStorage.removeItem(COMPLETED_SETS_KEY);
+            sessionStorage.removeItem(LAST_SET_KEY);
+            sessionStorage.removeItem(FORM_ISSUES_KEY);
+            sessionStorage.removeItem(ISSUE_SNAPSHOT_KEY);
+          } catch {
+            // Không quan trọng.
+          }
+          navigate("/session/result");
+        } else {
+          // Đã xong bài này -> lưu kết quả rồi chuyển bài. Nếu đây là bài CUỐI
+          // của buổi tập, `goToNextExercise` sẽ mở thẳng màn /session/result.
+          goToNextExercise();
         }
-        navigate("/session/result");
       });
-      return;
-    }
-
-    if (location.state?.finishWorkout) {
-      // Đã xong bài này -> lưu kết quả rồi chuyển bài. Nếu đây là bài CUỐI
-      // của buổi tập, `goToNextExercise` sẽ mở thẳng màn /session/result.
-      submitResults(saved).finally(() => goToNextExercise());
       return;
     }
 
     setPrepRemaining(shouldSkipPreparation ? 0 : 10);
     setRunning(true);
-  }, [isHold, config.reps, config.sets, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber, location.state?.redoSetNumber, location.state?.finishWorkout, location.state?.endWorkout, submitResults, goToNextExercise, navigate, shouldSkipPreparation]);
-
-  /**
-   * Khôi phục đúng set đang dở khi member bấm "Tiếp tục tập".
-   *
-   * <p>Dữ liệu lấy từ `location.state` (do màn chi tiết / kế hoạch truyền
-   * xuống) hoặc từ điểm dừng đã lưu của buổi tập hôm nay. Chỉ khôi phục set đã
-   * hoàn thành + số set kế tiếp, KHÔNG đụng tới điều hướng: member vẫn đang ở
-   * màn tập và chỉ cần đếm tiếp từ set dở dang.</p>
-   *
-   * <p>Sang ngày mới, dữ liệu này rỗng (xem `sessionProgress.js`) nên member
-   * tập lại từ set 1.</p>
-   */
-  const resumeRestoreRef = useRef(
-    Boolean(location.state?.resumeCompletedSets)
-      || (Array.isArray(location.state?.completedSets) && !location.state?.fromRest),
-  );
-  useEffect(() => {
-    if (!resumeRestoreRef.current) return;
-    resumeRestoreRef.current = false;
-
-    let saved = location.state?.resumeCompletedSets || location.state?.completedSets;
-    if (!Array.isArray(saved)) {
-      saved = readSessionProgress(readWorkoutSessionScope())?.completedSets || [];
-    }
-    if (!Array.isArray(saved) || saved.length === 0) return;
-
-    const nextSetNumber = location.state?.nextSetNumber
-      ?? saved.length + 1;
-    const issueSnapshot = readIssueSnapshot();
-    if (isHold) {
-      restoreHold(saved, nextSetNumber, null, issueSnapshot);
-    } else {
-      restore(saved, config.reps, nextSetNumber, null, issueSnapshot);
-    }
-  }, [isHold, config.reps, restoreHold, restore, location.state?.completedSets, location.state?.nextSetNumber]);
+    // Chỉ chạy một lần cho mỗi lần điều hướng (khóa bằng location.key ở ref) —
+    // cố ý không đưa các giá trị hay đổi theo render vào deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   const isPreparing = prepRemaining > 0;
   const prepText = (key, vi, en) => t(key, {
@@ -1722,6 +1727,7 @@ export default function PoseTrackingPage() {
         title={t("member.tracking.endExerciseConfirmTitle")}
         message={t("member.tracking.endExerciseConfirmBody")}
         confirmLabel={t("member.tracking.endExerciseConfirmAction")}
+        largeActions
         onCancel={() => setStopOpen(false)}
         onConfirm={() => {
           setStopOpen(false);

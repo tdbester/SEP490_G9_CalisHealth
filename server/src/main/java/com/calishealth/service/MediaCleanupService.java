@@ -270,6 +270,17 @@ public class MediaCleanupService {
                 rows.put(candidate.getFileUrl(), candidate);
             }
         }
+        // Rows already marked PURGED are loaded too: a file that was purged by mistake (a bad
+        // listing, a seed migration clearing dead refs) may still exist on Cloudinary or in its
+        // trash folder, and one click on "reconcile" should bring it back instead of ignoring it
+        // forever. They are tracked by identity so the pass can un-purge only the ones found again;
+        // the truly gone ones stay PURGED and never count toward the mass-deletion guard.
+        java.util.Set<MediaFile> purgedRows = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (MediaFile candidate : media.findAllByCategoryIsNotNullAndStatus(MediaFile.PURGED)) {
+            if (candidate.getFileUrl() == null || rows.containsKey(candidate.getFileUrl())) continue;
+            rows.put(candidate.getFileUrl(), candidate);
+            purgedRows.add(candidate);
+        }
         Map<String, List<String>> references = new HashMap<>();
         Map<String, Long> creators = new HashMap<>();
         for (Object[] row : exercises.findMediaReferences()) {
@@ -354,8 +365,22 @@ public class MediaCleanupService {
         // L2: the files that Cloudinary does not know about are counted before anything is done.
         // A run where a large share of the files suddenly looks gone is a broken listing, not a
         // clean-up, so the run is stopped instead of emptying the library.
+        // Restore links that an earlier pass (or a seed migration) already cleared to NULL:
+        // the file may still live on Cloudinary (or in its trash folder) and the last moderation
+        // history row for the exercise still knows the URL it had. Without this, one click could
+        // never bring those exercises back — findMediaReferences() only sees non-NULL links.
+        int[] trashRestoredByHistory = {0};
+        int relinkedFromHistory = cloudListingUsable
+                ? restoreClearedExerciseLinks(rows, purgedRows, references, cloudFiles.get(),
+                        onDisk.stream().map(StoredFile::url).collect(Collectors.toSet()), trashRestoredByHistory, now)
+                : 0;
+        if (relinkedFromHistory > 0) {
+            log.info("Media reconcile restored {} cleared exercise link(s) from moderation history "
+                    + "({} file(s) moved back out of the trash folder)", relinkedFromHistory, trashRestoredByHistory[0]);
+        }
+
         List<MediaFile> missingCandidates = cloudListingUsable
-                ? missingInCloudinary(rows, cloudFiles.get(), now)
+                ? missingInCloudinary(rows, cloudFiles.get(), now, purgedRows)
                 : List.of();
         boolean massMissing = isMassDeletion(missingCandidates, rows);
         if (massMissing) {
@@ -406,13 +431,20 @@ public class MediaCleanupService {
                     log.info("Media file {} was moved to {}; the links are updated", oldUrl, newUrl);
                     replaceReferences(oldUrl, newUrl);
                     file.setFileUrl(newUrl);
-                    // Seed rows were registered with size 0, which is why they could not be
-                    // matched by size above. Fill the real size in now so the next run finds
-                    // this row by size like every other row.
-                    if (file.getSizeBytes() <= 0 && renamed.get().sizeBytes() > 0) {
+                    // Seed rows were registered with size 0 (or a stale size after Cloudinary
+                    // re-encoded the file), which is why they could not be matched by size above.
+                    // Fill the real size in now so the next run finds this row by size.
+                    if (renamed.get().sizeBytes() > 0 && file.getSizeBytes() != renamed.get().sizeBytes()) {
                         file.setSizeBytes(renamed.get().sizeBytes());
                         file.setSizeMb(BigDecimal.valueOf(renamed.get().sizeBytes())
                                 .divide(BigDecimal.valueOf(1024L * 1024L), 2, RoundingMode.HALF_UP));
+                    }
+                    // A row that was purged by mistake is back in service now that its file is found.
+                    if (purgedRows.remove(file)) {
+                        file.setPurgedAt(null);
+                        file.setReason(null);
+                        file.setWasLinked(true);
+                        registry.activate(file);
                     }
                     relinked++;
                     // The links of the file move with it, so the state of the file is still known.
@@ -420,6 +452,9 @@ public class MediaCleanupService {
                     if (movedReferences != null) {
                         references.computeIfAbsent(newUrl, key -> new ArrayList<>()).addAll(movedReferences);
                     }
+                } else if (purgedRows.contains(file)) {
+                    // Already purged in an earlier run and still gone: leave the row as it is.
+                    // Re-purging (and re-counting) it would only distort this run's numbers.
                 } else if (!massMissing) {
                     file.setStatus(MediaFile.PURGED);
                     file.setReason("File missing from storage");
@@ -435,11 +470,22 @@ public class MediaCleanupService {
                 }
                 continue;
             }
-            if (managedHere && !diskUrls.contains(file.getFileUrl())) {
+            if (managedHere && !diskUrls.contains(file.getFileUrl()) && !purgedRows.contains(file)) {
                 file.setStatus(MediaFile.PURGED);
                 file.setReason("File missing from storage");
                 file.setPurgedAt(now);
                 continue;
+            }
+            // A previously purged row whose file is in fact present again (same URL, no rename)
+            // comes back to life: un-purge it and let the reference state below classify it.
+            if (purgedRows.contains(file)
+                    && (diskUrls.contains(file.getFileUrl())
+                        || (cloudListingUsable && cloudKey.isPresent() && cloudFiles.get().containsKey(cloudKey.get())))) {
+                purgedRows.remove(file);
+                file.setPurgedAt(null);
+                file.setReason(null);
+                file.setStatus(MediaFile.ORPHANED);
+                log.info("Media file {} was marked PURGED earlier but exists again; it is restored", file.getFileUrl());
             }
             String state = MediaRegistryService.referenceState(references.getOrDefault(file.getFileUrl(), List.of()));
             if (MediaFile.TRASHED.equals(file.getStatus())) {
@@ -469,7 +515,8 @@ public class MediaCleanupService {
                 log.warn("Could not save media row {}: {}", file.getFileUrl(), exception.getMessage());
             }
         }
-        return new ReconcileOutcome(relinked, restoredFromTrash, purged, keptMissing.size(), cloudListingUsable);
+        return new ReconcileOutcome(relinked + relinkedFromHistory,
+                restoredFromTrash + trashRestoredByHistory[0], purged, keptMissing.size(), cloudListingUsable);
     }
 
     /** Priority of a registry row when the same URL appears more than once. */
@@ -519,11 +566,141 @@ public class MediaCleanupService {
         return rows.values().stream().anyMatch(file -> storage.cloudinaryKey(file.getFileUrl()).isPresent());
     }
 
+    /**
+     * Restores exercise links that were already cleared to NULL by an earlier cleanup pass or a
+     * seed migration (V139/V140/V142). Those exercises are invisible to {@code findMediaReferences()}
+     * (which only returns non-NULL URLs), so without this step one click could never bring them
+     * back. The last moderation-history row per exercise still knows the URL it had; when that file
+     * is found again on Cloudinary — directly, renamed, or sitting in the trash folder — the link
+     * is pointed at it (after restoring a trashed copy out of the trash) instead of staying NULL.
+     *
+     * @return how many cleared exercise links were restored
+     */
+    private int restoreClearedExerciseLinks(Map<String, MediaFile> rows, java.util.Set<MediaFile> purgedRows,
+                                            Map<String, List<String>> references,
+                                            Map<String, CloudFile> cloudFiles, Set<String> diskUrls,
+                                            int[] trashRestored, LocalDateTime now) {
+        List<Map<String, Object>> candidates;
+        try {
+            candidates = jdbc.queryForList(
+                    "SELECT e.id AS exercise_id, coalesce(e.moderation_status, 'ACTIVE') AS moderation_status, "
+                            + "e.video_url AS current_video_url, e.anatomy_image_url AS current_anatomy_url, "
+                            + "h.demo_video_url AS history_video_url, h.anatomy_image_url AS history_anatomy_url "
+                            + "FROM exercises e JOIN exercise_moderation_history h ON h.exercise_code = e.code "
+                            + "WHERE e.video_url IS NULL OR e.anatomy_image_url IS NULL "
+                            + "ORDER BY h.reviewed_at DESC, h.id DESC");
+        } catch (RuntimeException exception) {
+            log.warn("Could not read moderation history for cleared media links: {}", exception.getMessage());
+            return 0;
+        }
+        if (candidates == null || candidates.isEmpty()) return 0;
+
+        int restored = 0;
+        java.util.Set<Object> seenExercises = new java.util.HashSet<>();
+        for (Map<String, Object> row : candidates) {
+            Object exerciseId = row.get("exercise_id");
+            // Only the latest history row per exercise describes the media it last had.
+            if (exerciseId == null || !seenExercises.add(exerciseId)) continue;
+            String status = String.valueOf(row.get("moderation_status"));
+            if ("DELETED".equalsIgnoreCase(status)) continue;
+            if (row.get("current_video_url") == null) {
+                restored += restoreOneClearedLink(exerciseId, true,
+                        (String) row.get("history_video_url"), rows, purgedRows, references, cloudFiles, diskUrls, trashRestored, now);
+            }
+            if (row.get("current_anatomy_url") == null) {
+                restored += restoreOneClearedLink(exerciseId, false,
+                        (String) row.get("history_anatomy_url"), rows, purgedRows, references, cloudFiles, diskUrls, trashRestored, now);
+            }
+        }
+        return restored;
+    }
+
+    /** Restores one cleared video/anatomy link of one exercise, when its file is found again. */
+    private int restoreOneClearedLink(Object exerciseId, boolean video, String historicUrl,
+                                      Map<String, MediaFile> rows, java.util.Set<MediaFile> purgedRows,
+                                      Map<String, List<String>> references,
+                                      Map<String, CloudFile> cloudFiles, Set<String> diskUrls,
+                                      int[] trashRestored, LocalDateTime now) {
+        if (historicUrl == null || historicUrl.isBlank()) return 0;
+        String category = video ? MediaFile.DEMO_VIDEO : MediaFile.ANATOMY_IMAGE;
+        MediaFile row = rows.get(historicUrl);
+        MediaFile probe = row;
+        if (probe == null) {
+            // No registry row for this URL (e.g. a seed video): probe with a throwaway row so the
+            // name/version matching has the right category and size. The exercise link is what counts.
+            probe = new MediaFile();
+            probe.setFileUrl(historicUrl);
+            probe.setCategory(category);
+            probe.setSizeBytes(0);
+        }
+        String newUrl = null;
+        long realSize = 0;
+        if (diskUrls.contains(historicUrl)) {
+            newUrl = historicUrl;
+        } else {
+            Optional<String> cloudKey = storage.cloudinaryKey(historicUrl);
+            CloudFile direct = cloudKey.isPresent() ? cloudFiles.get(cloudKey.get()) : null;
+            if (direct != null) {
+                newUrl = direct.url();
+                realSize = direct.sizeBytes();
+            } else {
+                Optional<CloudFile> moved = findMovedFile(probe, cloudFiles);
+                if (moved.isPresent()) {
+                    newUrl = moved.get().url();
+                    realSize = moved.get().sizeBytes();
+                }
+            }
+        }
+        if (newUrl == null) return 0;
+        if (isInTrashFolder(newUrl)) {
+            Optional<String> back = storage.restoreFromTrash(newUrl);
+            if (back.isPresent()) {
+                newUrl = back.get();
+                trashRestored[0]++;
+            }
+        }
+        if (!newUrl.equals(historicUrl)) {
+            replaceReferences(historicUrl, newUrl);
+        }
+        if (video) {
+            jdbc.update("UPDATE exercises SET video_url = ? WHERE id = ? AND video_url IS NULL", newUrl, exerciseId);
+        } else {
+            jdbc.update("UPDATE exercises SET anatomy_image_url = ? WHERE id = ? AND anatomy_image_url IS NULL", newUrl, exerciseId);
+        }
+        log.info("Media file {} was cleared from exercise {} earlier; the {} link is restored to {}",
+                historicUrl, exerciseId, video ? "demo video" : "anatomy image", newUrl);
+        references.computeIfAbsent(newUrl, key -> new ArrayList<>()).add("ACTIVE");
+        if (row != null) {
+            boolean wasPurged = purgedRows.contains(row);
+            if (!newUrl.equals(historicUrl)) {
+                rows.remove(historicUrl);
+                row.setFileUrl(newUrl);
+                rows.put(newUrl, row);
+            }
+            if (realSize > 0 && row.getSizeBytes() != realSize) {
+                row.setSizeBytes(realSize);
+                row.setSizeMb(BigDecimal.valueOf(realSize)
+                        .divide(BigDecimal.valueOf(1024L * 1024L), 2, RoundingMode.HALF_UP));
+            }
+            if (wasPurged) {
+                purgedRows.remove(row);
+                row.setPurgedAt(null);
+                row.setReason(null);
+                row.setWasLinked(true);
+                registry.activate(row);
+            }
+        }
+        return 1;
+    }
+
     /** The files of the registry that Cloudinary does not know about. */
     private List<MediaFile> missingInCloudinary(Map<String, MediaFile> rows, Map<String, CloudFile> cloudFiles,
-                                                 LocalDateTime now) {
+                                                 LocalDateTime now, java.util.Set<MediaFile> purgedRows) {
         List<MediaFile> missing = new ArrayList<>();
         for (MediaFile file : rows.values()) {
+            // Already purged rows are not "newly missing": counting them would trip the
+            // mass-deletion guard with files that were gone long before this run.
+            if (purgedRows.contains(file)) continue;
             Optional<String> cloudKey = storage.cloudinaryKey(file.getFileUrl());
             if (cloudKey.isEmpty()) continue;
             // Fresh uploads may not show up in the listing yet.
@@ -564,7 +741,8 @@ public class MediaCleanupService {
                         || file.getCategory().equals(cloud.category()))
                 .toList();
         if (byName.size() == 1) return Optional.of(byName.get(0));
-        if (file.getSizeBytes() > 0) return Optional.empty();
+        // Dung lượng lệch (seed ghi 0/sai, Cloudinary tối ưu lại file) không được chặn gợi ý
+        // name+version bên dưới: version là dấu vết mạnh, khớp duy nhất một file là đủ tin.
         List<CloudFile> byNameAndVersion = byName.stream()
                 .filter(cloud -> version == null || version.equals(cloud.version()))
                 .toList();
@@ -587,9 +765,12 @@ public class MediaCleanupService {
         return dot > 0 ? name.substring(0, dot) : name;
     }
 
-    /** How many files of the registry live on Cloudinary. */
+    /** How many live (not already purged) files of the registry live on Cloudinary. */
     private long cloudRowsCount(Map<String, MediaFile> rows) {
-        return rows.values().stream().filter(file -> storage.cloudinaryKey(file.getFileUrl()).isPresent()).count();
+        return rows.values().stream()
+                .filter(file -> !MediaFile.PURGED.equals(file.getStatus()))
+                .filter(file -> storage.cloudinaryKey(file.getFileUrl()).isPresent())
+                .count();
     }
 
     /**
@@ -695,6 +876,19 @@ public class MediaCleanupService {
                 registry.activate(file);
                 continue;
             }
+            // A duplicate registry row may hold the same URL in a live state (there is no unique
+            // index on file_url). Deleting the bytes for this row would 404 the file the other
+            // row — and the exercise — still uses. Keep the bytes while any row keeps the URL alive.
+            boolean urlStillKept = media.findAllByFileUrl(file.getFileUrl()).stream()
+                    .anyMatch(other -> !other.getId().equals(file.getId())
+                            && !MediaFile.PURGED.equals(other.getStatus()));
+            if (urlStillKept) {
+                file.setStatus(MediaFile.PURGED);
+                file.setPurgedAt(now);
+                file.setPurgeAt(null);
+                purged.add(file);
+                continue;
+            }
             if (!Boolean.TRUE.equals(remover.apply(file.getFileUrl()))) continue;
             if (!MediaFile.TRASHED.equals(file.getStatus())) file.setPreviousStatus(file.getStatus());
             file.setStatus(MediaFile.PURGED);
@@ -710,8 +904,9 @@ public class MediaCleanupService {
     private void clearReferences(String url) {
         jdbc.update("UPDATE exercises SET video_url = NULL WHERE video_url = ?", url);
         jdbc.update("UPDATE exercises SET anatomy_image_url = NULL WHERE anatomy_image_url = ?", url);
-        jdbc.update("UPDATE exercise_moderation_history SET demo_video_url = NULL WHERE demo_video_url = ?", url);
-        jdbc.update("UPDATE exercise_moderation_history SET anatomy_image_url = NULL WHERE anatomy_image_url = ?", url);
+        // The moderation history is intentionally NOT cleared: it is the only record of which file
+        // an exercise had, and restoreClearedExerciseLinks() needs it to bring the link back when
+        // the file turns up again. Clearing it here would make a wrong purge unrecoverable.
     }
 
     private static LocalDateTime later(LocalDateTime a, LocalDateTime b) {

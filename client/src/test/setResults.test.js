@@ -9,6 +9,8 @@ import {
   plannedCompletion,
   averageSetAccuracy,
   aggregateCleanRate,
+  normalizeSetsForProgress,
+  resolveSessionSetState,
 } from '../utils/setResults.js'
 
 describe('setResults (tracking accuracy / redo-set fixes)', () => {
@@ -77,6 +79,42 @@ describe('setResults (tracking accuracy / redo-set fixes)', () => {
       ],
     })).toBe(75)
     expect(plannedCompletion({ sets: 2, reps: 10, setResults: [{ setNumber: 1, cleanReps: 10 }] })).toBe(50)
+  })
+
+  it('progress keeps finished empty sets so the next set advances (loop fix)', () => {
+    const progress = normalizeSetsForProgress([
+      { setNumber: 1, totalReps: 0, totalSeconds: 0 },
+      { setNumber: 2, totalReps: 10, cleanReps: 8 },
+    ])
+    expect(progress.map((s) => s.setNumber)).toEqual([1, 2])
+    // submission path still drops empty sets for the backend
+    expect(normalizeSets(progress).map((s) => s.setNumber)).toEqual([2])
+
+    const afterRest = resolveSessionSetState({
+      completedSets: [{ setNumber: 1, totalReps: 0, totalSeconds: 0 }],
+      requestedNextSetNumber: 2,
+      totalSets: 3,
+    })
+    expect(afterRest.doneSetNumber).toBe(1)
+    expect(afterRest.activeSetNumber).toBe(2)
+    expect(afterRest.isLastSet).toBe(false)
+
+    const redo = resolveSessionSetState({
+      completedSets: progress,
+      requestedNextSetNumber: 2,
+      totalSets: 3,
+      redoSetNumber: 2,
+    })
+    expect(redo.activeSetNumber).toBe(2)
+    expect(redo.completedSets.map((s) => s.setNumber)).toEqual([1])
+
+    const last = resolveSessionSetState({
+      completedSets: [{ setNumber: 3, totalReps: 5 }],
+      requestedNextSetNumber: 4,
+      totalSets: 3,
+    })
+    expect(last.isLastSet).toBe(true)
+    expect(last.activeSetNumber).toBe(3)
   })
 
   it('averageSetAccuracy weights every set equally and uses the last attempt per set', () => {
