@@ -245,7 +245,11 @@ export function addWorkoutResult(result) {
   const results = session.results.filter(
     (item) => item.exerciseCode !== result.exerciseCode,
   );
-  results.push(result);
+  // Phòng thủ ở tầng ghi: bỏ object `exercise` nếu caller lỡ đính kèm (payload
+  // bài tập nguyên bản) — nó không được dùng ở màn kết quả nhưng làm phình
+  // localStorage và có thể khiến lần ghi này thất bại thầm lặng.
+  const { exercise: _exercisePayload, ...storedResult } = result;
+  results.push(storedResult);
   writeSession({ ...session, results });
 }
 

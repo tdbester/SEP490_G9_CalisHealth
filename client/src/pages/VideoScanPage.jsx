@@ -516,7 +516,9 @@ export default function VideoScanPage({ scanConfig, initialFile, embedded = fals
       formIssues,
       issueStats,
       source: "video",
-      exercise: state?.exercise,
+      // Không lưu object `exercise` (cả payload bài tập) vào kết quả: dữ liệu
+      // này bị ghi vào localStorage, phình dung lượng và có thể làm ghi thất
+      // bại thầm lặng khiến màn kết quả mất kết quả của lượt upload.
       category: isHold ? "HOLD" : "REPS",
       sets, reps: targetReps, durationSeconds: targetSeconds,
       restSeconds: state?.restSeconds,
