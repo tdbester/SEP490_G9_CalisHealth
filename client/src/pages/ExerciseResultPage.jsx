@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -34,6 +34,86 @@ function toRatio(value) {
 }
 
 /**
+ * Chuẩn hoá một bản ghi kết quả buổi tập từ storage/route state.
+ *
+ * Màn kết quả có thể được mở trực tiếp (gõ URL), F5 mất state, hoặc storage
+ * chứa dữ liệu cũ/hỏng/khác shape. Trước đây chỉ một `null`/item thiếu field
+ * cũng làm `flatMap`/render ném lỗi và trắng cả trang. Chuẩn hoá ở đây biến
+ * mọi item thành shape an toàn; item không có `exerciseCode` bị loại.
+ */
+function sanitizeExerciseResult(item) {
+  if (!item || typeof item !== "object") return null;
+  if (!item.exerciseCode) return null;
+  const toNum = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  return {
+    ...item,
+    exerciseCode: String(item.exerciseCode),
+    exerciseName: item.exerciseName || item.exerciseCode,
+    exerciseNameVi: item.exerciseNameVi || "",
+    isHold: Boolean(item.isHold),
+    accuracy: toNum(item.accuracy),
+    validCount: toNum(item.validCount),
+    invalidCount: toNum(item.invalidCount),
+    totalCount: toNum(item.totalCount),
+    formIssues: Array.isArray(item.formIssues) ? item.formIssues.filter(Boolean).map(String) : [],
+    issueStats: Array.isArray(item.issueStats) ? item.issueStats.filter((s) => s && typeof s === "object") : [],
+    setResults: Array.isArray(item.setResults) ? item.setResults.filter((s) => s && typeof s === "object") : null,
+    source: item.source === "video" ? "video" : "camera",
+  };
+}
+
+function sanitizeExerciseResults(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const item = sanitizeExerciseResult(raw);
+    if (!item || seen.has(item.exerciseCode)) continue;
+    seen.add(item.exerciseCode);
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Chốt chặn cuối cho màn kết quả: bất kỳ lỗi render/phép tính không lường
+ * trước nào cũng hiện fallback có lối thoát thay vì trắng màn hình.
+ */
+class ExerciseResultErrorBoundary extends Component {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(error, info) {
+    console.error("Exercise result page failed to render", error, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rs-page">
+          <main className="rs-body">
+            <header className="rs-head">
+              <h1 className="rs-title">Chưa tải được kết quả buổi tập</h1>
+              <p className="rs-head-meta">Dữ liệu buổi tập có thể đã hết hạn hoặc bị gián đoạn. Hãy quay lại kế hoạch hôm nay hoặc thư viện để bắt đầu lại.</p>
+            </header>
+            <div className="rs-footer-actions">
+              <button type="button" className="rs-back-btn" onClick={() => { window.location.href = "/plan"; }}>
+                Về kế hoạch hôm nay
+              </button>
+              <button type="button" className="rs-finish-btn" onClick={() => { window.location.href = "/library"; }}>
+                Về thư viện
+              </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+/**
  * Màn "Exercise result & assessment" (Figma 549:1175).
  *
  * Đây là màn KẾT QUẢ CUỐI CÙNG của một buổi tập — hiển thị tổng hợp tất cả
@@ -44,7 +124,7 @@ function toRatio(value) {
  *  - Member bấm "Finish workout" ở bài cuối cùng của buổi tập.
  *  - Hoặc hệ thống quét xong video đẩy lên.
  */
-export default function ExerciseResultPage() {
+function ExerciseResultPageInner() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const { t } = useTranslation();
@@ -73,24 +153,30 @@ export default function ExerciseResultPage() {
 
   /** Kết quả từng bài đã tích lũy trong buổi tập. */
   const exerciseResults = useMemo(() => {
-    const stored = readWorkoutResults();
-    // Nếu mở trực tiếp không có dữ liệu -> dùng dữ liệu truyền qua state.
-    if (stored.length > 0) return stored;
+    try {
+      const stored = sanitizeExerciseResults(readWorkoutResults());
+      // Nếu mở trực tiếp không có dữ liệu -> dùng dữ liệu truyền qua state.
+      if (stored.length > 0) return stored;
+    } catch {
+      // Storage hỏng -> rơi xuống state/fallback, không trắng hình.
+    }
     if (state?.exerciseName) {
-      return [
+      return sanitizeExerciseResults([
         {
           exerciseCode: state.exerciseCode,
           exerciseName: state.exerciseName,
+          exerciseNameVi: state.exerciseNameVi,
           isHold: Boolean(state.isHold),
           accuracy: Number(state.accuracy ?? 0),
-          validCount: Number(state.validReps ?? 0),
-          invalidCount: Number(state.invalidReps ?? 0),
-          totalCount: Number(state.totalReps ?? 0),
+          validCount: Number(state.validReps ?? state.validCount ?? 0),
+          invalidCount: Number(state.invalidReps ?? state.invalidCount ?? 0),
+          totalCount: Number(state.totalReps ?? state.totalCount ?? 0),
           formIssues: Array.isArray(state.formIssues) ? state.formIssues : [],
           issueStats: Array.isArray(state.issueStats) ? state.issueStats : [],
-          source: "camera",
+          setResults: Array.isArray(state.setResults) ? state.setResults : null,
+          source: state.source === "video" ? "video" : "camera",
         },
-      ];
+      ]);
     }
     return [];
   }, [state]);
@@ -224,7 +310,15 @@ export default function ExerciseResultPage() {
    */
   useEffect(() => {
     if (origin !== "/plan") return;
-    completeActiveDailyWorkout(exerciseResults.filter((item) => item.totalCount > 0).map((item) => item.exerciseCode));
+    // Chỉ đánh dấu khi thật sự có kết quả bài đã gửi (kể cả bài 0 rep nhưng đã
+    // ghi nhận) — mở trực tiếp /session/result phải là no-op, không tự hoàn
+    // thành buổi tập hôm nay.
+    if (exerciseResults.length === 0) return;
+    try {
+      completeActiveDailyWorkout(exerciseResults.map((item) => item.exerciseCode));
+    } catch {
+      // Bản thân helper tự nuốt lỗi storage; giữ thêm lớp phòng thủ ở đây.
+    }
   }, [origin, exerciseResults]);
 
   /**
@@ -385,6 +479,13 @@ export default function ExerciseResultPage() {
             </p>
           )}
         </header>
+
+        {exerciseResults.length === 0 && (
+          <section className="rs-card" style={{ textAlign: "center", padding: "28px 20px", marginBottom: 16 }}>
+            <h2 style={{ margin: "0 0 8px" }}>{t("member.result.emptyTitle")}</h2>
+            <p style={{ margin: 0, opacity: 0.8 }}>{t("member.result.emptyHint")}</p>
+          </section>
+        )}
 
         <div className="rs-grid">
           {/* ------------------------------------- cột trái: vòng accuracy */}
@@ -652,5 +753,13 @@ export default function ExerciseResultPage() {
         issueStats={focusExercise?.issueStats ?? []}
       />
     </div>
+  );
+}
+
+export default function ExerciseResultPageContent() {
+  return (
+    <ExerciseResultErrorBoundary>
+      <ExerciseResultPageInner />
+    </ExerciseResultErrorBoundary>
   );
 }

@@ -173,6 +173,7 @@ export default {
     dragHint: "Drag a workout onto a day to plan your week.",
     removeWorkout: "Remove {name}",
     alreadyPlanned: "{name} is already planned this week. Move it to another day instead.",
+    dayOccupied: "This day already has a workout. Each day can have at most 1 workout — pick an empty day or swap positions.",
     atMostDays: "You can train on at most {max} days per week.",
     outOfRange: "You can only plan workouts in the current week.",
     pastDayBlocked: "You cannot plan workouts on a day that has already passed.",
@@ -768,6 +769,8 @@ export default {
     noFormIssues: "No form issues — keep it up.",
     /** Buổi tập không có số liệu nào để đánh giá (không hiện 0% như thật). */
     noDataToJudge: "No reps recorded in this session — nothing to judge yet.",
+    emptyTitle: "No results yet",
+    emptyHint: "This screen only appears after you finish a workout. Start one from today's plan or the library.",
     viewFormCorrection: "View form correction",
     correctionNote: "You can review form correction even above {threshold}%",
     /** Buổi tập không có lỗi tư thế nào -> không hiện nút mở màn "Sửa tư thế". */

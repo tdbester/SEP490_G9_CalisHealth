@@ -1326,71 +1326,147 @@
   }
 }
 
-/* Màn hẹp: lịch chuyển sang danh sách từng ngày (JS: isNarrow) để tên buổi
-   không bị cắt trong ô ~50px và hiện hết số buổi trong ngày. */
-@media (max-width: 768px) {
-  .calendar-weekdays {
-    display: none;
-  }
+/* Đang kéo bằng cảm ứng: khóa cuộn ngang/dọc của 2 hàng cuộn để ngón tay
+   chỉ di chuyển bóng ma, không làm trôi danh sách dưới ngón tay. */
+.schedule-page.is-touch-dragging .schedule-library__list,
+.schedule-page.is-touch-dragging .calendar-grid,
+.schedule-page.is-touch-dragging .workout-chipcard,
+.schedule-page.is-touch-dragging .event-chip {
+  touch-action: none !important;
+}
+.schedule-page.is-touch-dragging .calendar-cell.is-drop-target,
+.schedule-page.is-touch-dragging .schedule-library.is-drop-remove {
+  outline: 2px solid #a78bfa;
+  outline-offset: -2px;
+}
 
+/* Bóng ma kéo-thả cảm ứng (long-press): hiện theo ngón tay, không nhận sự kiện. */
+.schedule-touch-ghost {
+  position: fixed;
+  z-index: 9999;
+  max-width: 180px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #6c2fd6;
+  border: 1px solid #a78bfa;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transform: translate(-50%, -130%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Mobile (<=768px): thư viện buổi tập ở trên thành hàng ngang cuộn độc lập,
+   lịch tuần ở dưới cũng cuộn ngang độc lập. Compact để hạn chế cuộn dọc.
+   Desktop (>=769px) giữ nguyên hoàn toàn. */
+@media (max-width: 768px) {
+  .schedule-page {
+    gap: 10px;
+    max-width: 100%;
+  }
+  .schedule-body {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .schedule-panel {
+    height: auto;
+    border-radius: 12px;
+  }
+  .schedule-library {
+    width: 100%;
+    flex: 0 0 auto;
+    padding: 10px 10px 8px;
+  }
+  .schedule-library__title { font-size: 14px; }
+  .schedule-library__subtitle { font-size: 10px; }
+  .schedule-search { height: 30px; margin-top: 8px; }
+  .schedule-filters { margin-top: 7px; }
+
+  /* Hàng ngang thư viện: cuộn ngang + snap, card compact cố định chiều rộng. */
+  .schedule-library__list {
+    flex: none;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 2px 2px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: none;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    scrollbar-width: none;
+  }
+  .schedule-library__list::-webkit-scrollbar { display: none; }
+  .schedule-library__list .workout-chipcard {
+    flex: 0 0 158px;
+    width: 158px;
+    height: auto;
+    min-height: 74px;
+    padding: 8px 9px 8px 20px;
+    scroll-snap-align: start;
+    touch-action: pan-x pan-y;
+  }
+  .workout-chipcard__name { font-size: 12px; white-space: normal; }
+  .workout-chipcard__meta { margin-top: 5px; flex-wrap: wrap; }
+  .workout-chipcard__foot { margin-top: 5px; font-size: 10px; flex-wrap: wrap; }
+
+  /* Lịch tuần: 7 ngày xếp ngang, cuộn ngang độc lập tìm ngày đích. */
+  .schedule-calendar { min-width: 0; overflow: hidden; }
+  .calendar-weekdays { display: none; }
   .calendar-grid {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #3a2f70 transparent;
   }
-
   .calendar-row {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    flex: 0 0 auto;
     grid-template-columns: none;
+    grid-auto-rows: auto;
+    border-bottom: none;
   }
-
   .calendar-cell {
-    min-height: 64px;
-    border-right: none;
-    border-bottom: 1px solid var(--panel-border);
+    flex: 0 0 148px;
+    width: 148px;
+    min-height: 104px;
+    border-right: 1px solid var(--panel-border);
+    border-bottom: none;
+    padding: 6px;
     overflow: visible;
+    scroll-snap-align: start;
+    touch-action: pan-x pan-y;
   }
-
-  .calendar-cell__weekday {
-    display: inline;
-  }
-
-  .calendar-cell__chips {
-    overflow: visible;
-  }
-
-  .event-chip__name {
-    white-space: normal;
-  }
-
+  .calendar-cell:last-of-type { border-right: none; }
+  .calendar-cell__weekday { display: inline; }
+  .calendar-cell__date { align-self: flex-start; font-size: 12px; }
+  .calendar-cell__chips { overflow: visible; margin-top: 4px; }
+  .event-chip__name { white-space: normal; }
   .calendar-head {
     flex-wrap: wrap;
     height: auto;
-    min-height: 52px;
-    padding: 10px 12px;
-    row-gap: 8px;
-  }
-
-  /* Mobile chỉ xem tuần hiện tại: 7 ngày, không cần nhãn "Tuần này"
-     chồng lên tiêu đề đã ghi rõ khoảng tuần. */
-  .calendar-row__label {
-    display: none;
-  }
-
-  .schedule-head__actions {
-    width: 100%;
-  }
-
-  .schedule-head__actions > button {
-    flex: 1 1 auto;
-  }
-
-  .workout-chipcard {
-    height: auto;
-    min-height: 82px;
-  }
-
-  .event-chip {
     min-height: 44px;
+    padding: 8px 10px;
+    row-gap: 5px;
+    gap: 8px;
   }
+  .calendar-title { font-size: 14px; white-space: normal; }
+  .calendar-row__label { display: none; }
+  .schedule-head__actions { width: 100%; }
+  .schedule-head__actions > button { flex: 1 1 auto; }
+  .event-chip { min-height: 44px; padding: 6px 8px; touch-action: pan-x pan-y; }
+  .event-chip__time { font-size: 10px; }
+  .schedule-library__empty { flex: 0 0 100%; }
 }

@@ -173,6 +173,7 @@ export default {
     dragHint: "Kéo buổi tập vào một ngày để xếp lịch tuần của bạn.",
     removeWorkout: "Bỏ {name}",
     alreadyPlanned: "{name} đã được xếp trong tuần này. Hãy chuyển sang ngày khác.",
+    dayOccupied: "Ngày này đã có buổi tập. Mỗi ngày chỉ xếp tối đa 1 buổi — hãy chọn ngày trống hoặc hoán đổi vị trí.",
     atMostDays: "Bạn chỉ có thể tập tối đa {max} ngày mỗi tuần.",
     outOfRange: "Bạn chỉ có thể xếp buổi tập trong tuần hiện tại.",
     pastDayBlocked: "Bạn không thể xếp buổi tập vào ngày đã trôi qua.",
@@ -771,6 +772,8 @@ export default {
     noFormIssues: "Không có vấn đề tư thế — cố gắng phát huy.",
     /** Buổi tập không có số liệu nào để đánh giá (không hiện 0% như thật). */
     noDataToJudge: "Buổi tập chưa ghi nhận lần tập nào — chưa có gì để đánh giá.",
+    emptyTitle: "Chưa có kết quả nào",
+    emptyHint: "Màn này chỉ hiện sau khi bạn hoàn thành một buổi tập. Hãy bắt đầu buổi tập từ kế hoạch hôm nay hoặc thư viện.",
     viewFormCorrection: "Xem hướng dẫn sửa tư thế",
     correctionNote: "Bạn vẫn có thể xem hướng dẫn sửa tư thế kể cả khi trên {threshold}%",
     /** Buổi tập không có lỗi tư thế nào -> không hiện nút mở màn "Sửa tư thế". */
