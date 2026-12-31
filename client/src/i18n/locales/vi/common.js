@@ -369,6 +369,7 @@ export default {
     account: "Tài khoản",
     replayGuide: "Xem lại hướng dẫn",
     replayScreenGuide: "Xem lại hướng dẫn của màn này",
+    installHintMenuItem: "Tạo lối tắt",
     installHintTitle: "Tạo lối tắt ra màn hình chính",
     installHintSubtitle: "Mở bằng một chạm, toàn màn hình như app.",
     installHintStep1Android: "Mở menu của trình duyệt (nút ⋮ hoặc ≡)",

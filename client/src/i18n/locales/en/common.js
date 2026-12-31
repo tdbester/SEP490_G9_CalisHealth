@@ -369,6 +369,7 @@ export default {
     account: "Account",
     replayGuide: "Replay the guide",
     replayScreenGuide: "Replay the guide for this screen",
+    installHintMenuItem: "Add to Home Screen",
     installHintTitle: "Add a shortcut to your home screen",
     installHintSubtitle: "Open it with one tap, full screen like an app.",
     installHintStep1Android: "Open the browser menu (the ⋮ or ≡ button)",
