@@ -17,6 +17,7 @@ import { notifyAuthSessionChanged } from "../../utils/authSession";
 import { resetAllGuides, resetGuideProgress } from "../../guide/GuideProvider";
 import { tourForRoute } from "../../guide/guideRegistry";
 import useGuide from "../../guide/useGuide";
+import AddToHomeScreenHint, { shouldShowInstallHint } from "../AddToHomeScreenHint";
 import "./Topbar.css";
 
 function Logo() {
@@ -34,6 +35,9 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
   const [user, setUser] = useState(null);
   const [currentStreak, setCurrentStreak] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
+  // Popup hướng dẫn tạo lối tắt ra màn hình chính — chỉ member trên mobile,
+  // hiện ở lần bấm avatar đầu tiên (xem AddToHomeScreenHint).
+  const [showInstallHint, setShowInstallHint] = useState(false);
   // The language is read from the storage on every render, so a change made in the account menu
   // (or in another tab) is reflected here too.
   const [language, setLanguage] = useState(() => currentLanguage());
@@ -328,6 +332,9 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
               aria-label={t("common.ui.openAccountMenu")}
               aria-expanded={openPanel === "settings"}
               onClick={() => {
+                if (openPanel !== "settings" && shouldShowInstallHint(user)) {
+                  setShowInstallHint(true);
+                }
                 setOpenPanel(openPanel === "settings" ? null : "settings");
                 profileApi.get().then((profile) => {
                   setUser((current) => ({ ...current, ...profile }));
@@ -364,6 +371,11 @@ export default function Topbar({ onOpenMenu = null, menuOpen = false }) {
           </button>
         )}
       </div>
+      <AddToHomeScreenHint
+        open={showInstallHint}
+        email={user?.email}
+        onClose={() => setShowInstallHint(false)}
+      />
     </header>
   );
 }

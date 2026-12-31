@@ -14,3 +14,14 @@ createRoot(document.getElementById("root")).render(
     <App />
   </StrictMode>
 );
+
+// PWA: đăng ký service worker để Chrome Android phát sinh `beforeinstallprompt`
+// (nút "Cài đặt ngay" trong popup hướng dẫn) và mở app dạng standalone.
+// Chỉ đăng ký ở production để dev không bị cache bundle cũ.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // SW lỗi không được làm vỡ app: popup vẫn chạy bằng hướng dẫn tay.
+    });
+  });
+}
