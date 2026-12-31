@@ -1727,6 +1727,7 @@ export default function PoseTrackingPage() {
         title={t("member.tracking.endExerciseConfirmTitle")}
         message={t("member.tracking.endExerciseConfirmBody")}
         confirmLabel={t("member.tracking.endExerciseConfirmAction")}
+        largeActions
         onCancel={() => setStopOpen(false)}
         onConfirm={() => {
           setStopOpen(false);

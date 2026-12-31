@@ -114,4 +114,12 @@
   .confirm-dialog-actions button {
     width: 100%;
   }
+
+  /* Chỉ popup kết thúc bài tập: nút to hơn chút để dễ chạm, mobile chỉ. */
+  .confirm-dialog--large-actions .confirm-dialog-actions button {
+    min-height: 52px;
+    height: auto;
+    font-size: 15px;
+    border-radius: 12px;
+  }
 }

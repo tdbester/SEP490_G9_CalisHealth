@@ -420,35 +420,62 @@
   .wh-stat--hold .wh-stat-value { font-size: 15px; }
   .wh-stat-label { font-size: 10.5px; }
 
+  /* Filter ngày lên trên thành 1 hàng, tiêu đề ("3 ngày gần nhất" / chip
+     khoảng ngày lọc) xuống dòng dưới. */
   .wh-toolbar {
-    align-items: flex-start;
+    flex-direction: column-reverse;
+    align-items: stretch;
   }
 
   .wh-toolbar .wh-day-title {
     font-size: 16px;
+    flex-wrap: wrap;
   }
 
   .wh-filters {
     width: 100%;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
 
   .wh-date-range {
-    width: 100%;
+    flex: 1 1 0;
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
   }
 
   .wh-date-picker {
     flex: 1 1 0;
     min-width: 0;
+    padding: 0 8px;
+  }
+
+  /* Ẩn nhãn chữ "Từ ngày"/"Đến ngày" trên mobile (input vẫn có aria-label),
+     nhường chỗ cho 2 ô date nằm gọn 1 hàng, không tràn ở 320–393px. */
+  .wh-date-picker > span {
+    display: none;
   }
 
   .wh-date-picker input {
     width: 100%;
+    min-width: 0;
     max-width: none;
     font-size: 13px;
   }
 
   .wh-date-range__dash {
     display: none;
+  }
+
+  .wh-date-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .wh-row {

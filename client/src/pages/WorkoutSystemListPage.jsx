@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -395,39 +395,109 @@ function ExerciseCard({ workout, onClick }) {
 
 function FilterSidebar({ selectedMuscles, onToggleMuscle, isAllActive, getMuscleCount }) {
   const { t } = useTranslation();
+  // Mobile (<=768px): sidebar cột đứng chiếm chiều cao -> dropdown đóng/mở;
+  // desktop giữ nguyên sidebar. Logic lọc/số đếm/URL ?muscle= dùng chung.
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setMobileOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown, { passive: true });
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
+
+  const selectedGroups = selectedMuscles.filter((value) => value !== "All");
+  const selectedLabel = isAllActive
+    ? t("member.catalog.all")
+    : selectedGroups.length === 1
+      ? localizeSeed(selectedGroups[0])
+      : `${selectedGroups.length}`;
+
+  const renderOptions = () => MUSCLE_GROUPS.map((muscleGroup) => {
+    const active = muscleGroup === "All"
+      ? isAllActive
+      : !isAllActive && selectedMuscles.includes(muscleGroup);
+    return (
+      <button
+        key={muscleGroup}
+        type="button"
+        onClick={() => onToggleMuscle(muscleGroup)}
+        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+          active
+            ? "bg-[#3b2d68] text-white font-medium border border-[#6351a4]"
+            : "bg-transparent text-slate-400 hover:bg-[#1f1a3a] hover:text-white"
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <RadioIcon checked={active} />
+          <span className="truncate text-xs">{muscleGroup === "All" ? t("member.catalog.all") : localizeSeed(muscleGroup)}</span>
+        </span>
+        <span className={`ml-2 shrink-0 text-[11px] opacity-60 ${active ? "font-semibold" : ""}`}>
+          {getMuscleCount(muscleGroup)}
+        </span>
+      </button>
+    );
+  });
+
   return (
-    <aside className="w-full shrink-0 rounded-2xl border border-[#22184c] bg-[#130d2e] p-3 md:w-48">
-      <h2 className="mb-2 px-1 text-[10.5px] font-bold uppercase tracking-wider text-[#8a82af]">
-        {t("member.catalog.muscleGroup")}
-      </h2>
-      <div className="flex flex-col gap-1">
-        {MUSCLE_GROUPS.map((muscleGroup) => {
-          const active = muscleGroup === "All"
-            ? isAllActive
-            : !isAllActive && selectedMuscles.includes(muscleGroup);
-          return (
-            <button
-              key={muscleGroup}
-              type="button"
-              onClick={() => onToggleMuscle(muscleGroup)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                active
-                  ? "bg-[#3b2d68] text-white font-medium border border-[#6351a4]"
-                  : "bg-transparent text-slate-400 hover:bg-[#1f1a3a] hover:text-white"
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <RadioIcon checked={active} />
-                <span className="truncate text-xs">{muscleGroup === "All" ? t("member.catalog.all") : localizeSeed(muscleGroup)}</span>
-              </span>
-              <span className={`ml-2 shrink-0 text-[11px] opacity-60 ${active ? "font-semibold" : ""}`}>
-                {getMuscleCount(muscleGroup)}
-              </span>
-            </button>
-          );
-        })}
+    <>
+      {/* Mobile: nút dropdown "Nhóm cơ", bấm mới mở panel lựa chọn. */}
+      <div ref={dropdownRef} className="relative w-full md:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileOpen((open) => !open)}
+          aria-expanded={mobileOpen}
+          aria-haspopup="true"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#22184c] bg-[#130d2e] px-4 py-3 text-left"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#8a82af]">
+              {t("member.catalog.muscleGroup")}
+            </span>
+            <span className="truncate rounded-full bg-[#3b2d68] px-2 py-0.5 text-xs font-medium text-white">
+              {selectedLabel}
+            </span>
+          </span>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            className={`shrink-0 text-[#8a82af] transition-transform ${mobileOpen ? "rotate-180" : ""}`}
+          >
+            <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        {mobileOpen && (
+          <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-[#22184c] bg-[#130d2e] p-2 shadow-2xl">
+            <div className="flex flex-col gap-1">{renderOptions()}</div>
+          </div>
+        )}
       </div>
-    </aside>
+
+      {/* Desktop: giữ nguyên sidebar. */}
+      <aside className="hidden w-48 shrink-0 rounded-2xl border border-[#22184c] bg-[#130d2e] p-3 md:block">
+        <h2 className="mb-2 px-1 text-[10.5px] font-bold uppercase tracking-wider text-[#8a82af]">
+          {t("member.catalog.muscleGroup")}
+        </h2>
+        <div className="flex flex-col gap-1">{renderOptions()}</div>
+      </aside>
+    </>
   );
 }
 

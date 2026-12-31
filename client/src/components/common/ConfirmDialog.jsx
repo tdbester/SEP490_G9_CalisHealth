@@ -16,6 +16,9 @@ export default function ConfirmDialog({
   cancelLabel,
   tone = "default",
   busy = false,
+  /* Tăng nhẹ kích thước nút hành động trên mobile — chỉ bật cho popup
+     "Kết thúc và lưu" ở màn tập, tránh đổi mọi ConfirmDialog (vd popup xoá). */
+  largeActions = false,
   onConfirm,
   onCancel,
 }) {
@@ -24,7 +27,7 @@ export default function ConfirmDialog({
   const close = busy ? () => {} : onCancel;
 
   return (
-    <ModalShell open={open} onClose={close} labelledBy="confirm-dialog-title" className={`confirm-dialog ${tone}`}>
+    <ModalShell open={open} onClose={close} labelledBy="confirm-dialog-title" className={`confirm-dialog ${tone}${largeActions ? " confirm-dialog--large-actions" : ""}`}>
       <span className="confirm-dialog-icon">
         <Icon />
       </span>
