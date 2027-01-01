@@ -17,6 +17,34 @@ const formatNumber = (value) => (value === null || value === undefined ? "–" :
 /** "Level test" -> "level-test" (đúng slug dùng trong URL /survey/:stepSlug). */
 const LEVEL_TEST_SLUG = "level-test";
 
+/** Summary đã lưu trước khi backend có summaryVi: dịch lại từ câu tiếng Anh gốc. */
+function summaryText(t, assessment) {
+  if (!assessment.summary) return "";
+  if (assessment.summaryVi) return contentText(assessment.summary, assessment.summaryVi);
+  const match = assessment.summary.match(/You scored (\d+) of (\d+) points/);
+  if (!match) return contentText(assessment.summary, null);
+  let text = t("survey.result.summaryScored", { score: match[1], max: match[2] });
+  if (assessment.summary.includes("One exercise was not completed")) {
+    text += t("survey.result.summaryZeroResult");
+  } else if (assessment.summary.includes("Your results were uneven")) {
+    text += t("survey.result.summaryUnbalanced");
+  }
+  return text;
+}
+
+/** Band label đã lưu trước khi backend có bandLabelVi: dịch lại theo mẫu câu. */
+function bandText(t, item) {
+  if (!item.bandLabel) return "";
+  if (item.bandLabelVi) return contentText(item.bandLabel, item.bandLabelVi);
+  const moreThan = item.bandLabel.match(/^More than (\d+)\s*(.*)$/);
+  if (moreThan) return t("survey.result.bandMoreThan", { max: moreThan[1], unit: unitText(moreThan[2]) });
+  const upTo = item.bandLabel.match(/^Up to (\d+)\s*(.*)$/);
+  if (upTo) return t("survey.result.bandUpTo", { max: upTo[1], unit: unitText(upTo[2]) });
+  const range = item.bandLabel.match(/^(\d+)\s*[–-]\s*(\d+)\s*(.*)$/);
+  if (range) return t("survey.result.bandRange", { lower: range[1], upper: range[2], unit: unitText(range[3]) });
+  return item.bandLabel;
+}
+
 /**
  * Màn "Result and recommended plan": level do backend chấm theo bảng Level Criteria
  * (GET /api/survey-sessions/{id}/result) và kế hoạch gợi ý theo level đó.
@@ -151,7 +179,7 @@ export default function SurveyResult() {
             )}
           </div>
 
-          {assessment.summary && <p className="result-body">{contentText(assessment.summary, assessment.summaryVi)}</p>}
+          {assessment.summary && <p className="result-body">{summaryText(t, assessment)}</p>}
           {!level && <p className="result-body">{t("survey.result.couldNotAssess")}</p>}
 
           {levels.length > 0 && (
@@ -182,12 +210,12 @@ export default function SurveyResult() {
             <div className={`result-scores result-scores--count-${Math.min(assessment.criteria.length, 7)}`}>
               {assessment.criteria.map((item) => (
                 <div key={item.criterionCode} className="result-score">
-                  <p className="result-score-label">{item.label}</p>
+                  <p className="result-score-label">{contentText(item.label, item.labelVi)}</p>
                   <p className="result-score-value">
                     <strong>{formatNumber(item.value)}</strong>
                     {item.unit && <span>{unitText(item.unit)}</span>}
                   </p>
-                  {item.bandLabel && <p className="result-score-band">{item.bandLabel}</p>}
+                  {item.bandLabel && <p className="result-score-band">{bandText(t, item)}</p>}
                   {item.score !== null && item.score !== undefined && (
                     <p className="result-score-points">
                       {t("survey.result.point", { count: Number(item.score) })}

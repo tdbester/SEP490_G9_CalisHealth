@@ -109,10 +109,9 @@ public class MaintenanceEnforcementFilter extends OncePerRequestFilter {
                     serviceKeys.addAll(memberFeatureLocks(path));
                 }
                 if (isMemberVideoUpload(request, path)) serviceKeys.add("MEMBER_VIDEO_UPLOADS");
-                if ("POST".equalsIgnoreCase(request.getMethod())
-                        && "/api/member/progression/results".equals(path)) {
-                    serviceKeys.add("AI_POSE_ASSESSMENT");
-                }
+                // POST /api/member/progression/results only stores rep results;
+                // it must not be blocked by the AI pose-assessment lock, otherwise
+                // members lose a finished set whenever AI assessment is paused.
             }
             if (contentManager) {
                 serviceKeys.addAll(contentManagerFeatureLocks(path));

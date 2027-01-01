@@ -180,6 +180,7 @@ public class LevelAssessmentService {
         List<LevelItem> ladder;
         BigDecimal totalScore = null;
         String summary = null;
+        String summaryVi = null;
         List<CriterionResultItem> criteria = List.of();
         PlanResponse plan = null;
 
@@ -196,6 +197,7 @@ public class LevelAssessmentService {
             totalScore = BigDecimal.valueOf(assessed.totalScore());
             criteria = benchmarkCriteria(assessed);
             summary = benchmarkSummary(assessed);
+            summaryVi = benchmarkSummaryVi(assessed);
         } else {
             reason = NO_BENCHMARK_RESULT;
             level = config.fallbackFitnessLevelId() == null ? null
@@ -210,7 +212,7 @@ public class LevelAssessmentService {
         // hoac admin sua ke hoach thi man Result cung doi theo ngay.
         LocalDateTime now = LocalDateTime.now();
         LevelAssessment assessment = new LevelAssessment(method.name(), reason, levelItem, ladder,
-                totalScore, summary,
+                totalScore, summary, summaryVi,
                 config.showLevelBreakdown(), true,
                 criteria, plan, now);
 
@@ -258,7 +260,9 @@ public class LevelAssessmentService {
                     BigDecimal.ONE,
                     null,
                     score.bandLabel(),
-                    true));
+                    true,
+                    score.exerciseNameVi(),
+                    score.bandLabelVi()));
         }
         return items;
     }
@@ -272,6 +276,19 @@ public class LevelAssessmentService {
             text.append(" One exercise was not completed, so you start at the lowest level.");
         } else if (assessed.unbalanced()) {
             text.append(" Your results were uneven, so we placed you one level lower.");
+        }
+        return text.toString();
+    }
+
+    private static String benchmarkSummaryVi(BenchmarkAssessment assessed) {
+        int max = assessed.scores().size() * 3;
+        StringBuilder text = new StringBuilder();
+        text.append("Bạn đạt ").append(assessed.totalScore()).append(" / ").append(max)
+                .append(" điểm trong bài kiểm tra trình độ.");
+        if (assessed.zeroResult()) {
+            text.append(" Có một bài chưa hoàn thành nên bạn bắt đầu ở trình độ thấp nhất.");
+        } else if (assessed.unbalanced()) {
+            text.append(" Kết quả của bạn chưa đồng đều nên chúng tôi xếp bạn xuống một trình độ thấp hơn.");
         }
         return text.toString();
     }

@@ -171,7 +171,12 @@ export function riskLabel(risk, t) {
 export function contraindicationLabel(entry, t) {
   const text = String(entry ?? "").trim();
   if (!text) return "";
-  const code = text.toLowerCase().replace(/[\s-]+/g, "_");
+  const code = text.toLowerCase().replace(/[\s-]+/g, "_").replace(/[(),]/g, "");
+  // Member namespace first: member pages must not depend on the contentManager
+  // bundle being loaded. Fall back to the CM dictionary, then raw text.
+  const memberKey = `member.exerciseDetail.physiology.contraindicationsList.${code}`;
+  const memberLabel = t(memberKey, { defaultValue: "" });
+  if (memberLabel) return memberLabel;
   const key = `contentManager.form.physiology.contraindicationsList.${code}`;
   return t(key, { defaultValue: text });
 }

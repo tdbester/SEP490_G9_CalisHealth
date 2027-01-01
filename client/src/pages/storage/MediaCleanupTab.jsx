@@ -629,6 +629,33 @@ export default function MediaCleanupTab() {
         />
       </Tabs>
 
+      {/* Hàng hành động luôn hiển thị (kể cả mobile): nút đồng bộ media nằm NGOÀI
+          khối .staff-filter-toolbar-desktop vốn bị ẩn trên mobile, nên trước đây
+          admin trên điện thoại không có nút nào để bấm. */}
+      <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <Button
+          variant="outlined"
+          color="inherit"
+          startIcon={<SyncRoundedIcon />}
+          onClick={() => setReconciling(true)}
+          disabled={busy}
+          sx={{ minHeight: { xs: 44, sm: "auto" }, flex: { xs: "1 1 auto", sm: "0 0 auto" } }}
+        >
+          {busy && reconciling ? t("cleanup.actionReconciling") : t("cleanup.actionReconcile")}
+        </Button>
+        {trashView && summary?.trashFiles > 0 && (
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<DeleteForeverOutlinedIcon />}
+            onClick={() => setConfirm({ kind: "empty", count: summary.trashFiles, bytes: summary.trashBytes })}
+            sx={{ minHeight: { xs: 44, sm: "auto" }, flex: { xs: "1 1 auto", sm: "0 0 auto" } }}
+          >
+            {t("cleanup.emptyTrash")}
+          </Button>
+        )}
+      </Box>
+
       <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
         <Box className="staff-filter-toolbar-desktop" sx={{ display: "contents" }}>
         <FilterSelect
@@ -657,26 +684,6 @@ export default function MediaCleanupTab() {
           t={t}
         />
         <Box sx={{ flex: 1 }} />
-        <Button
-          variant="outlined"
-          color="inherit"
-          startIcon={<SyncRoundedIcon />}
-          onClick={() => setReconciling(true)}
-          disabled={busy}
-          sx={{ minHeight: { xs: 44, sm: "auto" } }}
-        >
-          {busy && reconciling ? t("cleanup.actionReconciling") : t("cleanup.actionReconcile")}
-        </Button>
-        {trashView && summary?.trashFiles > 0 && (
-          <Button
-            variant="outlined"
-            color="error"
-            startIcon={<DeleteForeverOutlinedIcon />}
-            onClick={() => setConfirm({ kind: "empty", count: summary.trashFiles, bytes: summary.trashBytes })}
-          >
-            {t("cleanup.emptyTrash")}
-          </Button>
-        )}
         <TextField select value={sort} onChange={(e) => changeFilter(setSort)(e.target.value)} inputProps={{ "aria-label": t("cleanup.sortAria") }} sx={{ width: { xs: "100%", sm: 210 } }}>
           {sortOptions.map((s) => (
             <MenuItem key={s.value} value={s.value}>
