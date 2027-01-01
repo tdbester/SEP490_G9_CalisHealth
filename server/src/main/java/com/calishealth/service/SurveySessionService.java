@@ -333,6 +333,7 @@ public class SurveySessionService {
                 assessment.levels(),
                 assessment.totalScore(),
                 assessment.summary(),
+                assessment.summaryVi(),
                 assessment.showLevelBreakdown(),
                 assessment.showPlanPreview(),
                 assessment.criteria(),

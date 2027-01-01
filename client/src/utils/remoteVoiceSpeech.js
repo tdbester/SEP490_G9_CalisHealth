@@ -36,7 +36,7 @@ let requestSeq = 0;
  */
 export async function isServerVoiceAvailable() {
   try {
-    const response = await api.get("/member/voice-coach/available");
+    const response = await api.get("/member/voice-coach/available", { silentOnMaintenance: true });
     return Boolean(response?.data?.available);
   } catch {
     // Server lỗi / offline -> coi như không có.
@@ -57,7 +57,7 @@ export async function fetchServerAudio(text, lang) {
     const response = await api.post(
       "/member/voice-coach/speak",
       { text: String(text).slice(0, 500), lang },
-      { responseType: "blob" },
+      { responseType: "blob", silentOnMaintenance: true },
     );
     const blob = response?.data;
     if (!blob || typeof blob.size !== "number" || blob.size === 0) return null;

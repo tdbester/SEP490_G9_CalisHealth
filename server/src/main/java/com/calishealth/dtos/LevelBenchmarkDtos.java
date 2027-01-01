@@ -125,8 +125,16 @@ public final class LevelBenchmarkDtos {
             /** 1, 2 hoặc 3 điểm. */
             int points,
             /** Khoảng điểm của bài này, vd "20–40 reps". */
-            String bandLabel
-    ) {}
+            String bandLabel,
+            /** Bản tiếng Việt của exerciseName. */
+            String exerciseNameVi,
+            /** Bản tiếng Việt của bandLabel. */
+            String bandLabelVi
+    ) {
+        public BenchmarkScoreItem(String slot, String exerciseName, String unit, int value, int points, String bandLabel) {
+            this(slot, exerciseName, unit, value, points, bandLabel, null, null);
+        }
+    }
 
     /** 1 bậc trên thang level (rank = vị trí, 1 = thấp nhất). */
     public record BenchmarkLevel(Long id, String name, int rank) {}

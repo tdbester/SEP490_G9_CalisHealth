@@ -446,7 +446,9 @@ public class LevelBenchmarkService {
                     exercise.unit(),
                     value,
                     points,
-                    bandLabel(exercise, points)));
+                    bandLabel(exercise, points),
+                    exercise.nameVi(),
+                    bandLabelVi(exercise, points)));
         }
 
         boolean unbalanced = isUnbalanced(exercisePoints);
@@ -474,6 +476,16 @@ public class LevelBenchmarkService {
             return "More than " + exercise.intermediateMax() + unit;
         }
         return upper > 0 ? lower + "–" + upper + unit : "Up to " + exercise.beginnerMax() + unit;
+    }
+
+    private static String bandLabelVi(BenchmarkExercise exercise, int points) {
+        String unit = exercise.unit() == null ? "" : " " + ("seconds".equals(exercise.unit()) ? "giây" : "lần");
+        int lower = points == 1 ? 0 : exercise.beginnerMax() + 1;
+        int upper = points == 2 ? exercise.intermediateMax() : 0;
+        if (points == 3) {
+            return "Hơn " + exercise.intermediateMax() + unit;
+        }
+        return upper > 0 ? lower + "–" + upper + unit : "Tối đa " + exercise.beginnerMax() + unit;
     }
 
     /**

@@ -309,12 +309,24 @@ public class SurveyDtos {
             List<LevelItem> levels,
             BigDecimal totalScore,
             String summary,
+            /** Bản tiếng Việt của summary; null với breakdown cũ chưa có field này. */
+            String summaryVi,
             boolean showLevelBreakdown,
             boolean showPlanPreview,
             List<CriterionResultItem> criteria,
             /** null khi level không có kế hoạch gợi ý. */
             PlanResponse plan,
-            LocalDateTime evaluatedAt) {}
+            LocalDateTime evaluatedAt) {
+
+        /** Tương thích ngược: breakdown/test cũ chưa có summaryVi. */
+        public LevelAssessment(String method, String reason, LevelItem level, List<LevelItem> levels,
+                BigDecimal totalScore, String summary, boolean showLevelBreakdown,
+                boolean showPlanPreview, List<CriterionResultItem> criteria,
+                PlanResponse plan, LocalDateTime evaluatedAt) {
+            this(method, reason, level, levels, totalScore, summary, null,
+                    showLevelBreakdown, showPlanPreview, criteria, plan, evaluatedAt);
+        }
+    }
 
     /** rank null khi level không thuộc thang của bộ luật (vd level dự phòng khi chưa có bộ luật). */
     public record LevelItem(Long id, String name, Integer rank) {}
@@ -329,7 +341,19 @@ public class SurveyDtos {
             BigDecimal weight,
             String levelName,
             String bandLabel,
-            boolean scored) {}
+            boolean scored,
+            /** Bản tiếng Việt của label; null khi chưa dịch. */
+            String labelVi,
+            /** Bản tiếng Việt của bandLabel; null khi chưa dịch. */
+            String bandLabelVi) {
+
+        public CriterionResultItem(String criterionCode, String label, String questionCode,
+                BigDecimal value, String unit, BigDecimal score, BigDecimal weight,
+                String levelName, String bandLabel, boolean scored) {
+            this(criterionCode, label, questionCode, value, unit, score, weight,
+                    levelName, bandLabel, scored, null, null);
+        }
+    }
 
     public record PlanResponse(
             String name,
